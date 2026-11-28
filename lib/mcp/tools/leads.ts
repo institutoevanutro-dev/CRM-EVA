@@ -135,6 +135,7 @@ const listInputShape = {
   stage_id: z.string().uuid().optional(),
   status: z.enum(["open", "won", "lost"]).optional(),
   owner_user_id: z.string().uuid().optional(),
+  contact_id: z.string().uuid().optional().describe("Só os negócios deste contato."),
   limit: z.number().int().min(1).max(100).default(20),
   cursor: z.string().optional(),
 };
@@ -142,7 +143,7 @@ const listInputShape = {
 export const crmListLeads: McpToolDefinition<typeof listInputShape> = {
   name: "crm_list_leads",
   description:
-    "Lista leads do CRM filtrando por pipeline, stage, status e owner. Cursor base64 para paginação. " +
+    "Lista leads do CRM filtrando por pipeline, stage, status, owner e contato. Cursor base64 para paginação. " +
     "Governança por lead: owner_user_id + owner_user_name (só o nome do dono, sem email/telefone), stage ({ id, name } legível além do stage_id) e tags[]." +
     " Em conversa de atendimento, lista apenas os negócios do contato desta conversa.",
   inputSchema: listInputShape,
@@ -150,6 +151,11 @@ export const crmListLeads: McpToolDefinition<typeof listInputShape> = {
   requiresRole: "agent",
   requiresScope: "mcp:read",
   handler: async (input, ctx) => {
+    // Pedir OUTRO paciente no turno é a mesma recusa das outras leituras; sem turno (chave de integração),
+    // `contact_id` é o filtro pedido.
+    if (ctx.contatoDoTurno && input.contact_id && input.contact_id !== ctx.contatoDoTurno) {
+      return foraDaConversa("os negócios de quem não é o paciente desta conversa não são seus para ver");
+    }
     const result = await listLeadsHandler(
       ctx.supabase,
       {
@@ -164,7 +170,7 @@ export const crmListLeads: McpToolDefinition<typeof listInputShape> = {
         owner_user_id: input.owner_user_id,
         // Escopo do turno NA CONSULTA, antes do limite: filtrar a página depois
         // esconderia negócios do próprio paciente que caíssem fora dela.
-        contact_id: ctx.contatoDoTurno,
+        contact_id: ctx.contatoDoTurno ?? input.contact_id,
         limit: input.limit,
         cursor: input.cursor,
       },

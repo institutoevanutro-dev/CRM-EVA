@@ -3,6 +3,10 @@
  * criar/atualizar o lead e movê-lo de etapa. Nada de contatos, conversas ou envio.
  */
 const FUNIL_DO_PRONTUARIO: Record<string, "mcp:read" | "mcp:write"> = {
+  // Lê a etapa atual antes de mover (o card que o Financeiro pôs em "Comprou" não volta) e acha o card que o contato já
+  // tem no funil antes de criar outro (um card por contato, como o Financeiro) — 28/11/2026.
+  crm_get_lead: "mcp:read",
+  crm_list_leads: "mcp:read",
   crm_list_pipelines: "mcp:read",
   crm_list_stages: "mcp:read",
   crm_create_lead: "mcp:write",
@@ -20,6 +24,20 @@ const MARCAR_DO_PRONTUARIO: Record<string, "mcp:read" | "mcp:write"> = {
   crm_list_team_members: "mcp:read",
 };
 
+/**
+ * A venda paga do Financeiro (chave "funil do Financeiro", 28/11/2026): acha o contato pelo telefone, o card pelo
+ * contato, e cria ou move para "Comprou". Não atualiza lead, não lê conversa nem agenda, não manda mensagem.
+ */
+const FUNIL_DO_FINANCEIRO: Record<string, "mcp:read" | "mcp:write"> = {
+  crm_search_contacts: "mcp:read",
+  crm_list_pipelines: "mcp:read",
+  crm_list_stages: "mcp:read",
+  crm_list_leads: "mcp:read",
+  crm_get_lead: "mcp:read",
+  crm_create_lead: "mcp:write",
+  crm_move_lead_stage: "mcp:write",
+};
+
 /** Uma chave da agenda nunca recebe permissão implícita para outra tool MCP. */
 export function hasMcpToolScope(
   scopes: readonly string[],
@@ -32,5 +50,6 @@ export function hasMcpToolScope(
     // Só abre a tool; quem decide que é só "Realizado" é o handler (migration 0401).
     (toolName === "crm_set_appointment_outcome" && required === "mcp:write" && scopes.includes("agenda:outcome")) ||
     (FUNIL_DO_PRONTUARIO[toolName] === required && scopes.includes("prontuario:funil")) ||
-    (MARCAR_DO_PRONTUARIO[toolName] === required && scopes.includes("agenda:book"));
+    (MARCAR_DO_PRONTUARIO[toolName] === required && scopes.includes("agenda:book")) ||
+    (FUNIL_DO_FINANCEIRO[toolName] === required && scopes.includes("financeiro:funil"));
 }

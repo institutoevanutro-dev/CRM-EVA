@@ -74,6 +74,8 @@ const SCOPES: { id: string; label: string }[] = [
   { id: "role:ai_operator", label: "Operador de agenda (necessário para remarcar, marcar datas ou marcar como realizado)" },
   // Só a rota do Financeiro aceita: não abre MCP nem conversas.
   { id: "financeiro:contatos", label: "Financeiro: ler nome, telefone e e-mail de um contato" },
+  // Acha o contato pelo telefone e o card pelo contato, cria ou move; não atualiza lead nem manda mensagem.
+  { id: "financeiro:funil", label: "Financeiro: pôr em \"Comprou\" o card de quem pagou (contatos, funis, etapas e leads)" },
   { id: "mcp:read", label: "Agentes de IA podem LER o CRM (MCP)" },
   { id: "mcp:write", label: "Agentes de IA podem AGIR no CRM (MCP)" },
   // Sem isto o token nasce como 'agent' e as ferramentas de nível gerente
