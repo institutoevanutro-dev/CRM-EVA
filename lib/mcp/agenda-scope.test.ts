@@ -36,9 +36,31 @@ describe("token exclusivo da agenda", () => {
     expect(hasMcpToolScope(agenda, "crm_set_appointment_outcome", "mcp:write")).toBe(false);
   });
 
-  it("prontuario:funil abre só as cinco tools do funil", () => {
+  it("prontuario:funil, varrendo todas as tools do registro: abre exatamente as seis", () => {
+    const abertas = allTools.filter((t) => hasMcpToolScope(["prontuario:funil"], t.name, t.requiresScope)).map((t) => t.name).sort();
+    expect(abertas).toEqual([
+      "crm_create_lead", "crm_get_lead", "crm_list_pipelines", "crm_list_stages", "crm_move_lead_stage", "crm_update_lead",
+    ]);
+  });
+
+  // A venda paga do Financeiro põe o card em "Comprou" (28/11/2026): acha o contato pelo telefone, o card pelo
+  // contato, e cria ou move. Não atualiza lead, não lê conversa nem agenda, não manda mensagem.
+  it("financeiro:funil, varrendo todas as tools do registro: abre exatamente as sete", () => {
+    const abertas = allTools.filter((t) => hasMcpToolScope(["financeiro:funil"], t.name, t.requiresScope)).map((t) => t.name).sort();
+    expect(abertas).toEqual([
+      "crm_create_lead", "crm_get_lead", "crm_list_leads", "crm_list_pipelines", "crm_list_stages", "crm_move_lead_stage",
+      "crm_search_contacts",
+    ]);
+    // Leitura não vira escrita, nem o contrário.
+    expect(hasMcpToolScope(["financeiro:funil"], "crm_search_contacts", "mcp:write")).toBe(false);
+    expect(hasMcpToolScope(["financeiro:funil"], "crm_create_lead", "mcp:read")).toBe(false);
+    expect(hasMcpToolScope(["financeiro:contatos"], "crm_list_leads", "mcp:read")).toBe(false);
+  });
+
+  it("prontuario:funil abre as tools do funil e nada além", () => {
     const funil = ["prontuario:funil"];
     for (const [name, scope] of [
+      ["crm_get_lead", "mcp:read"],
       ["crm_list_pipelines", "mcp:read"],
       ["crm_list_stages", "mcp:read"],
       ["crm_create_lead", "mcp:write"],

@@ -209,6 +209,20 @@ describe("crm_list_leads: só os negócios do contato do turno, filtrados antes 
     const r = await executar("crm_list_leads", { limit: 5 });
     expect((r.leads as Linha[]).map((l) => l.id)).toContain(NEGOCIO_DE_B);
   });
+
+  // A chave do Financeiro acha o card de quem pagou pelo contato (28/11/2026).
+  it("sem turno, contact_id lista só os negócios daquele contato, antes do limite", async () => {
+    supabase = bancoFalso(tabelas());
+    const r = await executar("crm_list_leads", { contact_id: DA_CONVERSA, limit: 1 });
+    expect((r.leads as Linha[]).map((l) => l.id)).toEqual([NEGOCIO_DO_TURNO]);
+  });
+
+  it("⭐ com turno, contact_id de outro cliente é recusado e nada é lido", async () => {
+    supabase = bancoFalso(tabelas());
+    const r = await executar("crm_list_leads", { contact_id: DE_OUTRO_CLIENTE }, DA_CONVERSA);
+    expect(recusa(r)).toEqual({ permitido: false, motivo: "fora_da_conversa" });
+    expect(r.leads).toBeUndefined();
+  });
 });
 
 describe("crm_get_lead: uma recusa só para outro cliente e para inexistente", () => {
