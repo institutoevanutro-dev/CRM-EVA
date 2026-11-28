@@ -8,6 +8,16 @@ Se você roda o DeskcommCRM numa VPS, **leia a seção da versão para a qual es
 
 ## [Não lançado]
 
+## [5.47.1] — 2026-11-28
+
+### Corrigido
+
+- **O follow-up de silêncio espera a nossa resposta antes de cobrar** O fluxo de follow-up com gatilho de silêncio contava o tempo a partir da última mensagem do
+  contato, mesmo quando ninguém tinha respondido ainda. Quem escrevia de madrugada recebia às 7h a
+  resposta da IA e a primeira mensagem do fluxo no mesmo minuto. Agora o silêncio conta a partir da
+  nossa última mensagem entregue depois da dele: enquanto a resposta ainda é devida, ou enquanto ela
+  é mais nova que o tempo de silêncio do fluxo, o contato não entra na sequência.
+
 ## [5.47.0] — 2026-11-28
 
 ### Adicionado
@@ -10325,7 +10335,8 @@ Primeira versão marcada do DeskcommCRM. O projeto vinha sendo desenvolvido publ
 
 - **Node 22 é obrigatório para desenvolvimento.** A suíte de invariantes instancia o cliente do Supabase, que exige o `WebSocket` global — nativo apenas a partir do Node 22. Isso não afeta quem apenas hospeda: a VPS roda a imagem pronta.
 
-[Não lançado]: https://github.com/melgarafael/DeskcommCRM/compare/v5.47.0...HEAD
+[Não lançado]: https://github.com/melgarafael/DeskcommCRM/compare/v5.47.1...HEAD
+[5.47.1]: https://github.com/melgarafael/DeskcommCRM/compare/v5.47.0...v5.47.1
 [5.47.0]: https://github.com/melgarafael/DeskcommCRM/compare/v5.46.0...v5.47.0
 [5.46.0]: https://github.com/melgarafael/DeskcommCRM/compare/v5.45.0...v5.46.0
 [5.45.0]: https://github.com/melgarafael/DeskcommCRM/compare/v5.44.1...v5.45.0
