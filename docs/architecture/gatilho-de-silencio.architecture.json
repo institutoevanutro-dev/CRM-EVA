@@ -22,6 +22,7 @@
     { "id": "gate", "lane": "motor", "col": 1, "type": "service", "label": "resolveAgentForAutomaticTrigger — agente publicado que arma o ponteiro" },
     { "id": "varredura", "lane": "motor", "col": 2, "type": "service", "label": "runSilenceSweep — sem retroativo, teto de idade, episódio, vivo em outro fluxo, resposta a automática, insert" },
     { "id": "resposta-a-automacao", "lane": "motor", "col": 3, "type": "service", "label": "contatosQueSoResponderamAAutomacao — só emoji a mensagem automática nossa (48 h)" },
+    { "id": "silencio-desde-a-nossa-resposta", "lane": "motor", "col": 0, "type": "service", "label": "contatosSemSilencioDesdeANossaResposta — o silêncio conta da nossa última fala entregue" },
     { "id": "rota-acesso", "lane": "api", "col": 3, "type": "service", "label": "PATCH channel-sessions/[id]/ai-access — abrir ou fechar a IA no canal" },
     { "id": "ponteiros", "lane": "dados", "col": 0, "type": "database", "label": "followup_flow_pointers.active_since + trg_followup_ponteiro_marca_vigencia" },
     { "id": "conversas", "lane": "dados", "col": 1, "type": "database", "label": "conversations + messages inbound carimbadas (keyset por id, até a página vazia)" },
@@ -39,6 +40,8 @@
     { "id": "varredura-le-conversas", "from": "varredura", "to": "conversas", "label": "sent_at mede o limiar e a vigência; created_at mede o episódio; anonimizado fora" },
     { "id": "varredura-le-inscricoes", "from": "varredura", "to": "inscricoes", "label": "maior started_at deste ponteiro (qualquer status) e vivos da org" },
     { "id": "varredura-resposta-a-automacao", "from": "varredura", "to": "resposta-a-automacao", "label": "só emoji a automática e nada com conteúdo nas 48 h antes: não inscreve; leitura falhou = segue sem a guarda" },
+    { "id": "varredura-silencio-desde-a-nossa-resposta", "from": "varredura", "to": "silencio-desde-a-nossa-resposta", "label": "resposta ainda devida ou nossa última fala mais nova que o limiar: não inscreve; leitura falhou = segue sem a guarda" },
+    { "id": "silencio-desde-a-nossa-resposta-le-conversas", "from": "silencio-desde-a-nossa-resposta", "to": "conversas", "label": "última saída entregue depois do inbound, sem o eco automático do celular (10 s)" },
     { "id": "resposta-a-automacao-le-conversas", "from": "resposta-a-automacao", "to": "conversas", "label": "última saída entregue antes da resposta (marcas de autoria) + entradas da conversa" },
     { "id": "varredura-insere", "from": "varredura", "to": "inscricoes", "label": "uma por episódio; 23505 cobre a corrida" },
     { "id": "inscricoes-fila", "from": "inscricoes", "to": "fila", "label": "a pessoa vê a sequência uma vez por silêncio" }

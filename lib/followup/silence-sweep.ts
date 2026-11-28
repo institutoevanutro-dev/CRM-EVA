@@ -82,6 +82,12 @@ import { StaleServiceBoundaryError, parseServiceBoundary, assertCurrentServiceBo
  * úteis) não é inscrito (`skipped_reacao_a_caso_aberto`). Mesma posição e mesma
  * falha aberta da guarda acima; régua em `reacao-a-caso-aberto.ts`.
  *
+ * O silêncio conta da NOSSA última fala: quem ainda espera a nossa resposta
+ * (escreveu de madrugada, a IA só responde às 7h) ou ouviu a nossa última
+ * mensagem há menos que o limiar não é inscrito
+ * (`skipped_silencio_desde_a_nossa_resposta`). Mesma posição e mesma falha
+ * aberta; régua em `silencio-desde-a-nossa-resposta.ts`.
+ *
  * agent_id: cada pointer é gateado por `resolveAgentForAutomaticTrigger`, que
  * devolve o agente publicado que ARMA o pointer (menor uuid se >1) — esse
  * agent_id é PINADO no enrollment (persona + exibição na fila). `null` = gate-out.
@@ -105,6 +111,7 @@ import { resolveAgentForAutomaticTrigger, type FollowupGateDb } from "./agent-fo
 import { contatosQueORetornoSegura, folgaDepoisDoRetorno } from "./retorno-segura-o-fluxo";
 import { contatosQueSoResponderamAAutomacao, type CandidatoDoSilencio } from "./resposta-a-automacao";
 import { contatosQueSoReagiramACasoAberto } from "./reacao-a-caso-aberto";
+import { contatosSemSilencioDesdeANossaResposta } from "./silencio-desde-a-nossa-resposta";
 import { logger } from "@/lib/logger";
 
 /**
@@ -197,6 +204,16 @@ export interface SilenceSweepDb {
    */
   loadContatosQueSoReagiramACasoAberto?(orgId: string, contatos: ContatoEmSilencio[]): Promise<Set<string>>;
   /**
+   * Dos contatos que iriam ao insert, os que ainda esperam a nossa resposta ou
+   * ouviram a nossa última mensagem depois de `cutoffIso` (ver
+   * `silencio-desde-a-nossa-resposta.ts`). Opcional, pode lançar — como os de cima.
+   */
+  loadContatosSemSilencioDesdeANossaResposta?(
+    orgId: string,
+    contatos: ContatoEmSilencio[],
+    cutoffIso: string,
+  ): Promise<Set<string>>;
+  /**
    * Dentre `contactIds`, quais têm um enrollment TERMINAL (completed,
    * cancelled ou dead) deste pointer CONCLUÍDO depois de `cutoffIso` — ainda
    * em cooldown, não podem ser reinscritos agora. Enrollment VIVO fica de fora
@@ -279,6 +296,8 @@ export interface SilenceSweepSummary {
   skipped_resposta_a_automacao: number;
   /** Só reagiu a um caso que esperava a equipe. Não audita sozinho, como o de cima. */
   skipped_reacao_a_caso_aberto: number;
+  /** Ainda espera a nossa resposta, ou a nossa última fala é mais nova que o limiar. Não audita sozinho. */
+  skipped_silencio_desde_a_nossa_resposta: number;
 }
 
 export interface SilenceSweepDeps {
@@ -318,6 +337,7 @@ export async function runSilenceSweep(deps: SilenceSweepDeps): Promise<SilenceSw
     skipped_pending_return: 0,
     skipped_resposta_a_automacao: 0,
     skipped_reacao_a_caso_aberto: 0,
+    skipped_silencio_desde_a_nossa_resposta: 0,
   };
 
   const pointers = await db.loadActiveSilencePointers();
@@ -454,6 +474,11 @@ export async function runSilenceSweep(deps: SilenceSweepDeps): Promise<SilenceSw
     };
     const soReagiram = await guarda("resposta_a_automacao", db.loadContatosQueSoResponderamAAutomacao?.bind(db));
     const reagiuACaso = await guarda("reacao_a_caso_aberto", db.loadContatosQueSoReagiramACasoAberto?.bind(db));
+    const lerNossaResposta = db.loadContatosSemSilencioDesdeANossaResposta?.bind(db);
+    const semSilencioDesdeANossa = await guarda(
+      "silencio_desde_a_nossa_resposta",
+      lerNossaResposta && ((orgId: string, cs: ContatoEmSilencio[]) => lerNossaResposta(orgId, cs, cutoffIso)),
+    );
 
     for (const contactId of contactIds) {
       // O mesmo contador do 23505: quem já está vivo é `skipped_existing`,
@@ -472,6 +497,10 @@ export async function runSilenceSweep(deps: SilenceSweepDeps): Promise<SilenceSw
       }
       if (reagiuACaso.has(contactId)) {
         summary.skipped_reacao_a_caso_aberto++;
+        continue;
+      }
+      if (semSilencioDesdeANossa.has(contactId)) {
+        summary.skipped_silencio_desde_a_nossa_resposta++;
         continue;
       }
       const { inserted } = await db.insertEnrollment({
@@ -864,6 +893,16 @@ export function createSupabaseSilenceSweepDb(admin: SupabaseClient): SilenceSwee
         candidatos.push({ contactId: c.contact_id, conversationId: boundary.conversation_id, inboundAt: c.ultima_entrada_em });
       }
       return contatosQueSoReagiramACasoAberto(admin, orgId, candidatos, DECISOES_DA_REACAO_A_CASO_ABERTO);
+    },
+
+    loadContatosSemSilencioDesdeANossaResposta(orgId, contatos, cutoffIso) {
+      const candidatos: CandidatoDoSilencio[] = [];
+      for (const c of contatos) {
+        const boundary = origins.get(`${orgId}:${c.contact_id}`);
+        if (!boundary) continue;
+        candidatos.push({ contactId: c.contact_id, conversationId: boundary.conversation_id, inboundAt: c.ultima_entrada_em });
+      }
+      return contatosSemSilencioDesdeANossaResposta(admin, orgId, candidatos, cutoffIso);
     },
 
     async loadTriggerNodeId(orgId, versionId) {
