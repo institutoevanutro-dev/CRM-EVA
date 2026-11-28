@@ -293,6 +293,17 @@ async function main(): Promise<void> {
            values ($1, $2, $3, $4, 'text', 'inbound', 'received', 'ai', 'Oi, tudo bem?', $5)`,
           [creds.org_id, convRows[0]!.id, fix.channel_session_id, contactId, velho],
         );
+        // E a NOSSA resposta, um minuto depois: o silêncio conta da nossa última
+        // fala entregue (`lib/followup/silencio-desde-a-nossa-resposta.ts`).
+        // Quem escreveu e ainda não ouviu resposta espera por nós, e a
+        // varredura não o inscreve. Continua mais velha que o limiar.
+        await pool.query(
+          `insert into messages
+             (organization_id, conversation_id, channel_session_id, contact_id,
+              type, direction, status, sent_via, body, sent_at)
+           values ($1, $2, $3, $4, 'text', 'outbound', 'delivered', 'ai', 'Oi! Como posso te ajudar?', $5)`,
+          [creds.org_id, convRows[0]!.id, fix.channel_session_id, contactId, new Date(Date.parse(velho) + 60_000).toISOString()],
+        );
         out({ contactId, conversationId: convRows[0]!.id, phone });
         break;
       }
