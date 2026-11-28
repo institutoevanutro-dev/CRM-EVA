@@ -3,8 +3,10 @@
  * criar/atualizar o lead e movê-lo de etapa. Nada de contatos, conversas ou envio.
  */
 const FUNIL_DO_PRONTUARIO: Record<string, "mcp:read" | "mcp:write"> = {
-  // Lê a etapa atual antes de mover: o card que o Financeiro pôs em "Comprou" não volta (28/11/2026).
+  // Lê a etapa atual antes de mover (o card que o Financeiro pôs em "Comprou" não volta) e acha o card que o contato já
+  // tem no funil antes de criar outro (um card por contato, como o Financeiro) — 28/11/2026.
   crm_get_lead: "mcp:read",
+  crm_list_leads: "mcp:read",
   crm_list_pipelines: "mcp:read",
   crm_list_stages: "mcp:read",
   crm_create_lead: "mcp:write",
