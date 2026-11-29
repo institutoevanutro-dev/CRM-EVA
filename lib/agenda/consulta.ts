@@ -68,6 +68,7 @@ import { googleRpc } from "./google/sync-store";
  * passava pela coleta sem dublar o admin ia para a rede.
  */
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { lerPassosFixos, type PassoDoLembreteFixo } from "@/lib/agenda/lembrete-horario-fixo";
 
 import { faltaNomeCompleto, nomeDoContato, type ContatoNomeavel } from "@/lib/contacts/rotulo-do-contato";
 
@@ -617,7 +618,9 @@ export interface AgendamentoListado {
   presencaConfirmadaEm?: string | null;
   presencaConfirmadaOrigem?: OrigemDaConfirmacaoDoPaciente | null;
   /**
-   * Quando o lembrete DO HORÁRIO ATUAL saiu (`reminder_sent_at`), ou `null`.
+   * Quando o lembrete DO HORÁRIO ATUAL pediu o SIM
+   * (`reminder_confirmation_asked_at`, 0443), ou `null`. Não é `reminder_sent_at`:
+   * em horário fixo há aviso que só lembra, e ele não acende "Sem confirmação".
    * Lembrete anterior à última remarcação (`starts_at_marked_at`, migration 0323)
    * era do horário antigo e chega `null` (`lembreteDoHorarioAtual`).
    */
@@ -809,7 +812,7 @@ export async function listaAgendamentos(
   let q = supabase
     .from("calendar_appointments")
     .select(
-      "id, title, starts_at, ends_at, time_zone, status, revision, meeting_state, meeting_url, owner_user_id, contact_id, event_type_id, patient_confirmed_at, patient_confirmed_source, reminder_sent_at, starts_at_marked_at, calendar_event_types(name, reminder_asks_confirmation), contacts(name, display_name, is_blocked)",
+      "id, title, starts_at, ends_at, time_zone, status, revision, meeting_state, meeting_url, owner_user_id, contact_id, event_type_id, patient_confirmed_at, patient_confirmed_source, reminder_confirmation_asked_at, starts_at_marked_at, calendar_event_types(name, reminder_asks_confirmation), contacts(name, display_name, is_blocked)",
     )
     .eq("organization_id", organizationId)
     // Lançado por engano ou de teste (migration 0364): não é compromisso de
@@ -886,7 +889,7 @@ export async function listaAgendamentos(
       tipoNome: nomeDoTipoNoEmbed(l.calendar_event_types),
       presencaConfirmadaEm: l.patient_confirmed_at ? String(l.patient_confirmed_at) : null,
       presencaConfirmadaOrigem: (l.patient_confirmed_source as OrigemDaConfirmacaoDoPaciente | null) ?? null,
-      lembreteEnviadoEm: lembreteDoHorarioAtual(l.reminder_sent_at, l.starts_at_marked_at),
+      lembreteEnviadoEm: lembreteDoHorarioAtual(l.reminder_confirmation_asked_at, l.starts_at_marked_at),
       lembretePedeConfirmacao: tipoPedeConfirmacaoNoEmbed(l.calendar_event_types),
     })),
   };
@@ -986,6 +989,8 @@ export interface TipoDeAtendimento {
   lembreteMensagem: string | null;
   /** "Pedir confirmação no lembrete" (0441): o lembrete termina pedindo SIM. */
   lembretePedeConfirmacao: boolean;
+  /** Avisos em dia e hora fixos (0443). Vazio = vale a antecedência. */
+  lembreteHorariosFixos?: PassoDoLembreteFixo[];
 }
 
 export type ResultadoDosTipos =
@@ -1015,7 +1020,7 @@ export async function listaTiposDeAtendimento(
   let q = supabase
     .from("calendar_event_types")
     .select(
-      "id, name, slug, description, category, duration_minutes, catalog_product_id, required_room_kind, concurrency_key, location_kind, location_details, requires_confirmation, requires_patient, is_active, default_owner_user_id, buffer_before_minutes, buffer_after_minutes, minimum_notice_minutes, booking_window_days, slot_interval_minutes, reminder_enabled, reminder_minutes_before, reminder_extra_offsets_minutes, reminder_body, reminder_asks_confirmation",
+      "id, name, slug, description, category, duration_minutes, catalog_product_id, required_room_kind, concurrency_key, location_kind, location_details, requires_confirmation, requires_patient, is_active, default_owner_user_id, buffer_before_minutes, buffer_after_minutes, minimum_notice_minutes, booking_window_days, slot_interval_minutes, reminder_enabled, reminder_minutes_before, reminder_extra_offsets_minutes, reminder_body, reminder_asks_confirmation, reminder_fixed_steps",
     )
     // Service role bypassa a RLS: este filtro é a única proteção no caminho da
     // ferramenta MCP (ver o cabeçalho do arquivo).
@@ -1064,6 +1069,7 @@ export async function listaTiposDeAtendimento(
       lembreteMensagem:
         t.reminder_body === null || t.reminder_body === undefined ? null : String(t.reminder_body),
       lembretePedeConfirmacao: Boolean(t.reminder_asks_confirmation),
+      lembreteHorariosFixos: lerPassosFixos(t.reminder_fixed_steps),
     })),
   };
 }

@@ -134,7 +134,7 @@ export default async function AgendaPage() {
     supabase
       .from("calendar_appointments")
       .select(
-        "id, revision, title, starts_at, ends_at, status, owner_user_id, contact_id, event_type_id, location_kind, patient_confirmed_at, patient_confirmed_source, reminder_sent_at, starts_at_marked_at, calendar_event_types(name, reminder_asks_confirmation), contacts(name, display_name, is_blocked)",
+        "id, revision, title, starts_at, ends_at, status, owner_user_id, contact_id, event_type_id, location_kind, patient_confirmed_at, patient_confirmed_source, reminder_confirmation_asked_at, starts_at_marked_at, calendar_event_types(name, reminder_asks_confirmation), contacts(name, display_name, is_blocked)",
       )
       .eq("organization_id", activeOrg.orgId)
       // A MESMA régua de `listaAgendamentos`: o excluído (migration 0364) não
@@ -342,7 +342,7 @@ export default async function AgendaPage() {
         // refetch mostrarem a mesma marca de presença e de lembrete.
         presencaConfirmadaEm: a.patient_confirmed_at ?? undefined,
         presencaConfirmadaOrigem: a.patient_confirmed_source ?? undefined,
-        lembreteEnviadoEm: lembreteDoHorarioAtual(a.reminder_sent_at, a.starts_at_marked_at) ?? undefined,
+        lembreteEnviadoEm: lembreteDoHorarioAtual(a.reminder_confirmation_asked_at, a.starts_at_marked_at) ?? undefined,
         lembretePedeConfirmacao: tipoPedeConfirmacaoNoEmbed(a.calendar_event_types),
       })) as AgendamentoDaTela[]).concat(
         /**

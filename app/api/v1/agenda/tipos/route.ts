@@ -34,6 +34,11 @@ import { requireSupportWrite } from "@/lib/impersonate/support";
  * `tests/unit/agenda-reativar-tipo.test.ts`.
  */
 import { type NextRequest } from "next/server";
+import {
+  MAXIMO_DE_PASSOS_FIXOS,
+  ordenarPassos,
+  passoDoLembreteFixoSchema,
+} from "@/lib/agenda/lembrete-horario-fixo";
 import { z } from "zod";
 
 import { fail, ok } from "@/lib/api/wrappers";
@@ -168,6 +173,17 @@ const camposDoTipo = {
     // sem deduplicar. Some aqui, uma vez, em vez de virar guarda em cada leitor.
     .transform((v) => [...new Set(v)].sort((a, b) => b - a))
     .optional(),
+  /**
+   * Avisos em dia e hora fixos (0443): "9h da véspera", "7h do dia", "15 dias
+   * antes". Com passos, eles SUBSTITUEM a antecedência acima; `[]` volta a ela.
+   * Sem `.default()`: quem não manda o campo não muda nada. Forma e faixa em
+   * `lib/agenda/lembrete-horario-fixo.ts`, a mesma que o cron usa para ler.
+   */
+  reminder_fixed_steps: z
+    .array(passoDoLembreteFixoSchema)
+    .max(MAXIMO_DE_PASSOS_FIXOS, { message: "No máximo 4 avisos em horário fixo por tipo." })
+    .transform(ordenarPassos)
+    .optional(),
 };
 
 const criarSchema = z.object(camposDoTipo);
@@ -270,6 +286,7 @@ export async function GET(req: NextRequest): Promise<Response> {
       reminder_extra_offsets_minutes: t.lembreteDegrausExtras,
       reminder_body: t.lembreteMensagem,
       reminder_asks_confirmation: t.lembretePedeConfirmacao,
+      reminder_fixed_steps: t.lembreteHorariosFixos ?? [],
     })),
     { requestId },
   );

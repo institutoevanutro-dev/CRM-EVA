@@ -147,6 +147,7 @@ import {
 } from "@/lib/agenda/texto-do-lembrete";
 import { CHAVE_DO_CARIMBO_DO_LEMBRETE, type CarimboDoLembrete } from "@/lib/agenda/confirmacao-do-lembrete";
 import { lerCanalDoLembrete } from "@/lib/agenda/canal-do-lembrete";
+import { lerPassosFixos, passosFixosPendentes } from "@/lib/agenda/lembrete-horario-fixo";
 import { normalizarIdioma } from "@/lib/i18n/idiomas";
 import { nomeDoContato } from "@/lib/contacts/rotulo-do-contato";
 import { logger } from "@/lib/logger";
@@ -171,6 +172,11 @@ interface TipoDoCompromisso {
   reminder_body: string | null;
   /** "Pedir confirmação no lembrete" (0441): o texto ganha `FRASE_PEDIDO_DE_CONFIRMACAO`. */
   reminder_asks_confirmation: boolean;
+  /**
+   * Avisos em dia e hora fixos (0443), lidos por `lerPassosFixos`. Vazia = a
+   * antecedência acima; com passos, eles a substituem.
+   */
+  reminder_fixed_steps: unknown;
   location_details: string | null;
 }
 
@@ -535,7 +541,7 @@ async function handle(req: NextRequest): Promise<Response> {
     .from("calendar_appointments")
     .select(
       "id, organization_id, contact_id, conversation_id, title, starts_at, time_zone, owner_user_id, created_at, starts_at_marked_at, revision, location_details, reminder_sent_offsets_minutes, reminder_sent_at, patient_confirmed_at, " +
-        "calendar_event_types!inner(name, reminder_enabled, reminder_minutes_before, reminder_extra_offsets_minutes, reminder_template_name, reminder_body, reminder_asks_confirmation, location_details), " +
+        "calendar_event_types!inner(name, reminder_enabled, reminder_minutes_before, reminder_extra_offsets_minutes, reminder_template_name, reminder_body, reminder_asks_confirmation, reminder_fixed_steps, location_details), " +
         // A unidade pela FK composta `(organization_id, unit_id)`: só casa
         // unidade da MESMA organização, e poupa uma consulta por linha.
         "calendar_units!calendar_appointments_unit_fk(name)",
@@ -599,7 +605,27 @@ async function handle(req: NextRequest): Promise<Response> {
       pular("sem_tipo");
       continue;
     }
-    const pendentes = degrausPendentes({
+    // Horário fixo (0443): com passos no tipo, eles substituem a antecedência.
+    // O fuso é o do compromisso — o mesmo em que o texto escreve a hora.
+    const passosFixos = lerPassosFixos(tipo.reminder_fixed_steps);
+    const fixosPendentes =
+      passosFixos.length > 0
+        ? passosFixosPendentes({
+            agora,
+            comeca: new Date(linha.starts_at),
+            passos: passosFixos,
+            fuso: linha.time_zone || ((await organizacaoDe(linha.organization_id))?.timezone ?? "America/Sao_Paulo"),
+            marcadoEm: linha.starts_at_marked_at
+              ? new Date(linha.starts_at_marked_at)
+              : linha.created_at
+                ? new Date(linha.created_at)
+                : null,
+            enviadoEm: linha.reminder_sent_at ? new Date(linha.reminder_sent_at) : null,
+          })
+        : null;
+    const pendentes = fixosPendentes
+      ? fixosPendentes.map((p) => p.antecedenciaMin)
+      : degrausPendentes({
       agora,
       comeca: new Date(linha.starts_at),
       principal: tipo.reminder_minutes_before,
@@ -722,7 +748,14 @@ async function handle(req: NextRequest): Promise<Response> {
     // frase padrão. Com a chave "Pedir confirmação no lembrete", os três
     // terminam com `FRASE_PEDIDO_DE_CONFIRMACAO` — salvo se o paciente já
     // confirmou: pedir de novo a quem já disse SIM é ruído.
-    const pedir = tipo.reminder_asks_confirmation && !linha.patient_confirmed_at;
+    //
+    // Em horário fixo, só o aviso marcado para pedir o SIM pede (o das 7h do
+    // dia, por exemplo, só lembra). A chave do tipo continua sendo a condição:
+    // é ela que faz o SIM valer na volta.
+    const pedir =
+      tipo.reminder_asks_confirmation &&
+      !linha.patient_confirmed_at &&
+      (fixosPendentes ? fixosPendentes.some((p) => p.passo.asks_confirmation) : true);
     const molde = tipo.reminder_body?.trim() || null;
     // O GoTrue custa uma chamada HTTP por pessoa: só quando o molde usa a
     // variável, e pela MESMA extração da validação (sem diferenciar
@@ -793,11 +826,15 @@ async function handle(req: NextRequest): Promise<Response> {
     // teste do cron proíbe; sem carimbo anterior não há rearme, e a lista, que
     // sempre cresce, basta.
     const lidos = linha.reminder_sent_offsets_minutes ?? [];
+    // Quando o SIM foi pedido (0443): é a régua do "Sem confirmação" da agenda,
+    // que não pode acender com um aviso que só lembrou.
+    const quandoPediu = pedir ? { reminder_confirmation_asked_at: new Date().toISOString() } : {};
     let carimbo = admin
       .from("calendar_appointments")
       .update({
         reminder_sent_at: new Date().toISOString(),
         reminder_sent_offsets_minutes: [...new Set([...lidos, ...pendentes])],
+        ...quandoPediu,
       })
       .eq("id", linha.id)
       .eq("organization_id", org)
