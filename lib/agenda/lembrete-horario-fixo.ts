@@ -39,8 +39,12 @@ import { instanteDe, partesNoFuso } from "@/lib/agenda/fuso";
 
 /** Até 4 avisos: a antecedência aceita 1 principal + 3 extras, a mesma conta. */
 export const MAXIMO_DE_PASSOS_FIXOS = 4;
-/** O teto da varredura do cron é 30 dias (`MAIOR_ANTECEDENCIA_MS`). */
-export const MAXIMO_DE_DIAS_ANTES = 30;
+/**
+ * 29, e não 30: a varredura do cron só enxerga compromissos até 30 dias à frente
+ * (`MAIOR_ANTECEDENCIA_MS`), e "30 dias antes às 9h" de uma consulta às 22h cai
+ * 30 dias e 13 horas antes — o aviso sairia com 13 horas de atraso.
+ */
+export const MAXIMO_DE_DIAS_ANTES = 29;
 
 export const passoDoLembreteFixoSchema = z.object({
   /** 0 = no próprio dia da consulta; 1 = véspera. */
@@ -124,20 +128,40 @@ export function passosFixosPendentes(input: {
   enviadoEm: Date | null;
 }): PassoPendente[] {
   if (input.comeca.getTime() <= input.agora.getTime()) return [];
-  return input.passos
+  const comAlvo = input.passos
     .map((passo) => {
       const alvo = alvoDoPasso(input.comeca, passo, input.fuso);
       return { passo, alvo, antecedenciaMin: Math.round((input.comeca.getTime() - alvo.getTime()) / 60_000) };
     })
-    .filter(({ passo, alvo }) => {
+    .sort((a, b) => a.alvo.getTime() - b.alvo.getTime());
+  return comAlvo
+    .filter(({ passo, alvo }, i) => {
       if (alvo.getTime() > input.agora.getTime()) return false;
       if (alvo.getTime() >= input.comeca.getTime()) return false;
       if (input.enviadoEm && alvo.getTime() <= input.enviadoEm.getTime()) return false;
+      // Carimbo ANTES do alvo, mas mais perto deste passo que do anterior (ou da
+      // marcação, se for o primeiro): é a troca de regra numa consulta cedo. O
+      // aviso de 24h de uma consulta às 07:30 sai às 07:30 da véspera, e a
+      // véspera das 9h pediria o SIM de novo uma hora e meia depois. Carimbo
+      // anterior à marcação desta data (remarcação) nunca cobre: era da data
+      // antiga. O do passo anterior sai minutos depois do alvo dele, longe da
+      // metade do intervalo.
+      const anterior = comAlvo[i - 1]?.alvo.getTime() ?? null;
+      const marcado = input.marcadoEm?.getTime() ?? null;
+      const inicio =
+        anterior === null ? marcado : marcado === null ? anterior : Math.max(anterior, marcado);
+      if (
+        input.enviadoEm &&
+        inicio !== null &&
+        input.enviadoEm.getTime() > inicio &&
+        input.enviadoEm.getTime() - inicio >= (alvo.getTime() - inicio) / 2
+      ) {
+        return false;
+      }
       if (input.marcadoEm && alvo.getTime() <= input.marcadoEm.getTime()) return false;
       if (input.marcadoEm && passo.days_before >= 1 && mesmoDiaNoFuso(alvo, input.marcadoEm, input.fuso)) {
         return false;
       }
       return true;
-    })
-    .sort((a, b) => a.alvo.getTime() - b.alvo.getTime());
+    });
 }

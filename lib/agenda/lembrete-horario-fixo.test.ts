@@ -139,3 +139,37 @@ describe("lerPassosFixos", () => {
     expect(lerPassosFixos([NO_DIA, VESPERA, QUINZE, { ...VESPERA }])).toEqual([QUINZE, VESPERA, NO_DIA]);
   });
 });
+
+describe("troca de regra numa consulta cedo (revisão do #614)", () => {
+  it("o aviso de 24h que saiu às 07:30 da véspera cobre a véspera das 9h; o das 7h do dia ainda sai", () => {
+    const cedo = new Date("2026-11-30T10:30:00Z"); // segunda 07:30 em SP
+    const base = {
+      comeca: cedo,
+      passos: PASSOS,
+      fuso: FUSO,
+      marcadoEm: new Date("2026-11-01T12:00:00Z"),
+      enviadoEm: new Date("2026-11-29T10:30:00Z"), // domingo 07:30, regra antiga
+    };
+    expect(passosFixosPendentes({ ...base, agora: new Date("2026-11-29T12:02:00Z") })).toEqual([]);
+    const manha = passosFixosPendentes({ ...base, agora: new Date("2026-11-30T10:01:00Z") });
+    expect(manha.map((p) => p.passo)).toEqual([NO_DIA]);
+  });
+
+  it("dois avisos no mesmo dia, com horas de distância: o segundo sai", () => {
+    const passos: PassoDoLembreteFixo[] = [NO_DIA, { days_before: 0, time: "09:00", asks_confirmation: false }];
+    const r = passosFixosPendentes({
+      agora: new Date("2026-11-30T12:01:00Z"),
+      comeca: COMECA,
+      passos,
+      fuso: FUSO,
+      marcadoEm: new Date("2026-11-01T12:00:00Z"),
+      enviadoEm: new Date("2026-11-30T10:02:00Z"),
+    });
+    expect(r.map((p) => p.passo.time)).toEqual(["09:00"]);
+  });
+
+  it("29 dias é o teto: 30 não passa no schema", () => {
+    expect(lerPassosFixos([{ days_before: 30, time: "09:00", asks_confirmation: false }])).toEqual([]);
+    expect(lerPassosFixos([{ days_before: 29, time: "09:00", asks_confirmation: false }])).toHaveLength(1);
+  });
+});

@@ -40955,7 +40955,7 @@ alter table public.calendar_event_types
   add column if not exists reminder_fixed_steps jsonb not null default '[]'::jsonb;
 
 comment on column public.calendar_event_types.reminder_fixed_steps is
-  '0443: avisos em dia e hora fixos [{days_before 0-30, time HH:MM, asks_confirmation}], no fuso do compromisso. Vazia = vale reminder_minutes_before. Schema em lib/agenda/lembrete-horario-fixo.ts.';
+  '0443: avisos em dia e hora fixos [{days_before 0-29, time HH:MM, asks_confirmation}], no fuso do compromisso. Vazia = vale reminder_minutes_before. Schema em lib/agenda/lembrete-horario-fixo.ts.';
 
 do $$
 begin

@@ -843,7 +843,7 @@ export function TiposDeAgendamentoClient({
                   {t("avisa o cliente")}{" "}
                   {lerPassosFixos(tipo.reminder_fixed_steps).length > 0 ? (
                     lerPassosFixos(tipo.reminder_fixed_steps)
-                      .map((p) => `${rotuloDosDias(p.days_before, t)} ${t("às")} ${p.time}${p.asks_confirmation ? ` (${t("pede o SIM")})` : ""}`)
+                      .map((p) => `${rotuloDosDias(p.days_before, t)} ${t("às")} ${p.time}${p.asks_confirmation && tipo.reminder_asks_confirmation ? ` (${t("pede o SIM")})` : ""}`)
                       .join(", ")
                   ) : (
                     <>

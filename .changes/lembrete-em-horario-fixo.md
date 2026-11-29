@@ -5,7 +5,7 @@ titulo: O lembrete da agenda pode sair em dia e horário fixos
 ---
 
 Em Configurações › Agenda, cada tipo de agendamento com lembrete ligado tem agora a opção "Em dia e
-horário fixos": até 4 avisos, cada um com quantos dias antes (0 = no próprio dia, até 30), a hora e se
+horário fixos": até 4 avisos, cada um com quantos dias antes (0 = no próprio dia, até 29), a hora e se
 pede o SIM. Exemplo: a confirmação às 9h da véspera, um lembrete às 7h do dia e um aviso 15 dias antes.
 Com avisos fixos, os "minutos antes" daquele tipo deixam de valer; voltar para "Minutos antes do
 compromisso" restaura o que estava guardado.

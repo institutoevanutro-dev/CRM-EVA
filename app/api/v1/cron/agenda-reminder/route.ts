@@ -157,6 +157,9 @@ import { nomesDosAtendentes } from "@/lib/users/nome-do-atendente";
 export const dynamic = "force-dynamic";
 
 /** Teto de compromissos examinados por rodada — a varredura roda a cada 5 min. */
+// ponytail: o teto é da instalação inteira e corta pelos mais distantes; com mais de
+// 200 compromissos com lembrete nos próximos 15 dias, o aviso de "15 dias antes" (0443)
+// sai atrasado. Paginar a varredura se alguma instalação chegar lá (29/11: Instituto 28).
 const LIMITE_DA_VARREDURA = 200;
 
 /** Maior antecedência aceita pela coluna (43200 min = 30 dias). */
@@ -510,10 +513,18 @@ export function degrausPendentes(input: {
   // A régua de `vencidoNaMarcacao` é UM instante: o da última marcação DESTA
   // data. `remarcadoEm` vem antes de propósito — é ele que sabe do movimento.
   const marcadoEm = input.remarcadoEm ?? input.criadoEm ?? null;
+  // Degrau cujo alvo fica a MENOS DE MEIO INTERVALO depois do último carimbo
+  // (ou antes dele) já foi coberto por aquele envio — o complemento exato da
+  // guarda 2 do rearme acima. Sem isto, voltar um tipo de "horário fixo" (0443)
+  // para "minutos antes" reenviava: a véspera das 9h saiu, a lista guarda 1500
+  // (a distância real para uma consulta às 10h), 1440 não está nela e venceria
+  // às 10h, pedindo o SIM uma hora depois do primeiro pedido.
+  const enviadoEm = input.enviadoEm?.getTime() ?? null;
   return [...todos]
     .filter(
       (degrau) =>
         !enviados.has(degrau) &&
+        !(enviadoEm !== null && input.comeca.getTime() - degrau * 60_000 - enviadoEm < (degrau * 60_000) / 2) &&
         estaNaHora(input.agora, input.comeca, degrau) &&
         !vencidoNaMarcacao(input.comeca, degrau, marcadoEm) &&
         !vesperaNoDiaDaMarcacao(input.comeca, degrau, marcadoEm, input.timezone),

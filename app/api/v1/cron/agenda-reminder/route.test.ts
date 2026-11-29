@@ -629,3 +629,29 @@ describe("a rota pula ANTES do carimbo e registra o motivo (upstream #2620)", ()
     expect(busca.slice(0, 300)).toContain('.eq("organization_id", org)');
   });
 });
+
+describe("degrausPendentes — voltar de horário fixo para minutos não reenvia (revisão do #614)", () => {
+  // Consulta segunda 10:00 em SP (13:00Z). A véspera das 9h (horário fixo) saiu
+  // domingo 09:02 e gravou 1500 na lista; o tipo volta para 1440 ao meio-dia.
+  const comeca = new Date("2026-11-30T13:00:00.000Z");
+  const base = {
+    comeca,
+    principal: 1440,
+    extras: [180],
+    jaEnviados: [1500],
+    criadoEm: new Date("2026-11-01T12:00:00.000Z"),
+    enviadoEm: new Date("2026-11-29T12:02:00.000Z"),
+  };
+
+  it("o aviso de 24h, a menos de meio intervalo do envio, não sai de novo", () => {
+    expect(degrausPendentes({ ...base, agora: new Date("2026-11-29T15:00:00.000Z") })).toEqual([]);
+  });
+
+  it("o de 3h, longe do último envio, ainda sai", () => {
+    expect(degrausPendentes({ ...base, agora: new Date("2026-11-30T10:01:00.000Z") })).toEqual([180]);
+  });
+
+  it("controle: sem carimbo, o aviso de 24h sai", () => {
+    expect(degrausPendentes({ ...base, jaEnviados: [], enviadoEm: null, agora: new Date("2026-11-29T15:00:00.000Z") })).toEqual([1440]);
+  });
+});
