@@ -432,6 +432,17 @@ describe("cron handoff-devolucao", () => {
       expect(inseridos).toEqual([]);
     });
 
+    it("a pausa venceu antes dos N minutos: no fim dela devolve e pede a resposta da pendente", async () => {
+      banco.organizations = [{ id: ORG, settings: { atendimento: { pausa_cliente_sem_resposta_min: 120 } } }];
+      banco.conversations = [pausada(105, { last_outbound_at: min(121), bot_silenced_until: min(1) })];
+      const corpo = (await (await chamar()).json()) as { data: { cliente_sem_resposta_na_pausa: { retomadas: number } } };
+      expect(devolver).toHaveBeenCalledTimes(1);
+      expect(devolver.mock.calls[0]?.[1]).toMatchObject({ conversationId: VENCIDA, origem: { automatica: { minutos: 120 } } });
+      expect(despachar).toHaveBeenCalledTimes(1);
+      expect(despachar.mock.calls[0]?.[1]).toMatchObject({ conversationId: VENCIDA, messageId: "88888888-8888-4888-8888-888888888888" });
+      expect(corpo.data.cliente_sem_resposta_na_pausa.retomadas).toBe(1);
+    });
+
     it("dentro dos N minutos: nada acontece e a rodada não audita", async () => {
       banco.conversations = [pausada(10)];
       await chamar();

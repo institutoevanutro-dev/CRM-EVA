@@ -21,8 +21,9 @@
  * SEGUNDA PASSADA — o cliente que escreveu durante a pausa por resposta humana
  * (`bot_silenced_until` finito) e ficou sem resposta: com
  * `settings.atendimento.pausa_cliente_sem_resposta_min` ligado (desligado por
- * padrão), passados N minutos sem ninguém responder, devolve a conversa ao
- * agente pela MESMA função e pede de novo o despacho da mensagem pendente
+ * padrão), passados N minutos sem ninguém responder — ou no fim da pausa, se ela
+ * vencer antes —, devolve a conversa ao agente pela MESMA função e pede de novo
+ * o despacho da mensagem pendente
  * (`pedirDespachoDoAgente`). O pedido é necessário: o despacho original dela foi
  * descartado pelo drain, que não enfileira turno de conversa silenciada — e
  * `devolverAtendimentoAoAgente` só solta as travas, não responde ninguém.
@@ -500,7 +501,10 @@ export async function retomarClientesSemRespostaNaPausa(
   }
   const orgIds = [...esperaPorOrg.keys()];
 
-  // Só a pausa FINITA e vigente, sem dono humano; a regra pura confere o resto.
+  // Só a pausa FINITA, vigente ou vencida há pouco (o fim da pausa também é
+  // prazo), sem dono humano; a regra pura confere o resto. O corte é o maior
+  // teto de idade da pendente: mais velha que ele não seria retomada mesmo.
+  const corte = new Date(agora.getTime() - Math.max(...maxHorasPorOrg.values()) * 3_600_000).toISOString();
   const { data, error } = await admin
     .from("conversations")
     .select(
@@ -509,8 +513,9 @@ export async function retomarClientesSemRespostaNaPausa(
     .in("organization_id", orgIds)
     .in("status", ["open", "pending", "claimed", "ai_handling"])
     .is("assigned_to_user_id", null)
-    .gt("bot_silenced_until", agora.toISOString())
+    .gt("bot_silenced_until", corte)
     .neq("bot_silenced_until", "infinity")
+    .gt("last_inbound_at", corte)
     .limit(SCAN_LIMIT);
   if (error) throw new Error(`conversations: ${error.message}`);
   const conversas = (data ?? []) as unknown as ConversaEmPausa[];
