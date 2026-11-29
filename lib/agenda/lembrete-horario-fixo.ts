@@ -102,6 +102,15 @@ function mesmoDiaNoFuso(a: Date, b: Date, fuso: string): boolean {
   return x.ano === y.ano && x.mes === y.mes && x.dia === y.dia;
 }
 
+/**
+ * Passo vencido há mais que isto não sai mais. Com o cron a cada 5 min, atraso
+ * de horas não é atraso de rodada: é aviso que não existia quando a hora dele
+ * passou. Ligar "15 dias antes" num tipo mandaria na mesma rodada o aviso de
+ * 15 dias a toda consulta já marcada a menos de 15 dias, como se fosse um
+ * envio atrasado. Seis horas ainda cobrem um número desconectado por uma manhã.
+ */
+export const ATRASO_MAXIMO_MS = 6 * 60 * 60_000;
+
 export interface PassoPendente {
   passo: PassoDoLembreteFixo;
   alvo: Date;
@@ -137,6 +146,7 @@ export function passosFixosPendentes(input: {
   return comAlvo
     .filter(({ passo, alvo }, i) => {
       if (alvo.getTime() > input.agora.getTime()) return false;
+      if (input.agora.getTime() - alvo.getTime() > ATRASO_MAXIMO_MS) return false;
       if (alvo.getTime() >= input.comeca.getTime()) return false;
       if (input.enviadoEm && alvo.getTime() <= input.enviadoEm.getTime()) return false;
       // Carimbo ANTES do alvo, mas mais perto deste passo que do anterior (ou da

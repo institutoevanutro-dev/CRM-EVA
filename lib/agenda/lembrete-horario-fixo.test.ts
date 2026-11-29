@@ -69,15 +69,25 @@ describe("passosFixosPendentes", () => {
     expect(passosFixosPendentes({ ...base, agora: new Date("2026-11-30T13:00:00Z") })).toEqual([]);
   });
 
-  it("cron parado: os vencidos voltam juntos, do mais antecipado ao mais próximo, e um carimbo cobre todos", () => {
-    const r = passosFixosPendentes({ ...base, agora: new Date("2026-11-30T10:05:00Z") });
-    expect(r.map((p) => p.passo)).toEqual([QUINZE, VESPERA, NO_DIA]);
+  it("cron parado por pouco: os vencidos voltam juntos, do mais antecipado ao mais próximo, e um carimbo cobre todos", () => {
+    const doisNoMesmoDia: PassoDoLembreteFixo[] = [NO_DIA, { days_before: 0, time: "08:00", asks_confirmation: true }];
+    const r = passosFixosPendentes({ ...base, passos: doisNoMesmoDia, agora: new Date("2026-11-30T11:05:00Z") });
+    expect(r.map((p) => p.passo.time)).toEqual(["07:00", "08:00"]);
     const depois = passosFixosPendentes({
       ...base,
-      enviadoEm: new Date("2026-11-30T10:05:00Z"),
-      agora: new Date("2026-11-30T10:10:00Z"),
+      passos: doisNoMesmoDia,
+      enviadoEm: new Date("2026-11-30T11:05:00Z"),
+      agora: new Date("2026-11-30T11:10:00Z"),
     });
     expect(depois).toEqual([]);
+  });
+
+  it("aviso vencido há mais de 6 horas não sai: ligar '15 dias antes' não dispara para quem já está a menos de 15 dias", () => {
+    // Configurado no domingo 29/11 às 08h: a consulta é segunda; o de 15 dias
+    // (15/11) e nada mais devem sair agora. A véspera das 9h ainda vai sair.
+    expect(passosFixosPendentes({ ...base, agora: new Date("2026-11-29T11:00:00Z") })).toEqual([]);
+    const r = passosFixosPendentes({ ...base, agora: new Date("2026-11-29T14:00:00Z") });
+    expect(r.map((p) => p.passo)).toEqual([VESPERA]);
   });
 
   it("horário que passou antes de a consulta ser marcada nunca sai", () => {

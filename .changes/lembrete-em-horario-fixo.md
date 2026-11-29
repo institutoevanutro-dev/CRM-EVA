@@ -11,7 +11,9 @@ Com avisos fixos, os "minutos antes" daquele tipo deixam de valer; voltar para "
 compromisso" restaura o que estava guardado.
 
 Aviso cujo horário já tinha passado quando a consulta foi marcada não sai, e quem marcou no mesmo dia
-não recebe aviso de véspera logo depois. Trocar de regra não repete um lembrete que já saiu.
+não recebe aviso de véspera logo depois. Trocar de regra não repete um lembrete que já saiu, e um aviso
+novo não sai atrasado: ligar "15 dias antes" não manda nada a quem já está a menos de 15 dias da consulta
+(aviso vencido há mais de 6 horas é descartado).
 
 Na agenda, "Sem confirmação" agora acende só depois de um aviso que pediu o SIM: o aviso que só lembra
 não conta. Quem não mexer na configuração continua exatamente como antes.
