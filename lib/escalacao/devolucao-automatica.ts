@@ -33,8 +33,9 @@
  * - **Conversa encerrada.** Encerrar é decisão, não abandono.
  * - **Pausa por resposta pelo celular** (`bot_silenced_until` finito): vence
  *   sozinha. Só entra quem está com humano de forma durável. A exceção é o
- *   cliente que escreve DURANTE essa pausa e fica sem resposta — ver
- *   `avaliarRetomadaPorClienteSemResposta`, no fim deste arquivo.
+ *   cliente que escreve DURANTE essa pausa e fica sem resposta, inclusive
+ *   depois que ela vence — ver `avaliarRetomadaPorClienteSemResposta`, no fim
+ *   deste arquivo.
  *
  * A devolução NÃO envia mensagem: só solta as travas. A próxima resposta da IA
  * nasce da próxima mensagem do cliente e passa pelos portões de sempre (janela
@@ -274,12 +275,19 @@ export function selecionarVencidas(
 //
 // Com `settings.atendimento.pausa_cliente_sem_resposta_min` ligado (desligado
 // por padrão), passados N minutos da mensagem do cliente SEM saída nenhuma
-// depois dela, o cron `handoff-devolucao` devolve a conversa ao agente pela
-// função do botão e pede a resposta da mensagem pendente.
+// depois dela — ou no fim da pausa, se ela vencer antes —, o cron
+// `handoff-devolucao` devolve a conversa ao agente pela função do botão e pede
+// a resposta da mensagem pendente.
+//
+// O fim da pausa conta porque a pausa vencida devolve a IA só para a PRÓXIMA
+// mensagem: o despacho da que chegou durante a pausa foi descartado pelo drain.
+// Medido em produção (28/11/2026): equipe às 15:34, paciente às 15:50, pausa de
+// 2 h até 17:34 e espera de 120 min — a espera nunca vencia dentro da pausa, e
+// a paciente ficou sem resposta até a noite.
 //
 // Fica de fora, além das travas da devolução por prazo: humano DURÁVEL (alguém
-// clicou "assumir" — a pausa ali é decisão, não esquecimento), conversa sem
-// pausa vigente (a pausa vencida já devolveu a IA) e a pausa de LIGAÇÃO de voz
+// clicou "assumir" — a pausa ali é decisão, não esquecimento), quem escreveu de
+// novo com a pausa já vencida (o turno normal responde) e a pausa de LIGAÇÃO de voz
 // em andamento (`lib/wacalls/events-bridge.ts`: há uma pessoa falando com o
 // cliente agora; a mensagem escrita durante a ligação não está "sem resposta").
 
@@ -454,7 +462,15 @@ export function avaliarRetomadaPorClienteSemResposta(
   if (minutos === undefined) return { retomar: false, motivo: "sem_ajuste" };
   if (estaComHumanoDuravel(c)) return { retomar: false, motivo: "humano_duravel" };
   const silencio = epoch(c.bot_silenced_until);
-  if (silencio === null || silencio <= sel.agoraMs) return { retomar: false, motivo: "sem_pausa_vigente" };
+  if (silencio === null) return { retomar: false, motivo: "sem_pausa_vigente" };
+  // A pausa venceu e quem escreveu durante ela segue sem resposta: o fim da
+  // pausa também é prazo. A IA voltou, mas só para a PRÓXIMA mensagem — o
+  // despacho desta foi descartado pelo drain quando ela chegou. No modo "fim do
+  // dia seguinte" a regra de antes fica (lá esta passada só avisa).
+  const pausaVenceu = silencio <= sel.agoraMs;
+  if (pausaVenceu && sel.avisarEmVezDeRetomar?.has(c.organization_id)) {
+    return { retomar: false, motivo: "sem_pausa_vigente" };
+  }
   if (c.last_handoff_reason === MOTIVO_DA_PAUSA_DE_LIGACAO) return { retomar: false, motivo: "ligacao_em_andamento" };
   if (!STATUS_DEVOLVIVEIS.has(c.status ?? "")) return { retomar: false, motivo: "status_nao_devolvivel" };
   if (c.contacts?.ai_opt_out === true) return { retomar: false, motivo: "contato_sempre_humano" };
@@ -468,13 +484,15 @@ export function avaliarRetomadaPorClienteSemResposta(
   const semPendente = motivoDeNaoResponderPendente(c, maxHoras, sel.agoraMs);
   if (semPendente !== null) return { retomar: false, motivo: semPendente };
   const entrada = epoch(c.last_inbound_at)!;
+  // Escreveu de novo com a pausa já vencida: o turno normal responde a essa.
+  if (pausaVenceu && entrada >= silencio) return { retomar: false, motivo: "sem_pausa_vigente" };
   const saida = epoch(c.last_outbound_at) ?? Number.NEGATIVE_INFINITY;
   // A espera conta da PRIMEIRA mensagem sem resposta: quem insiste não volta
   // para o fim da fila. `awaiting_since` anterior à última saída é resto do
   // atendimento passado — aí vale a própria última mensagem.
   const desde = epoch(c.awaiting_since);
   const esperaDesde = desde !== null && desde > saida ? desde : entrada;
-  if (sel.agoraMs - esperaDesde < minutos * 60_000) return { retomar: false, motivo: "dentro_da_espera" };
+  if (!pausaVenceu && sel.agoraMs - esperaDesde < minutos * 60_000) return { retomar: false, motivo: "dentro_da_espera" };
   if (pendentes !== undefined && todasSaoDespedida(pendentes)) return { retomar: false, motivo: "so_despedida" };
   if (sel.avisarEmVezDeRetomar?.has(c.organization_id)) {
     return { retomar: false, motivo: "equipe_falou", avisar: true, minutos };

@@ -5277,8 +5277,8 @@ export const DICIONARIO: Traducoes = {
   "Se o cliente escrever durante a pausa e ninguém responder, a IA volta em (minutos)": {
     es: "Si el cliente escribe durante la pausa y nadie responde, la IA vuelve en (minutos)",
   },
-  "De 5 a 240 minutos. Deixe em branco para desligar: aí a IA só volta quando a pausa acabar. Não vale para conversa assumida pelo botão de assumir.": {
-    es: "De 5 a 240 minutos. Déjelo en blanco para desactivar: así la IA solo vuelve cuando termina la pausa. No aplica a conversaciones tomadas con el botón de asumir.",
+  "De 5 a 240 minutos; se a pausa acabar antes, a IA responde no fim dela. Deixe em branco para desligar: aí a IA só volta quando a pausa acabar, e só na próxima mensagem do cliente. Não vale para conversa assumida pelo botão de assumir.": {
+    es: "De 5 a 240 minutos; si la pausa termina antes, la IA responde al final de ella. Déjelo en blanco para desactivar: así la IA solo vuelve cuando termina la pausa, y solo en el próximo mensaje del cliente. No aplica a conversaciones tomadas con el botón de asumir.",
   },
   "Quando uma pessoa responde o cliente": { es: "Cuando una persona responde al cliente" },
   "Depois que a equipe responde, a IA só volta no fim do dia seguinte": {

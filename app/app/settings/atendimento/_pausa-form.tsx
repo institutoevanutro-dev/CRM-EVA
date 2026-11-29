@@ -174,7 +174,7 @@ export function PausaDaIaForm({
             className={`text-xs ${esperaValida ? "text-muted-foreground" : "text-destructive"}`}
           >
             {t(
-              "De 5 a 240 minutos. Deixe em branco para desligar: aí a IA só volta quando a pausa acabar. Não vale para conversa assumida pelo botão de assumir.",
+              "De 5 a 240 minutos; se a pausa acabar antes, a IA responde no fim dela. Deixe em branco para desligar: aí a IA só volta quando a pausa acabar, e só na próxima mensagem do cliente. Não vale para conversa assumida pelo botão de assumir.",
             )}
           </p>
         </div>

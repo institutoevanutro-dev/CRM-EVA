@@ -118,9 +118,62 @@ describe("avaliarRetomadaPorClienteSemResposta", () => {
     expect(motivo(conversa({ channel_session_id: null }))).toBe("sessao_sem_agente");
   });
 
-  it("pausa já vencida ou ausente: não é com esta regra", () => {
-    expect(motivo(conversa({ bot_silenced_until: min(1) }))).toBe("sem_pausa_vigente");
+  it("sem pausa: não é com esta regra", () => {
     expect(motivo(conversa({ bot_silenced_until: null }))).toBe("sem_pausa_vigente");
+  });
+
+  describe("a pausa venceu antes da espera (caso medido em 28/11/2026)", () => {
+    // Equipe 121 min atrás, paciente 16 min depois dela, pausa de 2 h vencida
+    // há 1 min, espera de 120 min: contada da mensagem, a espera venceria só
+    // depois da pausa — e, antes deste conserto, nunca.
+    const espera120 = sel({ esperaPorOrg: new Map([[ORG, 120]]) });
+    const venceu = (sobrescreve: Partial<ConversaEmPausa> = {}) =>
+      conversa({
+        last_outbound_at: min(121),
+        last_handoff_at: min(121),
+        bot_silenced_until: min(1),
+        last_inbound_at: min(105),
+        awaiting_since: min(105),
+        ...sobrescreve,
+      });
+
+    it("o fim da pausa é prazo: retoma e pede a resposta", () => {
+      expect(avaliarRetomadaPorClienteSemResposta(venceu(), espera120)).toEqual({ retomar: true, minutos: 120 });
+    });
+
+    it("um minuto antes do fim da pausa: ainda espera", () => {
+      expect(motivo(venceu({ bot_silenced_until: new Date(AGORA + 60_000).toISOString() }), espera120)).toBe(
+        "dentro_da_espera",
+      );
+    });
+
+    it("escreveu de novo com a pausa já vencida: o turno normal responde, não esta regra", () => {
+      expect(motivo(venceu({ last_inbound_at: min(0) }), espera120)).toBe("sem_pausa_vigente");
+    });
+
+    it("a equipe respondeu depois dela: não retoma", () => {
+      expect(motivo(venceu({ last_outbound_at: min(50) }), espera120)).toBe("sem_mensagem_pendente");
+    });
+
+    it("ajuste desligado: nada muda para quem não ligou", () => {
+      expect(motivo(venceu(), sel({ esperaPorOrg: new Map() }))).toBe("sem_ajuste");
+    });
+
+    it("modo 'fim do dia seguinte': a regra de antes fica, sem aviso nem retomada", () => {
+      expect(avaliarRetomadaPorClienteSemResposta(venceu(), sel({ ...espera120, avisarEmVezDeRetomar: new Set([ORG]) }))).toEqual({
+        retomar: false,
+        motivo: "sem_pausa_vigente",
+      });
+    });
+
+    it("os filtros de sempre valem: pendente velha demais e só despedida", () => {
+      expect(
+        motivo(venceu({ last_outbound_at: min(400), last_inbound_at: min(300), awaiting_since: min(300) }), espera120),
+      ).toBe("pendente_antiga");
+      expect(avaliarRetomadaPorClienteSemResposta(venceu(), espera120, [{ type: "text", body: "obrigada!" }])).toMatchObject({
+        motivo: "so_despedida",
+      });
+    });
   });
 
   it("ligação de voz em andamento: há uma pessoa falando com o cliente agora", () => {
