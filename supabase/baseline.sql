@@ -40947,6 +40947,40 @@ grant execute on function public.fn_marketing_semana(uuid, timestamptz, timestam
 notify pgrst, 'reload schema';
 -- ---- fim resumo semanal sem as datas do tratamento (migration 0442) ----
 
+-- ---- lembrete em dia e horário fixos (migration 0443) ----
+-- Derivado de supabase/migrations/20261129060000_0443_lembrete_em_horario_fixo.sql.
+-- Não cria função. Idempotente: o preenchimento de reminder_confirmation_asked_at
+-- só roda quando a coluna nasce, então o update.sh não o repete.
+alter table public.calendar_event_types
+  add column if not exists reminder_fixed_steps jsonb not null default '[]'::jsonb;
+
+comment on column public.calendar_event_types.reminder_fixed_steps is
+  '0443: avisos em dia e hora fixos [{days_before 0-29, time HH:MM, asks_confirmation}], no fuso do compromisso. Vazia = vale reminder_minutes_before. Schema em lib/agenda/lembrete-horario-fixo.ts.';
+
+do $$
+begin
+  if not exists (
+    select 1 from information_schema.columns
+     where table_schema = 'public' and table_name = 'calendar_appointments'
+       and column_name = 'reminder_confirmation_asked_at'
+  ) then
+    alter table public.calendar_appointments add column reminder_confirmation_asked_at timestamptz;
+    update public.calendar_appointments a
+       set reminder_confirmation_asked_at = a.reminder_sent_at
+      from public.calendar_event_types t
+     where t.id = a.event_type_id
+       and t.organization_id = a.organization_id
+       and t.reminder_asks_confirmation
+       and a.reminder_sent_at is not null
+       and a.status = 'confirmed'
+       and a.starts_at > now();
+  end if;
+end $$;
+
+comment on column public.calendar_appointments.reminder_confirmation_asked_at is
+  '0443: quando um lembrete pediu o SIM ao paciente (régua do "Sem confirmação" da agenda). Gravada pelo cron agenda-reminder.';
+-- ---- fim: lembrete em dia e horário fixos (migration 0443) ----
+
 -- ---- VARREDURA anon: função nova nasce exposta em quem ATUALIZA (migration 0116) ----
 --
 -- ⚠️ ESTE BLOCO É, DE PROPÓSITO, O ÚLTIMO DO ARQUIVO. Apêndice novo entra ANTES

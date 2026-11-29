@@ -147,6 +147,7 @@ import {
 } from "@/lib/agenda/texto-do-lembrete";
 import { CHAVE_DO_CARIMBO_DO_LEMBRETE, type CarimboDoLembrete } from "@/lib/agenda/confirmacao-do-lembrete";
 import { lerCanalDoLembrete } from "@/lib/agenda/canal-do-lembrete";
+import { lerPassosFixos, passosFixosPendentes } from "@/lib/agenda/lembrete-horario-fixo";
 import { normalizarIdioma } from "@/lib/i18n/idiomas";
 import { nomeDoContato } from "@/lib/contacts/rotulo-do-contato";
 import { logger } from "@/lib/logger";
@@ -156,6 +157,9 @@ import { nomesDosAtendentes } from "@/lib/users/nome-do-atendente";
 export const dynamic = "force-dynamic";
 
 /** Teto de compromissos examinados por rodada — a varredura roda a cada 5 min. */
+// ponytail: o teto é da instalação inteira e corta pelos mais distantes; com mais de
+// 200 compromissos com lembrete nos próximos 15 dias, o aviso de "15 dias antes" (0443)
+// sai atrasado. Paginar a varredura se alguma instalação chegar lá (29/11: Instituto 28).
 const LIMITE_DA_VARREDURA = 200;
 
 /** Maior antecedência aceita pela coluna (43200 min = 30 dias). */
@@ -171,6 +175,11 @@ interface TipoDoCompromisso {
   reminder_body: string | null;
   /** "Pedir confirmação no lembrete" (0441): o texto ganha `FRASE_PEDIDO_DE_CONFIRMACAO`. */
   reminder_asks_confirmation: boolean;
+  /**
+   * Avisos em dia e hora fixos (0443), lidos por `lerPassosFixos`. Vazia = a
+   * antecedência acima; com passos, eles a substituem.
+   */
+  reminder_fixed_steps: unknown;
   location_details: string | null;
 }
 
@@ -504,10 +513,18 @@ export function degrausPendentes(input: {
   // A régua de `vencidoNaMarcacao` é UM instante: o da última marcação DESTA
   // data. `remarcadoEm` vem antes de propósito — é ele que sabe do movimento.
   const marcadoEm = input.remarcadoEm ?? input.criadoEm ?? null;
+  // Degrau cujo alvo fica a MENOS DE MEIO INTERVALO depois do último carimbo
+  // (ou antes dele) já foi coberto por aquele envio — o complemento exato da
+  // guarda 2 do rearme acima. Sem isto, voltar um tipo de "horário fixo" (0443)
+  // para "minutos antes" reenviava: a véspera das 9h saiu, a lista guarda 1500
+  // (a distância real para uma consulta às 10h), 1440 não está nela e venceria
+  // às 10h, pedindo o SIM uma hora depois do primeiro pedido.
+  const enviadoEm = input.enviadoEm?.getTime() ?? null;
   return [...todos]
     .filter(
       (degrau) =>
         !enviados.has(degrau) &&
+        !(enviadoEm !== null && input.comeca.getTime() - degrau * 60_000 - enviadoEm < (degrau * 60_000) / 2) &&
         estaNaHora(input.agora, input.comeca, degrau) &&
         !vencidoNaMarcacao(input.comeca, degrau, marcadoEm) &&
         !vesperaNoDiaDaMarcacao(input.comeca, degrau, marcadoEm, input.timezone),
@@ -535,7 +552,7 @@ async function handle(req: NextRequest): Promise<Response> {
     .from("calendar_appointments")
     .select(
       "id, organization_id, contact_id, conversation_id, title, starts_at, time_zone, owner_user_id, created_at, starts_at_marked_at, revision, location_details, reminder_sent_offsets_minutes, reminder_sent_at, patient_confirmed_at, " +
-        "calendar_event_types!inner(name, reminder_enabled, reminder_minutes_before, reminder_extra_offsets_minutes, reminder_template_name, reminder_body, reminder_asks_confirmation, location_details), " +
+        "calendar_event_types!inner(name, reminder_enabled, reminder_minutes_before, reminder_extra_offsets_minutes, reminder_template_name, reminder_body, reminder_asks_confirmation, reminder_fixed_steps, location_details), " +
         // A unidade pela FK composta `(organization_id, unit_id)`: só casa
         // unidade da MESMA organização, e poupa uma consulta por linha.
         "calendar_units!calendar_appointments_unit_fk(name)",
@@ -599,7 +616,27 @@ async function handle(req: NextRequest): Promise<Response> {
       pular("sem_tipo");
       continue;
     }
-    const pendentes = degrausPendentes({
+    // Horário fixo (0443): com passos no tipo, eles substituem a antecedência.
+    // O fuso é o do compromisso — o mesmo em que o texto escreve a hora.
+    const passosFixos = lerPassosFixos(tipo.reminder_fixed_steps);
+    const fixosPendentes =
+      passosFixos.length > 0
+        ? passosFixosPendentes({
+            agora,
+            comeca: new Date(linha.starts_at),
+            passos: passosFixos,
+            fuso: linha.time_zone || ((await organizacaoDe(linha.organization_id))?.timezone ?? "America/Sao_Paulo"),
+            marcadoEm: linha.starts_at_marked_at
+              ? new Date(linha.starts_at_marked_at)
+              : linha.created_at
+                ? new Date(linha.created_at)
+                : null,
+            enviadoEm: linha.reminder_sent_at ? new Date(linha.reminder_sent_at) : null,
+          })
+        : null;
+    const pendentes = fixosPendentes
+      ? fixosPendentes.map((p) => p.antecedenciaMin)
+      : degrausPendentes({
       agora,
       comeca: new Date(linha.starts_at),
       principal: tipo.reminder_minutes_before,
@@ -722,7 +759,14 @@ async function handle(req: NextRequest): Promise<Response> {
     // frase padrão. Com a chave "Pedir confirmação no lembrete", os três
     // terminam com `FRASE_PEDIDO_DE_CONFIRMACAO` — salvo se o paciente já
     // confirmou: pedir de novo a quem já disse SIM é ruído.
-    const pedir = tipo.reminder_asks_confirmation && !linha.patient_confirmed_at;
+    //
+    // Em horário fixo, só o aviso marcado para pedir o SIM pede (o das 7h do
+    // dia, por exemplo, só lembra). A chave do tipo continua sendo a condição:
+    // é ela que faz o SIM valer na volta.
+    const pedir =
+      tipo.reminder_asks_confirmation &&
+      !linha.patient_confirmed_at &&
+      (fixosPendentes ? fixosPendentes.some((p) => p.passo.asks_confirmation) : true);
     const molde = tipo.reminder_body?.trim() || null;
     // O GoTrue custa uma chamada HTTP por pessoa: só quando o molde usa a
     // variável, e pela MESMA extração da validação (sem diferenciar
@@ -793,11 +837,15 @@ async function handle(req: NextRequest): Promise<Response> {
     // teste do cron proíbe; sem carimbo anterior não há rearme, e a lista, que
     // sempre cresce, basta.
     const lidos = linha.reminder_sent_offsets_minutes ?? [];
+    // Quando o SIM foi pedido (0443): é a régua do "Sem confirmação" da agenda,
+    // que não pode acender com um aviso que só lembrou.
+    const quandoPediu = pedir ? { reminder_confirmation_asked_at: new Date().toISOString() } : {};
     let carimbo = admin
       .from("calendar_appointments")
       .update({
         reminder_sent_at: new Date().toISOString(),
         reminder_sent_offsets_minutes: [...new Set([...lidos, ...pendentes])],
+        ...quandoPediu,
       })
       .eq("id", linha.id)
       .eq("organization_id", org)

@@ -410,6 +410,31 @@ test("ligo o aviso do compromisso pela tela, e ele fica ligado", async ({ page }
     "Oi {{primeiro_nome}}, te espero {{quando}} às {{hora}}.",
   );
 
+  // ── EM DIA E HORÁRIO FIXOS (0443): a confirmação na véspera às 9h, o
+  //    lembrete às 7h do dia e um aviso 15 dias antes, como a clínica pediu.
+  await gravado.getByTestId(/^editar-lembrete-confirmacao-/).first().check();
+  await gravado.getByTestId(/^editar-lembrete-modo-horario-/).first().check();
+  await expect(
+    gravado.getByTestId(/^editar-lembrete-minutos-/).first(),
+    "em horário fixo o campo de minutos continua ativo — controle decorativo",
+  ).toBeDisabled();
+  // A sugestão ao trocar: véspera às 09:00 pedindo o SIM e o dia às 07:00.
+  await expect(gravado.getByTestId(/^lembrete-horario-hora-.*-0$/)).toHaveValue("09:00");
+  await expect(gravado.getByTestId(/^lembrete-horario-hora-.*-1$/)).toHaveValue("07:00");
+  await gravado.getByTestId(/^lembrete-horario-adicionar-/).click();
+  await gravado.getByTestId(/^lembrete-horario-dias-.*-2$/).fill("15");
+  await gravado.getByTestId(/^salvar-/).first().click();
+
+  const resumo = "15 dias antes às 09:00, na véspera às 09:00 (pede o SIM), no dia às 07:00";
+  await expect(gravado.getByTestId(/^lembrete-ligado-/)).toContainText(resumo, { timeout: 20_000 });
+  await page.reload();
+  const fixo = page.getByTestId("lista-de-tipos").getByRole("listitem").filter({ hasText: nome });
+  await expect(
+    fixo.getByTestId(/^lembrete-ligado-/),
+    "os avisos em horário fixo não voltaram depois de recarregar — não chegaram ao banco",
+  ).toContainText(resumo, { timeout: 20_000 });
+  await page.screenshot({ path: "evidence/calendario/lembrete-horario-fixo.png", fullPage: true });
+
   // ── A VARREDURA DO CRON PASSA PELO POSTGREST DE VERDADE. Os testes da rota
   //    usam dublê; só aqui o embed `calendar_units!calendar_appointments_unit_fk`
   //    e as colunas da 0323 são resolvidos pelo schema cache. Se um deles não

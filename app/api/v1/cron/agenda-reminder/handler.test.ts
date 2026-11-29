@@ -313,3 +313,55 @@ describe("o lembrete carimba o compromisso e, com a chave do tipo, pede confirma
     });
   });
 });
+
+describe("lembrete em dia e horário fixos (0443)", () => {
+  const FIM = `\n\n${FRASE_PEDIDO_DE_CONFIRMACAO}`;
+  // AGORA = 11:00 em Manaus; a consulta é às 11:30 do mesmo dia.
+
+  it("o passo que só lembra não pede o SIM nem acende o 'Sem confirmação'", async () => {
+    const { resposta, carimbos } = rodar({
+      linha: linhaDoCompromisso({
+        reminder_body: "Oi {{primeiro_nome}}",
+        reminder_asks_confirmation: true,
+        reminder_fixed_steps: [{ days_before: 0, time: "11:00", asks_confirmation: false }],
+      }),
+    });
+    await resposta;
+    expect(corpoEnviado()).toBe("Oi Maria");
+    expect(carimbos[0]?.reminder_sent_offsets_minutes).toEqual([30]);
+    expect(carimbos[0]).not.toHaveProperty("reminder_confirmation_asked_at");
+  });
+
+  it("o passo que pede o SIM termina com a frase e grava quando pediu", async () => {
+    const { resposta, carimbos } = rodar({
+      linha: linhaDoCompromisso({
+        reminder_body: "Oi {{primeiro_nome}}",
+        reminder_asks_confirmation: true,
+        reminder_fixed_steps: [{ days_before: 0, time: "10:00", asks_confirmation: true }],
+      }),
+    });
+    await resposta;
+    expect(corpoEnviado()).toBe(`Oi Maria${FIM}`);
+    expect(carimbos[0]?.reminder_sent_offsets_minutes).toEqual([90]);
+    expect(typeof carimbos[0]?.reminder_confirmation_asked_at).toBe("string");
+  });
+
+  it("com passos, a antecedência em minutos não vale: o aviso de 60 min não sai antes da hora fixa", async () => {
+    const { resposta, carimbos } = rodar({
+      linha: linhaDoCompromisso({
+        reminder_fixed_steps: [{ days_before: 0, time: "11:15", asks_confirmation: false }],
+      }),
+    });
+    const corpo = (await (await resposta).json()) as { data: { enviados: number } };
+    expect(corpo.data.enviados).toBe(0);
+    expect(carimbos).toEqual([]);
+    expect(sendMessageHandler).not.toHaveBeenCalled();
+  });
+
+  it("controle: sem passos, vale a antecedência; com a chave ligada também grava quando pediu", async () => {
+    const { resposta, carimbos } = rodar({ linha: linhaDoCompromisso({ reminder_asks_confirmation: true }) });
+    await resposta;
+    expect(carimbos[0]?.reminder_sent_offsets_minutes).toEqual([60]);
+    expect(typeof carimbos[0]?.reminder_confirmation_asked_at).toBe("string");
+  });
+});

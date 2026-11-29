@@ -8339,6 +8339,21 @@ export const DICIONARIO: Traducoes = {
   "Variável que não existe: use só as da lista.": { es: "Variable inexistente: use solo las de la lista." },
   "texto próprio": { es: "texto propio" },
   "pede confirmação": { es: "pide confirmación" },
+  // Lembrete em dia e horário fixos (0443).
+  "Quando avisar": { es: "Cuándo avisar" },
+  "Minutos antes do compromisso": { es: "Minutos antes de la cita" },
+  "Em dia e horário fixos": { es: "En día y hora fijos" },
+  "Dias antes": { es: "Días antes" },
+  "Horário do aviso": { es: "Hora del aviso" },
+  "pede o SIM": { es: "pide el SÍ" },
+  "+ Adicionar aviso": { es: "+ Agregar aviso" },
+  "na véspera": { es: "el día anterior" },
+  "dias antes": { es: "días antes" },
+  "0 dias = no próprio dia, no fuso da agenda. Aviso cujo horário já passou quando a consulta foi marcada não sai. “pede o SIM” só vale com “Pedir confirmação no lembrete” ligado.": {
+    es: "0 días = el mismo día, en la zona horaria de la agenda. El aviso cuya hora ya pasó cuando se agendó la cita no se envía. “pide el SÍ” solo vale con “Pedir confirmación en el recordatorio” activado.",
+  },
+  "No máximo 4 avisos em horário fixo por tipo.": { es: "Como máximo 4 avisos en hora fija por tipo." },
+  "Horário inválido: use HH:MM.": { es: "Hora inválida: use HH:MM." },
   "Pedir confirmação no lembrete": { es: "Pedir confirmación en el recordatorio" },
   "A mensagem termina pedindo SIM, e a resposta marca a presença confirmada.": {
     es: "El mensaje termina pidiendo SIM, y la respuesta marca la asistencia confirmada.",

@@ -15,6 +15,12 @@ import { showApiError } from "@/components/feedback/ApiErrorToast";
 import { Button } from "@/components/ui/button";
 import { LOCAIS_DE_ATENDIMENTO } from "@/lib/agenda/locais";
 import { montarLembrete, VARIAVEIS_DO_LEMBRETE, variaveisDesconhecidas } from "@/lib/agenda/texto-do-lembrete";
+import {
+  lerPassosFixos,
+  MAXIMO_DE_DIAS_ANTES,
+  MAXIMO_DE_PASSOS_FIXOS,
+  type PassoDoLembreteFixo,
+} from "@/lib/agenda/lembrete-horario-fixo";
 import { useIdioma } from "@/lib/i18n/IdiomaProvider";
 import { apiClient } from "@/lib/api/client";
 
@@ -40,6 +46,8 @@ export interface TipoRow {
   reminder_body: string | null;
   /** "Pedir confirmação no lembrete" (0441). */
   reminder_asks_confirmation: boolean;
+  /** Avisos em dia e hora fixos (0443), crus do banco; lidos por `lerPassosFixos`. */
+  reminder_fixed_steps?: unknown;
 }
 
 /**
@@ -232,6 +240,13 @@ export function LembreteDoCompromisso({ tipo, profissional }: { tipo: TipoRow; p
   const [ligado, setLigado] = React.useState(tipo.reminder_enabled);
   const [texto, setTexto] = React.useState(tipo.reminder_body ?? "");
   const [pedirConfirmacao, setPedirConfirmacao] = React.useState(tipo.reminder_asks_confirmation);
+  const passosGuardados = lerPassosFixos(tipo.reminder_fixed_steps);
+  const [emHorarioFixo, setEmHorarioFixo] = React.useState(passosGuardados.length > 0);
+  const [passos, setPassos] = React.useState<PassoDoLembreteFixo[]>(
+    passosGuardados.length > 0 ? passosGuardados : PASSOS_SUGERIDOS,
+  );
+  const mudarPasso = (i: number, parte: Partial<PassoDoLembreteFixo>) =>
+    setPassos((atual) => atual.map((p, j) => (j === i ? { ...p, ...parte } : p)));
   const desconhecidas = variaveisDesconhecidas(texto);
   const previa = React.useMemo(() => {
     const amanha = new Date();
@@ -247,9 +262,10 @@ export function LembreteDoCompromisso({ tipo, profissional }: { tipo: TipoRow; p
       molde: texto,
       tipoNome: tipo.name,
       profissional: profissional ?? null,
-      pedirConfirmacao,
+      // Em horário fixo, a prévia mostra o aviso que pede o SIM, se houver.
+      pedirConfirmacao: pedirConfirmacao && (!emHorarioFixo || passos.some((p) => p.asks_confirmation)),
     });
-  }, [texto, tipo.name, tipo.location_details, idioma, profissional, pedirConfirmacao]);
+  }, [texto, tipo.name, tipo.location_details, idioma, profissional, pedirConfirmacao, emHorarioFixo, passos]);
 
   return (
     <>
@@ -264,6 +280,111 @@ export function LembreteDoCompromisso({ tipo, profissional }: { tipo: TipoRow; p
         />
         {t("Avisar o cliente antes do compromisso, pelo WhatsApp")}
       </label>
+      <fieldset className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-text-muted sm:col-span-3" disabled={!ligado}>
+        <legend className="mb-1">{t("Quando avisar")}</legend>
+        <label className="flex items-center gap-2">
+          <input
+            type="radio"
+            name={`lembrete-modo-${tipo.id}`}
+            checked={!emHorarioFixo}
+            onChange={() => setEmHorarioFixo(false)}
+            data-testid={`editar-lembrete-modo-minutos-${tipo.id}`}
+            className="accent-accent"
+          />
+          {t("Minutos antes do compromisso")}
+        </label>
+        <label className="flex items-center gap-2">
+          <input
+            type="radio"
+            name={`lembrete-modo-${tipo.id}`}
+            checked={emHorarioFixo}
+            onChange={() => setEmHorarioFixo(true)}
+            data-testid={`editar-lembrete-modo-horario-${tipo.id}`}
+            className="accent-accent"
+          />
+          {t("Em dia e horário fixos")}
+        </label>
+      </fieldset>
+      {/*
+        Em horário fixo a antecedência fica DESABILITADA, e por isso fora do
+        FormData: o valor guardado sobrevive para quando alguém voltar a ela.
+        A lista vai num campo só, em JSON; vazia volta à antecedência.
+      */}
+      <input
+        type="hidden"
+        name="reminder_fixed_steps"
+        disabled={!ligado}
+        value={JSON.stringify(emHorarioFixo ? passos : [])}
+      />
+      {emHorarioFixo ? (
+        <div className="flex flex-col gap-2 text-xs text-text-muted sm:col-span-3" data-testid={`lembrete-horarios-${tipo.id}`}>
+          {passos.map((p, i) => (
+            <div key={i} className="flex flex-wrap items-center gap-2" data-testid={`lembrete-horario-${tipo.id}-${i}`}>
+              <input
+                type="number"
+                min={0}
+                max={MAXIMO_DE_DIAS_ANTES}
+                disabled={!ligado}
+                aria-label={t("Dias antes")}
+                value={p.days_before}
+                onChange={(e) =>
+                  mudarPasso(i, {
+                    days_before: Math.min(MAXIMO_DE_DIAS_ANTES, Math.max(0, Math.trunc(Number(e.target.value) || 0))),
+                  })
+                }
+                data-testid={`lembrete-horario-dias-${tipo.id}-${i}`}
+                className="w-16 rounded-md border border-border bg-surface-elevated p-2 text-sm text-text tabular-nums disabled:opacity-50"
+              />
+              <span className="min-w-28">{rotuloDosDias(p.days_before, t)}</span>
+              <span>{t("às")}</span>
+              <input
+                type="time"
+                required
+                disabled={!ligado}
+                aria-label={t("Horário do aviso")}
+                value={p.time}
+                onChange={(e) => mudarPasso(i, { time: e.target.value })}
+                data-testid={`lembrete-horario-hora-${tipo.id}-${i}`}
+                className="rounded-md border border-border bg-surface-elevated p-2 text-sm text-text tabular-nums disabled:opacity-50"
+              />
+              <label className="flex items-center gap-2">
+                <input
+                  type="checkbox"
+                  checked={p.asks_confirmation}
+                  disabled={!ligado || !pedirConfirmacao}
+                  onChange={(e) => mudarPasso(i, { asks_confirmation: e.target.checked })}
+                  data-testid={`lembrete-horario-sim-${tipo.id}-${i}`}
+                  className="size-4 rounded-sm border-border accent-accent disabled:opacity-50"
+                />
+                {t("pede o SIM")}
+              </label>
+              <button
+                type="button"
+                disabled={!ligado || passos.length <= 1}
+                onClick={() => setPassos((atual) => atual.filter((_, j) => j !== i))}
+                data-testid={`lembrete-horario-remover-${tipo.id}-${i}`}
+                className="text-text-subtle underline-offset-2 hover:underline disabled:opacity-50"
+              >
+                {t("Remover")}
+              </button>
+            </div>
+          ))}
+          {passos.length < MAXIMO_DE_PASSOS_FIXOS ? (
+            <button
+              type="button"
+              disabled={!ligado}
+              onClick={() => setPassos((atual) => [...atual, { days_before: 1, time: "09:00", asks_confirmation: false }])}
+              data-testid={`lembrete-horario-adicionar-${tipo.id}`}
+              className="self-start text-accent underline-offset-2 hover:underline disabled:opacity-50"
+            >
+              {t("+ Adicionar aviso")}
+            </button>
+          ) : null}
+          <span className="text-[11px]">
+            {t("0 dias = no próprio dia, no fuso da agenda. Aviso cujo horário já passou quando a consulta foi marcada não sai. “pede o SIM” só vale com “Pedir confirmação no lembrete” ligado.")}
+          </span>
+        </div>
+      ) : null}
       <label className="flex flex-col gap-1 text-xs text-text-muted">
         {t("Quantos minutos antes")}
         <input
@@ -274,7 +395,7 @@ export function LembreteDoCompromisso({ tipo, profissional }: { tipo: TipoRow; p
           // decide continua sendo a rota — a tela só evita a viagem.
           min={15}
           max={10080}
-          disabled={!ligado}
+          disabled={!ligado || emHorarioFixo}
           defaultValue={tipo.reminder_minutes_before}
           data-testid={`editar-lembrete-minutos-${tipo.id}`}
           className="rounded-md border border-border bg-surface-elevated p-2 text-sm text-text disabled:opacity-50"
@@ -286,7 +407,7 @@ export function LembreteDoCompromisso({ tipo, profissional }: { tipo: TipoRow; p
           name="reminder_extra_offsets_minutes"
           type="text"
           inputMode="numeric"
-          disabled={!ligado}
+          disabled={!ligado || emHorarioFixo}
           placeholder="180"
           defaultValue={(tipo.reminder_extra_offsets_minutes ?? []).join(", ")}
           data-testid={`editar-lembrete-extras-${tipo.id}`}
@@ -360,6 +481,19 @@ export function LembreteDoCompromisso({ tipo, profissional }: { tipo: TipoRow; p
  * rota, que fala sobre faixa e quantidade. Aqui a limpeza é só de pontuação —
  * vírgula sobrando, espaço, ponto-e-vírgula de quem copiou de outro lugar.
  */
+/** A sugestão ao trocar para horário fixo: a confirmação na véspera e o lembrete no dia. */
+const PASSOS_SUGERIDOS: PassoDoLembreteFixo[] = [
+  { days_before: 1, time: "09:00", asks_confirmation: true },
+  { days_before: 0, time: "07:00", asks_confirmation: false },
+];
+
+/** 0 → "no dia", 1 → "na véspera", N → "N dias antes". */
+export function rotuloDosDias(dias: number, t: (texto: string) => string): string {
+  if (dias === 0) return t("no dia");
+  if (dias === 1) return t("na véspera");
+  return `${dias} ${t("dias antes")}`;
+}
+
 export function lerDegrausExtras(bruto: string | null): number[] {
   if (!bruto) return [];
   return [
@@ -707,10 +841,18 @@ export function TiposDeAgendamentoClient({
                   className="text-xs tabular-nums text-text-muted"
                 >
                   {t("avisa o cliente")}{" "}
-                  {[tipo.reminder_minutes_before, ...(tipo.reminder_extra_offsets_minutes ?? [])]
-                    .sort((a, b) => b - a)
-                    .join(", ")}{" "}
-                  min {t("antes")}
+                  {lerPassosFixos(tipo.reminder_fixed_steps).length > 0 ? (
+                    lerPassosFixos(tipo.reminder_fixed_steps)
+                      .map((p) => `${rotuloDosDias(p.days_before, t)} ${t("às")} ${p.time}${p.asks_confirmation && tipo.reminder_asks_confirmation ? ` (${t("pede o SIM")})` : ""}`)
+                      .join(", ")
+                  ) : (
+                    <>
+                      {[tipo.reminder_minutes_before, ...(tipo.reminder_extra_offsets_minutes ?? [])]
+                        .sort((a, b) => b - a)
+                        .join(", ")}{" "}
+                      min {t("antes")}
+                    </>
+                  )}
                   {tipo.reminder_body ? ` · ${t("texto próprio")}` : ""}
                   {tipo.reminder_asks_confirmation ? ` · ${t("pede confirmação")}` : ""}
                 </span>
@@ -822,9 +964,19 @@ export function TiposDeAgendamentoClient({
                         // guardada fica intacta para quando alguém religar.
                         ...(dados.get("reminder_enabled") === "on"
                           ? {
-                              reminder_extra_offsets_minutes: lerDegrausExtras(
-                                String(dados.get("reminder_extra_offsets_minutes") ?? ""),
-                              ),
+                              // Em horário fixo o campo está desabilitado e
+                              // fora do FormData: omitir guarda a lista, em vez
+                              // de apagá-la com um "" que ninguém digitou.
+                              ...(dados.get("reminder_extra_offsets_minutes") !== null
+                                ? {
+                                    reminder_extra_offsets_minutes: lerDegrausExtras(
+                                      String(dados.get("reminder_extra_offsets_minutes")),
+                                    ),
+                                  }
+                                : {}),
+                              reminder_fixed_steps: JSON.parse(
+                                String(dados.get("reminder_fixed_steps") ?? "[]"),
+                              ) as PassoDoLembreteFixo[],
                               // Em branco = volta à frase padrão (a rota grava `null`).
                               reminder_body: String(dados.get("reminder_body") ?? ""),
                               reminder_asks_confirmation: dados.get("reminder_asks_confirmation") === "on",

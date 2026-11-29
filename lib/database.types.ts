@@ -2301,6 +2301,7 @@ export type Database = {
           owner_user_id: string | null
           reminder_sent_at: string | null
           reminder_sent_offsets_minutes: number[]
+          reminder_confirmation_asked_at: string | null
           rescheduled_from_id: string | null
           source: string
           starts_at: string
@@ -2382,6 +2383,7 @@ export type Database = {
           owner_user_id?: string | null
           reminder_sent_at?: string | null
           reminder_sent_offsets_minutes?: number[]
+          reminder_confirmation_asked_at?: string | null
           rescheduled_from_id?: string | null
           source?: string
           starts_at: string
@@ -2463,6 +2465,7 @@ export type Database = {
           owner_user_id?: string | null
           reminder_sent_at?: string | null
           reminder_sent_offsets_minutes?: number[]
+          reminder_confirmation_asked_at?: string | null
           rescheduled_from_id?: string | null
           source?: string
           starts_at?: string
@@ -2964,6 +2967,7 @@ export type Database = {
           reminder_asks_confirmation: boolean
           reminder_minutes_before: number
           reminder_extra_offsets_minutes: number[]
+          reminder_fixed_steps: Json
           reminder_template_name: string | null
           requires_confirmation: boolean
           requires_patient: boolean
@@ -2996,6 +3000,7 @@ export type Database = {
           reminder_asks_confirmation?: boolean
           reminder_minutes_before?: number
           reminder_extra_offsets_minutes?: number[]
+          reminder_fixed_steps?: Json
           reminder_template_name?: string | null
           requires_confirmation?: boolean
           requires_patient?: boolean
@@ -3028,6 +3033,7 @@ export type Database = {
           reminder_asks_confirmation?: boolean
           reminder_minutes_before?: number
           reminder_extra_offsets_minutes?: number[]
+          reminder_fixed_steps?: Json
           reminder_template_name?: string | null
           requires_confirmation?: boolean
           requires_patient?: boolean
