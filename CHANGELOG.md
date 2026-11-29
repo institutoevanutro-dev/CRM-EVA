@@ -8,6 +8,12 @@ Se você roda o DeskcommCRM numa VPS, **leia a seção da versão para a qual es
 
 ## [Não lançado]
 
+## [5.48.1] — 2026-11-29
+
+### Corrigido
+
+- **Quem escreveu durante a pausa da IA é respondido quando a pausa acaba** Com "Se o cliente escrever durante a pausa e ninguém responder, a IA volta em (minutos)" ligado, a IA só voltava se esses minutos vencessem com a pausa ainda valendo. Quando a pausa acabava antes, a IA voltava apenas para a próxima mensagem e o cliente que tinha escrito durante a pausa ficava sem resposta. Agora a IA responde a essa mensagem no fim da pausa, o que vier primeiro, com os mesmos filtros de sempre (mensagem velha demais ou só despedida não é retomada). Quem deixou o ajuste desligado ou usa "a IA só volta no fim do dia seguinte" não percebe diferença.
+
 ## [5.48.0] — 2026-11-29
 
 ### Adicionado
@@ -10353,7 +10359,8 @@ Primeira versão marcada do DeskcommCRM. O projeto vinha sendo desenvolvido publ
 
 - **Node 22 é obrigatório para desenvolvimento.** A suíte de invariantes instancia o cliente do Supabase, que exige o `WebSocket` global — nativo apenas a partir do Node 22. Isso não afeta quem apenas hospeda: a VPS roda a imagem pronta.
 
-[Não lançado]: https://github.com/melgarafael/DeskcommCRM/compare/v5.48.0...HEAD
+[Não lançado]: https://github.com/melgarafael/DeskcommCRM/compare/v5.48.1...HEAD
+[5.48.1]: https://github.com/melgarafael/DeskcommCRM/compare/v5.48.0...v5.48.1
 [5.48.0]: https://github.com/melgarafael/DeskcommCRM/compare/v5.47.1...v5.48.0
 [5.47.1]: https://github.com/melgarafael/DeskcommCRM/compare/v5.47.0...v5.47.1
 [5.47.0]: https://github.com/melgarafael/DeskcommCRM/compare/v5.46.0...v5.47.0
