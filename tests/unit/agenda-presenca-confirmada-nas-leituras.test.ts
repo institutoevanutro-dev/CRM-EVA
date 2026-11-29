@@ -102,7 +102,7 @@ describe("a lista traz a presença confirmada e o lembrete", () => {
           patient_confirmed_at: "2026-11-27T17:32:00.000Z",
           patient_confirmed_source: "mensagem",
           patient_confirmed_user_id: "u-ana",
-          reminder_sent_at: "2026-11-27T12:00:00.000Z",
+          reminder_confirmation_asked_at: "2026-11-27T12:00:00.000Z",
         },
         colunas,
       ),
@@ -110,7 +110,7 @@ describe("a lista traz a presença confirmada e o lembrete", () => {
       { ownerUserId: "u-bia", limite: 20 },
     );
     if (!r.ok) throw new Error(r.codigo);
-    for (const c of ["patient_confirmed_at", "patient_confirmed_source", "reminder_sent_at"]) {
+    for (const c of ["patient_confirmed_at", "patient_confirmed_source", "reminder_confirmation_asked_at"]) {
       expect(colunas[0]).toContain(c);
     }
     // Quem confirmou é dado do painel, não da grade.
@@ -155,7 +155,7 @@ describe("o lembrete que a grade mostra é o do horário atual e do tipo que ped
   it("lembrete ANTERIOR à remarcação não vale para o horário atual: chega nulo", async () => {
     const colunas: string[] = [];
     const a = await ler(
-      { reminder_sent_at: "2026-11-26T12:00:00.000Z", starts_at_marked_at: "2026-11-26T15:00:00.000Z" },
+      { reminder_confirmation_asked_at: "2026-11-26T12:00:00.000Z", starts_at_marked_at: "2026-11-26T15:00:00.000Z" },
       colunas,
     );
     expect(colunas[0]).toContain("starts_at_marked_at");
@@ -164,10 +164,10 @@ describe("o lembrete que a grade mostra é o do horário atual e do tipo que ped
 
   it("lembrete DEPOIS da remarcação, ou compromisso nunca remarcado: vale", async () => {
     expect(
-      (await ler({ reminder_sent_at: "2026-11-27T12:00:00.000Z", starts_at_marked_at: "2026-11-26T15:00:00.000Z" }))
+      (await ler({ reminder_confirmation_asked_at: "2026-11-27T12:00:00.000Z", starts_at_marked_at: "2026-11-26T15:00:00.000Z" }))
         .lembreteEnviadoEm,
     ).toBe("2026-11-27T12:00:00.000Z");
-    expect((await ler({ reminder_sent_at: "2026-11-27T12:00:00.000Z", starts_at_marked_at: null })).lembreteEnviadoEm).toBe(
+    expect((await ler({ reminder_confirmation_asked_at: "2026-11-27T12:00:00.000Z", starts_at_marked_at: null })).lembreteEnviadoEm).toBe(
       "2026-11-27T12:00:00.000Z",
     );
   });

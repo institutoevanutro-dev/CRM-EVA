@@ -73,7 +73,7 @@ export function ordenarPassos(passos: readonly PassoDoLembreteFixo[]): PassoDoLe
 /**
  * A lista do banco, validada. Nunca lança: lista que não confere vira vazia, e
  * o tipo volta à antecedência de sempre em vez de derrubar a rodada de todas as
- * organizações. O CHECK da 0443 garante a forma de array; o resto é daqui.
+ * organizações. A escrita passa pelo mesmo schema na API de tipos.
  */
 export function lerPassosFixos(bruto: unknown): PassoDoLembreteFixo[] {
   const lido = z.array(passoDoLembreteFixoSchema).max(MAXIMO_DE_PASSOS_FIXOS).safeParse(bruto);

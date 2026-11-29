@@ -40954,24 +40954,6 @@ notify pgrst, 'reload schema';
 alter table public.calendar_event_types
   add column if not exists reminder_fixed_steps jsonb not null default '[]'::jsonb;
 
-do $$
-begin
-  if not exists (
-    select 1 from pg_constraint
-     where conname = 'calendar_event_types_reminder_fixed_steps_check'
-       and conrelid = 'public.calendar_event_types'::regclass
-  ) then
-    update public.calendar_event_types set reminder_fixed_steps = '[]'::jsonb
-     where jsonb_typeof(reminder_fixed_steps) is distinct from 'array'
-        or (case when jsonb_typeof(reminder_fixed_steps) = 'array'
-                 then jsonb_array_length(reminder_fixed_steps) > 4 else false end);
-    alter table public.calendar_event_types
-      add constraint calendar_event_types_reminder_fixed_steps_check
-      check (case when jsonb_typeof(reminder_fixed_steps) = 'array'
-                  then jsonb_array_length(reminder_fixed_steps) <= 4 else false end);
-  end if;
-end $$;
-
 comment on column public.calendar_event_types.reminder_fixed_steps is
   '0443: avisos em dia e hora fixos [{days_before 0-30, time HH:MM, asks_confirmation}], no fuso do compromisso. Vazia = vale reminder_minutes_before. Schema em lib/agenda/lembrete-horario-fixo.ts.';
 
