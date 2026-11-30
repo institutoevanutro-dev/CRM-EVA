@@ -436,6 +436,41 @@ describe("PATCH /api/v1/ai/followup-flows/:id", () => {
     );
   });
 
+  it("send_window (horário próprio do fluxo, 0444) válido → 200 e persiste; null volta ao da organização", async () => {
+    const db = makeDb([pointerRow()], []);
+    session("manager", db);
+    const { PATCH } = await import("@/app/api/v1/ai/followup-flows/[id]/route");
+    const janela = {
+      faixas: [
+        { dias: [1, 2, 3, 4, 5], intervalos: [{ inicio: "09:00", fim: "20:00" }] },
+        { dias: [0, 6], intervalos: [{ inicio: "00:00", fim: "23:59" }] },
+      ],
+    };
+    const res = await PATCH(req("PATCH", { send_window: janela }), ctx("33333333-3333-4333-8333-333333333333"));
+    expect(res.status).toBe(200);
+    expect(((await res.json()) as { data: Row }).data.send_window).toEqual(janela);
+    expect(vi.mocked(audit)).toHaveBeenCalledWith(
+      expect.objectContaining({ action: "followup_flow.updated", metadata: { fields_changed: ["send_window"] } }),
+    );
+    const volta = await PATCH(req("PATCH", { send_window: null }), ctx("33333333-3333-4333-8333-333333333333"));
+    expect(volta.status).toBe(200);
+    expect(((await volta.json()) as { data: Row }).data.send_window).toBeNull();
+  });
+
+  it("send_window com fim antes do início, sem dia ou sem faixa → 422", async () => {
+    const db = makeDb([pointerRow()], []);
+    session("manager", db);
+    const { PATCH } = await import("@/app/api/v1/ai/followup-flows/[id]/route");
+    for (const ruim of [
+      { faixas: [{ dias: [0], intervalos: [{ inicio: "20:00", fim: "09:00" }] }] },
+      { faixas: [{ dias: [], intervalos: [{ inicio: "09:00", fim: "20:00" }] }] },
+      { faixas: [] },
+    ]) {
+      const res = await PATCH(req("PATCH", { send_window: ruim }), ctx("33333333-3333-4333-8333-333333333333"));
+      expect(res.status).toBe(422);
+    }
+  });
+
   it("pointer inexistente na org → 404", async () => {
     const db = makeDb([], []);
     session("manager", db);

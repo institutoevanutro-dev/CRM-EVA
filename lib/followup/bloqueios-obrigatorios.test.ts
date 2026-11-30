@@ -784,3 +784,66 @@ describe('falta confirmada — resposta do paciente segura o próximo envio', ()
     });
   });
 });
+
+describe('horário de envio próprio do fluxo (0444)', () => {
+  // A régua do pedido: a clínica envia de seg a sex, 9h–20h; o fluxo de
+  // marcação também sai no sábado e no domingo, o dia inteiro.
+  const ORG_DIAS_UTEIS: ConfigDosBloqueios = {
+    ...CONFIG_SEM_BLOQUEIOS_OPCIONAIS,
+    janela: { timezone: 'America/Sao_Paulo', dias: [1, 2, 3, 4, 5], intervalos: [{ inicio: '09:00', fim: '20:00' }] },
+  };
+  const FIM_DE_SEMANA_LIVRE = {
+    faixas: [
+      { dias: [1, 2, 3, 4, 5], intervalos: [{ inicio: '09:00', fim: '20:00' }] },
+      { dias: [0, 6], intervalos: [{ inicio: '00:00', fim: '23:59' }] },
+    ],
+  };
+  // Domingo 29/11/2026, 02:22 em São Paulo (UTC-3).
+  const domingoDeMadrugada = new Date('2026-11-29T05:22:00.000Z');
+  const segunda21h = new Date('2026-12-01T00:00:00.000Z');
+  const doFluxo = (janela: unknown) => fatos({ janela_do_fluxo: janela, fuso: 'America/Sao_Paulo' });
+
+  it('controle: sem horário próprio, o domingo espera a segunda 9h da organização', () => {
+    expect(decidirEnvio(doFluxo(null), ORG_DIAS_UTEIS, domingoDeMadrugada, 'fixo')).toEqual({
+      envia: false,
+      motivo: 'fora_da_janela',
+      adiarPara: new Date('2026-11-30T12:00:00.000Z'),
+    });
+  });
+
+  it('com o fim de semana livre no fluxo, o domingo envia apesar da janela da organização', () => {
+    expect(decidirEnvio(doFluxo(FIM_DE_SEMANA_LIVRE), ORG_DIAS_UTEIS, domingoDeMadrugada, 'fixo')).toEqual({ envia: true });
+  });
+
+  it('nos dias úteis vale a faixa do fluxo: segunda 21h espera a terça 9h', () => {
+    expect(decidirEnvio(doFluxo(FIM_DE_SEMANA_LIVRE), ORG_DIAS_UTEIS, segunda21h, 'fixo')).toEqual({
+      envia: false,
+      motivo: 'fora_da_janela',
+      adiarPara: new Date('2026-12-01T12:00:00.000Z'),
+    });
+  });
+
+  it('o horário do fluxo vale mesmo quando a organização não limita', () => {
+    const soDiasUteis = { faixas: [FIM_DE_SEMANA_LIVRE.faixas[0]] };
+    expect(decidirEnvio(doFluxo(soDiasUteis), CONFIG_SEM_BLOQUEIOS_OPCIONAIS, domingoDeMadrugada, 'fixo')).toEqual({
+      envia: false,
+      motivo: 'fora_da_janela',
+      adiarPara: new Date('2026-11-30T12:00:00.000Z'),
+    });
+  });
+
+  it('horário do fluxo ilegível não envia (falha fechada) e não mexe na inscrição', () => {
+    for (const ruim of [{ faixas: [] }, { faixas: [{ dias: [], intervalos: [{ inicio: '09:00', fim: '20:00' }] }] }, 'sempre']) {
+      expect(decidirEnvio(doFluxo(ruim), ORG_DIAS_UTEIS, domingoDeMadrugada, 'fixo')).toEqual({
+        envia: false,
+        motivo: 'configuracao_invalida',
+        invalida: false,
+      });
+    }
+  });
+
+  it('o horário do fluxo não passa por cima dos vetos: opt-out encerra no domingo livre', () => {
+    const f = fatos({ janela_do_fluxo: FIM_DE_SEMANA_LIVRE, fuso: 'America/Sao_Paulo', contato: { is_blocked: true, force_human: false, is_anonymized: false } });
+    expect(decidirEnvio(f, ORG_DIAS_UTEIS, domingoDeMadrugada, 'fixo')).toMatchObject({ envia: false, motivo: 'opt_out' });
+  });
+});

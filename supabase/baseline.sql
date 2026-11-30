@@ -40981,6 +40981,16 @@ comment on column public.calendar_appointments.reminder_confirmation_asked_at is
   '0443: quando um lembrete pediu o SIM ao paciente (régua do "Sem confirmação" da agenda). Gravada pelo cron agenda-reminder.';
 -- ---- fim: lembrete em dia e horário fixos (migration 0443) ----
 
+-- ---- horário de envio próprio por fluxo de follow-up (migration 0444) ----
+-- Derivado de supabase/migrations/20261130010000_0444_followup_horario_por_fluxo.sql.
+-- Não cria função. Idempotente. Coluna nula = segue o horário da organização.
+alter table public.followup_flow_pointers
+  add column if not exists send_window jsonb;
+
+comment on column public.followup_flow_pointers.send_window is
+  '0444: horário de envio próprio do fluxo {faixas:[{dias 0-6, intervalos [{inicio,fim} HH:MM]}]}, no fuso da organização. null = segue o horário da organização. Schema em lib/followup/janela-do-fluxo.ts.';
+-- ---- fim: horário de envio próprio por fluxo de follow-up (migration 0444) ----
+
 -- ---- mídia da biblioteca fora da conversa da IA (migration 0445) ----
 -- Coluna com default: idempotente e sem dado para corrigir. Não cria função.
 alter table public.media_library_items
