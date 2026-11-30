@@ -55,7 +55,7 @@ function nomeDosDias(dias: number[], t: Traduz): string {
   const d = [...dias].sort((a, b) => a - b);
   const seguidos = d.length > 2 && d.every((x, i) => i === 0 || x === d[i - 1]! + 1);
   // " a " vale igual em espanhol ("Lun a Vie").
-  if (seguidos) return `${t(DIAS[d[0]!])} a ${t(DIAS[d[d.length - 1]!])}`;
+  if (seguidos) return `${t(DIAS[d[0]!]!)} a ${t(DIAS[d[d.length - 1]!]!)}`;
   // Sábado e domingo lidos na ordem da semana em que se fala deles.
   const ordem = d.includes(0) && d.includes(6) ? [...d.filter((x) => x !== 0), 0] : d;
   return ordem.map((x) => t(DIAS[x]!)).join(", ");
