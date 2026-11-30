@@ -94,6 +94,9 @@ export function AgendaDaClinicorp({ pessoas }: { pessoas: Pessoas }) {
       />
       {/* Fora da `key`: o arquivo lido e a ligação escolhida não podem sumir numa releitura. */}
       {query.data.configurada ? <ImportarDaClinicorp pessoas={pessoas} importacao={query.data.importacao} /> : null}
+      {/* Também fora da `key`: salvar "Quem é quem" relê a seção, e a releitura não
+          pode apagar a clínica, a categoria e o "ligar" que a pessoa acabou de escolher. */}
+      {query.data.configurada && query.data.credencial ? <MarcarNaClinicorp /> : null}
     </>
   );
 }
@@ -533,8 +536,6 @@ function Conteudo({
         </div>
       ) : null}
 
-      {credencial ? <MarcarNaClinicorp /> : null}
-
       {configurada ? (
         <Button
           type="button"
@@ -596,7 +597,9 @@ function MarcarNaClinicorp() {
     );
   }
   if (!query.data.disponivel) return null;
-  return <FormularioDaMarcacao key={query.dataUpdatedAt} marcacao={query.data} />;
+  // Sem `key` de releitura: o formulário nasce da primeira leitura e não se recria a
+  // cada `invalidateQueries(["agenda"])`, que apagaria a escolha em andamento.
+  return <FormularioDaMarcacao marcacao={query.data} />;
 }
 
 function FormularioDaMarcacao({ marcacao }: { marcacao: Extract<Marcacao, { disponivel: true }> }) {
@@ -631,8 +634,8 @@ function FormularioDaMarcacao({ marcacao }: { marcacao: Extract<Marcacao, { disp
   });
 
   return (
-    <div className="space-y-3" data-testid="marcar-na-clinicorp">
-      <h3 className="text-sm font-semibold">{t("Marcar também na Clinicorp")}</h3>
+    <section className="mt-4 space-y-3 rounded-xl border p-4" data-testid="marcar-na-clinicorp">
+      <h3 className="font-semibold">{t("Marcar também na Clinicorp")}</h3>
       <p className="text-sm text-text-muted">
         {t(
           "Ligado, a consulta que a IA ou a equipe marcar no CRM é criada na Clinicorp, com nome e telefone do paciente, e desmarcada lá quando for desmarcada aqui. Vale para o que for marcado depois de ligar. Se a Clinicorp recusar, a consulta fica no CRM e aparece um aviso na Central para lançar à mão.",
@@ -711,6 +714,6 @@ function FormularioDaMarcacao({ marcacao }: { marcacao: Extract<Marcacao, { disp
       >
         {salvar.isPending ? t("Salvando…") : t("Salvar marcação na Clinicorp")}
       </Button>
-    </div>
+    </section>
   );
 }
