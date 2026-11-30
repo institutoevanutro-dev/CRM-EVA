@@ -26,6 +26,11 @@ describe('janelaDoFluxoSchema', () => {
     expect(janelaDoFluxoSchema.safeParse({ faixas: [{ ...UTEIS, intervalos: [{ inicio: '20:00', fim: '09:00' }] }] }).success).toBe(false);
     expect(janelaDoFluxoSchema.safeParse({ faixas: [{ ...UTEIS, dias: [7] }] }).success).toBe(false);
     expect(janelaDoFluxoSchema.safeParse({ faixas: Array.from({ length: 8 }, () => UTEIS) }).success).toBe(false);
+    // Dois horários no mesmo dia são duas faixas: a tela só edita um por faixa.
+    expect(
+      janelaDoFluxoSchema.safeParse({ faixas: [{ ...UTEIS, intervalos: [{ inicio: '09:00', fim: '12:00' }, { inicio: '14:00', fim: '18:00' }] }] }).success,
+    ).toBe(false);
+    expect(janelaDoFluxoSchema.safeParse({ faixas: [{ ...UTEIS, dias: [0, 1, 2, 3, 4, 5, 6, 0] }] }).success).toBe(false);
   });
 
   it('aceita o pedido: dias úteis 9h–20h e fim de semana o dia inteiro', () => {

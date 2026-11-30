@@ -11427,7 +11427,7 @@ export const DICIONARIO: Traducoes = {
   "Faixa": { es: "Franja" },
   "Remover faixa": { es: "Quitar franja" },
   "Salvar horário": { es: "Guardar horario" },
-  "Vale na hora, no fluxo que está no ar. Fora destes horários a mensagem espera a próxima abertura; a janela do número, em Conexões, continua valendo.": { es: "Vale de inmediato, en el flujo publicado. Fuera de estos horarios el mensaje espera la próxima apertura; la ventana del número, en Conexiones, sigue valiendo." },
+  "Vale na hora para os próximos envios do fluxo que está no ar; mensagem que já estava esperando sai no horário em que foi marcada. Fora destes horários a mensagem espera a próxima abertura, e a janela do número, em Conexões, continua valendo.": { es: "Vale de inmediato para los próximos envíos del flujo publicado; un mensaje que ya estaba esperando sale a la hora en que fue programado. Fuera de estos horarios el mensaje espera la próxima apertura, y la ventana del número, en Conexiones, sigue valiendo." },
   "Horário de envio do fluxo atualizado.": { es: "Horario de envío del flujo actualizado." },
   "Sem limite próprio: vale a janela do número, em Conexões (7h às 22h por padrão).": { es: "Sin límite propio: vale la ventana del número, en Conexiones (7 h a 22 h por defecto)." },
   "Escolha pelo menos um dia.": { es: "Elige al menos un día." },

@@ -58,3 +58,14 @@ describe("HorarioDoFluxoControl", () => {
     expect(resumoDasFaixas([{ dias: [0, 6], inicio: "00:00", fim: "23:59" }])).toBe("Sáb, Dom 00:00–23:59");
   });
 });
+
+describe("HorarioDoFluxoControl com valor ilegível no banco", () => {
+  it("não quebra a tela: abre como 'da organização' e deixa salvar o conserto", async () => {
+    mutate.mockClear();
+    render(<HorarioDoFluxoControl flowId="f1" sendWindow={{ faixas: "quebrado" }} horarioDaOrganizacao={ORG} />);
+    expect(screen.getByTestId("horario-do-fluxo-button")).toHaveTextContent("Horário: da organização");
+    await userEvent.click(screen.getByTestId("horario-do-fluxo-button"));
+    await userEvent.click(screen.getByTestId("horario-do-fluxo-save"));
+    expect(mutate).toHaveBeenCalledWith(null, expect.anything());
+  });
+});

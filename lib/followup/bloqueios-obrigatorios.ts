@@ -152,14 +152,22 @@ function fusoValido(tz: string): boolean {
 
 // ─── janela semanal ──────────────────────────────────────────────────────────
 
+// Um formatador por fuso: `proximaAbertura` varre até 8 dias minuto a minuto,
+// e criar o `Intl.DateTimeFormat` a cada minuto custava segundos por decisão.
+const FORMATADORES = new Map<string, Intl.DateTimeFormat>();
+
 function partesLocais(agora: Date, tz: string): { dia: number; minuto: number } {
-  const fmt = new Intl.DateTimeFormat('en-US', {
-    timeZone: tz,
-    weekday: 'short',
-    hour: '2-digit',
-    minute: '2-digit',
-    hourCycle: 'h23',
-  });
+  let fmt = FORMATADORES.get(tz);
+  if (fmt === undefined) {
+    fmt = new Intl.DateTimeFormat('en-US', {
+      timeZone: tz,
+      weekday: 'short',
+      hour: '2-digit',
+      minute: '2-digit',
+      hourCycle: 'h23',
+    });
+    FORMATADORES.set(tz, fmt);
+  }
   const partes = Object.fromEntries(fmt.formatToParts(agora).map((p) => [p.type, p.value]));
   const dias: Record<string, number> = { Sun: 0, Mon: 1, Tue: 2, Wed: 3, Thu: 4, Fri: 5, Sat: 6 };
   return { dia: dias[partes.weekday!]!, minuto: Number(partes.hour) * 60 + Number(partes.minute) };

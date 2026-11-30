@@ -28,11 +28,16 @@ export const intervaloSchema = z
   .strict()
   .refine((i) => minutos(i.fim) > minutos(i.inicio), { message: 'fim deve ser depois do início' });
 
-/** Uma faixa: dias (0 = domingo … 6 = sábado) com os mesmos horários. */
+/**
+ * Uma faixa: dias (0 = domingo … 6 = sábado) com UM horário. Dois horários no
+ * mesmo dia (ex.: almoço fora) são duas faixas — é o que a tela edita, e um
+ * segundo intervalo aceito aqui seria apagado em silêncio no próximo salvar.
+ * `intervalos` continua lista para ter a mesma forma da janela da organização.
+ */
 export const faixaDeEnvioSchema = z
   .object({
-    dias: z.array(z.number().int().min(0).max(6)).min(1),
-    intervalos: z.array(intervaloSchema).min(1),
+    dias: z.array(z.number().int().min(0).max(6)).min(1).max(7),
+    intervalos: z.array(intervaloSchema).min(1).max(1),
   })
   .strict();
 

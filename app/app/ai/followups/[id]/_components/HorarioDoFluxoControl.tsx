@@ -19,7 +19,7 @@ import { Switch } from "@/components/ui/switch";
 import { useUpdateSendWindow } from "@/hooks/followup/useFollowupFlow";
 import { useT } from "@/hooks/i18n/useT";
 import type { JanelaDaTela } from "@/lib/followup/bloqueios-obrigatorios";
-import type { JanelaDoFluxo } from "@/lib/followup/janela-do-fluxo";
+import { janelaDoFluxoSchema, type JanelaDoFluxo } from "@/lib/followup/janela-do-fluxo";
 
 const DIAS = ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"] as const;
 const MAX_FAIXAS = 7;
@@ -30,8 +30,13 @@ interface Faixa {
   fim: string;
 }
 
+/** O que veio do banco, conferido: valor ilegível abre como "segue a organização" para poder ser consertado. */
+function lido(janela: unknown): JanelaDoFluxo | null {
+  const r = janelaDoFluxoSchema.safeParse(janela);
+  return r.success ? r.data : null;
+}
+
 function dasFaixas(janela: JanelaDoFluxo | null): Faixa[] {
-  // ponytail: um intervalo por faixa na tela (o schema aceita vários); dois horários no mesmo dia = duas faixas.
   return (janela?.faixas ?? []).map((f) => ({ dias: f.dias, inicio: f.intervalos[0]!.inicio, fim: f.intervalos[0]!.fim }));
 }
 
@@ -42,18 +47,22 @@ function paraSalvar(ligado: boolean, faixas: Faixa[]): JanelaDoFluxo | null {
   };
 }
 
+type Traduz = (texto: string) => string;
+const SEM_TRADUCAO: Traduz = (x) => x;
+
 /** "Seg a Sex" para dias seguidos, "Sáb, Dom" para soltos. */
-function nomeDosDias(dias: number[]): string {
+function nomeDosDias(dias: number[], t: Traduz): string {
   const d = [...dias].sort((a, b) => a - b);
   const seguidos = d.length > 2 && d.every((x, i) => i === 0 || x === d[i - 1]! + 1);
-  if (seguidos) return `${DIAS[d[0]!]} a ${DIAS[d[d.length - 1]!]}`;
+  // " a " vale igual em espanhol ("Lun a Vie").
+  if (seguidos) return `${t(DIAS[d[0]!])} a ${t(DIAS[d[d.length - 1]!])}`;
   // Sábado e domingo lidos na ordem da semana em que se fala deles.
   const ordem = d.includes(0) && d.includes(6) ? [...d.filter((x) => x !== 0), 0] : d;
-  return ordem.map((x) => DIAS[x]).join(", ");
+  return ordem.map((x) => t(DIAS[x]!)).join(", ");
 }
 
-export function resumoDasFaixas(faixas: Faixa[]): string {
-  return faixas.map((f) => `${nomeDosDias(f.dias)} ${f.inicio}–${f.fim}`).join(" · ");
+export function resumoDasFaixas(faixas: Faixa[], t: Traduz = SEM_TRADUCAO): string {
+  return faixas.map((f) => `${nomeDosDias(f.dias, t)} ${f.inicio}–${f.fim}`).join(" · ");
 }
 
 export function HorarioDoFluxoControl({
@@ -62,15 +71,16 @@ export function HorarioDoFluxoControl({
   horarioDaOrganizacao,
 }: {
   flowId: string;
-  sendWindow: JanelaDoFluxo | null;
+  sendWindow: unknown;
   /** Para o texto "segue o da organização" e para começar a primeira faixa igual a ele. */
   horarioDaOrganizacao?: JanelaDaTela;
 }) {
   const t = useT();
   const update = useUpdateSendWindow(flowId);
+  const salvo = lido(sendWindow);
   const [open, setOpen] = useState(false);
-  const [ligado, setLigado] = useState(sendWindow !== null);
-  const [faixas, setFaixas] = useState<Faixa[]>(() => dasFaixas(sendWindow));
+  const [ligado, setLigado] = useState(salvo !== null);
+  const [faixas, setFaixas] = useState<Faixa[]>(() => dasFaixas(salvo));
 
   const daOrganizacao: Faixa | null = horarioDaOrganizacao
     ? {
@@ -80,7 +90,10 @@ export function HorarioDoFluxoControl({
       }
     : null;
 
-  const sujo = JSON.stringify(paraSalvar(ligado, faixas)) !== JSON.stringify(paraSalvar(sendWindow !== null, dasFaixas(sendWindow)));
+  // Valor ilegível no banco conta como sujo: desligar e salvar é o conserto.
+  const sujo =
+    JSON.stringify(paraSalvar(ligado, faixas)) !== JSON.stringify(paraSalvar(salvo !== null, dasFaixas(salvo))) ||
+    (salvo === null && sendWindow != null);
   const erro = !ligado
     ? null
     : faixas.some((f) => f.dias.length === 0)
@@ -112,16 +125,16 @@ export function HorarioDoFluxoControl({
     update.mutate(paraSalvar(ligado, faixas), { onSuccess: () => setOpen(false) });
   }
 
-  const salvas = dasFaixas(sendWindow);
   return (
     <Popover
       open={open}
       onOpenChange={(v) => {
         setOpen(v);
-        // Fechar sem salvar descarta o rascunho: reabrir mostra o que vale.
-        if (!v) {
-          setLigado(sendWindow !== null);
-          setFaixas(dasFaixas(sendWindow));
+        // Abrir parte do que vale AGORA (outra aba ou o refetch podem ter mudado);
+        // o rascunho de antes não sobrevive para sobrescrever o valor novo.
+        if (v) {
+          setLigado(salvo !== null);
+          setFaixas(dasFaixas(salvo));
         }
       }}
     >
@@ -131,9 +144,9 @@ export function HorarioDoFluxoControl({
           variant="outline"
           size="sm"
           data-testid="horario-do-fluxo-button"
-          title={sendWindow ? resumoDasFaixas(salvas) : undefined}
+          title={salvo ? resumoDasFaixas(dasFaixas(salvo), t) : undefined}
         >
-          {sendWindow ? t("Horário: próprio") : t("Horário: da organização")}
+          {salvo ? t("Horário: próprio") : t("Horário: da organização")}
         </Button>
       </PopoverTrigger>
       <PopoverContent
@@ -149,7 +162,7 @@ export function HorarioDoFluxoControl({
                 {ligado
                   ? t("Este fluxo só envia nestas faixas, e não no horário da organização.")
                   : daOrganizacao
-                    ? `${t("Segue o horário da organização")}: ${resumoDasFaixas([daOrganizacao])}.`
+                    ? `${t("Segue o horário da organização")}: ${resumoDasFaixas([daOrganizacao], t)}.`
                     : t("Segue o horário da organização, que hoje não limita o envio.")}
               </p>
             </div>
@@ -227,7 +240,7 @@ export function HorarioDoFluxoControl({
             {update.isPending ? t("Salvando…") : t("Salvar horário")}
           </Button>
           <p className="text-xs text-muted-foreground">
-            {t("Vale na hora, no fluxo que está no ar. Fora destes horários a mensagem espera a próxima abertura; a janela do número, em Conexões, continua valendo.")}
+            {t("Vale na hora para os próximos envios do fluxo que está no ar; mensagem que já estava esperando sai no horário em que foi marcada. Fora destes horários a mensagem espera a próxima abertura, e a janela do número, em Conexões, continua valendo.")}
           </p>
         </div>
       </PopoverContent>
