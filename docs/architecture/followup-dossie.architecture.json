@@ -260,6 +260,38 @@
       "type": "logic",
       "label": "followup-turn.runFlowDrivenTurn",
       "sublabel": "texto, modelo e IA · modelo de reserva (seq 1000) quando a IA não consegue enviar"
+    },
+    {
+      "id": "horario-fluxo",
+      "lane": "humano",
+      "col": 7,
+      "type": "frontend",
+      "label": "HorarioDoFluxoControl",
+      "sublabel": "botão «Horário» na barra do fluxo · faixas de dias e horas (0444)"
+    },
+    {
+      "id": "patch-fluxo",
+      "lane": "borda",
+      "col": 7,
+      "type": "api",
+      "label": "PATCH /ai/followup-flows/[id]",
+      "sublabel": "send_window validado por janelaDoFluxoSchema · audita followup_flow.updated"
+    },
+    {
+      "id": "pointer-janela",
+      "lane": "dados",
+      "col": 7,
+      "type": "database",
+      "label": "followup_flow_pointers.send_window",
+      "sublabel": "nulo = segue o horário da organização"
+    },
+    {
+      "id": "janela-fluxo",
+      "lane": "regra",
+      "col": 8,
+      "type": "service",
+      "label": "lib/followup/janela-do-fluxo.ts",
+      "sublabel": "schema + lerJanelaDoFluxo · ilegível = não envia"
     }
   ],
   "edges": [
@@ -544,6 +576,36 @@
       "from": "bridge",
       "to": "eventos",
       "label": "action_sent.via e turn_skipped.reason que o dossiê traduz (eventos-legiveis)"
+    },
+    {
+      "id": "e-hf1",
+      "from": "horario-fluxo",
+      "to": "patch-fluxo",
+      "label": "useUpdateSendWindow · null volta ao horário da organização"
+    },
+    {
+      "id": "e-hf2",
+      "from": "patch-fluxo",
+      "to": "pointer-janela",
+      "label": "grava as faixas no pointer (fuso fica na organização)"
+    },
+    {
+      "id": "e-hf3",
+      "from": "patch-fluxo",
+      "to": "audit",
+      "label": "followup_flow.updated · fields_changed [send_window]"
+    },
+    {
+      "id": "e-hf4",
+      "from": "pointer-janela",
+      "to": "decisao-envio",
+      "label": "lerFatosDoEnvio lê p.send_window do banco, nunca de quem chama"
+    },
+    {
+      "id": "e-hf5",
+      "from": "janela-fluxo",
+      "to": "decisao-envio",
+      "label": "com faixas, elas substituem a janela da organização; fora delas adia (fora_da_janela)"
     }
   ],
   "cards": [
