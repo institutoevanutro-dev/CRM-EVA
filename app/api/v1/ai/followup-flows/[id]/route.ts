@@ -1,7 +1,7 @@
 import { requireSupportWrite } from "@/lib/impersonate/support";
 /**
  * GET    /api/v1/ai/followup-flows/:id — pointer completo (draft_graph,
- *   trigger_config, handoff_policy) — any org member.
+ *   trigger_config, handoff_policy, send_window) — any org member.
  * PATCH  /api/v1/ai/followup-flows/:id — atualiza campos parciais (manager+).
  *   draft_graph é validado só estruturalmente (flowGraphSchema) — a validação
  *   semântica de publish (reachability, coverage) roda em /publish.
@@ -23,7 +23,7 @@ import { traduzir } from "@/lib/i18n/dicionario";
 export const dynamic = "force-dynamic";
 
 const DETAIL_COLUMNS =
-  "id, name, status, active_version_id, draft_graph, handoff_policy, trigger_config, created_at, updated_at";
+  "id, name, status, active_version_id, draft_graph, handoff_policy, trigger_config, send_window, created_at, updated_at";
 
 const UUID_RX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 

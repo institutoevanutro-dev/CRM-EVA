@@ -1,6 +1,7 @@
 import { notFound, redirect } from "next/navigation";
 
 import { rascunhoDoFluxo } from "@/lib/followup/rascunho";
+import { lerConfigDosBloqueios } from "@/lib/followup/bloqueios-obrigatorios";
 import { requireAuth, resolveActiveOrg } from "@/lib/auth/server";
 import { ROLE_RANK } from "@/lib/auth/types";
 import { createClient } from "@/lib/supabase/server";
@@ -10,7 +11,7 @@ import { FlowBuilder } from "./_components/FlowBuilder";
 export const dynamic = "force-dynamic";
 
 const DETAIL_COLUMNS =
-  "id, name, status, active_version_id, draft_graph, handoff_policy, trigger_config, created_at, updated_at";
+  "id, name, status, active_version_id, draft_graph, handoff_policy, trigger_config, send_window, created_at, updated_at";
 
 export default async function FollowupFlowBuilderPage({
   params,
@@ -27,7 +28,7 @@ export default async function FollowupFlowBuilderPage({
   }
 
   const supabase = await createClient();
-  const [{ data: pointer }, { data: versionRows }] = await Promise.all([
+  const [{ data: pointer }, { data: versionRows }, { data: org }] = await Promise.all([
     supabase
       .from("followup_flow_pointers")
       .select(DETAIL_COLUMNS)
@@ -40,6 +41,7 @@ export default async function FollowupFlowBuilderPage({
       .eq("organization_id", activeOrg.orgId)
       .eq("pointer_id", id)
       .order("created_at", { ascending: false }),
+    supabase.from("organizations").select("settings").eq("id", activeOrg.orgId).maybeSingle(),
   ]);
 
   if (!pointer) notFound();
@@ -59,9 +61,12 @@ export default async function FollowupFlowBuilderPage({
     previous_version_id: versionRows?.[1]?.id ?? null,
   };
 
+  const janelaDaOrg = lerConfigDosBloqueios(org?.settings)?.janela ?? null;
+  const horarioDaOrganizacao = janelaDaOrg && { dias: janelaDaOrg.dias, intervalos: janelaDaOrg.intervalos };
+
   return (
     <div className="flex h-full flex-col">
-      <FlowBuilder flowId={id} initialData={flow} />
+      <FlowBuilder flowId={id} initialData={flow} horarioDaOrganizacao={horarioDaOrganizacao} />
     </div>
   );
 }

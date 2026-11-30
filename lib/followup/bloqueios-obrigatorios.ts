@@ -67,14 +67,9 @@ import { silencioDoBotEhRoteamento } from '@/lib/channels/capabilities';
 import { fimDaJanelaAutomatica } from '@/lib/channels/janela';
 import { fusoUtilizavel } from '@/lib/tempo/fusos';
 
+import { intervaloSchema, lerJanelaDoFluxo, minutos, type JanelaComFuso } from './janela-do-fluxo';
+
 // ─── configuração da organização ─────────────────────────────────────────────
-
-const HORA = /^([01][0-9]|2[0-3]):([0-5][0-9])$/;
-
-const intervaloSchema = z
-  .object({ inicio: z.string().regex(HORA), fim: z.string().regex(HORA) })
-  .strict()
-  .refine((i) => minutos(i.fim) > minutos(i.inicio), { message: 'fim deve ser depois do início' });
 
 const janelaSchema = z
   .object({
@@ -146,11 +141,6 @@ export function settingsComJanela(
   return { ...atual, followups: { ...followups, bloqueios } };
 }
 
-function minutos(hhmm: string): number {
-  const m = HORA.exec(hhmm)!;
-  return Number(m[1]) * 60 + Number(m[2]);
-}
-
 function fusoValido(tz: string): boolean {
   try {
     new Intl.DateTimeFormat('en-US', { timeZone: tz });
@@ -203,7 +193,7 @@ export function fimDosDiasUteis(desde: Date, dias: number, fuso: string): Date {
 /** Quantos dias úteis um caso aberto segura as retomadas do follow-up. */
 export const DIAS_UTEIS_DO_CASO_ABERTO = 2;
 
-export function dentroDaJanela(janela: NonNullable<ConfigDosBloqueios['janela']>, agora: Date): boolean {
+export function dentroDaJanela(janela: JanelaComFuso, agora: Date): boolean {
   const { dia, minuto } = partesLocais(agora, janela.timezone);
   if (!janela.dias.includes(dia)) return false;
   // Fim EXCLUSIVO: "até 12h" não envia às 12:00.
@@ -215,13 +205,19 @@ export function dentroDaJanela(janela: NonNullable<ConfigDosBloqueios['janela']>
  * (uma semana inteira mais folga): janela válida sempre tem uma abertura nesse
  * horizonte, e a varredura por minuto evita aritmética de fuso/horário de verão.
  */
-export function proximaAbertura(janela: NonNullable<ConfigDosBloqueios['janela']>, agora: Date): Date | null {
+export function proximaAbertura(janela: JanelaComFuso | JanelaComFuso[], agora: Date): Date | null {
+  const janelas = Array.isArray(janela) ? janela : [janela];
   const inicio = new Date(Math.ceil(agora.getTime() / 60_000) * 60_000);
   for (let passo = 0; passo <= 8 * 24 * 60; passo += 1) {
     const t = new Date(inicio.getTime() + passo * 60_000);
-    if (dentroDaJanela(janela, t)) return t;
+    if (dentroDeAlguma(janelas, t)) return t;
   }
   return null;
+}
+
+/** Dentro de ALGUMA das faixas (o horário próprio do fluxo é a união delas). */
+export function dentroDeAlguma(janelas: JanelaComFuso[], agora: Date): boolean {
+  return janelas.some((j) => dentroDaJanela(j, agora));
 }
 
 // ─── a decisão ───────────────────────────────────────────────────────────────
@@ -230,6 +226,11 @@ export interface FatosDoEnvio {
   enrollment: { id: string; status: string; started_at: string; pointer_id: string };
   /** `trigger_config` cru do pointer. */
   trigger_config: unknown;
+  /**
+   * `send_window` cru do pointer (migration 0444): o horário próprio do fluxo.
+   * Nulo/ausente = segue o horário da organização. Ver `lib/followup/janela-do-fluxo.ts`.
+   */
+  janela_do_fluxo?: unknown;
   /** `oculto`: a equipe tirou o contato do Inbox (migration 0372). Opcional para fatos antigos. */
   contato: { is_blocked: boolean; force_human: boolean; is_anonymized: boolean; oculto?: boolean };
   /** `handoff_policy` do pointer: com `allow`, atribuição e resposta humana não barram. */
@@ -638,8 +639,15 @@ export function decidirEnvio(
   if (fimAuto !== null && agora.getTime() >= fimAuto) {
     return { envia: false, motivo: 'fora_das_24h_do_instagram', pula: true };
   }
-  if (config.janela !== null && !dentroDaJanela(config.janela, agora)) {
-    const abre = proximaAbertura(config.janela, agora);
+  // O horário próprio do fluxo (0444), quando existe, SUBSTITUI o da
+  // organização: é ele que deixa o fluxo de marcação sair no fim de semana
+  // enquanto o de acompanhamento segue a régua da clínica. Lido do pointer no
+  // banco, nunca de quem chama. Ilegível não envia (falha fechada).
+  const doFluxo = lerJanelaDoFluxo(fatos.janela_do_fluxo, fusoUtilizavel(fatos.fuso));
+  if (doFluxo === null) return { envia: false, motivo: 'configuracao_invalida', invalida: false };
+  const janelas = doFluxo ?? (config.janela === null ? [] : [config.janela]);
+  if (janelas.length > 0 && !dentroDeAlguma(janelas, agora)) {
+    const abre = proximaAbertura(janelas, agora);
     if (abre === null) return { envia: false, motivo: 'configuracao_invalida', invalida: false };
     // Reserva com prazo: adiar só é correto se o lembrete ainda CABE antes do
     // vencimento. Adiar para depois do prazo não é "atrasar" — é mandar uma
@@ -660,7 +668,8 @@ export function decidirEnvio(
 /** O texto que vai ao `cancel_reason` e ao evento da inscrição. Sem jargão. */
 export const TEXTO_DO_BLOQUEIO: Record<MotivoDoBloqueio, string> = {
   nao_verificavel: 'Envio não feito: não foi possível conferir as regras obrigatórias antes do envio.',
-  configuracao_invalida: 'Envio não feito: a configuração de bloqueios de follow-up da organização está inválida.',
+  configuracao_invalida:
+    'Envio não feito: a configuração de bloqueios de follow-up (da organização ou o horário de envio do fluxo) está inválida.',
   inscricao_encerrada: 'Envio não feito: a sequência já tinha sido encerrada.',
   caso_aguardando_equipe: 'Envio adiado: a equipe ainda vai responder um caso aberto nesta conversa.',
   opt_out: 'Sequência encerrada: o contato pediu para não receber mensagens.',
@@ -725,6 +734,7 @@ export async function lerFatosDoEnvio(
         started_at: Date;
         pointer_id: string;
         trigger_config: unknown;
+        send_window: unknown;
         handoff_policy: string | null;
         appointment_id: string | null;
         appointment_revision: string | null;
@@ -733,7 +743,7 @@ export async function lerFatosDoEnvio(
         reserva_sujeita_a_sinal: boolean | null;
         reserva_status: string | null;
       }>(
-        `select e.id, e.status, e.started_at, e.pointer_id, p.trigger_config, p.handoff_policy, e.appointment_id, e.appointment_revision,
+        `select e.id, e.status, e.started_at, e.pointer_id, p.trigger_config, p.send_window, p.handoff_policy, e.appointment_id, e.appointment_revision,
                 a.created_at as reserva_criada_em, a.starts_at as reserva_consulta_em, a.status as reserva_status,
                 coalesce(t.requires_signal, false) as reserva_sujeita_a_sinal
            from followup_enrollments e
@@ -898,6 +908,7 @@ export async function lerFatosDoEnvio(
       fatos: {
         enrollment: { id: e.id, status: e.status, started_at: iso(e.started_at)!, pointer_id: e.pointer_id },
         trigger_config: e.trigger_config,
+        janela_do_fluxo: e.send_window,
         handoff_policy: e.handoff_policy === 'allow' || e.handoff_policy === 'cancel' ? e.handoff_policy : 'pause',
         contato: {
           is_blocked: c.is_blocked,

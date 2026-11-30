@@ -4,6 +4,7 @@ import dynamic from "next/dynamic";
 
 import { Skeleton } from "@/components/ui/skeleton";
 import type { FollowupFlowDetailRow } from "@/hooks/followup/useFollowupFlow";
+import type { JanelaDaTela } from "@/lib/followup/bloqueios-obrigatorios";
 
 /**
  * @xyflow/react is a large dependency — this is the ONLY route that loads it.
@@ -22,12 +23,13 @@ const FlowCanvas = dynamic(() => import("./FlowCanvas").then((m) => m.FlowCanvas
 interface Props {
   flowId: string;
   initialData: FollowupFlowDetailRow;
+  horarioDaOrganizacao?: JanelaDaTela;
 }
 
-export function FlowBuilder({ flowId, initialData }: Props) {
+export function FlowBuilder({ flowId, initialData, horarioDaOrganizacao }: Props) {
   return (
     <div className="flex h-full min-h-[600px] flex-1 flex-col" data-testid="flow-builder-shell">
-      <FlowCanvas flowId={flowId} initialData={initialData} />
+      <FlowCanvas flowId={flowId} initialData={initialData} horarioDaOrganizacao={horarioDaOrganizacao} />
     </div>
   );
 }

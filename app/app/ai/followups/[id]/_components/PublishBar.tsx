@@ -41,6 +41,8 @@ import { Trash, TreeStructure } from "@/lib/ui/icons";
 import { FlowStatusBadge } from "../../_components/FlowStatusBadge";
 import { DeleteFollowupFlowButton } from "../../_components/DeleteFollowupFlowButton";
 import { TriggerConfigControl } from "./TriggerConfigControl";
+import { HorarioDoFluxoControl } from "./HorarioDoFluxoControl";
+import type { JanelaDaTela } from "@/lib/followup/bloqueios-obrigatorios";
 
 interface Props {
   flowId: string;
@@ -54,6 +56,8 @@ interface Props {
   onPublishSuccess: () => void;
   onAutoFit?: () => void;
   canAutoFit?: boolean;
+  /** O "Horário de envio" da organização, para o controle do horário próprio do fluxo. */
+  horarioDaOrganizacao?: JanelaDaTela;
 }
 
 const HANDOFF_LABEL: Record<FollowupFlowDetailRow["handoff_policy"], string> = {
@@ -74,6 +78,7 @@ export function PublishBar({
   onPublishSuccess,
   onAutoFit,
   canAutoFit = false,
+  horarioDaOrganizacao,
 }: Props) {
   const t = useT();
   const [openDeleteSelection, setOpenDeleteSelection] = useState(false);
@@ -151,10 +156,15 @@ export function PublishBar({
       </div>
 
       <div className="flex flex-wrap items-center gap-2">
-        {/* O gatilho e a regra da equipe gravam na hora, no fluxo que está no
+        {/* O gatilho, o horário e a regra da equipe gravam na hora, no fluxo que está no
             ar; os blocos só passam a valer com "Publicar". */}
         <span className="text-xs text-muted-foreground">{t("Valem na hora:")}</span>
         <TriggerConfigControl flowId={flowId} triggerConfig={flow.trigger_config} />
+        <HorarioDoFluxoControl
+          flowId={flowId}
+          sendWindow={flow.send_window ?? null}
+          horarioDaOrganizacao={horarioDaOrganizacao}
+        />
 
         <Select value={flow.handoff_policy} onValueChange={(v) => handoffPolicy.mutate(v as FollowupFlowDetailRow["handoff_policy"])}>
           <SelectTrigger className="w-56" aria-label={t("Quando a equipe assume a conversa")}>
