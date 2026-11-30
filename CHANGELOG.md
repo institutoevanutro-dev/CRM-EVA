@@ -8,6 +8,12 @@ Se você roda o DeskcommCRM numa VPS, **leia a seção da versão para a qual es
 
 ## [Não lançado]
 
+## [5.49.0] — 2026-11-30
+
+### Adicionado
+
+- **Cada fluxo de follow-up pode ter o próprio horário de envio** Na tela do fluxo, ao lado do gatilho, o botão "Horário" mostra se o fluxo segue o horário de envio da organização (o padrão, que não muda nada para quem não mexer) ou tem horário próprio. Com horário próprio, o fluxo envia só nas faixas escolhidas, cada uma com os seus dias e horários. Assim, por exemplo, o fluxo de marcação de consulta pode sair no fim de semana enquanto o acompanhamento de paciente segue a régua da clínica. Fora das faixas, a mensagem espera a próxima abertura, e a janela do número em Conexões continua valendo. A atualização acrescenta uma coluna vazia ao banco e não pede ação de quem opera a VPS.
+
 ## [5.48.1] — 2026-11-29
 
 ### Corrigido
@@ -10359,7 +10365,8 @@ Primeira versão marcada do DeskcommCRM. O projeto vinha sendo desenvolvido publ
 
 - **Node 22 é obrigatório para desenvolvimento.** A suíte de invariantes instancia o cliente do Supabase, que exige o `WebSocket` global — nativo apenas a partir do Node 22. Isso não afeta quem apenas hospeda: a VPS roda a imagem pronta.
 
-[Não lançado]: https://github.com/melgarafael/DeskcommCRM/compare/v5.48.1...HEAD
+[Não lançado]: https://github.com/melgarafael/DeskcommCRM/compare/v5.49.0...HEAD
+[5.49.0]: https://github.com/melgarafael/DeskcommCRM/compare/v5.48.1...v5.49.0
 [5.48.1]: https://github.com/melgarafael/DeskcommCRM/compare/v5.48.0...v5.48.1
 [5.48.0]: https://github.com/melgarafael/DeskcommCRM/compare/v5.47.1...v5.48.0
 [5.47.1]: https://github.com/melgarafael/DeskcommCRM/compare/v5.47.0...v5.47.1
