@@ -40981,6 +40981,15 @@ comment on column public.calendar_appointments.reminder_confirmation_asked_at is
   '0443: quando um lembrete pediu o SIM ao paciente (régua do "Sem confirmação" da agenda). Gravada pelo cron agenda-reminder.';
 -- ---- fim: lembrete em dia e horário fixos (migration 0443) ----
 
+-- ---- mídia da biblioteca fora da conversa da IA (migration 0445) ----
+-- Coluna com default: idempotente e sem dado para corrigir. Não cria função.
+alter table public.media_library_items
+  add column if not exists offered_to_ai boolean not null default true;
+
+comment on column public.media_library_items.offered_to_ai is
+  'false = a IA não vê nem manda este item na conversa (prompt e send_media); fluxos e respostas rápidas continuam podendo usá-lo. Migration 0445.';
+-- ---- fim: mídia da biblioteca fora da conversa da IA (migration 0445) ----
+
 -- ---- VARREDURA anon: função nova nasce exposta em quem ATUALIZA (migration 0116) ----
 --
 -- ⚠️ ESTE BLOCO É, DE PROPÓSITO, O ÚLTIMO DO ARQUIVO. Apêndice novo entra ANTES

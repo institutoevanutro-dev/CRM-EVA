@@ -10,6 +10,13 @@ const data = z
     const d = new Date(`${s}T00:00:00Z`);
     return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === s;
   }, "Data inexistente.");
+/**
+ * Quantas mídias prontas o turno do agente põe no prompt, em ordem de título.
+ * Cada linha leva o "quando usar" (até 500 caracteres): o teto segura o tamanho
+ * do prompt. Item além dele fica fora, e a tela da biblioteca avisa quantos.
+ */
+export const LIMITE_DE_MIDIAS_NA_CONVERSA = 60;
+
 const etiquetas = z.array(z.string().trim().min(1).max(40)).max(20);
 
 export const variantesSchema = z
@@ -46,6 +53,7 @@ export const criarMidiaSchema = z
     when_to_use: z.string().trim().max(500).optional(),
     tags: etiquetas.optional(),
     contains_person: z.boolean().optional(),
+    offered_to_ai: z.boolean().optional(),
   })
   .strict();
 
@@ -55,6 +63,7 @@ export const editarMidiaSchema = z
     when_to_use: z.string().trim().max(500).optional(),
     tags: etiquetas.optional(),
     contains_person: z.boolean().optional(),
+    offered_to_ai: z.boolean().optional(),
     consent: z
       .object({
         subject: z.string().trim().min(1).max(120),

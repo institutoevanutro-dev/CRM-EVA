@@ -17,6 +17,8 @@ export interface MidiaItem {
   when_to_use: string | null;
   tags: string[];
   contains_person: boolean;
+  /** 0445: false = a IA não vê nem manda este item na conversa. */
+  offered_to_ai: boolean;
   consent_subject: string | null;
   consent_scope: string | null;
   consent_signed_at: string | null;
@@ -48,7 +50,7 @@ function useMutacao<V, R>(fn: (v: V) => Promise<R>) {
 }
 
 export function useCriarMidia() {
-  return useMutacao((input: { title: string; when_to_use?: string; tags?: string[]; contains_person: boolean }) =>
+  return useMutacao((input: { title: string; when_to_use?: string; tags?: string[]; contains_person: boolean; offered_to_ai: boolean }) =>
     apiClient.post<{ data: { id: string } }>(BASE, input),
   );
 }
@@ -61,6 +63,7 @@ export function useEditarMidia() {
       when_to_use?: string;
       tags?: string[];
       contains_person?: boolean;
+      offered_to_ai?: boolean;
       consent?: TermoDeUso;
       revogar?: true;
     }) => {

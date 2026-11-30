@@ -26,7 +26,7 @@ export const dynamic = "force-dynamic";
 const ENDPOINT = "/api/v1/ai/midias";
 
 const COLUNAS_DA_MIDIA =
-  "id, title, when_to_use, tags, variants, contains_person, consent_subject, consent_scope, consent_signed_at, consent_expires_at, consent_revoked_at";
+  "id, title, when_to_use, tags, variants, contains_person, offered_to_ai, consent_subject, consent_scope, consent_signed_at, consent_expires_at, consent_revoked_at";
 
 export async function GET(): Promise<Response> {
   const requestId = randomUUID();
@@ -99,7 +99,7 @@ export async function POST(req: NextRequest): Promise<Response> {
       resourceType: "media_library_item",
       resourceId: item.id,
       requestId,
-      metadata: { title: dados.title, contains_person: dados.contains_person ?? true },
+      metadata: { title: dados.title, contains_person: dados.contains_person ?? true, offered_to_ai: dados.offered_to_ai ?? true },
     });
     return { id: item.id };
   }
