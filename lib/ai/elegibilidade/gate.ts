@@ -45,6 +45,7 @@ import {
   lerNumerosDeTeste,
   numeroPodeTestar,
 } from "./pre-go-live";
+import { iaPausadaNaOrganizacao } from "@/lib/ai/pausa-geral";
 import { ehContatoInterno } from "@/lib/contacts/tags-internas";
 import { tagsInternasDaOrg } from "@/lib/schemas/settings";
 
@@ -62,6 +63,12 @@ export function lerModoDoGate(raw: unknown): AiGateMode {
 }
 
 export interface EstadoDeElegibilidade {
+  /**
+   * "Pausar a IA" do Início (`settings.atendimento.ia_pausada`, `lib/ai/pausa-geral.ts`):
+   * nenhuma conversa da organização é atendida pela IA. Ausente = ligada —
+   * quem monta o estado à mão (sem `organizations.settings`) não pausa nada.
+   */
+  iaPausadaNaOrganizacao?: boolean;
   /**
    * `contacts.inbox_hidden_at is not null` — o contato que a equipe ocultou do
    * Inbox (migration 0372). Veto que vale SEMPRE, em qualquer modo do canal.
@@ -95,6 +102,7 @@ export interface EstadoDeElegibilidade {
 }
 
 export type MotivoDeElegibilidade =
+  | "ia_pausada_na_organizacao"
   | "contato_oculto"
   | "gate_aberto"
   | "force_human"
@@ -131,6 +139,12 @@ function silenciadoAgora(until: Date | number | null, agora: Date): boolean {
  * autorização positiva.
  */
 export function decidirElegibilidade(e: EstadoDeElegibilidade): DecisaoDeElegibilidade {
+  // A IA pausada na organização inteira vem antes de tudo: é o botão de
+  // emergência do Início, e vale para qualquer conversa, canal e contato.
+  // `bloqueioPorAllowlist: false` cala também o envio, bolha a bolha.
+  if (e.iaPausadaNaOrganizacao === true) {
+    return { permite: false, motivo: "ia_pausada_na_organizacao", bloqueioPorAllowlist: false };
+  }
   // Antes de tudo, e ANTES do `modo === "open"`: o canal aberto (o padrão)
   // responderia a qualquer um, e o amigo do perfil pessoal que a equipe tirou do
   // Inbox não pode receber resposta do robô. `bloqueioPorAllowlist: false` faz o
@@ -239,12 +253,18 @@ export function montarEstadoDeElegibilidade(raw: {
    * IA, pedido de follow-up — ver `silencioDoBotEhRoteamento`). Ignora só ele.
    */
   silencioEhRoteamento?: boolean;
+  /**
+   * Pedido de follow-up: a pausa geral não veta aqui porque o follow-up ADIA o
+   * passo em `decidirEnvio` (vetar aqui descartaria o job em silêncio).
+   */
+  pausaGeralNaoConta?: boolean;
 }): EstadoDeElegibilidade {
   const autorizadoEm = normalizarInstante(raw.aiAuthorizedAt);
   const modo = lerModoDoGate(raw.aiGate);
   const preGoLive = modo === "allowlist" && raw.aiGateMode === AI_GATE_PRE_GO_LIVE;
   const numerosDeTeste = lerNumerosDeTeste({ ai_test_phone_numbers: raw.aiTestPhoneNumbers });
   return {
+    iaPausadaNaOrganizacao: raw.pausaGeralNaoConta !== true && iaPausadaNaOrganizacao(raw.orgSettings),
     contatoOculto: raw.contatoOculto === true,
     modo,
     forceHuman: raw.forceHuman === true,

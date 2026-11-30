@@ -452,6 +452,13 @@ export function descreveEvento(
       // Adiar NÃO é falhar: sem esta linha o operador vê o passo parado por
       // horas e lê defeito onde há obediência à janela que ele configurou.
       const ate = quandoLegivel(p.until, idioma);
+      if (p.reason === "ia_pausada_na_organizacao") {
+        return {
+          titulo: "Adiado: a IA está pausada (botão no Início)",
+          detalhe: ate ? traduzir("confere de novo em {ate}", idioma as Idioma).replace("{ate}", ate) : null,
+          ...motor,
+        };
+      }
       if (p.reason === "caso_aguardando_equipe") {
         return {
           titulo: "Adiado: a equipe ainda vai responder um caso aberto",

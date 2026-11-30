@@ -102,6 +102,8 @@ export async function decidirElegibilidadeDaConversa(
       agora: input.agora,
       ttlMs: input.ttlMs,
       silencioEhRoteamento: input.followup === true && silencioDoBotEhRoteamento(r.provider),
+      // O follow-up ADIA na pausa geral (`decidirEnvio`); vetar aqui o descartaria.
+      pausaGeralNaoConta: input.followup === true,
     }),
   );
 }

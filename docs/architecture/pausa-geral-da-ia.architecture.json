@@ -1,0 +1,138 @@
+{
+  "schema_version": 1,
+  "diagram_type": "architecture",
+  "meta": {
+    "title": "Pausar a IA",
+    "subtitle": "Alavanca de emergência da organização inteira, no Início",
+    "output": "pausa-geral-da-ia.html",
+    "quality_profile": "standard"
+  },
+  "lanes": [
+    {
+      "id": "operador",
+      "label": "Operação"
+    },
+    {
+      "id": "servidor",
+      "label": "Servidor"
+    },
+    {
+      "id": "banco",
+      "label": "Persistência"
+    }
+  ],
+  "nodes": [
+    {
+      "id": "inicio",
+      "lane": "operador",
+      "col": 1,
+      "type": "frontend",
+      "label": "Início / PausaGeralDaIA",
+      "sublabel": "gerente/admin pausa (com confirmação) e religa; todos veem o aviso \"pausada desde … por …\""
+    },
+    {
+      "id": "rota",
+      "lane": "servidor",
+      "col": 2,
+      "type": "route",
+      "label": "POST /api/v1/ai/pausa-geral",
+      "sublabel": "manager+, org da sessão, idempotente; audita ai.organization_paused / ai.organization_resumed"
+    },
+    {
+      "id": "settings",
+      "lane": "banco",
+      "col": 3,
+      "type": "database",
+      "label": "organizations.settings.atendimento.ia_pausada",
+      "sublabel": "{desde, por_user_id, por_nome} ou null; valor torto conta como pausada (lib/ai/pausa-geral.ts)"
+    },
+    {
+      "id": "gate",
+      "lane": "servidor",
+      "col": 4,
+      "type": "lib",
+      "label": "decidirElegibilidade (ia_pausada_na_organizacao)",
+      "sublabel": "drain, começo do turno, envio bolha a bolha e runtime antigo: a IA não responde; a mensagem fica na Caixa de entrada"
+    },
+    {
+      "id": "followup",
+      "lane": "servidor",
+      "col": 5,
+      "type": "lib",
+      "label": "decidirEnvio + retorno agendado",
+      "sublabel": "o passo de follow-up (IA ou fixo) ADIA 10 min e confere de novo; religada, sai com as regras reavaliadas"
+    },
+    {
+      "id": "automacao",
+      "lane": "servidor",
+      "col": 6,
+      "type": "lib",
+      "label": "send_ai_message.postponeUntil",
+      "sublabel": "a Mensagem escrita pela IA da automação espera e reconfere a cada 10 min"
+    },
+    {
+      "id": "audit",
+      "lane": "banco",
+      "col": 4,
+      "type": "database",
+      "label": "api_audit_log",
+      "sublabel": "quem pausou e quem religou, com o desde da pausa"
+    }
+  ],
+  "edges": [
+    {
+      "id": "e1",
+      "from": "inicio",
+      "to": "rota",
+      "label": "pausar / religar"
+    },
+    {
+      "id": "e2",
+      "from": "rota",
+      "to": "settings",
+      "label": "grava só a chave ia_pausada (o resto do jsonb sobrevive)"
+    },
+    {
+      "id": "e3",
+      "from": "rota",
+      "to": "audit",
+      "label": "uma linha por mudança de estado"
+    },
+    {
+      "id": "e4",
+      "from": "settings",
+      "to": "inicio",
+      "label": "a página lê o estado a cada visita"
+    },
+    {
+      "id": "e5",
+      "from": "settings",
+      "to": "gate",
+      "label": "as duas consultas de elegibilidade já leem organizations.settings"
+    },
+    {
+      "id": "e6",
+      "from": "settings",
+      "to": "followup",
+      "label": "lerFatosDoEnvio e o retorno agendado leem a pausa"
+    },
+    {
+      "id": "e7",
+      "from": "settings",
+      "to": "automacao",
+      "label": "o postponeUntil lê a pausa antes de tudo"
+    },
+    {
+      "id": "e8",
+      "from": "audit",
+      "to": "inicio",
+      "label": "o Audit Log mostra quem pausou"
+    }
+  ],
+  "mainPath": [
+    "inicio",
+    "rota",
+    "settings",
+    "gate"
+  ]
+}

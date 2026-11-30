@@ -74,6 +74,7 @@ import {
   lerIaVoltaAposEquipe,
 } from "@/lib/escalacao/pausa-por-resposta-humana";
 import { partesNoFuso } from "@/lib/agenda/fuso";
+import { iaPausadaNaOrganizacao } from "@/lib/ai/pausa-geral";
 import { fusoUtilizavel } from "@/lib/tempo/fusos";
 import { devolverAtendimentoAoAgente, type RetomadaResultado } from "@/lib/escalacao/retomada";
 import { MARCA_DE_ECO_NOSSO, SENT_VIA_DA_EQUIPE } from "@/lib/escalacao/fala-da-equipe";
@@ -141,6 +142,9 @@ async function prazosPorOrganizacao(
   const fusos = new Map<string, string>();
   const maxHoras = new Map<string, number>();
   for (const row of (data ?? []) as LinhaDaOrganizacao[]) {
+    // "Pausar a IA" do Início: devolver ao agente tiraria o dono humano de uma
+    // conversa que a IA não vai responder — a mensagem ficaria sem ninguém.
+    if (iaPausadaNaOrganizacao(row.settings)) continue;
     const minutos = lerPrazoDeDevolucaoMinutos(row.settings);
     if (minutos !== null) prazos.set(row.id, minutos);
     maxHoras.set(row.id, lerClienteSemRespostaMaxHoras(row.settings));
@@ -412,6 +416,8 @@ async function esperasPorOrganizacao(
   const maxHoras = new Map<string, number>();
   const fusos = new Map<string, string>();
   for (const row of (data ?? []) as LinhaDaOrganizacao[]) {
+    // Mesma razão da primeira passada: com a IA pausada, nada volta ao agente.
+    if (iaPausadaNaOrganizacao(row.settings)) continue;
     anotarFimDoDiaSeguinte(row, fusos);
     const minutos = lerClienteSemRespostaMin(row.settings) ?? (fusos.has(row.id) ? AVISO_SEM_RESPOSTA_PADRAO_MIN : null);
     if (minutos === null) continue;

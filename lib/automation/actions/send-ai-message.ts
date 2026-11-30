@@ -28,6 +28,7 @@ import { serviceForAutomation } from "@/lib/atendimento/origem-automacao";
 import { assertServiceBoundarySupabase } from "@/lib/atendimento/origem";
 import type { ServiceBoundary } from "@/lib/atendimento/fronteira";
 import { adiarAteAJanelaAbrir } from "@/lib/automation/janela-do-canal";
+import { RECHECAGEM_DA_PAUSA_MS, iaPausadaNaOrganizacao } from "@/lib/ai/pausa-geral";
 import { checkDailyLimit, espacarEnvio } from "@/lib/automation/throttle";
 import { reportarEnvio, type MensagemEnviada } from "@/lib/automation/desfecho-do-envio";
 import { dadosDoFormularioDoContexto } from "@/lib/automation/dados-do-formulario";
@@ -55,6 +56,15 @@ function puloPorAgenda(err: unknown): ActionResultDetail | null {
 }
 
 async function postponeUntil(ctx: ActionCtx, config: Record<string, unknown>): Promise<string | null> {
+  // "Pausar a IA" do Início: a mensagem escrita pela IA espera e confere de
+  // novo — a automação não descarta, e a IA não escreve enquanto pausada.
+  const { data: org, error: erroOrg } = await ctx.admin
+    .from("organizations")
+    .select("settings")
+    .eq("id", ctx.organizationId)
+    .maybeSingle();
+  if (erroOrg) throw new Error("org_settings_read_failed");
+  if (iaPausadaNaOrganizacao(org?.settings)) return new Date(Date.now() + RECHECAGEM_DA_PAUSA_MS).toISOString();
   const escolha = lerEscolhaNoEnvio(config);
   const contato = checarGuardasDeContato(ctx);
   if (contato.ok) {

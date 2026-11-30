@@ -93,6 +93,7 @@ export async function decidirElegibilidadeDaConversaViaSupabase(
       agora: input.agora,
       ttlMs: input.ttlMs,
       silencioEhRoteamento: input.followup === true && silencioDoBotEhRoteamento(row.channel_sessions?.provider),
+      pausaGeralNaoConta: input.followup === true,
     }),
   );
 }

@@ -13,7 +13,7 @@ import { credenciaisSupabaseDeTeste } from "../../scripts/lib/env-de-teste";
  * sem responsável, que qualquer pessoa pode assumir), e a "Visão da clínica" só
  * aparece para gerente e admin.
  * Specs: docs/superpowers/specs/2026-10-17-inicio-por-pessoa.md e
- * 2026-11-11-inicio-claro.md
+ * 2026-11-11-inicio-claro.md. No fim, o botão "Pausar a IA" (lib/ai/pausa-geral.ts).
  *
  * Organização própria (nada do seed): duas atendentes e um gerente. Cada
  * atendente tem um paciente esperando, um compromisso hoje e um aviso da
@@ -247,4 +247,53 @@ test("gerente vê a Visão da clínica e, no Meu dia, a fila e o aviso da clíni
   await expect(page.getByText("Não foi possível carregar este painel.")).toHaveCount(0);
 
   for (const largura of [1280, 1440, 375]) await semEstouroHorizontal(page, largura, "gerente");
+});
+
+test("gerente pausa a IA pelo Início, a atendente vê o aviso sem o botão, e o gerente religa", async ({ page }) => {
+  const pausaNoBanco = async () => {
+    const { data } = await db.from("organizations").select("settings").eq("id", fixture.org).single();
+    return ((data as { settings: { atendimento?: { ia_pausada?: unknown } } | null }).settings?.atendimento?.ia_pausada ?? null) as
+      | { por_user_id: string; por_nome: string }
+      | null;
+  };
+
+  // Tentativa anterior que falhou no meio deixaria a org pausada: parte do estado ligado.
+  const { data: antes } = await db.from("organizations").select("settings").eq("id", fixture.org).single();
+  const settingsAntes = ((antes as { settings: Record<string, unknown> | null }).settings ?? {}) as Record<string, unknown>;
+  const atendimentoAntes = (settingsAntes.atendimento ?? {}) as Record<string, unknown>;
+  await db
+    .from("organizations")
+    .update({ settings: { ...settingsAntes, atendimento: { ...atendimentoAntes, ia_pausada: null } } })
+    .eq("id", fixture.org);
+
+  await entrar(page, fixture.usuarios.gerente.email);
+  await expect(page.getByTestId("pausa-geral-ligada")).toContainText("A IA está atendendo normalmente.");
+  await page.getByTestId("pausar-a-ia").click();
+  // Pausar cala todas as conversas: pede confirmação, que diz o que continua saindo.
+  const dialogo = page.getByRole("alertdialog");
+  await expect(dialogo).toContainText("os lembretes da agenda continuam saindo");
+  await dialogo.getByRole("button", { name: "Pausar a IA" }).click();
+  const aviso = page.getByTestId("pausa-geral-pausada");
+  await expect(aviso).toContainText("A IA está pausada desde", { timeout: 30_000 });
+  await expect(aviso).toContainText("por Gerente Exemplo");
+  await expect.poll(pausaNoBanco).toMatchObject({ por_user_id: fixture.usuarios.gerente.id, por_nome: "Gerente Exemplo" });
+  fs.mkdirSync(EVIDENCIA, { recursive: true });
+  await page.screenshot({ path: path.join(EVIDENCIA, "pausa-geral-1-pausada-gerente.png"), fullPage: true });
+
+  // A atendente precisa saber que a IA não vai responder, mas não religa.
+  await entrar(page, fixture.usuarios.ana.email);
+  await expect(page.getByTestId("pausa-geral-pausada")).toContainText("Nenhum agente responde", { timeout: 30_000 });
+  await expect(page.getByTestId("religar-a-ia")).toHaveCount(0);
+  await page.screenshot({ path: path.join(EVIDENCIA, "pausa-geral-2-pausada-atendente.png"), fullPage: true });
+
+  await entrar(page, fixture.usuarios.gerente.email);
+  await page.getByTestId("religar-a-ia").click();
+  await expect(page.getByTestId("pausa-geral-ligada")).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByTestId("pausa-geral-pausada")).toHaveCount(0);
+  await expect.poll(pausaNoBanco).toBeNull();
+
+  // Ligada, a atendente não vê faixa nenhuma.
+  await entrar(page, fixture.usuarios.ana.email);
+  await expect(page.getByTestId("pausa-geral-ligada")).toHaveCount(0);
+  await expect(page.getByTestId("pausa-geral-pausada")).toHaveCount(0);
 });
