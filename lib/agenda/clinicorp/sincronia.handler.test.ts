@@ -322,3 +322,16 @@ describe("o banco recusa guardar o espelho", () => {
     expect(pedidos).toHaveLength(0);
   });
 });
+
+describe("contato anonimizado", () => {
+  it("falha sem aviso: o titular pediu para ser esquecido; a auditoria registra", async () => {
+    db = montar();
+    db.tabelas.contacts![0]!.is_anonymized = true;
+    responder = (p) => (p.caminho === "appointment/create_appointment_by_api" ? resposta({}, 400) : padrao(p));
+    expect(await rodar()).toMatchObject({ detail: "falhou:recusada" });
+    expect(avisos()).toHaveLength(0);
+    expect(auditados).toHaveLength(1);
+    // E o pedido à Clinicorp não levou o nome guardado no contato anonimizado.
+    expect(pedidos.find((p) => p.caminho === "appointment/create_appointment_by_api")!.corpo).not.toContain(NOME);
+  });
+});

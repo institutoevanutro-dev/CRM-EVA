@@ -151,7 +151,7 @@ export async function PUT(req: NextRequest): Promise<Response> {
     actorUserId: authz.user.id,
     organizationId: org,
     resourceType: "calendar_clinicorp_integration",
-    resourceId: org,
+    resourceId: authz.org.orgId,
     requestId,
     metadata: {
       ligada: lido.data.ligada,

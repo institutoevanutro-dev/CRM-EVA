@@ -122,14 +122,28 @@ function quando(instante: string, fuso: string): string {
   return `${dd(p.dia)}/${dd(p.mes)} às ${dd(p.hora)}:${dd(p.minuto)}`;
 }
 
-/** Um aviso aberto por agendamento e por pedido (lançar ou desmarcar). */
+/**
+ * Um aviso aberto por agendamento e por pedido (lançar ou desmarcar). Contato
+ * anonimizado não ganha aviso: o titular pediu para ser esquecido, e o aviso
+ * religaria o compromisso dele (issue #701, `aviso-de-compromisso-checa-anonimizacao`).
+ */
 async function abrirAviso(
   admin: SupabaseClient,
   org: string,
-  agendamentoId: string,
+  agendamento: { id: string; contact_id: string | null },
   titulo: string,
   corpo: string,
 ): Promise<void> {
+  const agendamentoId = agendamento.id;
+  if (agendamento.contact_id) {
+    const { data: contato } = await admin
+      .from("contacts")
+      .select("is_anonymized")
+      .eq("organization_id", org)
+      .eq("id", agendamento.contact_id)
+      .maybeSingle();
+    if ((contato as { is_anonymized?: boolean } | null)?.is_anonymized) return;
+  }
   const { data: aberto } = await admin
     .from("agent_inbox_items")
     .select("id")
@@ -263,7 +277,7 @@ async function handle(row: EventRow): Promise<HandlerResult> {
     await abrirAviso(
       admin,
       org,
-      ag.id,
+      ag,
       pedido === "lancar" ? TITULO_LANCAR : TITULO_DESMARCAR,
       pedido === "lancar"
         ? `Consulta de ${quando(horario, fuso)}. ${MOTIVOS[motivo]} A consulta continua marcada no CRM. Nenhum dado do paciente aparece neste aviso.`
@@ -405,7 +419,7 @@ async function handle(row: EventRow): Promise<HandlerResult> {
       await abrirAviso(
         admin,
         org,
-        ag.id,
+        ag,
         TITULO_DESMARCAR,
         `A consulta foi remarcada e já está na Clinicorp no horário novo, mas o horário antigo (${quando(inicioDoEspelho, fuso)}) continua lá. ${MOTIVOS[motivo]} Nenhum dado do paciente aparece neste aviso.`,
       );
