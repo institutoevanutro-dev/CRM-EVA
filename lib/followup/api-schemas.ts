@@ -6,6 +6,7 @@
  */
 import { z } from "zod";
 import { flowGraphSchema } from "./graph-schema";
+import { janelaDoFluxoSchema } from "./janela-do-fluxo";
 
 /** Vocabulário da coluna `surface` (0167). A UI não recorta mais por ela. */
 export const FOLLOWUP_FLOW_SURFACES = ["followup", "crm_automation"] as const;
@@ -79,6 +80,8 @@ export const patchFollowupFlowSchema = z.strictObject({
   draft_graph: flowGraphSchema.optional(),
   handoff_policy: z.enum(["pause", "cancel", "allow"]).optional(),
   trigger_config: triggerConfigSchema.optional(),
+  // Horário de envio próprio do fluxo (0444). `null` volta a seguir o da organização.
+  send_window: janelaDoFluxoSchema.nullable().optional(),
 });
 
 export const rollbackFollowupFlowSchema = z.strictObject({

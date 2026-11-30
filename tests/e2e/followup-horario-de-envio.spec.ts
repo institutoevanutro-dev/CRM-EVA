@@ -110,6 +110,61 @@ test.describe("follow-ups — horário de envio", () => {
     await page.screenshot({ path: path.join(EVIDENCIA, "02-depois-do-reload.png"), fullPage: true });
   });
 
+  test("manager dá a um fluxo horário próprio pela tela (fim de semana livre) e o estado volta do banco", async ({ page }) => {
+    // Pedido da clínica (29/11): o fluxo de marcação sai no fim de semana, o de
+    // acompanhamento segue o horário da organização (migration 0444).
+    fs.mkdirSync(EVIDENCIA, { recursive: true });
+    await login(page, creds.users.manager!.email);
+    const criado = await page.request.post("/api/v1/ai/followup-flows", { data: { name: `Marcação ${Date.now()}` } });
+    expect(criado.status()).toBe(201);
+    const { data: fluxo } = (await criado.json()) as { data: { id: string } };
+
+    try {
+      await page.goto(`/app/ai/followups/${fluxo.id}`);
+      const botao = page.getByTestId("horario-do-fluxo-button");
+      await expect(botao).toHaveText("Horário: da organização");
+      await botao.click();
+      const painel = page.getByTestId("horario-do-fluxo-panel");
+      // A org ficou de seg a sáb, 08:00–20:30, no teste anterior (serial).
+      await expect(painel).toContainText("Segue o horário da organização: Seg a Sáb 08:00–20:30");
+
+      await painel.getByRole("switch", { name: "Horário próprio deste fluxo" }).click();
+      await painel.getByTestId("horario-do-fluxo-adicionar").click();
+      const faixas = painel.getByTestId("horario-do-fluxo-faixa");
+      await expect(faixas).toHaveCount(2);
+      // A faixa nova começa com o dia que sobrou, o dia inteiro.
+      await expect(faixas.nth(1).getByRole("button", { name: "Dom", exact: true })).toHaveAttribute("aria-pressed", "true");
+      await expect(page.locator("#faixa-1-inicio")).toHaveValue("00:00");
+      await expect(page.locator("#faixa-1-fim")).toHaveValue("23:59");
+      // Sábado sai da primeira faixa e entra na segunda: o fim de semana inteiro livre.
+      await faixas.nth(0).getByRole("button", { name: "Sáb", exact: true }).click();
+      await faixas.nth(1).getByRole("button", { name: "Sáb", exact: true }).click();
+      await page.screenshot({ path: path.join(EVIDENCIA, "03-fluxo-antes-de-salvar.png"), fullPage: true });
+
+      await painel.getByTestId("horario-do-fluxo-save").click();
+      await expect(page.getByText("Horário de envio do fluxo atualizado.")).toBeVisible();
+
+      await page.reload();
+      await expect(botao).toHaveText("Horário: próprio");
+      await expect(botao).toHaveAttribute("title", "Seg a Sex 08:00–20:30 · Sáb, Dom 00:00–23:59");
+      await botao.click();
+      await expect(painel.getByRole("switch", { name: "Horário próprio deste fluxo" })).toHaveAttribute("aria-checked", "true");
+      await expect(faixas).toHaveCount(2);
+      await page.screenshot({ path: path.join(EVIDENCIA, "04-fluxo-depois-do-reload.png"), fullPage: true });
+
+      const detalhe = await page.request.get(`/api/v1/ai/followup-flows/${fluxo.id}`);
+      const { data } = (await detalhe.json()) as { data: { send_window: unknown } };
+      expect(data.send_window).toEqual({
+        faixas: [
+          { dias: [1, 2, 3, 4, 5], intervalos: [{ inicio: "08:00", fim: "20:30" }] },
+          { dias: [0, 6], intervalos: [{ inicio: "00:00", fim: "23:59" }] },
+        ],
+      });
+    } finally {
+      await page.request.delete(`/api/v1/ai/followup-flows/${fluxo.id}`);
+    }
+  });
+
   test("agent vê o horário, mas não muda", async ({ page }) => {
     await login(page, creds.users.agent!.email);
     await page.goto("/app/ai/followups");

@@ -1,5 +1,6 @@
 "use client";
 
+import type { JanelaDaTela } from "@/lib/followup/bloqueios-obrigatorios";
 import { useCallback, useMemo, useRef, useState } from "react";
 import {
   ReactFlow,
@@ -85,9 +86,10 @@ const nodeTypes: NodeTypes = {
 interface Props {
   flowId: string;
   initialData: FollowupFlowDetailRow;
+  horarioDaOrganizacao?: JanelaDaTela;
 }
 
-function FlowCanvasInner({ flowId, initialData }: Props) {
+function FlowCanvasInner({ flowId, initialData, horarioDaOrganizacao }: Props) {
   const t = useT();
   const { data: flow } = useFollowupFlow(flowId, { initialData });
   // `initial` seeds React Flow state ONCE on mount — it must NOT react to
@@ -320,6 +322,7 @@ function FlowCanvasInner({ flowId, initialData }: Props) {
           onPublishSuccess={clearNodeErrors}
           onAutoFit={onAutoFit}
           canAutoFit={nodes.length > 0}
+          horarioDaOrganizacao={horarioDaOrganizacao}
         />
       )}
       <div className="flex flex-1 overflow-hidden">

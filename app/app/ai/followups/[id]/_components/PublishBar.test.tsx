@@ -39,6 +39,7 @@ vi.mock("@/hooks/followup/useFollowupFlow", () => {
     useRollbackFollowupFlow: mutacao,
     useSaveFollowupFlowDraft: mutacao,
     useUpdateHandoffPolicy: mutacao,
+    useUpdateSendWindow: mutacao,
   };
 });
 
@@ -56,6 +57,7 @@ const FLUXO: FollowupFlowDetailRow = {
   draft_graph: null,
   handoff_policy: "pause",
   trigger_config: {},
+  send_window: null,
   created_at: "2026-09-01T00:00:00.000Z",
   updated_at: "2026-09-01T00:00:00.000Z",
   versions_count: 1,

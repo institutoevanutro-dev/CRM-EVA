@@ -5210,6 +5210,7 @@ export type Database = {
           id: string
           name: string
           organization_id: string
+          send_window: Json | null
           status: string
           surface: string
           trigger_config: Json
@@ -5224,6 +5225,7 @@ export type Database = {
           id?: string
           name: string
           organization_id: string
+          send_window?: Json | null
           status?: string
           surface?: string
           trigger_config?: Json
@@ -5238,6 +5240,7 @@ export type Database = {
           id?: string
           name?: string
           organization_id?: string
+          send_window?: Json | null
           status?: string
           surface?: string
           trigger_config?: Json
