@@ -259,6 +259,7 @@ import { blocoDoFeriado, ehFeriadoNacionalNoFuso, feriadoNacionalNoTurno } from 
 import { renderAgora } from '@/lib/tempo/agora';
 import { fusoUtilizavel } from '@/lib/tempo/fusos';
 import { decidirElegibilidadeDaConversa } from '@/lib/ai/elegibilidade/consulta-pg';
+import { RECHECAGEM_DA_PAUSA_MS } from '@/lib/ai/pausa-geral';
 import {
   anotarUltimaInboundVista,
   type CorteDaAnotacao,
@@ -2465,6 +2466,7 @@ async function executarTurnoDoAgente(
   // mudou. Canal 'open' (default) → `permite:true`, nada muda. NO-OP no início do
   // turno, antes de qualquer chamada de modelo — mesmo lugar e mesmo custo do
   // veto de handoff acima.
+  let adiarPelaPausaGeral = false;
   if (!preview) {
     try {
       const elegib = await decidirElegibilidadeDaConversa(pool, {
@@ -2477,11 +2479,20 @@ async function executarTurnoDoAgente(
         followup: liveJob().kind === 'followup_turn',
       });
       if (elegib !== null && !elegib.permite) {
-        runLog.info('turno pulado — conversa não elegível para IA', {
-          kind: liveJob().kind,
-          motivo: elegib.motivo,
-        });
-        return;
+        // "Pausar a IA" do Início: a resposta de caso que a EQUIPE mandou espera
+        // a IA voltar (adiada logo abaixo, fora deste try — o catch engoliria o
+        // erro). Pulada aqui, o job fecharia e absorveria os casos irmãos, e o
+        // cliente nunca receberia a resposta. A mensagem do cliente (inbound)
+        // é pulada mesmo: ela fica na Caixa de entrada para a equipe.
+        if (elegib.motivo === 'ia_pausada_na_organizacao' && liveJob().kind === 'case_reply_turn') {
+          adiarPelaPausaGeral = true;
+        } else {
+          runLog.info('turno pulado — conversa não elegível para IA', {
+            kind: liveJob().kind,
+            motivo: elegib.motivo,
+          });
+          return;
+        }
       }
       // KEEP-ALIVE: enquanto a conversa autorizada está viva, renova o carimbo —
       // assim uma negociação de semanas não expira pela janela de validade, mas um
@@ -2505,6 +2516,17 @@ async function executarTurnoDoAgente(
         error: (err instanceof Error ? err.message : String(err)).slice(0, 160),
       });
     }
+  }
+  if (adiarPelaPausaGeral) {
+    const volta = new Date(clock().getTime() + RECHECAGEM_DA_PAUSA_MS);
+    await rescheduleJob(pool, liveJob().id, ctx.workerId, {
+      acquiredAt: claimOfJob(liveJob())?.acquired_at,
+      delayMs: RECHECAGEM_DA_PAUSA_MS,
+      reason: 'IA pausada na organização — resposta do caso adiada até religar',
+    });
+    runLog.info('turno adiado — IA pausada na organização', { kind: liveJob().kind, proxima: volta.toISOString() });
+    // O mesmo erro "já resolvido" do adiamento pela janela: os irmãos seguem pending.
+    throw new TurnoAdiadoPelaJanelaError(volta);
   }
 
   // JANELA ANTI-BAN (7h–22h por padrão, fuso do tenant): fora dela o turno é

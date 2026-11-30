@@ -104,6 +104,20 @@ describe('decidirEnvio — IA pausada na organização (botão do Início)', () 
     expect(TEXTO_DO_BLOQUEIO.ia_pausada_na_organizacao).toMatch(/pausada/);
   });
 
+  it('o TEXTO FIXO de lembrete de compromisso segue saindo (a tela promete); o passo de IA do mesmo fluxo espera', () => {
+    const lembrete = fatos({
+      ia_pausada_na_organizacao: true,
+      trigger_config: { kind: 'appointment_no_show' },
+      reserva: { criada_em: '2026-09-14T10:00:00Z', consulta_em: '2026-09-14T12:00:00Z', status: 'no_show', sujeita_a_sinal: false },
+    });
+    const quando = new Date('2026-09-17T10:00:00Z');
+    expect(decidirEnvio(lembrete, CONFIG_SEM_BLOQUEIOS_OPCIONAIS, quando, 'fixo')).toEqual({ envia: true });
+    expect(decidirEnvio(lembrete, CONFIG_SEM_BLOQUEIOS_OPCIONAIS, quando, 'ia')).toMatchObject({
+      envia: false,
+      motivo: 'ia_pausada_na_organizacao',
+    });
+  });
+
   it('o que ENCERRA por fato do contato vem antes (opt-out segue encerrando); religada, envia', () => {
     const optOut = fatos({ ia_pausada_na_organizacao: true, contato: { is_blocked: true, force_human: false, is_anonymized: false } });
     expect(decidirEnvio(optOut, TUDO_LIGADO, QUARTA_MANHA)).toEqual({ envia: false, motivo: 'opt_out', invalida: true });

@@ -48,6 +48,8 @@ export const DICIONARIO: Traducoes = {
   "A IA está pausada": { es: "La IA está pausada" },
   "Nenhum agente responde e os follow-ups esperam. As mensagens que chegarem ficam na Caixa de entrada para a equipe.": { es: "Ningún agente responde y los seguimientos esperan. Los mensajes que lleguen quedan en la Bandeja de entrada para el equipo." },
   "Religar a IA": { es: "Reactivar la IA" },
+  "Adiado: a IA está pausada (botão no Início)": { es: "Aplazado: la IA está pausada (botón en Inicio)" },
+  "confere de novo em {ate}": { es: "vuelve a revisar el {ate}" },
   "Não foi possível ler a organização.": { es: "No fue posible leer la organización." },
   // Exames do WhatsApp → Prontuário (migration 0402). "Prontuário" = "Historia clínica".
   "Prontuário: baixar PDF e fotos que o paciente mandou pelo WhatsApp": {

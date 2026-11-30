@@ -6,6 +6,7 @@ import { requireAuth, resolveActiveOrg } from "@/lib/auth/server";
 import { roleAtLeast } from "@/lib/auth/types";
 import { traduzir } from "@/lib/i18n/dicionario";
 import { createClient } from "@/lib/supabase/server";
+import { fusoUtilizavel } from "@/lib/tempo/fusos";
 import { PainelInicio } from "./_components/PainelInicio";
 import { PausaGeralDaIA } from "./_components/PausaGeralDaIA";
 
@@ -25,8 +26,13 @@ export default async function InicioPage() {
   // "Pausar a IA": o estado vem do banco a cada visita (página dinâmica). Leitura
   // que falha mostra a IA como ligada — a faixa some, nada é gravado.
   const supabase = await createClient();
-  const { data: daOrg } = await supabase.from("organizations").select("settings").eq("id", org.orgId).maybeSingle();
+  const { data: daOrg } = await supabase
+    .from("organizations")
+    .select("settings, timezone")
+    .eq("id", org.orgId)
+    .maybeSingle();
   const pausa = lerPausaGeralDaIA(daOrg?.settings);
+  const fuso = fusoUtilizavel(daOrg?.timezone ?? null);
   // Saudação pela hora de Brasília (o servidor roda em UTC) e só o primeiro nome.
   const agora = new Date();
   const hora = Number(agora.toLocaleString("en-US", { hour: "numeric", hourCycle: "h23", timeZone: "America/Sao_Paulo" }));
@@ -48,7 +54,7 @@ export default async function InicioPage() {
         </h1>
         <p className="mt-1 text-sm text-text-muted">{t("O que precisa da sua atenção hoje, num lugar só.")}</p>
       </header>
-      <PausaGeralDaIA pausa={pausa} podeMudar={roleAtLeast(org.role, "manager")} />
+      <PausaGeralDaIA pausa={pausa} podeMudar={roleAtLeast(org.role, "manager")} fuso={fuso} />
       <PainelInicio />
     </div>
   );

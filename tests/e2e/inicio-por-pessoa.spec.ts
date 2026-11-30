@@ -257,6 +257,15 @@ test("gerente pausa a IA pelo Início, a atendente vê o aviso sem o botão, e o
       | null;
   };
 
+  // Tentativa anterior que falhou no meio deixaria a org pausada: parte do estado ligado.
+  const { data: antes } = await db.from("organizations").select("settings").eq("id", fixture.org).single();
+  const settingsAntes = ((antes as { settings: Record<string, unknown> | null }).settings ?? {}) as Record<string, unknown>;
+  const atendimentoAntes = (settingsAntes.atendimento ?? {}) as Record<string, unknown>;
+  await db
+    .from("organizations")
+    .update({ settings: { ...settingsAntes, atendimento: { ...atendimentoAntes, ia_pausada: null } } })
+    .eq("id", fixture.org);
+
   await entrar(page, fixture.usuarios.gerente.email);
   await expect(page.getByTestId("pausa-geral-ligada")).toContainText("A IA está atendendo normalmente.");
   await page.getByTestId("pausar-a-ia").click();

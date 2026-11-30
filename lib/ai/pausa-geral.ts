@@ -21,8 +21,6 @@
  */
 import { z } from "zod";
 
-import { settingsComAtendimento } from "@/lib/escalacao/pausa-por-resposta-humana";
-
 /** De quanto em quanto tempo o que esperou a pausa confere de novo se a IA voltou. */
 export const RECHECAGEM_DA_PAUSA_MS = 10 * 60_000;
 
@@ -52,12 +50,4 @@ export function lerPausaGeralDaIA(settings: unknown): PausaGeralDaIA | null {
 
 export function iaPausadaNaOrganizacao(settings: unknown): boolean {
   return lerPausaGeralDaIA(settings) !== null;
-}
-
-/** Os `settings` com a pausa trocada, e SÓ ela: o resto do jsonb sobrevive. `null` religa. */
-export function settingsComPausaGeral(
-  settings: unknown,
-  pausa: { desde: string; por_user_id: string | null; por_nome: string | null } | null,
-): Record<string, unknown> {
-  return settingsComAtendimento(settings, "ia_pausada", pausa);
 }

@@ -21,7 +21,16 @@ import { useT } from "@/hooks/i18n/useT";
 import type { PausaGeralDaIA as Pausa } from "@/lib/ai/pausa-geral";
 import { apiClient } from "@/lib/api/client";
 
-export function PausaGeralDaIA({ pausa, podeMudar }: { pausa: Pausa | null; podeMudar: boolean }) {
+export function PausaGeralDaIA({
+  pausa,
+  podeMudar,
+  fuso = "America/Sao_Paulo",
+}: {
+  pausa: Pausa | null;
+  podeMudar: boolean;
+  /** Fuso da organização: o servidor (UTC) e o navegador formatam igual, sem erro de hidratação. */
+  fuso?: string;
+}) {
   const t = useT();
   const tag = useTagDeIdioma();
   const router = useRouter();
@@ -69,7 +78,7 @@ export function PausaGeralDaIA({ pausa, podeMudar }: { pausa: Pausa | null; pode
   }
 
   const quando = pausa.desde
-    ? new Date(pausa.desde).toLocaleString(tag, { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })
+    ? new Date(pausa.desde).toLocaleString(tag, { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit", timeZone: fuso })
     : null;
   const quem = pausa.por_nome ? ` ${t("por")} ${pausa.por_nome}` : "";
   return (

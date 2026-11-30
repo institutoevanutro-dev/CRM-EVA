@@ -7,15 +7,17 @@
  * `{ pausada: false }` religa. Idempotente: pedir o estado que já vale não grava
  * nem audita de novo.
  *
- * manager+. A escrita usa o client admin porque a policy de UPDATE em
- * `organizations` é só de super-admin (ver `settings/routing/route.ts`); a org
- * vem da sessão, nunca do corpo.
+ * manager+. A escrita é UMA instrução no pool do servidor (`gravarPausaGeral`):
+ * troca só `atendimento.ia_pausada` e só quando o estado muda, sem pisar em quem
+ * salvar outro ajuste no mesmo instante. A org vem da sessão, nunca do corpo.
  */
 import { randomUUID } from "node:crypto";
 import type { NextRequest } from "next/server";
 import { z } from "zod";
 
-import { lerPausaGeralDaIA, settingsComPausaGeral } from "@/lib/ai/pausa-geral";
+import { getRequestPool } from "@/lib/agent-engine/db/request-pool";
+import { lerPausaGeralDaIA } from "@/lib/ai/pausa-geral";
+import { gravarPausaGeral } from "@/lib/ai/pausa-geral-pg";
 import { ApiError } from "@/lib/api/types";
 import { fail, ok } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
@@ -23,7 +25,6 @@ import { requireRole } from "@/lib/auth/require-role";
 import { traduzir } from "@/lib/i18n/dicionario";
 import { requireSupportWrite } from "@/lib/impersonate/support";
 import { validateRequest } from "@/lib/schemas";
-import { createAdminClient } from "@/lib/supabase/admin";
 
 export const dynamic = "force-dynamic";
 
@@ -52,27 +53,29 @@ export async function POST(req: NextRequest): Promise<Response> {
     throw err;
   }
 
-  const admin = createAdminClient();
-  const { data: linha, error: erroLeitura } = await admin
-    .from("organizations")
-    .select("settings")
-    .eq("id", org.orgId)
-    .maybeSingle();
-  if (erroLeitura || !linha) return fail("internal_error", t("Não foi possível ler a organização."), 500, { requestId });
-
-  const atual = lerPausaGeralDaIA(linha.settings);
-  if ((atual !== null) === input.pausada) {
-    return ok({ pausada: input.pausada, pausa: atual }, { requestId });
-  }
-
+  const pool = getRequestPool();
   const pausa = input.pausada
-    ? { desde: new Date().toISOString(), por_user_id: user.id, por_nome: user.full_name?.trim() || user.email }
+    ? {
+        desde: new Date().toISOString(),
+        por_user_id: user.id,
+        // O formato guardado aceita até 200: nome maior deixaria o valor "torto".
+        por_nome: (user.full_name?.trim() || user.email).slice(0, 200),
+      }
     : null;
-  const { error: erroEscrita } = await admin
-    .from("organizations")
-    .update({ settings: settingsComPausaGeral(linha.settings, pausa) })
-    .eq("id", org.orgId);
-  if (erroEscrita) return fail("internal_error", t("Não foi possível salvar."), 500, { requestId });
+  let gravou: Awaited<ReturnType<typeof gravarPausaGeral>>;
+  try {
+    gravou = await gravarPausaGeral(pool, org.orgId, pausa);
+  } catch {
+    return fail("internal_error", t("Não foi possível salvar."), 500, { requestId });
+  }
+  if (!gravou.mudou) {
+    // Já estava no estado pedido (outra aba, dois cliques): devolve o que vale, sem gravar nem auditar.
+    const { rows } = await pool.query<{ settings: unknown }>("select settings from organizations where id = $1", [org.orgId]);
+    if (rows.length === 0) return fail("internal_error", t("Não foi possível ler a organização."), 500, { requestId });
+    const atual = lerPausaGeralDaIA(rows[0]!.settings);
+    return ok({ pausada: atual !== null, pausa: atual }, { requestId });
+  }
+  const atual = lerPausaGeralDaIA({ atendimento: { ia_pausada: gravou.antes } });
 
   void audit({
     action: input.pausada ? "ai.organization_paused" : "ai.organization_resumed",

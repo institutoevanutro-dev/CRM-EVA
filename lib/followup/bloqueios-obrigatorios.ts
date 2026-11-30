@@ -541,11 +541,13 @@ export function decidirEnvio(
   // O contato oculto do Inbox não recebe mensagem automática: a sequência acaba
   // aqui, qualquer que seja o fluxo e o jeito como ele começou.
   if (fatos.contato.oculto === true) return { envia: false, motivo: 'contato_oculto', invalida: true };
-  // "Pausar a IA" do Início: nenhum passo sai, de IA ou de texto fixo, e nada é
-  // descartado — o passo confere de novo daqui a pouco e, religada a IA, segue
-  // com todas as regras reavaliadas. Depois do que ENCERRA por fato do contato
-  // (opt-out, anonimizado, oculto), antes de todo o resto.
-  if (fatos.ia_pausada_na_organizacao === true) {
+  // "Pausar a IA" do Início: nenhum passo sai e nada é descartado — o passo
+  // confere de novo daqui a pouco e, religada a IA, segue com todas as regras
+  // reavaliadas. Exceção: o TEXTO FIXO de lembrete de compromisso (fluxo da
+  // agenda ou do sinal) segue saindo, como a tela promete ("os lembretes da
+  // agenda continuam saindo") — e adiar o do sinal o faria vencer o prazo.
+  // Depois do que ENCERRA por fato do contato (opt-out, anonimizado, oculto).
+  if (fatos.ia_pausada_na_organizacao === true && !(passo === 'fixo' && ehLembreteDeCompromisso(fatos))) {
     return {
       envia: false,
       motivo: 'ia_pausada_na_organizacao',

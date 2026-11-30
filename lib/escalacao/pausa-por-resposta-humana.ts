@@ -42,7 +42,7 @@ function objetoSimples(v: unknown): Record<string, unknown> {
 }
 
 /** Os `settings` com `atendimento.<chave>` trocada, e SÓ ela: o resto do jsonb sobrevive. */
-export function settingsComAtendimento(settings: unknown, chave: string, valor: unknown): Record<string, unknown> {
+function settingsComAtendimento(settings: unknown, chave: string, valor: unknown): Record<string, unknown> {
   // Só objeto simples é espalhado: espalhar uma string ou um array gravaria
   // chaves "0", "1"... no jsonb.
   const atual = objetoSimples(settings);
