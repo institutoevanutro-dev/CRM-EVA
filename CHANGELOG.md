@@ -8,6 +8,12 @@ Se você roda o DeskcommCRM numa VPS, **leia a seção da versão para a qual es
 
 ## [Não lançado]
 
+## [5.51.0] — 2026-11-30
+
+### Adicionado
+
+- **Botão "Pausar a IA" no Início, para a organização inteira** No Início, gerente e administrador têm o botão "Pausar a IA". Com a IA pausada, nenhum agente responde e nenhum passo de follow-up sai (eles esperam e saem quando a IA for religada), e a "Mensagem escrita pela IA" das automações também espera. As mensagens que chegarem ficam na Caixa de entrada para a equipe, e os lembretes da agenda continuam saindo. Todos veem o aviso "A IA está pausada desde … por …"; quem pode, religa dali. Fica registrado no Audit Log. A atualização não mexe no banco e não pede ação de quem opera a VPS.
+
 ## [5.50.0] — 2026-11-30
 
 ### Adicionado
@@ -10371,7 +10377,8 @@ Primeira versão marcada do DeskcommCRM. O projeto vinha sendo desenvolvido publ
 
 - **Node 22 é obrigatório para desenvolvimento.** A suíte de invariantes instancia o cliente do Supabase, que exige o `WebSocket` global — nativo apenas a partir do Node 22. Isso não afeta quem apenas hospeda: a VPS roda a imagem pronta.
 
-[Não lançado]: https://github.com/melgarafael/DeskcommCRM/compare/v5.50.0...HEAD
+[Não lançado]: https://github.com/melgarafael/DeskcommCRM/compare/v5.51.0...HEAD
+[5.51.0]: https://github.com/melgarafael/DeskcommCRM/compare/v5.50.0...v5.51.0
 [5.50.0]: https://github.com/melgarafael/DeskcommCRM/compare/v5.49.0...v5.50.0
 [5.49.0]: https://github.com/melgarafael/DeskcommCRM/compare/v5.48.1...v5.49.0
 [5.48.1]: https://github.com/melgarafael/DeskcommCRM/compare/v5.48.0...v5.48.1
