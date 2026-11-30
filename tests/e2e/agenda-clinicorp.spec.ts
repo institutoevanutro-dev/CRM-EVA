@@ -603,6 +603,9 @@ async function drenarAte(page: Page, pronto: () => Promise<boolean> | boolean, m
     .toBe(true);
 }
 
+/** Os agendamentos que a spec da marcação criou: saem no fim, para não ocupar a agenda das specs seguintes. */
+const criadosAqui: string[] = [];
+
 /** Marca pela Agenda, no primeiro horário livre do dia, e devolve o id e o horário. */
 async function marcarPelaTela(page: Page, dia: string): Promise<{ id: string; horario: string }> {
   const db = admin();
@@ -616,6 +619,8 @@ async function marcarPelaTela(page: Page, dia: string): Promise<{ id: string; ho
   const aceso = page.locator(`[data-testid="dia-${dia}"][data-disponivel="true"]`);
   if (!(await aceso.isVisible())) await page.getByTestId("mes-seguinte").click();
   await aceso.click();
+  // Os horários só são DESTE dia depois que ele fica escolhido: ler antes pegaria a lista do dia anterior.
+  await expect(aceso).toHaveAttribute("aria-pressed", "true");
   const horario = page.locator('[data-testid^="horario-"]').first();
   await expect(horario).toBeVisible({ timeout: 20_000 });
   const rotulo = (await horario.getAttribute("data-testid"))!.replace("horario-", "");
@@ -626,7 +631,7 @@ async function marcarPelaTela(page: Page, dia: string): Promise<{ id: string; ho
   await page.keyboard.press("Escape");
   const { data } = await db
     .from("calendar_appointments")
-    .select("id")
+    .select("id, starts_at")
     .eq("organization_id", creds.org_id)
     .eq("owner_user_id", creds.agenda!.dono_user_id)
     .gte("created_at", desde)
@@ -634,7 +639,11 @@ async function marcarPelaTela(page: Page, dia: string): Promise<{ id: string; ho
     .limit(1)
     .maybeSingle();
   expect(data, "o agendamento marcado pela tela não está no banco").not.toBeNull();
-  return { id: String((data as { id: string }).id), horario: rotulo };
+  const lido = data as { id: string; starts_at: string };
+  const diaMarcado = new Date(lido.starts_at).toLocaleDateString("sv-SE", { timeZone: "America/Sao_Paulo" });
+  expect(diaMarcado, "marcou em outro dia").toBe(dia);
+  criadosAqui.push(lido.id);
+  return { id: lido.id, horario: rotulo };
 }
 
 test("marcar também na Clinicorp: a consulta marcada pela tela vai para lá, e excluir desmarca", async ({ page }, info) => {
@@ -644,106 +653,117 @@ test("marcar também na Clinicorp: a consulta marcada pela tela vai para lá, e 
   agendaDaClinicorp = [];
   await entrar(page, creds);
   const quinta = dias[3]!;
+  try {
 
-  await test.step("salva a credencial, liga o profissional e liga a marcação", async () => {
-    let sanfona = await abrirSanfona(page, "Agenda da Clinicorp");
-    await sanfona.getByLabel("Usuário API").fill(USUARIO_API);
-    await sanfona.getByLabel("Token API").fill(TOKEN_API);
-    await sanfona.getByRole("button", { name: "Salvar e copiar" }).click();
-    await expect(page.getByTestId("situacao-da-clinicorp")).toContainText("Última cópia", { timeout: 30_000 });
-    sanfona = await abrirSanfona(page, "Agenda da Clinicorp");
-    await sanfona.getByLabel(`Pessoa da Agenda para ${PROFISSIONAL.name}`).selectOption(creds.agenda!.dono_user_id);
-    await sanfona.getByRole("button", { name: "Salvar quem é quem" }).click();
-    await expect(page.getByText("Profissionais ligados.")).toBeVisible({ timeout: 15_000 });
+    await test.step("salva a credencial, liga o profissional e liga a marcação", async () => {
+      let sanfona = await abrirSanfona(page, "Agenda da Clinicorp");
+      await sanfona.getByLabel("Usuário API").fill(USUARIO_API);
+      await sanfona.getByLabel("Token API").fill(TOKEN_API);
+      await sanfona.getByRole("button", { name: "Salvar e copiar" }).click();
+      await expect(page.getByTestId("situacao-da-clinicorp")).toContainText("Última cópia", { timeout: 30_000 });
+      sanfona = await abrirSanfona(page, "Agenda da Clinicorp");
+      await sanfona.getByLabel(`Pessoa da Agenda para ${PROFISSIONAL.name}`).selectOption(creds.agenda!.dono_user_id);
+      await sanfona.getByRole("button", { name: "Salvar quem é quem" }).click();
+      await expect(page.getByText("Profissionais ligados.")).toBeVisible({ timeout: 15_000 });
 
-    const bloco = sanfona.getByTestId("marcar-na-clinicorp");
-    await expect(bloco).toBeVisible({ timeout: 20_000 });
-    await bloco.getByLabel(`Clínica da Clinicorp para ${UNIDADE}`).selectOption({ label: CLINICAS[0]!.Name });
-    await bloco.getByLabel(`Categoria da Clinicorp para ${creds.agenda!.tipo_nome}`).selectOption({ label: CATEGORIA.nome });
-    await bloco.getByLabel("Marcar também na Clinicorp").check();
-    await evidencia(page, info, "marcar-na-clinicorp-configurada");
-    await bloco.getByRole("button", { name: "Salvar marcação na Clinicorp" }).click();
-    await expect(page.getByText("Marcação na Clinicorp ligada.")).toBeVisible({ timeout: 15_000 });
-    // O endereço e o e-mail da clínica não chegam à tela: só id e nome.
-    expect(await page.content()).not.toContain("Rua Ficticia");
-  });
-
-  let marcada = { id: "", horario: "" };
-  await test.step("marca pela Agenda; o dreno cria na Clinicorp com profissional, clínica e categoria", async () => {
-    recebidos.length = 0;
-    marcada = await marcarPelaTela(page, quinta);
-    const criar = () => recebidos.filter((r) => r.caminho.endsWith("/appointment/create_appointment_by_api"));
-    await drenarAte(page, () => criar().length > 0, "a Clinicorp não recebeu o agendamento");
-    expect(criar()).toHaveLength(1);
-    expect(criar()[0]!.autorizacao).toBe(`Basic ${Buffer.from(`${USUARIO_API}:${TOKEN_API}`).toString("base64")}`);
-    expect(JSON.parse(criar()[0]!.corpo)).toMatchObject({
-      Dentist_PersonId: PROFISSIONAL.id,
-      Clinic_BusinessId: CLINICAS[0]!.id,
-      CategoryId: CATEGORIA.id,
-      Procedures: creds.agenda!.tipo_nome,
-      fromTime: marcada.horario,
+      const bloco = sanfona.getByTestId("marcar-na-clinicorp");
+      await expect(bloco).toBeVisible({ timeout: 20_000 });
+      await bloco.getByLabel(`Clínica da Clinicorp para ${UNIDADE}`).selectOption({ label: CLINICAS[0]!.Name });
+      await bloco.getByLabel(`Categoria da Clinicorp para ${creds.agenda!.tipo_nome}`).selectOption({ label: CATEGORIA.nome });
+      await bloco.getByLabel("Marcar também na Clinicorp").check();
+      await evidencia(page, info, "marcar-na-clinicorp-configurada");
+      await bloco.getByRole("button", { name: "Salvar marcação na Clinicorp" }).click();
+      await expect(page.getByText("Marcação na Clinicorp ligada.")).toBeVisible({ timeout: 15_000 });
+      // O endereço e o e-mail da clínica não chegam à tela: só id e nome.
+      expect(await page.content()).not.toContain("Rua Ficticia");
     });
-    const { data } = await db.from("calendar_appointments").select("status, clinicorp_appointment_id").eq("id", marcada.id).single();
-    expect(data).toEqual({ status: expect.stringMatching(/pending|confirmed/), clinicorp_appointment_id: "7701001" });
-  });
 
-  await test.step("a cópia traz a consulta de volta e a grade não a desenha duas vezes", async () => {
-    const [h, m] = marcada.horario.split(":").map(Number);
-    const fim = h! * 60 + m! + 30;
-    agendaDaClinicorp = [
-      {
-        ItemType: "APPOINTMENT",
-        id: 7701001,
-        AtomicDate: Number(quinta.replaceAll("-", "")),
-        fromTime: marcada.horario,
-        toTime: `${String(Math.floor(fim / 60)).padStart(2, "0")}:${String(fim % 60).padStart(2, "0")}`,
+    let marcada = { id: "", horario: "" };
+    await test.step("marca pela Agenda; o dreno cria na Clinicorp com profissional, clínica e categoria", async () => {
+      recebidos.length = 0;
+      marcada = await marcarPelaTela(page, quinta);
+      const criar = () => recebidos.filter((r) => r.caminho.endsWith("/appointment/create_appointment_by_api"));
+      await drenarAte(page, () => criar().length > 0, "a Clinicorp não recebeu o agendamento");
+      expect(criar()).toHaveLength(1);
+      expect(criar()[0]!.autorizacao).toBe(`Basic ${Buffer.from(`${USUARIO_API}:${TOKEN_API}`).toString("base64")}`);
+      expect(JSON.parse(criar()[0]!.corpo)).toMatchObject({
         Dentist_PersonId: PROFISSIONAL.id,
         Clinic_BusinessId: CLINICAS[0]!.id,
-      },
-    ];
-    const sanfona = await abrirSanfona(page, "Agenda da Clinicorp");
-    await sanfona.getByRole("button", { name: "Copiar agora" }).click();
-    await expect(page.getByTestId("situacao-da-clinicorp")).toContainText("1 horário(s) ocupado(s) daqui para a frente", {
-      timeout: 30_000,
+        CategoryId: CATEGORIA.id,
+        Procedures: creds.agenda!.tipo_nome,
+        fromTime: marcada.horario,
+      });
+      const { data } = await db.from("calendar_appointments").select("status, clinicorp_appointment_id").eq("id", marcada.id).single();
+      expect(data).toEqual({ status: expect.stringMatching(/pending|confirmed/), clinicorp_appointment_id: "7701001" });
     });
-    await page.goto("/app/agenda");
-    await irParaASemanaSeguinte(page);
-    await expect(page.getByTestId(`agendamento-${marcada.id}`)).toBeVisible({ timeout: 20_000 });
-    await expect(page.locator('[data-origem="google_sync"]', { hasText: "Ocupado (Clinicorp)" })).toHaveCount(0);
-    await evidencia(page, info, "marcar-na-clinicorp-um-bloco-so");
-  });
 
-  await test.step("exclui pela tela; o dreno desmarca na Clinicorp", async () => {
-    recebidos.length = 0;
-    await page.getByTestId(`agendamento-${marcada.id}`).click();
-    await page.getByTestId("abrir-mais-detalhes").click();
-    await page.getByTestId("excluir-compromisso").click();
-    await page.getByLabel("Motivo da exclusão").fill("teste da marcação na Clinicorp");
-    await page.getByTestId("confirmar-exclusao").click();
-    await expect(page.getByTestId(`agendamento-${marcada.id}`)).toHaveCount(0, { timeout: 20_000 });
-    const desmarcar = () => recebidos.filter((r) => r.caminho.endsWith("/appointment/cancel_appointment"));
-    await drenarAte(page, () => desmarcar().length > 0, "a Clinicorp não recebeu o desmarque");
-    expect(desmarcar().map((r) => JSON.parse(r.corpo))).toEqual([{ subscriber_id: USUARIO_API, id: "7701001" }]);
-    const { data } = await db.from("calendar_appointments").select("clinicorp_appointment_id").eq("id", marcada.id).single();
-    expect(data).toEqual({ clinicorp_appointment_id: null });
-  });
+    await test.step("a cópia traz a consulta de volta e a grade não a desenha duas vezes", async () => {
+      const [h, m] = marcada.horario.split(":").map(Number);
+      const fim = h! * 60 + m! + 30;
+      agendaDaClinicorp = [
+        {
+          ItemType: "APPOINTMENT",
+          id: 7701001,
+          AtomicDate: Number(quinta.replaceAll("-", "")),
+          fromTime: marcada.horario,
+          toTime: `${String(Math.floor(fim / 60)).padStart(2, "0")}:${String(fim % 60).padStart(2, "0")}`,
+          Dentist_PersonId: PROFISSIONAL.id,
+          Clinic_BusinessId: CLINICAS[0]!.id,
+        },
+      ];
+      const sanfona = await abrirSanfona(page, "Agenda da Clinicorp");
+      await sanfona.getByRole("button", { name: "Copiar agora" }).click();
+      await expect(page.getByTestId("situacao-da-clinicorp")).toContainText("1 horário(s) ocupado(s) daqui para a frente", {
+        timeout: 30_000,
+      });
+      await page.goto("/app/agenda");
+      await irParaASemanaSeguinte(page);
+      await expect(page.getByTestId(`agendamento-${marcada.id}`)).toBeVisible({ timeout: 20_000 });
+      await expect(page.locator('[data-origem="google_sync"]', { hasText: "Ocupado (Clinicorp)" })).toHaveCount(0);
+      await evidencia(page, info, "marcar-na-clinicorp-um-bloco-so");
+    });
 
-  await test.step("a Clinicorp recusa: a consulta fica no CRM e a Central pede para lançar à mão", async () => {
-    recusarCriacao = true;
-    try {
-      const outra = await marcarPelaTela(page, quinta);
-      const avisado = async () =>
-        ((await db.from("agent_inbox_items").select("id").eq("organization_id", creds.org_id).eq("ref_id", outra.id)).data ?? []).length > 0;
-      await drenarAte(page, avisado, "a recusa não abriu aviso na Central");
-      const { data } = await db.from("calendar_appointments").select("status, clinicorp_appointment_id").eq("id", outra.id).single();
-      expect(data).toEqual({ status: expect.stringMatching(/pending|confirmed/), clinicorp_appointment_id: null });
-      await page.goto("/app/ai/inbox");
-      const aviso = page.getByText("Lance esta consulta na Clinicorp à mão").first();
-      await expect(aviso).toBeVisible({ timeout: 20_000 });
-      expect(await page.content()).not.toContain("recusado pelo receptor");
-      await evidencia(page, info, "marcar-na-clinicorp-aviso-na-central");
-    } finally {
-      recusarCriacao = false;
+    await test.step("exclui pela tela; o dreno desmarca na Clinicorp", async () => {
+      recebidos.length = 0;
+      await page.getByTestId(`agendamento-${marcada.id}`).click();
+      await page.getByTestId("abrir-mais-detalhes").click();
+      await page.getByTestId("excluir-compromisso").click();
+      await page.getByLabel("Motivo da exclusão").fill("teste da marcação na Clinicorp");
+      await page.getByTestId("confirmar-exclusao").click();
+      await expect(page.getByTestId(`agendamento-${marcada.id}`)).toHaveCount(0, { timeout: 20_000 });
+      const desmarcar = () => recebidos.filter((r) => r.caminho.endsWith("/appointment/cancel_appointment"));
+      await drenarAte(page, () => desmarcar().length > 0, "a Clinicorp não recebeu o desmarque");
+      expect(desmarcar().map((r) => JSON.parse(r.corpo))).toEqual([{ subscriber_id: USUARIO_API, id: "7701001" }]);
+      const { data } = await db.from("calendar_appointments").select("clinicorp_appointment_id").eq("id", marcada.id).single();
+      expect(data).toEqual({ clinicorp_appointment_id: null });
+    });
+
+    await test.step("a Clinicorp recusa: a consulta fica no CRM e a Central pede para lançar à mão", async () => {
+      recusarCriacao = true;
+      try {
+        const outra = await marcarPelaTela(page, quinta);
+        const avisado = async () =>
+          ((await db.from("agent_inbox_items").select("id").eq("organization_id", creds.org_id).eq("ref_id", outra.id)).data ?? []).length > 0;
+        await drenarAte(page, avisado, "a recusa não abriu aviso na Central");
+        const { data } = await db.from("calendar_appointments").select("status, clinicorp_appointment_id").eq("id", outra.id).single();
+        expect(data).toEqual({ status: expect.stringMatching(/pending|confirmed/), clinicorp_appointment_id: null });
+        await page.goto("/app/ai/inbox");
+        const aviso = page.getByText("Lance esta consulta na Clinicorp à mão").first();
+        await expect(aviso).toBeVisible({ timeout: 20_000 });
+        expect(await page.content()).not.toContain("recusado pelo receptor");
+        await evidencia(page, info, "marcar-na-clinicorp-aviso-na-central");
+      } finally {
+        recusarCriacao = false;
+      }
+    });
+  } finally {
+    // A marcação ligada, a cópia e as consultas daqui ocupariam a agenda (e o dreno)
+    // das specs que rodam depois nesta mesma parte do CI.
+    await db.from("calendar_clinicorp_integrations").delete().eq("organization_id", creds.org_id);
+    await db.from("calendar_units").update({ clinicorp_business_id: null } as never).eq("organization_id", creds.org_id);
+    await db.from("calendar_event_types").update({ clinicorp_category_id: null } as never).eq("organization_id", creds.org_id);
+    for (const id of criadosAqui) {
+      await page.request.post(`/api/v1/agenda/agendamentos/${id}/excluir`, { data: { reason: "limpeza do teste da Clinicorp" } });
     }
-  });
+  }
 });
