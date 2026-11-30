@@ -185,7 +185,7 @@
       "col": 4,
       "type": "frontend",
       "label": "/app/ai/midias",
-      "sublabel": "biblioteca de mídias: sobe imagem/vídeo, registra o termo de uso de imagem, vê o selo Pronta/Sem termo/Revogada"
+      "sublabel": "biblioteca de mídias: sobe imagem/vídeo, registra o termo de uso de imagem, vê o selo Pronta/Sem termo/Revogada, liga/desliga \"A IA pode escolher\" (0445) e vê quantas a IA enxerga e quantas ficaram além do limite"
     },
     {
       "id": "midiasApi",
@@ -201,7 +201,7 @@
       "col": 4,
       "type": "table",
       "label": "media_library_items",
-      "sublabel": "item por organização (RLS): variantes A/B, termo de consentimento, etiquetas"
+      "sublabel": "item por organização (RLS): variantes A/B, termo de consentimento, etiquetas, offered_to_ai (0445: fora da conversa da IA, fluxos seguem usando)"
     },
     {
       "id": "midiasBucket",
@@ -233,7 +233,7 @@
       "col": 8,
       "type": "worker",
       "label": "send_media no turno",
-      "sublabel": "lista as mídias prontas (quando usar), manda uma por resposta pelo mesmo envio; canal fora = falha honesta, nunca fila; sem mídia pronta a ferramenta some"
+      "sublabel": "lista as mídias prontas e oferecidas à IA (até 60, por título; além disso, aviso no log e na tela), manda uma por resposta pelo mesmo envio; canal fora = falha honesta, nunca fila; sem mídia pronta a ferramenta some"
     },
     {
       "id": "mensagens",
@@ -317,7 +317,7 @@
       "id": "e34",
       "from": "midiasTabela",
       "to": "turnoMidia",
-      "label": "o turno lê só as mídias prontas e o 'quando usar'"
+      "label": "o turno lê só as mídias prontas, oferecidas à IA, e o 'quando usar'"
     },
     {
       "id": "e35",

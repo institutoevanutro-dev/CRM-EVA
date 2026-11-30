@@ -4,6 +4,7 @@
  * Roteiro: abre pela navegação, sobe um vídeo sem pessoa (fica Pronta), sobe uma
  * foto com pessoa (Sem termo), registra o termo (Pronta), troca o arquivo (segue
  * Pronta, sem cartão novo), edita o título, revoga (Revogada) e apaga os dois.
+ * No meio, tira o vídeo da lista da IA ("Fora da IA", migration 0445).
  *
  * Pré-requisitos (banco local, app buildada):
  *   pnpm exec tsx scripts/seed-e2e-credentials.ts
@@ -114,6 +115,37 @@ test.describe("Biblioteca de mídias — o gestor cadastra, sobe, registra o ter
     await expect(selo(page, VIDEO)).toHaveText("Pronta", { timeout: 60_000 });
     await expect(cartao(page, VIDEO).locator("video")).toHaveCount(1);
     await captura(page, "1-pronta-video");
+  });
+
+  test("desligar “A IA pode escolher” tira a mídia da lista da IA e o cartão diz Fora da IA (0445)", async ({ page }) => {
+    await login(page, creds.users.manager!.email, creds.password);
+    await page.goto("/app/ai/midias");
+    const vistas = page.getByTestId("midias-vistas-pela-ia");
+    await expect(cartao(page, VIDEO)).toBeVisible({ timeout: 60_000 });
+    const quantas = async () => Number((await vistas.innerText()).match(/entre (\d+)/)?.[1]);
+    const antes = await quantas();
+    expect(antes).toBeGreaterThanOrEqual(1);
+
+    await cartao(page, VIDEO).getByTestId("midia-editar").click();
+    const marca = page.getByTestId("midia-oferecida-a-ia");
+    await expect(marca).toBeChecked();
+    await marca.uncheck();
+    await page.getByTestId("midia-editar-salvar").click();
+    await expect(cartao(page, VIDEO).getByTestId("midia-fora-da-ia")).toHaveText("Fora da IA", { timeout: 30_000 });
+    await expect.poll(quantas).toBe(antes - 1);
+    // A situação do termo não muda: fora da IA é outra pergunta.
+    await expect(selo(page, VIDEO)).toHaveText("Pronta");
+    await captura(page, "1b-fora-da-ia");
+
+    await page.reload();
+    await expect(cartao(page, VIDEO).getByTestId("midia-fora-da-ia")).toBeVisible({ timeout: 60_000 });
+    const { data } = await admin
+      .from("media_library_items")
+      .select("offered_to_ai")
+      .eq("organization_id", creds.org_id)
+      .eq("title", VIDEO)
+      .single();
+    expect((data as { offered_to_ai: boolean } | null)?.offered_to_ai).toBe(false);
   });
 
   test("foto com pessoa fica Sem termo até registrar o termo; trocar o arquivo não cria cartão", async ({ page }) => {

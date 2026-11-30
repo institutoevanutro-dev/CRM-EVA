@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { blocoDaBiblioteca, carregarMidiasProntas } from "./disponiveis";
+import { LIMITE_DE_MIDIAS_NA_CONVERSA } from "./esquemas";
 
 const ORG = "11111111-1111-4111-8111-111111111111";
 const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
@@ -31,9 +32,32 @@ describe("carregarMidiasProntas", () => {
     expect(r.map((i) => i.id)).toEqual([id(1), id(8)]);
   });
 
-  it("limita a 30", async () => {
-    const rows = Array.from({ length: 50 }, (_, i) => linha(i + 1));
-    expect(await carregarMidiasProntas(pool(rows), ORG, HOJE)).toHaveLength(30);
+  it("limita a LIMITE_DE_MIDIAS_NA_CONVERSA (60), na ordem de título, e avisa quantas ficaram de fora", async () => {
+    expect(LIMITE_DE_MIDIAS_NA_CONVERSA).toBe(60);
+    const rows = Array.from({ length: 75 }, (_, i) => linha(i + 1));
+    const avisos: unknown[][] = [];
+    const log = { warn: (...a: unknown[]) => avisos.push(a) } as never;
+    const r = await carregarMidiasProntas(pool(rows), ORG, HOJE, log);
+    expect(r).toHaveLength(60);
+    expect(r.at(-1)?.id).toBe(id(60));
+    expect(avisos).toEqual([
+      ["biblioteca de mídias: itens prontos além do limite ficaram fora do prompt", { prontas: 75, limite: 60 }],
+    ]);
+  });
+
+  it("até o limite não avisa nada (32 prontas: o caso que escondia 2 com o teto de 30)", async () => {
+    const rows = Array.from({ length: 32 }, (_, i) => linha(i + 1));
+    const avisos: unknown[][] = [];
+    const log = { warn: (...a: unknown[]) => avisos.push(a) } as never;
+    expect(await carregarMidiasProntas(pool(rows), ORG, HOJE, log)).toHaveLength(32);
+    expect(avisos).toEqual([]);
+  });
+
+  it("item fora da IA (offered_to_ai = false) é filtrado no SQL, antes do limit", async () => {
+    const sqls: string[] = [];
+    const db = { query: async (sql: string) => (sqls.push(sql), { rows: [] }) } as never;
+    await carregarMidiasProntas(db, ORG, HOJE);
+    expect(sqls[0]).toMatch(/where organization_id = \$1\s+and offered_to_ai\s+order by title\s+limit 200/);
   });
 });
 

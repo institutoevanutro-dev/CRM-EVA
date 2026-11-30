@@ -25,6 +25,7 @@ import { EmptyState } from "@/components/empty/EmptyState";
 import { ImageSquare } from "@/lib/ui/icons";
 import { ConfirmarNaTela } from "@/components/inbox/ConfirmarNaTela";
 import { MAX_MEDIA_BYTES } from "@/lib/messaging/media/types";
+import { LIMITE_DE_MIDIAS_NA_CONVERSA } from "@/lib/midias/esquemas";
 import type { SituacaoDaMidia } from "@/lib/midias/termo";
 
 const ACEITA = "image/jpeg,image/png,image/webp,video/mp4,video/3gpp";
@@ -68,6 +69,7 @@ export function BibliotecaDeMidias() {
         ...(novo.when.trim() ? { when_to_use: novo.when.trim() } : {}),
         tags: novo.tags.split(",").map((x) => x.trim()).filter((x) => x !== ""),
         contains_person: novo.pessoa,
+        offered_to_ai: novo.ia,
       });
       setNovo(null);
     } catch (err) {
@@ -78,7 +80,7 @@ export function BibliotecaDeMidias() {
   return (
     <div className="flex flex-col gap-6">
       <div className="flex justify-end">
-        <Button data-testid="midia-nova" onClick={() => setNovo({ title: "", when: "", tags: "", pessoa: true })}>
+        <Button data-testid="midia-nova" onClick={() => setNovo({ title: "", when: "", tags: "", pessoa: true, ia: true })}>
           {t("Nova mídia")}
         </Button>
       </div>
@@ -91,6 +93,7 @@ export function BibliotecaDeMidias() {
         />
       ) : (
         <div className="flex flex-col gap-3">
+          <VistasPelaIA itens={data} />
           {data.map((item) => (
             <CartaoDaMidia key={item.id} item={item} />
           ))}
@@ -115,7 +118,33 @@ export function BibliotecaDeMidias() {
   );
 }
 
-type CamposEditaveis = { title: string; when: string; tags: string; pessoa: boolean };
+type CamposEditaveis = { title: string; when: string; tags: string; pessoa: boolean; ia: boolean };
+
+/**
+ * Quantas mídias a IA enxerga na conversa. O turno leva só as prontas e
+ * oferecidas, até o limite, em ordem de título: o que passar disso fica fora
+ * do prompt — e aqui o dono vê, em vez de descobrir pela conversa.
+ */
+export function VistasPelaIA({ itens }: { itens: MidiaItem[] }) {
+  const t = useT();
+  const prontas = itens.filter((i) => i.situacao === "pronta" && i.offered_to_ai).length;
+  const fora = Math.max(0, prontas - LIMITE_DE_MIDIAS_NA_CONVERSA);
+  const vistas = prontas - fora;
+  return (
+    <div data-testid="midias-vistas-pela-ia" className="flex flex-col gap-1 text-sm">
+      <p className="text-text-muted">
+        {t("A IA pode escolher entre {n} mídias prontas na conversa.").replace("{n}", String(vistas))}
+      </p>
+      {fora > 0 && (
+        <p role="status" data-testid="midias-fora-do-limite" className="text-warning-fg">
+          {t("{n} mídias prontas ficaram de fora: a IA vê só as {limite} primeiras, em ordem de título. Desligue “A IA pode escolher” nas que não são para a conversa.")
+            .replace("{n}", String(fora))
+            .replace("{limite}", String(LIMITE_DE_MIDIAS_NA_CONVERSA))}
+        </p>
+      )}
+    </div>
+  );
+}
 
 function CamposDaMidia({ valor, onChange, erro }: { valor: CamposEditaveis; onChange: (v: CamposEditaveis) => void; erro: string | null }) {
   const t = useT();
@@ -136,6 +165,15 @@ function CamposDaMidia({ valor, onChange, erro }: { valor: CamposEditaveis; onCh
       <div className="flex items-center gap-2">
         <input id="midia-mostra-pessoa" data-testid="midia-mostra-pessoa" type="checkbox" checked={valor.pessoa} onChange={(e) => onChange({ ...valor, pessoa: e.target.checked })} />
         <Label htmlFor="midia-mostra-pessoa">{t("Mostra pessoa identificável?")}</Label>
+      </div>
+      <div className="flex flex-col gap-1">
+        <div className="flex items-center gap-2">
+          <input id="midia-oferecida-a-ia" data-testid="midia-oferecida-a-ia" type="checkbox" checked={valor.ia} onChange={(e) => onChange({ ...valor, ia: e.target.checked })} />
+          <Label htmlFor="midia-oferecida-a-ia">{t("A IA pode escolher esta mídia na conversa")}</Label>
+        </div>
+        <p className="text-xs text-muted-foreground">
+          {t("Desligue nas mídias que só um fluxo de follow-up ou uma resposta rápida manda: elas continuam disponíveis para eles, sem ocupar a lista da IA.")}
+        </p>
       </div>
       {erro && <p role="alert" className="text-sm text-destructive">{erro}</p>}
     </div>
@@ -273,6 +311,7 @@ function CartaoDaMidia({ item }: { item: MidiaItem }) {
         when_to_use: edicao.when.trim(),
         tags: edicao.tags.split(",").map((x) => x.trim()).filter((x) => x !== ""),
         contains_person: edicao.pessoa,
+        offered_to_ai: edicao.ia,
       });
       setEdicao(null);
     } catch (err) {
@@ -297,7 +336,14 @@ function CartaoDaMidia({ item }: { item: MidiaItem }) {
           {item.when_to_use && <CardDescription>{item.when_to_use}</CardDescription>}
           {item.tags.length > 0 && <p className="text-xs text-muted-foreground">{item.tags.join(", ")}</p>}
         </div>
-        <Badge data-testid="midia-situacao" variant={selo.variant}>{t(selo.texto)}</Badge>
+        <div className="flex shrink-0 flex-col items-end gap-1">
+          <Badge data-testid="midia-situacao" variant={selo.variant}>{t(selo.texto)}</Badge>
+          {!item.offered_to_ai && (
+            <Badge data-testid="midia-fora-da-ia" variant="neutral" title={t("A IA não vê nem manda esta mídia; fluxos e respostas rápidas podem usá-la.")}>
+              {t("Fora da IA")}
+            </Badge>
+          )}
+        </div>
       </CardHeader>
       <CardContent className="flex flex-col gap-4">
         <p className="text-xs text-muted-foreground">
@@ -362,7 +408,7 @@ function CartaoDaMidia({ item }: { item: MidiaItem }) {
             data-testid="midia-editar"
             onClick={() => {
               setErroEdicao(null);
-              setEdicao({ title: item.title, when: item.when_to_use ?? "", tags: item.tags.join(", "), pessoa: item.contains_person });
+              setEdicao({ title: item.title, when: item.when_to_use ?? "", tags: item.tags.join(", "), pessoa: item.contains_person, ia: item.offered_to_ai });
             }}
           >
             {t("Editar")}

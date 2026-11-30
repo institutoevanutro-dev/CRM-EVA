@@ -47,7 +47,9 @@ export function ImagensDaBiblioteca({
     let criado: string | null = null;
     try {
       const titulo = arquivo.name.replace(/\.[^.]+$/, "").slice(0, 120) || t("Imagem da resposta rápida");
-      const { data } = await criar.mutateAsync({ title: titulo, contains_person: mostraPessoa });
+      // Imagem subida AQUI é da resposta rápida: não ocupa vaga na lista da IA (0445).
+      // O gestor liga "A IA pode escolher" na Biblioteca se quiser.
+      const { data } = await criar.mutateAsync({ title: titulo, contains_person: mostraPessoa, offered_to_ai: false });
       criado = data.id;
       await subir.mutateAsync({ id: data.id, variante: "A", arquivo });
       onChange([...valor, data.id]);

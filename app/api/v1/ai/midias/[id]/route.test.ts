@@ -144,6 +144,24 @@ describe("PATCH /api/v1/ai/midias/:id", () => {
       metadata: { fields: ["title", "contains_person"], contains_person: false },
     });
   });
+
+  it("offered_to_ai (0445): grava só na org e audita o valor novo; não-booleano é 422 sem gravar", async () => {
+    banco(() => ({ data: { id: ID, variants: [], contains_person: false, consent_signed_at: null, consent_expires_at: null, consent_revoked_at: null }, error: null }));
+    const r = await PATCH(patch({ offered_to_ai: false }), ctx);
+    expect(r.status).toBe(200);
+    expect(ops[0]).toMatchObject({ tabela: "media_library_items", acao: "update", dados: { offered_to_ai: false } });
+    expect(ops[0]!.filtros).toEqual(expect.arrayContaining([["eq", "organization_id", ORG], ["eq", "id", ID]]));
+    expect(h.audit.mock.calls[0]![0]).toMatchObject({
+      action: "media_library.item_updated",
+      metadata: { fields: ["offered_to_ai"], offered_to_ai: false },
+    });
+
+    vi.clearAllMocks();
+    banco();
+    const ruim = await PATCH(patch({ offered_to_ai: "não" }), ctx);
+    expect(ruim.status).toBe(422);
+    expect(ops).toHaveLength(0);
+  });
 });
 
 describe("DELETE /api/v1/ai/midias/:id", () => {

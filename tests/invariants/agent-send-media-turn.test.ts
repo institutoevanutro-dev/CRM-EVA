@@ -330,6 +330,29 @@ describe("turno completo — send_media com item pronto na biblioteca", () => {
     expect(JSON.stringify(resultadosVistos)).not.toMatch(/max_media_per_turn/);
   });
 
+  it("item pronto mas fora da IA (offered_to_ai = false, 0445): não aparece no prompt e send_media recusa", async () => {
+    const FORA = "eeeeeeee-0000-4000-8000-00000000000f";
+    await pool.query(
+      `insert into media_library_items (id, organization_id, title, when_to_use, tags, variants, contains_person, offered_to_ai)
+       values ($1,$2,'Só do fluxo','nunca na conversa','{fu}',$3::jsonb,false,false)
+       on conflict (id) do nothing`,
+      [FORA, ORG, JSON.stringify([{ key: "A", storage_path: `${ORG}/${FORA}/A-x.png`, mime: "image/png", size_bytes: 10 }])],
+    );
+    try {
+      const { erro } = await rodaTurno(
+        montaHandler(modeloQueChama([{ tool: "send_media", input: { media_id: FORA } }])),
+      );
+      expect(erro).toBeNull();
+      // Controle: o item oferecido continua na lista; o de fora não.
+      expect(sistemaVisto).toContain(ITEM);
+      expect(sistemaVisto).not.toContain(FORA);
+      expect(enviados).toHaveLength(0);
+      expect(JSON.stringify(resultadosVistos)).toMatch(/media_not_found/);
+    } finally {
+      await pool.query("delete from media_library_items where id = $1", [FORA]);
+    }
+  });
+
   it("id fora da lista é media_not_found e nada sai", async () => {
     const { erro } = await rodaTurno(
       montaHandler(

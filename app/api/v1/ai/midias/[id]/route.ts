@@ -1,7 +1,7 @@
 // app/api/v1/ai/midias/[id]/route.ts
 /**
  * PATCH  /api/v1/ai/midias/:id — edita nome, quando usar, etiquetas, "mostra
- *        pessoa", registra o termo ou revoga. Revogar é imediato: a fatia 2
+ *        pessoa", "a IA pode escolher" (0445), registra o termo ou revoga. Revogar é imediato: a fatia 2
  *        confere a situação no envio.
  * DELETE /api/v1/ai/midias/:id — apaga o item e, depois, os arquivos.
  * manager+. Item de outra organização responde 404 (não vaza existência).
@@ -116,7 +116,11 @@ export async function PATCH(req: NextRequest, ctx: Ctx): Promise<Response> {
         action === "media_library.consent_recorded"
           ? { expires_at: consent?.expires_at ?? null }
           : action === "media_library.item_updated"
-            ? { fields: Object.keys(campos), ...(campos.contains_person !== undefined ? { contains_person: campos.contains_person } : {}) }
+            ? {
+                fields: Object.keys(campos),
+                ...(campos.contains_person !== undefined ? { contains_person: campos.contains_person } : {}),
+                ...(campos.offered_to_ai !== undefined ? { offered_to_ai: campos.offered_to_ai } : {}),
+              }
             : {},
     });
   }

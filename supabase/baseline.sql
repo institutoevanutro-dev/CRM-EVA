@@ -40991,6 +40991,15 @@ comment on column public.followup_flow_pointers.send_window is
   '0444: horário de envio próprio do fluxo {faixas:[{dias 0-6, intervalos [{inicio,fim} HH:MM]}]}, no fuso da organização. null = segue o horário da organização. Schema em lib/followup/janela-do-fluxo.ts.';
 -- ---- fim: horário de envio próprio por fluxo de follow-up (migration 0444) ----
 
+-- ---- mídia da biblioteca fora da conversa da IA (migration 0445) ----
+-- Coluna com default: idempotente e sem dado para corrigir. Não cria função.
+alter table public.media_library_items
+  add column if not exists offered_to_ai boolean not null default true;
+
+comment on column public.media_library_items.offered_to_ai is
+  'false = a IA não vê nem manda este item na conversa (prompt e send_media); fluxos e respostas rápidas continuam podendo usá-lo. Migration 0445.';
+-- ---- fim: mídia da biblioteca fora da conversa da IA (migration 0445) ----
+
 -- ---- VARREDURA anon: função nova nasce exposta em quem ATUALIZA (migration 0116) ----
 --
 -- ⚠️ ESTE BLOCO É, DE PROPÓSITO, O ÚLTIMO DO ARQUIVO. Apêndice novo entra ANTES
