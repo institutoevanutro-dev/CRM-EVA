@@ -63,11 +63,19 @@ const pedidos = async (id: string) =>
     ).rows[0].count,
   );
 
-async function marcar(over: { source?: string; created_at?: string; dono?: string } = {}): Promise<string> {
+/**
+ * Cada consulta num dia diferente: `calendar_appointments_sem_duplicata_idx` (do
+ * produto) não deixa duas pendentes/confirmadas do mesmo dono no mesmo início.
+ * Só a da deduplicação usa o horário da cópia (`noHorarioDaCopia`).
+ */
+let dia = 0;
+async function marcar(over: { source?: string; created_at?: string; noHorarioDaCopia?: boolean } = {}): Promise<string> {
+  const desvio = over.noHorarioDaCopia ? 0 : ++dia;
   const r = await pool.query(
     `insert into calendar_appointments(organization_id, owner_user_id, title, starts_at, ends_at, status, source, created_at)
-     values ($1, $2, 'Avaliação', $3, $4, 'confirmed', $5, coalesce($6::timestamptz, now())) returning id`,
-    [GOV_ORG, over.dono ?? GOV_AGENT_A, INICIO, FIM, over.source ?? "mcp", over.created_at ?? null],
+     values ($1, $2, 'Avaliação', $3::timestamptz + make_interval(days => $7), $4::timestamptz + make_interval(days => $7),
+             'confirmed', $5, coalesce($6::timestamptz, now())) returning id`,
+    [GOV_ORG, GOV_AGENT_A, INICIO, FIM, over.source ?? "mcp", over.created_at ?? null, desvio],
   );
   return r.rows[0].id as string;
 }
@@ -195,7 +203,7 @@ describe("o mesmo horário não conta duas vezes", () => {
 
     expect(await clinicorp()).toEqual([INICIO, "2030-04-10T17:00:00.000Z"]);
 
-    const id = await marcar();
+    const id = await marcar({ noHorarioDaCopia: true });
     await como(servico, "update calendar_appointments set clinicorp_appointment_id = '800001' where id = $1", [id]);
     expect(await clinicorp()).toEqual(["2030-04-10T17:00:00.000Z"]);
 

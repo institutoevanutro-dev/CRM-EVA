@@ -40247,8 +40247,19 @@ create policy tenant_isolation_calendar_clinicorp_imported_events_select on publ
 end if;
 end $politica$;
 
--- O corpo FINAL (o da 0435): reaplicar o baseline não pode deixar a função, nem por um
--- comando, sem o ramo da foto importada. O bloco da 0435 repete o mesmo corpo.
+-- ---- o espelho da Clinicorp no agendamento (migration 0446), AQUI e não só no bloco
+-- dela: a função abaixo já nasce com o corpo FINAL, que lê `clinicorp_appointment_id`
+-- (reaplicar-o-baseline-nao-abre-janela), e função SQL é validada ao ser criada. O bloco
+-- da 0446 repete estas colunas (`if not exists`, no-op).
+alter table public.calendar_appointments
+  add column if not exists clinicorp_appointment_id text
+    check (clinicorp_appointment_id is null or clinicorp_appointment_id ~ '^[0-9]{1,30}$'),
+  add column if not exists clinicorp_starts_at timestamptz,
+  add column if not exists clinicorp_ends_at timestamptz;
+
+-- O corpo FINAL (o da 0446): reaplicar o baseline não pode deixar a função, nem por um
+-- comando, sem o ramo da foto importada (0435) nem sem o espelho (0446). Os blocos da
+-- 0435 e da 0446 repetem o mesmo corpo.
 create or replace function public.fn_agenda_ocupacao_externa_do_dono(
   p_org uuid,
   p_owner uuid,
@@ -40293,6 +40304,14 @@ as $$
      -- Cruzamento ESTRITO, a régua de `colide`: encostar não é ocupar.
      and o.starts_at < p_ate
      and o.ends_at > p_de
+     -- (0446) A consulta que o próprio CRM criou lá: o agendamento daqui já ocupa.
+     and not exists (
+       select 1 from public.calendar_appointments a
+        where a.organization_id = o.organization_id
+          and a.clinicorp_appointment_id = o.external_id
+          and a.status not in ('cancelled', 'no_show')
+          and a.excluded_at is null
+     )
   union all
   -- A foto importada do relatório da Clinicorp (0435): já ligada à pessoa.
   select m.starts_at, m.ends_at, 'opaque'::text, 'confirmed'::text, 'healthy'::text, 'clinicorp'::text
@@ -40462,6 +40481,14 @@ as $$
      -- Cruzamento ESTRITO, a régua de `colide`: encostar não é ocupar.
      and o.starts_at < p_ate
      and o.ends_at > p_de
+     -- (0446) A consulta que o próprio CRM criou lá: o agendamento daqui já ocupa.
+     and not exists (
+       select 1 from public.calendar_appointments a
+        where a.organization_id = o.organization_id
+          and a.clinicorp_appointment_id = o.external_id
+          and a.status not in ('cancelled', 'no_show')
+          and a.excluded_at is null
+     )
   union all
   -- A foto importada do relatório da Clinicorp (0435): já ligada à pessoa.
   select m.starts_at, m.ends_at, 'opaque'::text, 'confirmed'::text, 'healthy'::text, 'clinicorp'::text
