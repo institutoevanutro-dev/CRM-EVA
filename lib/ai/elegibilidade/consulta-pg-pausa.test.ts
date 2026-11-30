@@ -6,6 +6,8 @@
  */
 import { describe, expect, it } from "vitest";
 
+import { DEFAULT_CHANNEL_PROVIDER } from "@/lib/channels/capabilities";
+
 import { decidirElegibilidadeDaConversa, pessoaNoComandoDaConversa } from "./consulta-pg";
 
 const ORG = "0a1b0000-0000-4000-8000-000000000001";
@@ -18,7 +20,7 @@ const linha = {
   bot_silenced_until: null,
   ai_authorized_at: null,
   phone_number: "+5527999990000",
-  provider: "waha",
+  provider: DEFAULT_CHANNEL_PROVIDER,
   contact_tags: [],
   org_settings: { atendimento: { ia_pausada: { desde: "2026-11-30T14:00:00.000Z", por_user_id: null, por_nome: "Gestora" } } },
 };
