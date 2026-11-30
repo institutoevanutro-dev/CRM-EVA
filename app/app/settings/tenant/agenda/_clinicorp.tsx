@@ -533,6 +533,8 @@ function Conteudo({
         </div>
       ) : null}
 
+      {credencial ? <MarcarNaClinicorp /> : null}
+
       {configurada ? (
         <Button
           type="button"
@@ -553,5 +555,162 @@ function Conteudo({
         </Button>
       ) : null}
     </section>
+  );
+}
+
+type Opcao = { id: string; nome: string };
+type Marcacao =
+  | { disponivel: false }
+  | {
+      disponivel: true;
+      ligada: boolean;
+      desde: string | null;
+      clinicas: Opcao[];
+      categorias: Opcao[];
+      erro_opcoes: string | null;
+      unidades: Array<{ id: string; nome: string; clinica_id: string | null }>;
+      tipos: Array<{ id: string; nome: string; categoria_id: string | null }>;
+    };
+
+const CHAVE_DA_MARCACAO = ["agenda", "clinicorp", "marcacao"];
+
+/**
+ * MARCAR TAMBÉM NA CLINICORP (migration 0446). Ligado, o agendamento que a IA ou a
+ * equipe marca no CRM é criado na Clinicorp (e desmarcado lá quando desmarca aqui),
+ * pelo worker do `event_log`. A clínica de cada unidade e a categoria de cada tipo
+ * se escolhem aqui; o profissional é o "Quem é quem" acima. As opções vêm da
+ * Clinicorp na hora: só id e nome.
+ */
+function MarcarNaClinicorp() {
+  const t = useT();
+  const query = useQuery({
+    queryKey: CHAVE_DA_MARCACAO,
+    queryFn: async () => (await apiClient.get<{ data: Marcacao }>("/api/v1/agenda/clinicorp/marcacao")).data,
+  });
+  if (query.isLoading) return <p>{t("Carregando…")}</p>;
+  if (query.isError || !query.data) {
+    return (
+      <Button variant="outline" onClick={() => void query.refetch()}>
+        {t("Tentar novamente")}
+      </Button>
+    );
+  }
+  if (!query.data.disponivel) return null;
+  return <FormularioDaMarcacao key={query.dataUpdatedAt} marcacao={query.data} />;
+}
+
+function FormularioDaMarcacao({ marcacao }: { marcacao: Extract<Marcacao, { disponivel: true }> }) {
+  const t = useT();
+  const qc = useQueryClient();
+  const [ligada, setLigada] = React.useState(marcacao.ligada);
+  const [clinicaDe, setClinicaDe] = React.useState<Record<string, string>>(
+    Object.fromEntries(marcacao.unidades.map((u) => [u.id, u.clinica_id ?? ""])),
+  );
+  const [categoriaDe, setCategoriaDe] = React.useState<Record<string, string>>(
+    Object.fromEntries(marcacao.tipos.map((x) => [x.id, x.categoria_id ?? ""])),
+  );
+  // Uma clínica só na Clinicorp: a escolha por unidade não precisa aparecer.
+  const umaClinica = marcacao.clinicas.length === 1;
+
+  const salvar = useMutation({
+    mutationFn: () =>
+      apiClient.put("/api/v1/agenda/clinicorp/marcacao", {
+        ligada,
+        // Uma clínica só na Clinicorp: toda unidade cai nela.
+        unidades: marcacao.unidades.map((u) => ({
+          unit_id: u.id,
+          clinica_id: umaClinica ? marcacao.clinicas[0]!.id : clinicaDe[u.id] || null,
+        })),
+        tipos: marcacao.tipos.map((x) => ({ event_type_id: x.id, categoria_id: categoriaDe[x.id] || null })),
+      }),
+    onSuccess: () => {
+      toast.success(ligada ? t("Marcação na Clinicorp ligada.") : t("Marcação na Clinicorp salva."));
+      void qc.invalidateQueries({ queryKey: CHAVE_DA_MARCACAO });
+    },
+    onError: showApiError,
+  });
+
+  return (
+    <div className="space-y-3" data-testid="marcar-na-clinicorp">
+      <h3 className="text-sm font-semibold">{t("Marcar também na Clinicorp")}</h3>
+      <p className="text-sm text-text-muted">
+        {t(
+          "Ligado, a consulta que a IA ou a equipe marcar no CRM é criada na Clinicorp, com nome e telefone do paciente, e desmarcada lá quando for desmarcada aqui. Vale para o que for marcado depois de ligar. Se a Clinicorp recusar, a consulta fica no CRM e aparece um aviso na Central para lançar à mão.",
+        )}
+      </p>
+      {marcacao.erro_opcoes ? (
+        <p className="rounded-md bg-warning-bg p-2 text-sm text-warning-fg">{t(marcacao.erro_opcoes)}</p>
+      ) : null}
+
+      <label className="flex min-h-11 items-center gap-2 text-sm">
+        <input
+          type="checkbox"
+          className="size-5"
+          checked={ligada}
+          onChange={(e) => setLigada(e.target.checked)}
+        />
+        {t("Marcar também na Clinicorp")}
+      </label>
+
+      {marcacao.unidades.length > 0 && !umaClinica ? (
+        <div className="space-y-1">
+          <p className="text-sm font-medium">{t("Clínica da Clinicorp de cada unidade")}</p>
+          <ul className="space-y-1">
+            {marcacao.unidades.map((u) => (
+              <li key={u.id} className="flex flex-wrap items-center gap-2 text-sm">
+                <span className="min-w-48">{u.nome}</span>
+                <select
+                  aria-label={`${t("Clínica da Clinicorp para")} ${u.nome}`}
+                  className="rounded-md border p-2"
+                  value={clinicaDe[u.id] ?? ""}
+                  onChange={(e) => setClinicaDe((m) => ({ ...m, [u.id]: e.target.value }))}
+                >
+                  <option value="">{t("Nenhuma")}</option>
+                  {marcacao.clinicas.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.nome}
+                    </option>
+                  ))}
+                </select>
+              </li>
+            ))}
+          </ul>
+        </div>
+      ) : null}
+
+      {marcacao.tipos.length > 0 ? (
+        <div className="space-y-1">
+          <p className="text-sm font-medium">{t("Categoria da Clinicorp de cada tipo")}</p>
+          <ul className="space-y-1">
+            {marcacao.tipos.map((x) => (
+              <li key={x.id} className="flex flex-wrap items-center gap-2 text-sm">
+                <span className="min-w-48">{x.nome}</span>
+                <select
+                  aria-label={`${t("Categoria da Clinicorp para")} ${x.nome}`}
+                  className="rounded-md border p-2"
+                  value={categoriaDe[x.id] ?? ""}
+                  onChange={(e) => setCategoriaDe((m) => ({ ...m, [x.id]: e.target.value }))}
+                >
+                  <option value="">{t("Sem categoria")}</option>
+                  {marcacao.categorias.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.nome}
+                    </option>
+                  ))}
+                </select>
+              </li>
+            ))}
+          </ul>
+        </div>
+      ) : null}
+
+      <Button
+        className="min-h-11"
+        disabled={salvar.isPending}
+        onClick={() => salvar.mutate()}
+      >
+        {salvar.isPending ? t("Salvando…") : t("Salvar marcação na Clinicorp")}
+      </Button>
+    </div>
   );
 }

@@ -2,7 +2,7 @@
   "schema_version": 1,
   "diagram_type": "architecture",
   "meta": {
-    "title": "Ocupação da Clinicorp na Agenda (migrations 0433, 0434, 0435 e 0438)",
+    "title": "Agenda da Clinicorp: a ocupação que entra (migrations 0433, 0434, 0435 e 0438) e a marcação que sai (0446)",
     "output": "agenda-clinicorp.html"
   },
   "lanes": [
@@ -21,6 +21,10 @@
     {
       "id": "saida",
       "label": "Quem usa"
+    },
+    {
+      "id": "escrita",
+      "label": "Marcar também na Clinicorp (0446)"
     }
   ],
   "mainPath": [
@@ -157,6 +161,34 @@
       "col": 7,
       "type": "database",
       "label": "fn_agenda_clinicorp_conciliar (0438): a foto cede à cópia"
+    },
+    {
+      "id": "agendamento",
+      "lane": "escrita",
+      "col": 1,
+      "type": "database",
+      "label": "calendar_appointments + gatilho → event_log agenda.clinicorp_sincronizar (sem HTTP)"
+    },
+    {
+      "id": "sincronia",
+      "lane": "escrita",
+      "col": 2,
+      "type": "service",
+      "label": "lib/agenda/clinicorp/sincronia.handler.ts (dreno do event_log)"
+    },
+    {
+      "id": "clinicorp_escrita",
+      "lane": "escrita",
+      "col": 3,
+      "type": "external",
+      "label": "API da Clinicorp: create_appointment_by_api, cancel_appointment, patient/get"
+    },
+    {
+      "id": "central",
+      "lane": "escrita",
+      "col": 4,
+      "type": "service",
+      "label": "Central de avisos: lançar ou desmarcar à mão (botão do compromisso)"
     }
   ],
   "edges": [
@@ -339,6 +371,54 @@
       "from": "eventos",
       "to": "config",
       "label": "laço de retorno: o profissional sem nome aparece pelo próximo horário"
+    },
+    {
+      "id": "e30",
+      "from": "motor",
+      "to": "agendamento",
+      "label": "tela, IA e REST marcam pelo mesmo handler"
+    },
+    {
+      "id": "e31",
+      "from": "config",
+      "to": "sincronia",
+      "label": "liga/desliga, clínica por unidade, categoria por tipo; profissional pelo quem é quem"
+    },
+    {
+      "id": "e32",
+      "from": "agendamento",
+      "to": "sincronia",
+      "label": "criou, remarcou, desmarcou ou excluiu, com a marcação ligada"
+    },
+    {
+      "id": "e33",
+      "from": "sincronia",
+      "to": "clinicorp_escrita",
+      "label": "cria, remarca (novo + desmarca o antigo), desmarca; paciente só no corpo"
+    },
+    {
+      "id": "e34",
+      "from": "sincronia",
+      "to": "agendamento",
+      "label": "espelho: id e horário que foram para lá (compare-and-set)"
+    },
+    {
+      "id": "e35",
+      "from": "agendamento",
+      "to": "funcao",
+      "label": "o espelho tira da ocupação a cópia da própria consulta"
+    },
+    {
+      "id": "e36",
+      "from": "sincronia",
+      "to": "central",
+      "label": "laço de retorno: recusa, credencial, mapeamento que falta ou fora do ar vira aviso; o CRM fica"
+    },
+    {
+      "id": "e37",
+      "from": "sincronia",
+      "to": "audit",
+      "label": "resultado e motivo nosso, nunca o paciente"
     }
   ]
 }

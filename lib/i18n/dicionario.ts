@@ -12970,6 +12970,24 @@ export const DICIONARIO: Traducoes = {
   "Comandos pelo celular ligados — já valem no próximo atendimento.":
     { es: "Comandos desde el celular activados — ya valen en la próxima atención." },
   "Comandos pelo celular desligados.": { es: "Comandos desde el celular desactivados." },  // Agenda da Clinicorp e dia aberto com unidade (migration 0433).
+  // Marcar também na Clinicorp (migration 0446).
+  "Marcar também na Clinicorp": { es: "Agendar también en Clinicorp" },
+  "Marcação na Clinicorp ligada.": { es: "Agendamiento en Clinicorp activado." },
+  "Marcação na Clinicorp salva.": { es: "Agendamiento en Clinicorp guardado." },
+  "Ligado, a consulta que a IA ou a equipe marcar no CRM é criada na Clinicorp, com nome e telefone do paciente, e desmarcada lá quando for desmarcada aqui. Vale para o que for marcado depois de ligar. Se a Clinicorp recusar, a consulta fica no CRM e aparece um aviso na Central para lançar à mão.": {
+    es: "Activado, la cita que la IA o el equipo agende en el CRM se crea en Clinicorp, con nombre y teléfono del paciente, y se cancela allí cuando se cancele aquí. Vale para lo que se agende después de activarlo. Si Clinicorp lo rechaza, la cita queda en el CRM y aparece un aviso en la Central para registrarla a mano.",
+  },
+  "Clínica da Clinicorp de cada unidade": { es: "Clínica de Clinicorp de cada unidad" },
+  "Clínica da Clinicorp para": { es: "Clínica de Clinicorp para" },
+  "Categoria da Clinicorp de cada tipo": { es: "Categoría de Clinicorp de cada tipo" },
+  "Categoria da Clinicorp para": { es: "Categoría de Clinicorp para" },
+  "Salvar marcação na Clinicorp": { es: "Guardar agendamiento en Clinicorp" },
+  "Salve o Usuário API e o Token API antes de ligar.": { es: "Guarde el Usuario API y el Token API antes de activarlo." },
+  "A Clinicorp não respondeu. Tente de novo em instantes.": { es: "Clinicorp no respondió. Intente de nuevo en unos instantes." },
+  "A Clinicorp recusou o Usuário API ou o Token API.": { es: "Clinicorp rechazó el Usuario API o el Token API." },
+  "A Clinicorp recusou o pedido. Confira a clínica, o profissional e a categoria ligados.": {
+    es: "Clinicorp rechazó la solicitud. Revise la clínica, el profesional y la categoría vinculados.",
+  },
   "Agenda da Clinicorp copiada": { es: "Agenda de Clinicorp copiada" },
   "horário(s) lido(s)": { es: "horario(s) leído(s)" },
   "Credencial da Clinicorp salva.": { es: "Credencial de Clinicorp guardada." },

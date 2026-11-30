@@ -28,6 +28,7 @@ import { webPushInboundHandler } from "@/lib/notifications/push.handler";
 import { conversaoDeAgendamentoHandler } from "@/lib/conversoes/agendamento.handler";
 import { conversaoDeSinalPagoHandler } from "@/lib/conversoes/sinal-pago.handler";
 import { supervisaoAcionamentoHumanoHandler } from "@/lib/supervisao/acionamento-humano.handler";
+import { clinicorpSincroniaHandler } from "@/lib/agenda/clinicorp/sincronia.handler";
 import { registerHandler } from "@/lib/event-log/dispatcher";
 
 let _registered = false;
@@ -75,5 +76,8 @@ export function ensureHandlersRegistered(): void {
   // quem escreve no banco. Falha dele nunca segura os handlers acima.
   registerHandler(conversaoDeAgendamentoHandler);
   registerHandler(conversaoDeSinalPagoHandler);
+  // Marcar também na Clinicorp (migration 0446): rede de terceiro, por isso no fim.
+  // Consome só `agenda.clinicorp_sincronizar`, que o gatilho do agendamento grava.
+  registerHandler(clinicorpSincroniaHandler);
   _registered = true;
 }

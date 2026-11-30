@@ -41000,6 +41000,194 @@ comment on column public.media_library_items.offered_to_ai is
   'false = a IA não vê nem manda este item na conversa (prompt e send_media); fluxos e respostas rápidas continuam podendo usá-lo. Migration 0445.';
 -- ---- fim: mídia da biblioteca fora da conversa da IA (migration 0445) ----
 
+-- ---- marcar também na Clinicorp (migration 0446) ----
+-- Derivado de supabase/migrations/20261130120000_0446_marcar_na_clinicorp.sql (o porquê
+-- inteiro está no cabeçalho de lá). Idempotente: colunas e índice `if not exists`,
+-- funções `create or replace` (a de ocupação com a mesma assinatura e o mesmo retorno
+-- da 0433/0435, e é este o corpo FINAL dela), gatilhos `create or replace`. Nada a
+-- curar: tudo nasce vazio e desligado. Cria função, então entra ANTES da VARREDURA anon.
+-- ─── (1) liga/desliga ────────────────────────────────────────────────────────
+alter table public.calendar_clinicorp_integrations
+  add column if not exists push_enabled_at timestamptz;
+
+comment on column public.calendar_clinicorp_integrations.push_enabled_at is
+  'Migration 0446: "Marcar também na Clinicorp". null = desligado (padrão). Ligado, vão para a Clinicorp os agendamentos que o CRM marcar a partir deste instante.';
+
+-- ─── (2) clínica por unidade, categoria por tipo ─────────────────────────────
+alter table public.calendar_units
+  add column if not exists clinicorp_business_id text
+    check (clinicorp_business_id is null or clinicorp_business_id ~ '^[0-9]{1,30}$');
+alter table public.calendar_event_types
+  add column if not exists clinicorp_category_id text
+    check (clinicorp_category_id is null or clinicorp_category_id ~ '^[0-9]{1,30}$');
+
+comment on column public.calendar_units.clinicorp_business_id is
+  'Migration 0446: a clínica da Clinicorp (Clinic_BusinessId) onde cai o agendamento desta unidade.';
+comment on column public.calendar_event_types.clinicorp_category_id is
+  'Migration 0446: a categoria da Clinicorp (CategoryId) do agendamento deste tipo. null = sem categoria.';
+
+-- ─── (3) o espelho no agendamento ────────────────────────────────────────────
+alter table public.calendar_appointments
+  add column if not exists clinicorp_appointment_id text
+    check (clinicorp_appointment_id is null or clinicorp_appointment_id ~ '^[0-9]{1,30}$'),
+  add column if not exists clinicorp_starts_at timestamptz,
+  add column if not exists clinicorp_ends_at timestamptz;
+
+create unique index if not exists calendar_appointments_clinicorp_key
+  on public.calendar_appointments (organization_id, clinicorp_appointment_id)
+  where clinicorp_appointment_id is not null;
+
+comment on column public.calendar_appointments.clinicorp_appointment_id is
+  'Migration 0446: o id na Clinicorp do agendamento que o CRM criou lá. null = não está lá. Só o serviço grava.';
+comment on column public.calendar_appointments.clinicorp_starts_at is
+  'Migration 0446: o início que foi para a Clinicorp. Diferente de starts_at = remarcar lá.';
+
+-- ─── (4) só o serviço grava o espelho ────────────────────────────────────────
+create or replace function public.fn_agenda_clinicorp_espelho_so_do_servico()
+returns trigger
+language plpgsql
+set search_path = public, pg_temp
+as $fn$
+begin
+  -- `current_user` é o papel que executa a instrução (security invoker): a
+  -- sessão do PostgREST é `authenticated`; o service role e as funções
+  -- `security definer` do produto passam.
+  if current_user in ('anon', 'authenticated')
+     and (
+       (tg_op = 'INSERT' and (new.clinicorp_appointment_id, new.clinicorp_starts_at, new.clinicorp_ends_at)
+                              is distinct from (null::text, null::timestamptz, null::timestamptz))
+       or (tg_op = 'UPDATE' and (new.clinicorp_appointment_id, new.clinicorp_starts_at, new.clinicorp_ends_at)
+                                 is distinct from (old.clinicorp_appointment_id, old.clinicorp_starts_at, old.clinicorp_ends_at))
+     ) then
+    raise exception 'clinicorp_espelho_so_do_servico' using errcode = '42501';
+  end if;
+  return new;
+end
+$fn$;
+
+-- Função nova em `public` nasce EXPOSTA — as DUAS origens de EXECUTE (CLAUDE.md).
+revoke execute on function public.fn_agenda_clinicorp_espelho_so_do_servico() from public, anon, authenticated;
+grant execute on function public.fn_agenda_clinicorp_espelho_so_do_servico() to service_role;
+
+create or replace trigger trg_calendar_appointments_clinicorp_espelho
+  before insert or update on public.calendar_appointments
+  for each row execute function public.fn_agenda_clinicorp_espelho_so_do_servico();
+
+-- ─── (5) o pedido de sincronia ───────────────────────────────────────────────
+create or replace function public.fn_agenda_clinicorp_pedir_sincronia()
+returns trigger
+language plpgsql
+security definer
+set search_path = public, pg_temp
+as $fn$
+declare
+  v_desde timestamptz;
+begin
+  if tg_op = 'UPDATE'
+     and (new.starts_at, new.ends_at, new.status, new.excluded_at)
+         is not distinct from (old.starts_at, old.ends_at, old.status, old.excluded_at) then
+    return null;
+  end if;
+  select i.push_enabled_at into v_desde
+    from public.calendar_clinicorp_integrations i
+   where i.organization_id = new.organization_id
+     and i.api_token_encrypted is not null;
+  if v_desde is null then
+    return null;
+  end if;
+  -- O que já está lá, ou o que o CRM marcou depois de ligar (nunca o lido do Google
+  -- nem o importado do histórico). O consumidor confere de novo: o evento é dica.
+  if new.clinicorp_appointment_id is null
+     and (new.source in ('google_sync', 'historical_import') or new.created_at < v_desde) then
+    return null;
+  end if;
+  insert into public.event_log (organization_id, event_type, entity_kind, entity_id)
+  values (new.organization_id, 'agenda.clinicorp_sincronizar', 'calendar_appointment', new.id);
+  return null;
+end
+$fn$;
+
+revoke execute on function public.fn_agenda_clinicorp_pedir_sincronia() from public, anon, authenticated;
+grant execute on function public.fn_agenda_clinicorp_pedir_sincronia() to service_role;
+
+create or replace trigger trg_calendar_appointments_clinicorp_sincronia
+  after insert or update on public.calendar_appointments
+  for each row execute function public.fn_agenda_clinicorp_pedir_sincronia();
+
+-- ─── (6) a ocupação externa sem contar duas vezes ────────────────────────────
+create or replace function public.fn_agenda_ocupacao_externa_do_dono(
+  p_org uuid,
+  p_owner uuid,
+  p_de timestamptz,
+  p_ate timestamptz
+)
+returns table (
+  starts_at timestamptz,
+  ends_at timestamptz,
+  transparency text,
+  status text,
+  connection_status text,
+  fonte text
+)
+language sql
+stable
+security definer
+set search_path = public
+as $$
+  -- O Google, como a 0260 o entrega: a mesma função, sem nenhuma mudança.
+  select g.starts_at, g.ends_at, g.transparency, g.status, g.connection_status, 'google'::text
+    from public.fn_agenda_ocupacao_google_do_dono(p_org, p_owner, p_de, p_ate) g
+  union all
+  -- A Clinicorp: só o que está mapeado para ESTE dono. A cópia que falhou na
+  -- última tentativa segue ocupando (o compromisso continua existindo lá) e
+  -- avisa como fonte defasada.
+  select o.starts_at, o.ends_at, 'opaque'::text, o.status,
+         case when i.last_sync_error is null then 'healthy' else 'error' end,
+         'clinicorp'::text
+    from public.calendar_clinicorp_events o
+    join public.calendar_clinicorp_professionals p
+      on p.organization_id = o.organization_id
+     and p.professional_id = o.professional_id
+    join public.calendar_clinicorp_integrations i
+      on i.organization_id = o.organization_id
+   where (auth.uid() is null
+          or p_org in (select public.fn_user_org_ids())
+          or public.fn_is_platform_admin())
+     and o.organization_id = p_org
+     and p.user_id = p_owner
+     and o.status <> 'cancelled'
+     -- Cruzamento ESTRITO, a régua de `colide`: encostar não é ocupar.
+     and o.starts_at < p_ate
+     and o.ends_at > p_de
+     -- (0446) A consulta que o próprio CRM criou lá: o agendamento daqui já ocupa.
+     and not exists (
+       select 1 from public.calendar_appointments a
+        where a.organization_id = o.organization_id
+          and a.clinicorp_appointment_id = o.external_id
+          and a.status not in ('cancelled', 'no_show')
+          and a.excluded_at is null
+     )
+  union all
+  -- A foto importada do relatório da Clinicorp (0435): já ligada à pessoa.
+  select m.starts_at, m.ends_at, 'opaque'::text, 'confirmed'::text, 'healthy'::text, 'clinicorp'::text
+    from public.calendar_clinicorp_imported_events m
+   where (auth.uid() is null
+          or p_org in (select public.fn_user_org_ids())
+          or public.fn_is_platform_admin())
+     and m.organization_id = p_org
+     and m.user_id = p_owner
+     and m.starts_at < p_ate
+     and m.ends_at > p_de;
+$$;
+
+-- `create or replace` mantém os grants; reafirmados para o banco que chegar aqui
+-- sem eles (as DUAS origens de EXECUTE, CLAUDE.md).
+revoke execute on function public.fn_agenda_ocupacao_externa_do_dono(uuid, uuid, timestamptz, timestamptz) from public, anon;
+grant  execute on function public.fn_agenda_ocupacao_externa_do_dono(uuid, uuid, timestamptz, timestamptz) to authenticated, service_role;
+
+notify pgrst, 'reload schema';
+-- ---- fim: marcar também na Clinicorp (migration 0446) ----
+
 -- ---- VARREDURA anon: função nova nasce exposta em quem ATUALIZA (migration 0116) ----
 --
 -- ⚠️ ESTE BLOCO É, DE PROPÓSITO, O ÚLTIMO DO ARQUIVO. Apêndice novo entra ANTES

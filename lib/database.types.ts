@@ -2285,6 +2285,9 @@ export type Database = {
           google_synced_at: string | null
           guest_email: string | null
           booking_channel: string | null
+          clinicorp_appointment_id: string | null
+          clinicorp_ends_at: string | null
+          clinicorp_starts_at: string | null
           converted_by_kind: string | null
           converted_by_user_id: string | null
           patient_confirmed_at: string | null
@@ -2367,6 +2370,9 @@ export type Database = {
           google_synced_at?: string | null
           guest_email?: string | null
           booking_channel?: string | null
+          clinicorp_appointment_id?: string | null
+          clinicorp_ends_at?: string | null
+          clinicorp_starts_at?: string | null
           converted_by_kind?: string | null
           converted_by_user_id?: string | null
           patient_confirmed_at?: string | null
@@ -2449,6 +2455,9 @@ export type Database = {
           google_synced_at?: string | null
           guest_email?: string | null
           booking_channel?: string | null
+          clinicorp_appointment_id?: string | null
+          clinicorp_ends_at?: string | null
+          clinicorp_starts_at?: string | null
           converted_by_kind?: string | null
           converted_by_user_id?: string | null
           patient_confirmed_at?: string | null
@@ -2693,6 +2702,7 @@ export type Database = {
           last_sync_at: string | null
           last_sync_error: string | null
           organization_id: string
+          push_enabled_at: string | null
           subscriber_id: string | null
           updated_at: string
           webhook_formatos: Json
@@ -2706,6 +2716,7 @@ export type Database = {
           last_sync_at?: string | null
           last_sync_error?: string | null
           organization_id: string
+          push_enabled_at?: string | null
           subscriber_id?: string | null
           updated_at?: string
           webhook_formatos?: Json
@@ -2719,6 +2730,7 @@ export type Database = {
           last_sync_at?: string | null
           last_sync_error?: string | null
           organization_id?: string
+          push_enabled_at?: string | null
           subscriber_id?: string | null
           updated_at?: string
           webhook_formatos?: Json
@@ -2944,6 +2956,7 @@ export type Database = {
       calendar_event_types: {
         Row: {
           catalog_product_id: string | null
+          clinicorp_category_id: string | null
           required_room_kind: string | null
           concurrency_key: string | null
           booking_window_days: number
@@ -2977,6 +2990,7 @@ export type Database = {
         }
         Insert: {
           catalog_product_id?: string | null
+          clinicorp_category_id?: string | null
           required_room_kind?: string | null
           concurrency_key?: string | null
           booking_window_days?: number
@@ -3010,6 +3024,7 @@ export type Database = {
         }
         Update: {
           catalog_product_id?: string | null
+          clinicorp_category_id?: string | null
           required_room_kind?: string | null
           concurrency_key?: string | null
           booking_window_days?: number
@@ -3059,9 +3074,9 @@ export type Database = {
         ]
       }
       calendar_units: {
-        Row: { id: string; organization_id: string; name: string; timezone: string; active: boolean; created_at: string; updated_at: string }
-        Insert: { id?: string; organization_id: string; name: string; timezone?: string; active?: boolean; created_at?: string; updated_at?: string }
-        Update: { id?: string; organization_id?: string; name?: string; timezone?: string; active?: boolean; created_at?: string; updated_at?: string }
+        Row: { id: string; organization_id: string; name: string; timezone: string; active: boolean; clinicorp_business_id: string | null; created_at: string; updated_at: string }
+        Insert: { id?: string; organization_id: string; name: string; timezone?: string; active?: boolean; clinicorp_business_id?: string | null; created_at?: string; updated_at?: string }
+        Update: { id?: string; organization_id?: string; name?: string; timezone?: string; active?: boolean; clinicorp_business_id?: string | null; created_at?: string; updated_at?: string }
         Relationships: [{ foreignKeyName: "calendar_units_organization_id_fkey"; columns: ["organization_id"]; isOneToOne: false; referencedRelation: "organizations"; referencedColumns: ["id"] }]
       }
       calendar_rooms: {

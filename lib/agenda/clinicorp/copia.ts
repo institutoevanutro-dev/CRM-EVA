@@ -18,17 +18,16 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { diaLocalISO } from "@/lib/agenda/fuso";
-import { env } from "@/lib/env";
 import { fusoUtilizavel } from "@/lib/tempo/fusos";
 import { decryptWebhookSecret } from "@/lib/webhooks/secrets";
 
-import { jsonComIdsGrandes, lerAgendaDaClinicorp, lerProfissionaisDaClinicorp } from "./item";
+import { type CredencialDaClinicorp, FalhaDaClinicorp, pedirAClinicorp } from "./cliente";
+import { lerAgendaDaClinicorp, lerProfissionaisDaClinicorp } from "./item";
 
 /** Quantos dias à frente a cópia cobre. Acima do teto de uma consulta do motor (62). */
 export const DIAS_COPIADOS = 90;
 /** O tamanho de cada pedido à Clinicorp. A API não documenta limite de período. */
 const DIAS_POR_PEDIDO = 30;
-const TEMPO_MAXIMO_MS = 20_000;
 /** A cópia do passado não serve ao motor; some depois disto. */
 const GUARDA_DO_PASSADO_DIAS = 30;
 
@@ -44,42 +43,19 @@ export type ResultadoDaCopia =
   | { ok: true; itens: number; gravados: number; profissionais: number }
   | { ok: false; motivo: keyof typeof MOTIVOS | "nao_configurada"; erroAnterior: string | null };
 
-class FalhaDaClinicorp extends Error {
-  constructor(readonly motivo: keyof typeof MOTIVOS) {
-    super(motivo);
-  }
-}
-
-const baseDaApi = () => (env.CLINICORP_API_URL?.trim() || "https://api.clinicorp.com/rest/v1").replace(/\/+$/, "");
-
+/** O pedido mora em `./cliente`; aqui só o que a cópia sabe dizer da falha. */
 async function pedir(
-  credencial: { usuario: string; token: string; assinante: string | null },
+  credencial: CredencialDaClinicorp,
   caminho: string,
   parametros: Record<string, string>,
   fetchImpl: typeof fetch,
 ): Promise<unknown> {
-  const url = new URL(`${baseDaApi()}${caminho}`);
-  for (const [k, v] of Object.entries(parametros)) url.searchParams.set(k, v);
-  if (credencial.assinante) url.searchParams.set("subscriber_id", credencial.assinante);
-  let resposta: Response;
   try {
-    resposta = await fetchImpl(url, {
-      headers: {
-        authorization: `Basic ${Buffer.from(`${credencial.usuario}:${credencial.token}`).toString("base64")}`,
-        accept: "application/json",
-      },
-      cache: "no-store",
-      signal: AbortSignal.timeout(TEMPO_MAXIMO_MS),
-    });
-  } catch {
-    throw new FalhaDaClinicorp("indisponivel");
-  }
-  if (resposta.status === 401 || resposta.status === 403) throw new FalhaDaClinicorp("credencial");
-  if (!resposta.ok) throw new FalhaDaClinicorp("indisponivel");
-  try {
-    return jsonComIdsGrandes(await resposta.text());
-  } catch {
-    throw new FalhaDaClinicorp("formato");
+    return await pedirAClinicorp(credencial, caminho, { parametros, fetchImpl });
+  } catch (erro) {
+    // Recusa que não é de credencial (outro 4xx) a cópia sempre tratou como fora do ar.
+    if (erro instanceof FalhaDaClinicorp && erro.motivo === "recusada") throw new FalhaDaClinicorp("indisponivel");
+    throw erro;
   }
 }
 
@@ -190,7 +166,7 @@ export async function copiarDaClinicorp(
 
     return { ok: true, itens: ocupacoes.length, gravados, profissionais: profissionais.length };
   } catch (erro) {
-    if (erro instanceof FalhaDaClinicorp) return registrarFalha(erro.motivo);
+    if (erro instanceof FalhaDaClinicorp) return registrarFalha(erro.motivo === "recusada" ? "indisponivel" : erro.motivo);
     throw erro;
   }
 }
