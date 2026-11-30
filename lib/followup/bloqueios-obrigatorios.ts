@@ -63,6 +63,7 @@ import type pg from 'pg';
 import { z } from 'zod';
 
 import { decidirElegibilidade, montarEstadoDeElegibilidade, ttlDaAutorizacaoMs } from '@/lib/ai/elegibilidade/gate';
+import { RECHECAGEM_DA_PAUSA_MS, iaPausadaNaOrganizacao } from '@/lib/ai/pausa-geral';
 import { silencioDoBotEhRoteamento } from '@/lib/channels/capabilities';
 import { fimDaJanelaAutomatica } from '@/lib/channels/janela';
 import { fusoUtilizavel } from '@/lib/tempo/fusos';
@@ -300,10 +301,13 @@ export interface FatosDoEnvio {
   caso_aguardando_equipe_desde?: string | null;
   /** `organizations.timezone`, para contar os dias úteis do caso. Ausente = fuso padrão. */
   fuso?: string;
+  /** "Pausar a IA" do Início (`lib/ai/pausa-geral.ts`). Ausente = ligada. */
+  ia_pausada_na_organizacao?: boolean;
 }
 
 export type MotivoDoBloqueio =
   | 'nao_verificavel'
+  | 'ia_pausada_na_organizacao'
   | 'caso_aguardando_equipe'
   | 'configuracao_invalida'
   | 'inscricao_encerrada'
@@ -467,7 +471,7 @@ export const TEXTO_DO_PULO: Record<MotivoDoPulo, string> = {
 };
 
 /** Motivos que não enviam AGORA e reagendam o passo para `adiarPara`. */
-export type MotivoDoAdiamento = 'fora_da_janela' | 'caso_aguardando_equipe';
+export type MotivoDoAdiamento = 'fora_da_janela' | 'caso_aguardando_equipe' | 'ia_pausada_na_organizacao';
 
 export type DecisaoDoEnvio =
   | { envia: true }
@@ -537,6 +541,17 @@ export function decidirEnvio(
   // O contato oculto do Inbox não recebe mensagem automática: a sequência acaba
   // aqui, qualquer que seja o fluxo e o jeito como ele começou.
   if (fatos.contato.oculto === true) return { envia: false, motivo: 'contato_oculto', invalida: true };
+  // "Pausar a IA" do Início: nenhum passo sai, de IA ou de texto fixo, e nada é
+  // descartado — o passo confere de novo daqui a pouco e, religada a IA, segue
+  // com todas as regras reavaliadas. Depois do que ENCERRA por fato do contato
+  // (opt-out, anonimizado, oculto), antes de todo o resto.
+  if (fatos.ia_pausada_na_organizacao === true) {
+    return {
+      envia: false,
+      motivo: 'ia_pausada_na_organizacao',
+      adiarPara: new Date(agora.getTime() + RECHECAGEM_DA_PAUSA_MS),
+    };
+  }
   // Humano ativo ENCERRA (outcome `handoff`): seguir adiante acabava cancelado
   // com motivo errado no worker, ou rechecando até morrer no atalho.
   const humanoSemPedido =
@@ -676,6 +691,7 @@ export function decidirEnvio(
 /** O texto que vai ao `cancel_reason` e ao evento da inscrição. Sem jargão. */
 export const TEXTO_DO_BLOQUEIO: Record<MotivoDoBloqueio, string> = {
   nao_verificavel: 'Envio não feito: não foi possível conferir as regras obrigatórias antes do envio.',
+  ia_pausada_na_organizacao: 'Envio adiado: a IA está pausada na organização (botão no Início). Sai quando ela for religada.',
   configuracao_invalida:
     'Envio não feito: a configuração de bloqueios de follow-up (da organização ou o horário de envio do fluxo) está inválida.',
   inscricao_encerrada: 'Envio não feito: a sequência já tinha sido encerrada.',
@@ -948,6 +964,7 @@ export async function lerFatosDoEnvio(
         fim_da_janela_automatica: fimDaJanelaAutomatica(v.provider, iso(v.last_inbound_at))?.toISOString() ?? null,
         caso_aguardando_equipe_desde: iso(caso.rows[0]?.em),
         fuso: fusoUtilizavel(o.timezone),
+        ia_pausada_na_organizacao: iaPausadaNaOrganizacao(o.settings),
       },
     };
   } catch {

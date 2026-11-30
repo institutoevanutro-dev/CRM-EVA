@@ -26,6 +26,39 @@ const base: EstadoDeElegibilidade = {
   ttlMs: 21 * DIA,
 };
 
+describe("decidirElegibilidade — IA pausada na organização (botão do Início)", () => {
+  it("veta antes de qualquer outra regra, em qualquer modo, e cala também o envio", () => {
+    for (const estado of [
+      { ...base, modo: "open" as const },
+      { ...base, modo: "allowlist" as const, aiAuthorizedAt: AGORA },
+      { ...base, contatoOculto: true },
+    ]) {
+      expect(decidirElegibilidade({ ...estado, iaPausadaNaOrganizacao: true })).toEqual({
+        permite: false,
+        motivo: "ia_pausada_na_organizacao",
+        bloqueioPorAllowlist: false,
+      });
+    }
+    expect(decidirElegibilidade(base).permite).toBe(true);
+  });
+
+  it("montarEstado lê a pausa de organizations.settings; o pedido de follow-up não veta aqui (ele adia em decidirEnvio)", () => {
+    const raw = {
+      aiGate: "open",
+      forceHuman: false,
+      assigneeKind: null,
+      botSilencedUntil: null,
+      aiAuthorizedAt: null,
+      agora: AGORA,
+      ttlMs: DIA,
+      orgSettings: { atendimento: { ia_pausada: { desde: AGORA.toISOString(), por_user_id: null, por_nome: null } } },
+    };
+    expect(decidirElegibilidade(montarEstadoDeElegibilidade(raw)).motivo).toBe("ia_pausada_na_organizacao");
+    expect(decidirElegibilidade(montarEstadoDeElegibilidade({ ...raw, pausaGeralNaoConta: true })).permite).toBe(true);
+    expect(decidirElegibilidade(montarEstadoDeElegibilidade({ ...raw, orgSettings: {} })).permite).toBe(true);
+  });
+});
+
 describe("decidirElegibilidade — contato oculto do Inbox (migration 0372)", () => {
   it("cala a IA em qualquer modo, antes de qualquer outra regra, e cala também o envio", () => {
     for (const estado of [

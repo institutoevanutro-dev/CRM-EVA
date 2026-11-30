@@ -37,6 +37,18 @@ import type { Idioma } from "./idiomas";
 type Traducoes = Record<string, Partial<Record<Exclude<Idioma, "pt-BR">, string>>>;
 
 export const DICIONARIO: Traducoes = {
+  // "Pausar a IA" do Início (lib/ai/pausa-geral.ts).
+  "IA pausada em todas as conversas.": { es: "IA pausada en todas las conversaciones." },
+  "IA religada.": { es: "IA reactivada." },
+  "A IA está atendendo normalmente.": { es: "La IA está atendiendo con normalidad." },
+  "Pausar a IA": { es: "Pausar la IA" },
+  "Pausar a IA em todas as conversas?": { es: "¿Pausar la IA en todas las conversaciones?" },
+  "Nenhum agente responde e nenhum follow-up sai até você religar. As mensagens ficam na Caixa de entrada para a equipe, e os lembretes da agenda continuam saindo.": { es: "Ningún agente responde y ningún seguimiento sale hasta que la reactives. Los mensajes quedan en la Bandeja de entrada para el equipo, y los recordatorios de la agenda siguen saliendo." },
+  "A IA está pausada desde": { es: "La IA está pausada desde" },
+  "A IA está pausada": { es: "La IA está pausada" },
+  "Nenhum agente responde e os follow-ups esperam. As mensagens que chegarem ficam na Caixa de entrada para a equipe.": { es: "Ningún agente responde y los seguimientos esperan. Los mensajes que lleguen quedan en la Bandeja de entrada para el equipo." },
+  "Religar a IA": { es: "Reactivar la IA" },
+  "Não foi possível ler a organização.": { es: "No fue posible leer la organización." },
   // Exames do WhatsApp → Prontuário (migration 0402). "Prontuário" = "Historia clínica".
   "Prontuário: baixar PDF e fotos que o paciente mandou pelo WhatsApp": {
     es: "Historia clínica: descargar PDF y fotos que el paciente envió por WhatsApp",

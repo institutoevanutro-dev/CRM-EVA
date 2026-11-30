@@ -431,6 +431,35 @@ describe("turno completo — send_media com item pronto na biblioteca", () => {
   });
 });
 
+describe("turno completo — IA pausada na organização (botão do Início)", () => {
+  it("o turno nem chama o modelo e nada sai; religada, volta a responder", async () => {
+    const pausa = { desde: new Date().toISOString(), por_user_id: null, por_nome: "Gestora" };
+    await pool.query(
+      `update organizations
+          set settings = jsonb_set(coalesce(settings, '{}'::jsonb), '{atendimento}',
+                coalesce(settings->'atendimento', '{}'::jsonb) || jsonb_build_object('ia_pausada', $2::jsonb), true)
+        where id = $1`,
+      [ORG, JSON.stringify(pausa)],
+    );
+    try {
+      const { erro } = await rodaTurno(montaHandler(modeloQueChama([mandaMidia()])));
+      expect(erro).toBeNull();
+      expect(sistemaVisto).toBe("");
+      expect(enviados).toHaveLength(0);
+    } finally {
+      await pool.query(
+        `update organizations set settings = jsonb_set(settings, '{atendimento,ia_pausada}', 'null'::jsonb) where id = $1`,
+        [ORG],
+      );
+    }
+    // Controle: religada, o mesmo turno chama o modelo e a mídia sai.
+    const { erro } = await rodaTurno(montaHandler(modeloQueChama([mandaMidia()])));
+    expect(erro).toBeNull();
+    expect(sistemaVisto).toContain("BIBLIOTECA DE MÍDIAS");
+    expect(enviados).toHaveLength(1);
+  });
+});
+
 describe("turno completo — organização sem item pronto", () => {
   it("nem o bloco nem a tool existem, e a tentativa do modelo não envia nada", async () => {
     await pool.query("delete from media_library_items where organization_id = $1", [ORG]);

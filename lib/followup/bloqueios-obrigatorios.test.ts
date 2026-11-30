@@ -27,6 +27,7 @@ import {
   type FatosDoEnvio,
 } from './bloqueios-obrigatorios';
 import { CHANNEL_PROVIDER_INSTAGRAM, DEFAULT_CHANNEL_PROVIDER } from '@/lib/channels/capabilities';
+import { RECHECAGEM_DA_PAUSA_MS } from '@/lib/ai/pausa-geral';
 
 const ETAPA_AGUARDANDO = 'a0000000-0000-4000-8000-000000000005';
 const ETAPA_AGENDAMENTO = 'a0000000-0000-4000-8000-000000000004';
@@ -87,6 +88,26 @@ describe('decidirEnvio — controle positivo', () => {
   it('sem nenhum fato de bloqueio, envia (com e sem os opcionais)', () => {
     expect(decidirEnvio(fatos(), CONFIG_SEM_BLOQUEIOS_OPCIONAIS, QUARTA_MANHA)).toEqual({ envia: true });
     expect(decidirEnvio(fatos(), TUDO_LIGADO, QUARTA_MANHA)).toEqual({ envia: true });
+  });
+});
+
+describe('decidirEnvio — IA pausada na organização (botão do Início)', () => {
+  it('adia o passo de IA e o de texto fixo em RECHECAGEM_DA_PAUSA_MS, nunca descarta', () => {
+    const f = fatos({ ia_pausada_na_organizacao: true });
+    for (const passo of ['ia', 'fixo'] as const) {
+      expect(decidirEnvio(f, TUDO_LIGADO, QUARTA_MANHA, passo)).toEqual({
+        envia: false,
+        motivo: 'ia_pausada_na_organizacao',
+        adiarPara: new Date(QUARTA_MANHA.getTime() + RECHECAGEM_DA_PAUSA_MS),
+      });
+    }
+    expect(TEXTO_DO_BLOQUEIO.ia_pausada_na_organizacao).toMatch(/pausada/);
+  });
+
+  it('o que ENCERRA por fato do contato vem antes (opt-out segue encerrando); religada, envia', () => {
+    const optOut = fatos({ ia_pausada_na_organizacao: true, contato: { is_blocked: true, force_human: false, is_anonymized: false } });
+    expect(decidirEnvio(optOut, TUDO_LIGADO, QUARTA_MANHA)).toEqual({ envia: false, motivo: 'opt_out', invalida: true });
+    expect(decidirEnvio(fatos({ ia_pausada_na_organizacao: false }), TUDO_LIGADO, QUARTA_MANHA)).toEqual({ envia: true });
   });
 });
 

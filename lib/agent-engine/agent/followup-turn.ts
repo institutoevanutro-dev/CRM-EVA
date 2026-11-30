@@ -67,6 +67,7 @@ import { interpolateTemplate, variaveisDesconhecidas, type TemplateContact } fro
 import { trocarSaudacao, usaSaudacao } from '@/lib/campanhas/renderizador';
 import { normalizarIdioma } from '@/lib/i18n/idiomas';
 import { fusoUtilizavel } from '@/lib/tempo/fusos';
+import { RECHECAGEM_DA_PAUSA_MS, iaPausadaNaOrganizacao } from '@/lib/ai/pausa-geral';
 import type { LeadStateRow } from './lead-state';
 import { loadReentryTemplate, pickReentryVariant } from './reentry-template';
 import {
@@ -495,7 +496,7 @@ export function createFollowupTurnHandler(deps: FollowupTurnDeps) {
     if (abertura !== null) {
       await rescheduleReentry(pool, { tenantId, leadId, jobId: job.id, at: abertura, payload: job.payload });
       withFields(deps.log, { job_id: job.id, tenant_id: tenantId, lead_id: leadId }).info(
-        'retorno agendado adiado para o horário de envio da organização',
+        'retorno agendado adiado para o horário de envio da organização (ou a IA pausada no Início)',
         { next_run_at: abertura.toISOString() },
       );
       return;
@@ -1404,12 +1405,17 @@ async function tentarModeloDeReserva(
   return { kind: 'skipped', reason: MOTIVO_RESERVA_RECUSADA };
 }
 
-/** Próxima abertura do "Horário de envio" quando `agora` cai fora dele; `null` = pode enviar já. */
+/**
+ * Próxima abertura do "Horário de envio" quando `agora` cai fora dele; `null` = pode enviar já.
+ * Com a IA pausada na organização (botão do Início), o retorno espera e confere
+ * de novo em `RECHECAGEM_DA_PAUSA_MS` — nunca é descartado.
+ */
 async function aberturaDoHorarioDeEnvio(pool: pg.Pool, tenantId: string, agora: Date): Promise<Date | null> {
   const { rows } = await pool.query<{ settings: unknown }>(
     `select settings from organizations where id = $1`,
     [tenantId],
   );
+  if (iaPausadaNaOrganizacao(rows[0]?.settings)) return new Date(agora.getTime() + RECHECAGEM_DA_PAUSA_MS);
   const janela = lerConfigDosBloqueios(rows[0]?.settings)?.janela ?? null;
   if (janela === null || dentroDaJanela(janela, agora)) return null;
   return proximaAbertura(janela, agora);

@@ -73,6 +73,7 @@ vi.mock("@/lib/automation/throttle", () => ({
 }));
 
 import { getAction } from "@/lib/automation/actions";
+import { RECHECAGEM_DA_PAUSA_MS } from "@/lib/ai/pausa-geral";
 // Importa a ação pela porta do efeito colateral, igual `register-all.ts`.
 import "@/lib/automation/actions/send-ai-message";
 
@@ -105,7 +106,7 @@ function canalEmTeste(numeros: string[]): Record<string, unknown> {
  * Dublê do cliente admin. Registra toda ida ao banco para o teste poder afirmar
  * o que NÃO foi escrito — que é o que a guarda promete.
  */
-function bancoFalso(canal: { metadata?: unknown; existe?: boolean; erro?: string; origemObsoleta?: boolean; sempreHumano?: boolean }) {
+function bancoFalso(canal: { metadata?: unknown; existe?: boolean; erro?: string; origemObsoleta?: boolean; sempreHumano?: boolean; iaPausada?: boolean }) {
   const idas: EscritaNoBanco[] = [];
   const from = (tabela: string) => {
     let operacao: "select" | "update" = "select";
@@ -120,7 +121,16 @@ function bancoFalso(canal: { metadata?: unknown; existe?: boolean; erro?: string
     encadeavel.maybeSingle = async () => {
       idas.push({ tabela, operacao });
       if (tabela === "conversations") return { data: { channel_session_id: CANAL }, error: null };
-      if (tabela === "organizations") return { data: { settings: {} }, error: null };
+      if (tabela === "organizations") {
+        return {
+          data: {
+            settings: canal.iaPausada
+              ? { atendimento: { ia_pausada: { desde: "2026-11-30T13:00:00.000Z", por_user_id: null, por_nome: "Gestora" } } }
+              : {},
+          },
+          error: null,
+        };
+      }
       if (tabela === "contacts" && canal.sempreHumano) return { data: { id: "contato-1", ai_opt_out: true }, error: null };
       if (tabela !== "channel_sessions") return { data: { id: "contato-1" }, error: null };
       if (canal.erro) return { data: null, error: { message: canal.erro } };
@@ -291,5 +301,32 @@ describe("send_ai_message — contato marcado 'sempre atendimento humano' (migra
     expect(gerarAbordagemDeFormulario).not.toHaveBeenCalled();
     expect(ensureConversation).not.toHaveBeenCalled();
     expect(sendMessageHandler).not.toHaveBeenCalled();
+  });
+});
+
+describe("send_ai_message — IA pausada na organização (botão do Início)", () => {
+  it("o postponeUntil adia a regra em RECHECAGEM_DA_PAUSA_MS antes de qualquer outra conferência", async () => {
+    const { cliente, idas } = bancoFalso({ metadata: {}, iaPausada: true });
+    const acao = getAction("send_ai_message")!;
+    const antes = Date.now();
+    const ate = await acao.postponeUntil!(
+      {
+        admin: cliente,
+        organizationId: ORG,
+        ruleId: "regra-1",
+        ruleName: "Primeiro contato",
+        event: { id: EVENTO } as ActionCtx["event"],
+        requestId: "req-1",
+        context: { contact: { id: "contato-1", phone_number: NUMERO_DE_TESTE } },
+      },
+      { channel_session_id: CANAL, agent_id: "agente-1", instruction: "Cumprimente." },
+    );
+    expect(ate).not.toBeNull();
+    const t = Date.parse(ate!);
+    expect(t).toBeGreaterThanOrEqual(antes + RECHECAGEM_DA_PAUSA_MS);
+    expect(t).toBeLessThanOrEqual(Date.now() + RECHECAGEM_DA_PAUSA_MS);
+    // Só a organização foi lida: nada de agenda, canal ou limite diário antes da pausa.
+    expect(idas).toEqual([{ tabela: "organizations", operacao: "select" }]);
+    expect(gerarAbordagemDeFormulario).not.toHaveBeenCalled();
   });
 });
