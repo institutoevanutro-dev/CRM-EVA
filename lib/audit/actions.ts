@@ -927,6 +927,11 @@ export const AUDIT_ACTIONS = [
   // Importação do relatório exportado (migration 0435): só contagens (recebidos,
   // gravados, passados), nunca horário, pessoa ou nada do arquivo.
   "agenda.clinicorp_importada",
+  // Marcar também na Clinicorp (migration 0446). A configuração registra ligada e
+  // contagens; cada ida à Clinicorp registra o resultado (criada, remarcada,
+  // desmarcada, falhou) e o motivo NOSSO, nunca nome, telefone ou e-mail do paciente.
+  "agenda.clinicorp_marcacao_configurada",
+  "agenda.clinicorp_marcacao",
   // O paciente confirmou a presença respondendo ao lembrete (migration 0441).
   // Ator sistema; metadata com appointment_id e source, nunca o texto dele.
   "agenda.paciente_confirmou",
