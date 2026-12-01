@@ -115,7 +115,8 @@ export async function GET(): Promise<Response> {
     // O próximo horário é de consulta: a tela o mostra no relógio da clínica, não no do navegador.
     admin.from("organizations").select("timezone").eq("id", org).maybeSingle(),
     // A unidade de cada agenda (0448): a marcação cria na agenda da unidade da consulta.
-    admin.from("calendar_units").select("id, name").eq("organization_id", org).eq("active", true).order("name"),
+    // As desativadas vêm também: a agenda que ainda aponta para uma não pode sumir da tela.
+    admin.from("calendar_units").select("id, name, active").eq("organization_id", org).order("name"),
   ]);
   if (error) return fail("internal_error", error.message, 500, { requestId });
   if (!integracao) return ok({ configurada: false }, { requestId });
@@ -151,7 +152,7 @@ export async function GET(): Promise<Response> {
         unit_id: p.unit_id,
         proximo: proximoDe.get(p.professional_id) ?? null,
       })),
-      unidades: (unidades ?? []).map((u) => ({ id: u.id, nome: u.name })),
+      unidades: (unidades ?? []).map((u) => ({ id: u.id, nome: u.name, ativa: u.active !== false })),
     },
     { requestId },
   );

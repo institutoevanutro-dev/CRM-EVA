@@ -65,7 +65,7 @@ type Situacao =
         unit_id: string | null;
         proximo: string | null;
       }>;
-      unidades: Array<{ id: string; nome: string }>;
+      unidades: Array<{ id: string; nome: string; ativa: boolean }>;
     };
 
 const CHAVE = ["agenda", "clinicorp"];
@@ -254,8 +254,10 @@ function Conteudo({
   const [unidadeDe, setUnidadeDe] = React.useState<Record<string, string>>(
     situacao.configurada ? Object.fromEntries(situacao.profissionais.map((p) => [p.professional_id, p.unit_id ?? ""])) : {},
   );
-  // Com uma unidade só não há o que escolher: a agenda é a da pessoa, e pronto.
-  const variasUnidades = situacao.configurada && situacao.unidades.length > 1;
+  // Com uma unidade já há o que escolher: a mesma pessoa com duas agendas resolve
+  // pondo uma na unidade e a outra em "Qualquer unidade". Sem unidade nenhuma, não.
+  const unidadesAtivas = situacao.configurada ? situacao.unidades.filter((u) => u.ativa) : [];
+  const variasUnidades = unidadesAtivas.length > 0;
 
   // A Agenda também muda: a ocupação copiada tira horário da consulta.
   const recarregar = () => void qc.invalidateQueries({ queryKey: ["agenda"] });
@@ -556,11 +558,13 @@ function Conteudo({
                     onChange={(e) => setUnidadeDe((m) => ({ ...m, [p.professional_id]: e.target.value }))}
                   >
                     <option value="">{t("Qualquer unidade")}</option>
-                    {situacao.unidades.map((u) => (
-                      <option key={u.id} value={u.id}>
-                        {u.nome}
-                      </option>
-                    ))}
+                    {situacao.unidades
+                      .filter((u) => u.ativa || u.id === unidadeDe[p.professional_id])
+                      .map((u) => (
+                        <option key={u.id} value={u.id}>
+                          {u.ativa ? u.nome : `${u.nome} ${t("(desativada)")}`}
+                        </option>
+                      ))}
                   </select>
                 ) : null}
               </li>

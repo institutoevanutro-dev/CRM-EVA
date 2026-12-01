@@ -13013,6 +13013,7 @@ export const DICIONARIO: Traducoes = {
   "Salvar quem é quem": { es: "Guardar quién es quién" },
   "Unidade da agenda": { es: "Unidad de la agenda" },
   "Qualquer unidade": { es: "Cualquier unidad" },
+  "(desativada)": { es: "(desactivada)" },
   "Se a pessoa tem uma agenda por unidade na Clinicorp, escolha a unidade de cada uma: é nela que entra a consulta marcada no CRM naquela unidade.": { es: "Si la persona tiene una agenda por unidad en Clinicorp, elija la unidad de cada una: ahí entra la cita agendada en el CRM en esa unidad." },
   "Essa unidade não é desta organização.": { es: "Esa unidad no es de esta organización." },
   "Este arquivo não tem as colunas Data, Horário e Profissional. Exporte de novo em Relatórios › Agendamentos › Geral.": { es: "Este archivo no tiene las columnas Data, Horário y Profissional. Expórtelo de nuevo en Relatórios › Agendamentos › Geral." },

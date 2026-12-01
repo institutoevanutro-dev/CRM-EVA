@@ -183,11 +183,17 @@ describe("quem é quem", () => {
       expect(db.tabelas.calendar_clinicorp_professionals![0]!.unit_id ?? null).toBeNull();
     });
 
-    it("o GET traz a unidade de cada agenda e só as unidades ativas desta organização", async () => {
+    it("o GET traz a unidade de cada agenda e as unidades desta organização, a desativada marcada", async () => {
       db.tabelas.calendar_clinicorp_professionals![0]!.unit_id = NORTE;
       const { data } = await (await GET()).json();
       expect(data.profissionais[0]).toMatchObject({ professional_id: "9001", unit_id: NORTE });
-      expect(data.unidades).toEqual([{ id: NORTE, nome: "Norte" }]);
+      expect(data.unidades).toEqual(
+        expect.arrayContaining([
+          { id: NORTE, nome: "Norte", ativa: true },
+          { id: "88888888-8888-4888-8888-888888888888", nome: "Desativada", ativa: false },
+        ]),
+      );
+      expect(data.unidades).toHaveLength(2);
     });
   });
 });

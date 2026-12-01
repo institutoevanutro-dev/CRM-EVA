@@ -615,8 +615,8 @@ async function drenarAte(page: Page, pronto: () => Promise<boolean> | boolean, m
 /** Os agendamentos que a spec da marcação criou: saem no fim, para não ocupar a agenda das specs seguintes. */
 const criadosAqui: string[] = [];
 
-/** Marca pela Agenda, no primeiro horário livre do dia, e devolve o id e o horário. */
-async function marcarPelaTela(page: Page, dia: string): Promise<{ id: string; horario: string }> {
+/** Marca pela Agenda, no primeiro horário livre do dia (na unidade pedida, se houver), e devolve o id e o horário. */
+async function marcarPelaTela(page: Page, dia: string, unidade?: string): Promise<{ id: string; horario: string }> {
   const db = admin();
   const desde = new Date().toISOString();
   await page.goto("/app/agenda");
@@ -624,6 +624,7 @@ async function marcarPelaTela(page: Page, dia: string): Promise<{ id: string; ho
   await page.getByRole("button", { name: /novo agendamento/i }).click();
   await expect(page.getByTestId("painel-de-marcacao")).toBeVisible({ timeout: 10_000 });
   await escolherProfissionalEProcedimento(page, new RegExp(`^${creds.agenda!.tipo_nome}`), creds.agenda!.dono_user_id);
+  if (unidade) await page.getByTestId("unidade-do-agendamento").selectOption({ label: unidade });
   await expect(page.locator('[data-testid^="dia-"][data-disponivel="true"]').first()).toBeVisible({ timeout: 20_000 });
   const aceso = page.locator(`[data-testid="dia-${dia}"][data-disponivel="true"]`);
   if (!(await aceso.isVisible())) await page.getByTestId("mes-seguinte").click();
@@ -777,15 +778,20 @@ test("marcar também na Clinicorp: a consulta marcada pela tela vai para lá, e 
         { professional_id: String(PROFISSIONAL_DA_NORTE.id), user_id: creds.agenda!.dono_user_id, unit_id: (norte as { id: string }).id },
       ]);
 
-      recebidos.length = 0;
-      const nova = await marcarPelaTela(page, quinta);
       const criar = () => recebidos.filter((r) => r.caminho.endsWith("/appointment/create_appointment_by_api"));
+      const { data: sul } = await db.from("calendar_units").select("id").eq("organization_id", creds.org_id).eq("name", UNIDADE_SUL).single();
       // Sem a unidade de cada agenda, as duas serviam e a consulta virava aviso: nada chegava aqui.
-      await drenarAte(page, () => criar().length > 0, "com duas agendas, a Clinicorp não recebeu o agendamento");
-      const { data: lida } = await db.from("calendar_appointments").select("unit_id").eq("id", nova.id).single();
-      // A agenda da unidade da consulta; consulta de outra unidade (ou sem unidade) fica com a agenda sem unidade.
-      const esperada = (lida as { unit_id: string | null }).unit_id === (norte as { id: string }).id ? PROFISSIONAL_DA_NORTE : PROFISSIONAL;
-      expect(JSON.parse(criar()[0]!.corpo)).toMatchObject({ Dentist_PersonId: esperada.id });
+      for (const [unidade, idDaUnidade, agenda] of [
+        [UNIDADE, (norte as { id: string }).id, PROFISSIONAL_DA_NORTE], // a agenda daquela unidade
+        [UNIDADE_SUL, (sul as { id: string }).id, PROFISSIONAL], // nenhuma da Sul: a única sem unidade
+      ] as const) {
+        recebidos.length = 0;
+        const nova = await marcarPelaTela(page, quinta, unidade);
+        const { data: lida } = await db.from("calendar_appointments").select("unit_id").eq("id", nova.id).single();
+        expect(lida, `a consulta não nasceu na ${unidade}`).toEqual({ unit_id: idDaUnidade });
+        await drenarAte(page, () => criar().length > 0, `com duas agendas, a Clinicorp não recebeu a consulta da ${unidade}`);
+        expect(JSON.parse(criar()[0]!.corpo)).toMatchObject({ Dentist_PersonId: agenda.id });
+      }
     });
 
     await test.step("a Clinicorp recusa: a consulta fica no CRM e a Central pede para lançar à mão", async () => {

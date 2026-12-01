@@ -69,8 +69,8 @@ function montar(ag: Record<string, unknown> = agendamento(), integracao: Record<
       { organization_id: OUTRA, professional_id: "9002", user_id: DRA },
     ],
     calendar_units: [
-      { id: UNIDADE, organization_id: ORG, clinicorp_business_id: "7001" },
-      { id: "88888888-0000-4000-8000-000000000008", organization_id: ORG, clinicorp_business_id: "7002" },
+      { id: UNIDADE, organization_id: ORG, clinicorp_business_id: "7001", active: true },
+      { id: "88888888-0000-4000-8000-000000000008", organization_id: ORG, clinicorp_business_id: "7002", active: true },
     ],
     calendar_event_types: [{ id: TIPO, organization_id: ORG, name: "Avaliação", clinicorp_category_id: "3001" }],
     contacts: [{ id: CONTATO, organization_id: ORG, name: NOME, phone_number: TELEFONE, email: EMAIL, is_anonymized: false }],
@@ -368,14 +368,26 @@ describe("uma agenda da Clinicorp por unidade (0448)", () => {
     expect(r).toMatchObject({ status: "skipped", detail: "falhou:agenda_ambigua" });
     expect(pedidos).toHaveLength(0);
     expect(avisos()).toEqual([expect.objectContaining({ title: TITULO_LANCAR, ref_id: AG })]);
-    expect(JSON.stringify(avisos())).toContain("escolha a unidade de cada uma");
+    expect(JSON.stringify(avisos())).toContain("escolha uma unidade diferente para cada uma");
     semPaciente(r.detail);
   });
 
-  it("consulta sem unidade e as duas agendas com unidade: também é ambíguo", async () => {
+  it("todas com unidade e nenhuma é a da consulta: o aviso manda deixar uma em Qualquer unidade", async () => {
     db = montar(agendamento({ unit_id: null }));
-    duasAgendas(OUTRA_UNIDADE, UNIDADE);
-    expect(await rodar()).toMatchObject({ detail: "falhou:agenda_ambigua" });
+    duasAgendas(OUTRA_UNIDADE, OUTRA_UNIDADE);
+    expect(await rodar()).toMatchObject({ detail: "falhou:agenda_fora_da_unidade" });
     expect(pedidos).toHaveLength(0);
+    expect(JSON.stringify(avisos())).toContain('deixe uma delas em \\"Qualquer unidade\\"');
+  });
+
+  it("sem unidade ativa na organização, o aviso não manda escolher unidade", async () => {
+    db = montar();
+    duasAgendas(null, null);
+    for (const u of db.tabelas.calendar_units!) u.active = false;
+    expect(await rodar()).toMatchObject({ detail: "falhou:agenda_ambigua_sem_unidades" });
+    expect(pedidos).toHaveLength(0);
+    const texto = JSON.stringify(avisos());
+    expect(texto).toContain("deixe só uma ligada a essa pessoa, ou cadastre as unidades");
+    expect(texto).not.toContain("escolha uma unidade");
   });
 });
