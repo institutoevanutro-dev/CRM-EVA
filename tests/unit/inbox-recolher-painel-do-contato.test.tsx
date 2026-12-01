@@ -1,3 +1,6 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -216,6 +219,22 @@ describe("Inbox: recolher o painel do contato (porte do #3043)", () => {
     // O controle vem ANTES da primeira seção (no alto do painel).
     const demandas = screen.getByTestId("inbox-demandas");
     expect(botao.compareDocumentPosition(demandas) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it("⛔ o painel cabe na coluna: nada encolhe, a faixa gruda no topo e o fieldset pode estreitar", async () => {
+    montar();
+    const demandas = await screen.findByTestId("inbox-demandas");
+    // O jsdom não mede layout: o que este teste guarda é o CONTRATO de classes
+    // que, medido na tela em 01/12/2026 (painel de 248px), tirou três defeitos:
+    // "Marcar consulta" com 20px de altura, a faixa 16px abaixo do topo e os
+    // campos 19px além da borda da tela.
+    const painel = demandas.closest("aside")!;
+    expect(painel.className.split(" ")).toContain("*:shrink-0");
+    const faixa = botaoRecolher().parentElement!;
+    expect(faixa.className.split(" ")).toContain("-top-4");
+    expect(faixa.className.split(" ")).not.toContain("top-0");
+    const css = readFileSync(join(process.cwd(), "app/globals.css"), "utf8");
+    expect(css).toMatch(/fieldset\s*\{\s*min-inline-size:\s*0;/);
   });
 
   it("clicar recolhe o painel inteiro: só o trilho fica, e a conversa ganha a largura", async () => {

@@ -7,6 +7,7 @@ import { calculaBucketsAtuais, type EstadoCalculado } from "@/lib/leads/risk-see
 import { propoeReativacao } from "@/lib/leads/reactivation";
 import type { RiskBucket } from "@/lib/leads/risk-radar";
 import type { ActivityType } from "@/lib/leads/activity-vocabulary";
+import { buscaEmLotes } from "@/lib/supabase/em-lotes";
 
 /**
  * O OBSERVADOR DA TRAVESSIA — a peça que faz "esfriando" acontecer sem ninguém
@@ -86,14 +87,23 @@ export async function observaTravessias(
 ): Promise<ResultadoDaObservacao> {
   const atuais = await calculaBucketsAtuais(admin, organizationId, now);
 
-  const { data: gravados, error } = await admin
-    .from("crm_lead_risk_states")
-    .select("lead_id, bucket")
-    .eq("organization_id", organizationId);
-  if (error) throw new Error(`observador de risco: ${error.message}`);
-  const anterior = new Map<string, RiskBucket>(
-    ((gravados ?? []) as EstadoGravado[]).map((g) => [g.lead_id, g.bucket]),
+  // ⚠️ LIDO PELOS NEGÓCIOS AVALIADOS, nunca a tabela inteira. O PostgREST corta
+  // em 1.000 linhas sem erro, e esta tabela guarda também o estado de negócio
+  // já fechado: quando ela passou de 1.000, quem ficou depois do corte parecia
+  // "sem estado gravado" e ganhava `lead_cooled` de novo A CADA PASSADA — 41 mil
+  // linhas de timeline em 7 dias numa clínica (01/12/2026). Um estado por
+  // negócio, 300 negócios por lote: nenhum lote chega perto do corte.
+  const { data: gravados, error } = await buscaEmLotes<EstadoGravado>(
+    atuais.map((e) => e.leadId),
+    (lote) =>
+      admin
+        .from("crm_lead_risk_states")
+        .select("lead_id, bucket")
+        .eq("organization_id", organizationId)
+        .in("lead_id", lote),
   );
+  if (error) throw new Error(`observador de risco: ${error.message}`);
+  const anterior = new Map<string, RiskBucket>(gravados.map((g) => [g.lead_id, g.bucket]));
 
   const r: ResultadoDaObservacao = {
     avaliados: atuais.length,

@@ -72,7 +72,8 @@ function adminDuble() {
       }
       if (tabela === "crm_lead_risk_states") {
         return {
-          select: () => ({ eq: async () => ({ data: [], error: null }) }),
+          // O estado gravado é lido pelos ids avaliados (`.eq(org).in(lead_id)`).
+          select: () => ({ eq: () => ({ in: async () => ({ data: [], error: null }) }) }),
           upsert: async (linha: { lead_id: string }) => {
             if (linha.lead_id === recusarLead) return { error: { message: RECUSA } };
             gravados.push(linha.lead_id);
