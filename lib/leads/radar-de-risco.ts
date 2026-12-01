@@ -20,6 +20,8 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { nomeDoContato, type ContatoNomeavel } from "@/lib/contacts/rotulo-do-contato";
 
 import { ativoDesdeORecomeco, lerInicioDoRadar } from "@/lib/leads/inicio-do-radar";
+import { logger } from "@/lib/logger";
+import { buscaEmLotes } from "@/lib/supabase/em-lotes";
 import {
   classifyRisk,
   compareRisk,
@@ -263,37 +265,52 @@ export async function carregaRadarDeRisco(
   const nameByContact = new Map<string, string | null>();
 
   if (contactIds.length > 0) {
+    // EM LOTES, e o erro NÃO é descartado. Com os ~450 contatos de uma clínica
+    // num `.in()` só, o header `Content-Location` da resposta passa dos 16 KB do
+    // Node, o `fetch` morre e o postgrest-js repete o GET três vezes (1 s, 2 s,
+    // 4 s) antes de devolver o erro. Com `?? []` no lugar do erro, o radar
+    // levava 9 s e saía sem retorno agendado, sem conversa e sem nome: 495 de
+    // 499 negócios "críticos" (medido em 01/12/2026). Ver `em-lotes.ts`.
     const [followups, convs, contacts] = await Promise.all([
-      admin
-        .from("cron_jobs")
-        .select("contact_id, next_run_at")
-        .eq("organization_id", organizationId)
-        .eq("kind", "at")
-        .eq("enabled", true)
-        .gt("next_run_at", nowIso)
-        .in("contact_id", contactIds),
-      admin
-        .from("conversations")
-        .select("id, contact_id, assignee_kind")
-        .eq("organization_id", organizationId)
-        .in("contact_id", contactIds),
-      admin
-        .from("contacts")
-        .select("id, name, display_name")
-        .eq("organization_id", organizationId)
-        .in("id", contactIds),
+      buscaEmLotes<{ contact_id: string; next_run_at: string }>(contactIds, (lote) =>
+        admin
+          .from("cron_jobs")
+          .select("contact_id, next_run_at")
+          .eq("organization_id", organizationId)
+          .eq("kind", "at")
+          .eq("enabled", true)
+          .gt("next_run_at", nowIso)
+          .in("contact_id", lote),
+      ),
+      buscaEmLotes<{ id: string; contact_id: string; assignee_kind: "user" | "ai" | null }>(contactIds, (lote) =>
+        admin
+          .from("conversations")
+          .select("id, contact_id, assignee_kind")
+          .eq("organization_id", organizationId)
+          .in("contact_id", lote),
+      ),
+      buscaEmLotes<ContatoNomeavel & { id: string }>(contactIds, (lote) =>
+        admin
+          .from("contacts")
+          .select("id, name, display_name")
+          .eq("organization_id", organizationId)
+          .in("id", lote),
+      ),
     ]);
+    if (followups.error) leituraFalhou("followups", followups.error);
+    if (convs.error) leituraFalhou("conversas", convs.error);
+    if (contacts.error) leituraFalhou("contatos", contacts.error);
 
-    for (const f of followups.data ?? []) {
+    for (const f of followups.data) {
       const prev = followupByContact.get(f.contact_id);
       if (!prev || f.next_run_at < prev) followupByContact.set(f.contact_id, f.next_run_at);
     }
-    for (const c of convs.data ?? []) {
+    for (const c of convs.data) {
       if (!convByContact.has(c.contact_id)) {
         convByContact.set(c.contact_id, { id: c.id, assignee_kind: c.assignee_kind ?? null });
       }
     }
-    for (const p of contacts.data ?? []) {
+    for (const p of contacts.data) {
       nameByContact.set(p.id, nomeDoContato(p));
     }
   }
@@ -443,20 +460,27 @@ export async function carregaRadarDeRisco(
     const leadlessIds = demandasVisiveis.filter(d => !d.lead_id).map(d => d.id);
     const visibleLeads = new Set<string>();
     const visibleLeadless = new Set<string>();
+    // Em lotes, pelo mesmo motivo das leituras por contato: são até 500 ids.
     if (leadIds.length) {
-      const result = await admin.from("crm_leads").select("id").eq("organization_id", organizationId).in("id", leadIds);
-      if (result.error) throw new Error("radar_scope_leads_failed");
-      for (const lead of result.data ?? []) visibleLeads.add(lead.id);
+      const result = await buscaEmLotes<{ id: string }>(leadIds, (lote) =>
+        admin.from("crm_leads").select("id").eq("organization_id", organizationId).in("id", lote),
+      );
+      if (result.error) leituraFalhou("scope_leads", result.error);
+      for (const lead of result.data) visibleLeads.add(lead.id);
     }
     if (leadlessIds.length) {
-      const links = await admin.from("demanda_conversas").select("demanda_id,conversation_id").eq("organization_id", organizationId).in("demanda_id", leadlessIds);
-      if (links.error) throw new Error("radar_scope_links_failed");
-      const ids = [...new Set((links.data ?? []).map(link => link.conversation_id))];
+      const links = await buscaEmLotes<{ demanda_id: string; conversation_id: string }>(leadlessIds, (lote) =>
+        admin.from("demanda_conversas").select("demanda_id,conversation_id").eq("organization_id", organizationId).in("demanda_id", lote),
+      );
+      if (links.error) leituraFalhou("scope_links", links.error);
+      const ids = [...new Set(links.data.map(link => link.conversation_id))];
       if (ids.length) {
-        const convs = await admin.from("conversations").select("id").eq("organization_id", organizationId).in("id", ids);
-        if (convs.error) throw new Error("radar_scope_conversations_failed");
-        const visible = new Set((convs.data ?? []).map(c => c.id));
-        for (const link of links.data ?? []) if (visible.has(link.conversation_id)) visibleLeadless.add(link.demanda_id);
+        const convs = await buscaEmLotes<{ id: string }>(ids, (lote) =>
+          admin.from("conversations").select("id").eq("organization_id", organizationId).in("id", lote),
+        );
+        if (convs.error) leituraFalhou("scope_conversations", convs.error);
+        const visible = new Set(convs.data.map(c => c.id));
+        for (const link of links.data) if (visible.has(link.conversation_id)) visibleLeadless.add(link.demanda_id);
       }
     }
     demandasVisiveis = demandasVisiveis.filter(d => d.lead_id ? visibleLeads.has(d.lead_id) : visibleLeadless.has(d.id));
@@ -505,6 +529,21 @@ interface LinhaDeDemanda {
   updated_at: string | null;
   origem: string;
   contacts?: Embutido<ContatoNomeavel & { last_activity_at?: string | null }>;
+}
+
+/**
+ * Leitura em lotes que falhou: vai para o log e derruba a montagem.
+ *
+ * Só a mensagem e o código. A URL do pedido NÃO entra: ela carrega os ids, e os
+ * `details` do postgrest-js trazem a pilha inteira.
+ */
+function leituraFalhou(etapa: string, erro: { message: string; code?: unknown }): never {
+  logger.error("[radar] leitura falhou", {
+    etapa,
+    erro: erro.message,
+    codigo: erro.code ? String(erro.code) : null,
+  });
+  throw new Error(`radar_${etapa}_failed: ${erro.message}`);
 }
 
 /** O join do PostgREST vem como ARRAY mesmo em relação um-para-um. */
