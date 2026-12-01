@@ -33,7 +33,9 @@ describe("fiação — caso humano aberto move o lead pra etapa de handoff", () 
     expect(i).toBeGreaterThan(-1);
     // 2200 (era 1800): a régua do fail-safe (#3725, `podeAbrirCasoNoFailsafe`) alongou o
     // trecho entre o marcador e o auto-abre-caso; a asserção continua a mesma.
-    const janela = FONTE_INBOUND.slice(i, i + 2200);
+    // 3600 (era 2200) pelo MESMO motivo: a guarda `passagemDispensaCasoHumano`
+    // (porte do upstream #5194) entrou entre a checagem e o `openCase`.
+    const janela = FONTE_INBOUND.slice(i, i + 3600);
     expect(janela).toMatch(/openedCaseThisTurn = true;\s*\n\s*moverParaHandoffBestEffort\(/);
   });
 

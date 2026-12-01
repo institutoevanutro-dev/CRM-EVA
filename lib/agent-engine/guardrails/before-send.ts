@@ -73,7 +73,11 @@ import {
 import type { DisclosureMode } from './disclosure/template';
 import { escalateLgpdVeto, isLegalBasisValid } from './lgpd/legal-basis';
 import type { LgpdInput } from './lgpd/legal-basis';
-import { detectHumanPromise, detectUnscheduledFollowUpPromise } from './human-promise';
+import {
+  detectHumanHandoffPromise,
+  detectHumanPromise,
+  detectUnscheduledFollowUpPromise,
+} from './human-promise';
 import { detectarPromessaDeRetornoDoAssistente } from './retorno-do-assistente';
 import { detectarVazamentoInterno, renderVetoDeVazamento } from './vazamento-interno';
 // Módulo PURO de propósito (`capabilities`, não `index`): o seam não arrasta o
@@ -220,6 +224,15 @@ export interface GateContext {
    * false (callers sem tool de caso).
    */
   caseOpenRefusedThisTurn?: boolean;
+  /**
+   * A ferramenta `request_human_handoff` está NO TURNO (porte do upstream #5194,
+   * issue #5191). O `casePromiseGate` continua VETANDO a promessa explícita de
+   * passagem, mas com a ferramenta na mão a razão do veto manda chamá-la
+   * (`RAZAO_DE_PASSAGEM_SEM_CASO`) em vez de abrir caso ou só reformular — quem
+   * avisa o lead depois da passagem é o sistema. Lido do conjunto REAL de
+   * ferramentas (`handoff_tool_enabled` pode tê-la removido). Ausente = false.
+   */
+  handoffDisponivel?: boolean;
   /**
    * Nome(s) próprio(s) que o PROMPT do tenant usa para a retaguarda humana (ex.:
    * "Fernando"), somados ao vocabulário genérico do `casePromiseGate`
@@ -537,6 +550,17 @@ export const semanticPromiseGate: Gate = {
 };
 
 /**
+ * A razão do veto quando a passagem foi PROMETIDA e a ferramenta não foi chamada
+ * (porte do upstream #5194). Exportada porque o fail-safe do turno
+ * (`inbound-turn.ts`) devolve esta MESMA frase ao modelo quando decide NÃO abrir
+ * caso: gate e fail-safe não podem discordar sobre o destino certo.
+ */
+export const RAZAO_DE_PASSAGEM_SEM_CASO =
+  'Você prometeu passar a conversa para uma pessoa, mas não chamou a tool ' +
+  'request_human_handoff. Chame a tool request_human_handoff (o sistema avisa o ' +
+  'cliente no seu lugar) OU reformule a mensagem sem prometer humano.';
+
+/**
  * Promessa humana exige execução comprovada. Com casos habilitados, o veto
  * case_promise_without_case mantém o fail-safe de abertura no inbound-turn.
  * Com casos explicitamente desligados, o código próprio pede reformulação e
@@ -572,11 +596,23 @@ export const casePromiseGate: Gate = {
     const promessaDoAssistente = !lexico && ctx.semanticPromise?.retornoSoDoAssistente === true;
     if (promessaDoAssistente && ctx.followup?.agendadoNesteTurno === true) return { pass: true };
     const ensinaFollowup = promessaDoAssistente && ctx.followup?.disponivel === true;
+    // Porte do upstream #5194 — promessa explícita de PASSAGEM com a ferramenta no
+    // turno: o destino real é `request_human_handoff`, e a razão diz isso (com casos
+    // ligados, em vez de empurrar para um caso ao lado da passagem; desligados, em vez
+    // de só "reformule"). O texto continua VETADO até a chamada: o gate não prova uma
+    // chamada futura, e prometer sem chamar é o handoff fantasma. A promessa de RETORNO
+    // ("a equipe vai te responder") não é passagem e segue com a razão de antes.
+    const ensinaPassagem =
+      lexico &&
+      ctx.handoffDisponivel === true &&
+      detectHumanHandoffPromise(ctx.body, ctx.humanPromiseExtraTargets);
     if (!ctx.casesEnabled) {
       return {
         pass: false,
         code: 'human_promise_cases_disabled',
-        reason: ensinaFollowup
+        reason: ensinaPassagem
+          ? RAZAO_DE_PASSAGEM_SEM_CASO
+          : ensinaFollowup
           ? 'Você prometeu voltar a falar com o cliente, mas não deixou o retorno marcado. ' +
             'Chame a tool schedule_followup (agendando o retorno) OU reformule a mensagem sem ' +
             'prometer retorno. Informe somente o que já foi confirmado.'
@@ -588,7 +624,9 @@ export const casePromiseGate: Gate = {
     return {
       pass: false,
       code: 'case_promise_without_case',
-      reason: ensinaFollowup
+      reason: ensinaPassagem
+        ? RAZAO_DE_PASSAGEM_SEM_CASO
+        : ensinaFollowup
         ? 'Você prometeu voltar a falar com o cliente, mas não deixou o retorno marcado. ' +
           'Chame a tool schedule_followup (agendando o retorno) OU open_human_case ' +
           '(descrevendo o que precisa) OU reformule a mensagem sem prometer retorno.'
@@ -1241,6 +1279,8 @@ export interface RunBeforeSendArgs {
   openedCaseThisTurn?: boolean;
   /** Ver `GateContext.caseOpenRefusedThisTurn`. */
   caseOpenRefusedThisTurn?: boolean;
+  /** Ver `GateContext.handoffDisponivel` (porte do upstream #5194). Ausente = false. */
+  handoffDisponivel?: boolean;
   /** Ver `GateContext.humanPromiseExtraTargets`. Ausente = só cargos genéricos. */
   humanPromiseExtraTargets?: readonly string[];
   /** Arma o `unscheduledFollowUpGate`; ausente mantém callers determinísticos intactos. */
@@ -1522,6 +1562,7 @@ export async function runBeforeSend(args: RunBeforeSendArgs): Promise<BeforeSend
       hasOpenCase: args.hasOpenCase ?? false,
       openedCaseThisTurn: args.openedCaseThisTurn ?? false,
       caseOpenRefusedThisTurn: args.caseOpenRefusedThisTurn ?? false,
+      handoffDisponivel: args.handoffDisponivel ?? false,
       ...(args.humanPromiseExtraTargets !== undefined
         ? { humanPromiseExtraTargets: args.humanPromiseExtraTargets }
         : {}),

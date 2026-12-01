@@ -198,6 +198,7 @@ import { READ_ONLY_TOOLS, wrapToolsWithBreaker, type ToolBreakerThresholds } fro
 import {
   loadChannelProvider,
   nomesDasFerramentas,
+  RAZAO_DE_PASSAGEM_SEM_CASO,
   runBeforeSend,
   type GateContext,
   VETOS_IRREVOGAVEIS,
@@ -214,7 +215,7 @@ import type { DisclosureMode } from '../guardrails/disclosure/template';
 import { decidePromise } from '../guardrails/promise/engine';
 import { loadPromiseTable } from '../guardrails/promise/table';
 import { classifyPromise, memoizarPorCandidata } from '../guardrails/promise/semantic';
-import { deveAbrirCasoDoFailsafe } from '../guardrails/failsafe-do-caso';
+import { deveAbrirCasoDoFailsafe, passagemDispensaCasoHumano } from '../guardrails/failsafe-do-caso';
 import { expectativaDeAtendimento } from '@/lib/escalacao/disponibilidade';
 import { diffCheckpoint } from '@/lib/leads/checkpoint-diff';
 import {
@@ -391,9 +392,15 @@ export const AGENT_TOOL_DEFS = {
       'Passa a conversa para um ATENDENTE HUMANO imediatamente. Use quando o lead pedir para falar com ' +
       'uma pessoa, quando a situação exigir alguém humano (reclamação séria, questão jurídica/financeira ' +
       'sensível) ou quando você atingir o limite do que pode resolver. ' +
-      'AVISE O LEAD ANTES: mande uma mensagem dizendo que você vai chamar alguém da equipe e SÓ ENTÃO ' +
-      'chame esta ferramenta — depois dela você não consegue mais falar com ele. Se você não avisar, ' +
-      'o sistema manda um aviso padrão no seu lugar. Acionada a ferramenta, encerre o turno. ' +
+      // Porte do upstream #5194 (issue #5191): o "AVISE O LEAD ANTES" que estava aqui é
+      // a promessa de humano que o `casePromiseGate` veta — com casos ligados
+      // (`case_promise_without_case`, e o fail-safe abria um caso ao lado da passagem) e,
+      // neste fork, também desligados (`human_promise_cases_disabled`). Quem avisa é o
+      // sistema: o piso do `execute` abaixo manda o aviso determinístico quando o modelo
+      // não falou no turno. Por isso o texto novo vale nos dois modos, sem chave.
+      'NÃO escreva o aviso você mesmo: não diga que vai chamar alguém nem que vai passar a ' +
+      'conversa. Chame esta ferramenta e encerre o turno — o sistema avisa o lead no seu lugar, ' +
+      'e depois dela você não consegue mais falar com ele. ' +
       'NUNCA diga ao lead que "já chamei alguém" ou "já passei para a equipe" sem ter chamado esta ' +
       'ferramenta NO MESMO turno — a frase no passado não substitui a ação, e ninguém é avisado de verdade.',
     // Schema LARGO para o SDK (o modelo vê o campo); a validação REAL é a whitelist .strict()
@@ -3879,6 +3886,8 @@ async function executarTurnoDoAgente(
             hasOpenCase,
             openedCaseThisTurn,
             caseOpenRefusedThisTurn: aberturaDeCasoRecusadaNoTurno,
+            // Porte do upstream #5194: a passagem está NO TURNO? Ver o `send_message`.
+            handoffDisponivel: rawTools.request_human_handoff !== undefined,
             humanPromiseExtraTargets: agentConfig?.handoffKeywords ?? [],
             enforceUnscheduledFollowUp: true,
             enforceInternalVocabulary: true,
@@ -4416,6 +4425,11 @@ async function executarTurnoDoAgente(
             hasOpenCase,
             openedCaseThisTurn,
             caseOpenRefusedThisTurn: aberturaDeCasoRecusadaNoTurno,
+            // Porte do upstream #5194 — a ferramenta de PASSAGEM está NO TURNO? O
+            // `casePromiseGate` continua vetando a promessa explícita de passagem, mas com
+            // ela na mão a razão manda chamar `request_human_handoff`. Lido do conjunto
+            // REAL, não da coluna: o turno pode tê-la removido (`handoff_tool_enabled`).
+            handoffDisponivel: rawTools.request_human_handoff !== undefined,
             // Nome(s) próprio(s) que o prompt do tenant usa pra retaguarda humana (ex.:
             // "Fernando") — o mesmo vocabulário que `matchesHandoffKeyword` já usa do lado
             // do CLIENTE, agora somado ao alvo genérico do `casePromiseGate` do lado do
@@ -4561,6 +4575,22 @@ async function executarTurnoDoAgente(
                 vetos: casePromiseVetoCount,
               });
               return { ok: false, error: { code: chain.code, message: chain.message } };
+            }
+            // Porte do upstream #5194 — PASSAGEM explícita prometida e ferramenta de
+            // passagem NO TURNO: o caso NÃO abre. Era aqui que nascia o caso DUPLICADO do
+            // mesmo atendimento (o fail-safe abria um caso ao lado da passagem que o
+            // modelo ia fazer). Devolve ao modelo a MESMA frase que o gate usa.
+            if (
+              passagemDispensaCasoHumano({
+                corpo: body,
+                alvosExtras: agentConfig?.handoffKeywords ?? [],
+                passagemDisponivel: rawTools.request_human_handoff !== undefined,
+              })
+            ) {
+              runLog.warn('fail-safe de caso: passagem explícita e ferramenta no turno — caso NÃO aberto', {
+                vetos: casePromiseVetoCount,
+              });
+              return { ok: false, error: { code: chain.code, message: RAZAO_DE_PASSAGEM_SEM_CASO } };
             }
             const auto = await openCase(
               pool,
@@ -4925,11 +4955,10 @@ async function executarTurnoDoAgente(
         try {
           // ═══ O PISO: se o modelo não falou, o sistema fala ═══
           //
-          // A descrição da tool manda avisar o lead ANTES de chamá-la, e a
-          // mensagem de retorno repete. Mas capacidade que depende de o modelo
-          // LEMBRAR é capacidade que não existe metade das vezes — a mesma
-          // conclusão que fez `expectativaDeAtendimento` parar de esperar que
-          // ele consultasse a disponibilidade sozinho.
+          // A descrição da tool manda NÃO escrever o aviso (porte do upstream
+          // #5194: o aviso escrito pelo modelo é a promessa que o
+          // `casePromiseGate` veta). Quem avisa é este piso — e se o modelo
+          // falou mesmo assim, não repetimos.
           //
           // `seq` é o contador de mensagens FÍSICAS já enviadas neste turno. Zero
           // significa: o modelo decidiu passar a conversa sem dizer nada a
