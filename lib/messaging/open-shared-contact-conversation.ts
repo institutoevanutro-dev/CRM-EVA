@@ -6,7 +6,8 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { ensureConversation, sessaoProntaParaEnvio } from "@/lib/automation/start-conversation";
 import { encontrarContatoPorTelefone } from "@/lib/channels/contato-por-telefone";
-import { phoneLookupVariants, canonicalPhoneBR } from "@/lib/channels/phone-variants";
+import { canonicalPhoneBR } from "@/lib/channels/phone-variants";
+import { numeroTemWhatsappNaSessao } from "@/lib/contacts/numero-tem-whatsapp";
 import { parseDialablePhone } from "@/lib/messaging/contact-card";
 
 type Admin = SupabaseClient;
@@ -77,6 +78,54 @@ async function resolveContactId(
   return contactId as string;
 }
 
+/**
+ * Número sem WhatsApp não ganha conversa (porte do upstream #5298): lança
+ * `numero_sem_whatsapp` só quando o canal RESPONDEU que nenhuma grafia existe.
+ * Quem já recebeu mensagem nesta sessão pula a consulta — escreveu, existe.
+ */
+async function recusarNumeroSemWhatsapp(
+  admin: Admin,
+  organizationId: string,
+  contactId: string,
+  sessionId: string,
+): Promise<void> {
+  const { data: contato } = await admin
+    .from("contacts")
+    .select("phone_number")
+    .eq("organization_id", organizationId)
+    .eq("id", contactId)
+    .maybeSingle();
+  const telefone = (contato as { phone_number?: string | null } | null)?.phone_number;
+  if (!telefone) return;
+
+  const { data: anterior } = await admin
+    .from("conversations")
+    .select("id")
+    .eq("organization_id", organizationId)
+    .eq("contact_id", contactId)
+    .eq("channel_session_id", sessionId)
+    .limit(1)
+    .maybeSingle();
+  if (anterior) {
+    const { data: recebida } = await admin
+      .from("messages")
+      .select("id")
+      .eq("organization_id", organizationId)
+      .eq("conversation_id", (anterior as { id: string }).id)
+      .eq("direction", "inbound")
+      .limit(1)
+      .maybeSingle();
+    if (recebida) return;
+  }
+
+  const existe = await numeroTemWhatsappNaSessao(admin, {
+    organizationId,
+    sessionId,
+    phoneNumber: telefone,
+  });
+  if (existe === false) throw new Error("numero_sem_whatsapp");
+}
+
 /** Garante contato + conversa na sessão indicada; reabre conversa fechada se existir. */
 export async function openSharedContactConversation(
   admin: Admin,
@@ -95,6 +144,7 @@ export async function openSharedContactConversation(
   if (!session) throw new Error("session_not_found");
 
   const contactId = await resolveContactId(admin, organizationId, input);
+  await recusarNumeroSemWhatsapp(admin, organizationId, contactId, sessionId);
   const conversationId = await ensureConversation(
     admin,
     organizationId,

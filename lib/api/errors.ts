@@ -101,6 +101,7 @@ export const ApiErrorCodes = {
   unprocessable_entity: "unprocessable_entity",
   channel_without_session: "channel_without_session", // operação de sessão (reiniciar, parear) pedida a canal que não tem sessão no transporte — o oficial
   janela_fechada: "janela_fechada", // POST /messages por token/agente com texto livre fora das 24h do canal oficial (131047) — a saída é modelo aprovado (porte do original #1677)
+  numero_sem_whatsapp: "numero_sem_whatsapp", // abrir conversa: o canal respondeu que nenhuma grafia do telefone tem conta (porte do original #5298)
   // POST /api/v1/messages/{id}/retry (lib/messaging/reenvio.ts): a regra não permite reenviar (403),
   // a mensagem pode ter chegado e falta a confirmação (409), ou outro toque já travou a linha (409).
   reenvio_indisponivel: "reenvio_indisponivel",

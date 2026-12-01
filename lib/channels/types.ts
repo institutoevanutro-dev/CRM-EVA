@@ -285,6 +285,17 @@ export interface ChannelAdapter {
   }): Promise<string | null>;
 
   /**
+   * Este telefone tem conta neste canal? `false` só quando o transporte
+   * RESPONDEU que não; falha ou resposta ilegível é `null` ("não deu para
+   * saber"), e quem chama segue como antes. Opcional: canal que não confere
+   * número não implementa. Porte do upstream #5298.
+   */
+  numeroTemConta?(input: ChannelTenantScope & {
+    sessionRef: string;
+    phone: string;
+  }): Promise<boolean | null>;
+
+  /**
    * Todas as formas sob as quais ESTE canal pode ter registrado a MESMA mensagem
    * que acabou de ser enviada — para reconhecer o eco do próprio envio quando ele
    * volta pelo webhook.

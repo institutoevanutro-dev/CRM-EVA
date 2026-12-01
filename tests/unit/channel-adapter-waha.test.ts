@@ -242,9 +242,9 @@ describe('adapter WAHA', () => {
     it('negativo não entra no memo', async () => {
       const fetchMock = stubWaha({ id: { _serialized: 'ABC123' } }, () => ({ numberExists: false }));
 
-      await enviar('5532984793302@c.us');
+      await expect(enviar('5532984793302@c.us')).rejects.toThrow('numero_sem_whatsapp');
       const depoisDoPrimeiro = checks(fetchMock);
-      await enviar('5532984793302@c.us');
+      await expect(enviar('5532984793302@c.us')).rejects.toThrow('numero_sem_whatsapp');
 
       expect(checks(fetchMock)).toBe(depoisDoPrimeiro * 2);
     });
@@ -383,5 +383,37 @@ describe('adapter WAHA — alterar mensagem enviada', () => {
       organizationId: ORG, sessionRef: 's', recipient: null, externalId: 'ABC',
     })).rejects.toThrow('recipient_unavailable');
     expect(fetchMock).not.toHaveBeenCalled();
+  });
+});
+
+
+// Porte do upstream #5298: nenhuma grafia existe → recusa, em vez de mandar ao
+// número bruto e deixar a mensagem parada num tique.
+describe('recusa de número sem WhatsApp', () => {
+  it.each(['text', 'image', 'contact'] as const)('não envia %s nem chama beforeSend quando nenhuma grafia existe', async (kind) => {
+    const fetchMock = stubWaha({}, () => ({ numberExists: false }));
+    const beforeSend = vi.fn();
+    await expect(getAdapter('waha').send({
+      organizationId: ORG, sessionRef: 's', to: '5532984793302@c.us', kind, body: 'oi', beforeSend,
+      ...(kind === 'image' ? { media: { url: 'https://example.test/foto.png', mime: 'image/png' } } : {}),
+      ...(kind === 'contact' ? { contact: { fullName: 'Pessoa', phoneNumber: '+5531999998888', whatsappId: '5531999998888', vcard: 'BEGIN:VCARD\nEND:VCARD' } } : {}),
+    })).rejects.toThrow('numero_sem_whatsapp');
+    expect(beforeSend).not.toHaveBeenCalled();
+    expect(fetchMock.mock.calls.every(([url]) => String(url).includes('/api/contacts/check-exists'))).toBe(true);
+  });
+
+  it('número de uma grafia só (fixo, estrangeiro) segue sem consulta no envio, como antes', async () => {
+    const fetchMock = stubWaha({ id: 'enviada' }, () => ({ numberExists: false }));
+    await getAdapter('waha').send({ organizationId: ORG, sessionRef: 's', to: '12025550123@c.us', kind: 'text', body: 'oi' });
+    expect(fetchMock.mock.calls.some(([url]) => String(url).includes('check-exists'))).toBe(false);
+  });
+
+  it('numeroTemConta: false só com todas as grafias negando; WAHA fora é null', async () => {
+    stubWaha({}, () => ({ numberExists: false }));
+    expect(await getAdapter('waha').numeroTemConta!({ organizationId: ORG, sessionRef: 's', phone: '+12025550123' })).toBe(false);
+    vi.unstubAllEnvs();
+    vi.stubEnv('WAHA_API_BASE_URL', '');
+    vi.stubEnv('WAHA_API_KEY', '');
+    expect(await getAdapter('waha').numeroTemConta!({ organizationId: ORG, sessionRef: 's', phone: '+12025550123' })).toBeNull();
   });
 });

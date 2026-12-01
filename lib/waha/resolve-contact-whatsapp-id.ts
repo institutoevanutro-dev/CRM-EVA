@@ -48,8 +48,8 @@ export function sendChatIdFromCheckResult(r: WahaCheckExistsResult): string | nu
  * Sem ele, toda bolha a um celular BR faz 1–2 GET ao WAHA antes do envio — uma
  * resposta do agente em 3 bolhas pergunta 3 vezes a mesma coisa em segundos.
  *
- * - Só o positivo entra: negativo ou falha pode ser o WAHA engasgado, e
- *   memoizá-lo prenderia o envio no número bruto por 10 min.
+ * - Só o positivo entra: negativo ou falha pede consulta fresca na próxima
+ *   vez — pode ser o WAHA engasgado, ou a conta criada depois.
  * - A sessão na chave isola os tenants: `waha_session_name` é UNIQUE e cada
  *   `channel_sessions` pertence a uma organização.
  * - 10 min limita o quanto um `@lid` trocado no WhatsApp fica velho aqui.
@@ -65,47 +65,76 @@ export function limparMemoCheckExists(): void {
   _memoCheckExists.clear();
 }
 
-async function firstExistingOnWhatsapp(
+/**
+ * A consulta por todas as grafias, em TRÊS estados (porte do upstream #5298):
+ * `existe: false` só quando TODAS responderam `numberExists: false`. Falha de
+ * rede ou resposta sem `numberExists` é `null` ("não deu para saber") — tratar
+ * isso como "não tem" deixaria o WAHA engasgado bloquear paciente real.
+ *
+ * `conta` é a resposta que traz endereço (o que o envio e o cartão usam); um
+ * positivo sem endereço conta como `existe: true` e segue procurando endereço
+ * nas outras grafias, como antes.
+ */
+async function consultarContaNoWhatsapp(
   client: WahaClient,
   session: string,
   phone: string,
-): Promise<WahaCheckExistsResult | null> {
+): Promise<{ existe: boolean | null; conta: WahaCheckExistsResult | null }> {
   const chave = `${session}\u0000${phone.replace(/\D/g, "")}`;
   const memo = _memoCheckExists.get(chave);
-  if (memo && Date.now() - memo.at < TTL_DO_MEMO_CHECK_EXISTS_MS) return memo.r;
-
-  const r = await consultarVariantes(client, session, phone);
+  if (memo && Date.now() - memo.at < TTL_DO_MEMO_CHECK_EXISTS_MS) return { existe: true, conta: memo.r };
   _memoCheckExists.delete(chave);
-  if (r) {
-    // Map itera na ordem de inserção: a primeira chave é a mais antiga.
-    if (_memoCheckExists.size >= TETO_DO_MEMO_CHECK_EXISTS) {
-      _memoCheckExists.delete(_memoCheckExists.keys().next().value!);
-    }
-    _memoCheckExists.set(chave, { at: Date.now(), r });
-  }
-  return r;
-}
 
-async function consultarVariantes(
-  client: WahaClient,
-  session: string,
-  phone: string,
-): Promise<WahaCheckExistsResult | null> {
   const tried = new Set<string>();
+  let falhou = false;
+  let existeSemEndereco = false;
   for (const variant of phoneLookupVariants(phone)) {
     const digits = variant.replace(/\D/g, "");
     if (!digits || tried.has(digits)) continue;
     tried.add(digits);
     try {
       const r = await client.checkContactExists(session, digits);
-      if (r.numberExists && (sendChatIdFromCheckResult(r) || whatsappIdFromCheckResult(r))) {
-        return r;
+      if (r.numberExists === true) {
+        if (sendChatIdFromCheckResult(r) || whatsappIdFromCheckResult(r)) {
+          // Map itera na ordem de inserção: a primeira chave é a mais antiga.
+          if (_memoCheckExists.size >= TETO_DO_MEMO_CHECK_EXISTS) {
+            _memoCheckExists.delete(_memoCheckExists.keys().next().value!);
+          }
+          _memoCheckExists.set(chave, { at: Date.now(), r });
+          return { existe: true, conta: r };
+        }
+        existeSemEndereco = true;
+      } else if (r.numberExists !== false) {
+        falhou = true;
       }
     } catch {
-      // ponytail: falha na consulta não bloqueia envio — adapter cai no wa_id bruto
+      falhou = true;
     }
   }
-  return null;
+  if (existeSemEndereco) return { existe: true, conta: null };
+  return { existe: falhou || tried.size === 0 ? null : false, conta: null };
+}
+
+async function firstExistingOnWhatsapp(
+  client: WahaClient,
+  session: string,
+  phone: string,
+): Promise<WahaCheckExistsResult | null> {
+  return (await consultarContaNoWhatsapp(client, session, phone)).conta;
+}
+
+/**
+ * O número tem conta no WhatsApp? `false` só quando todas as grafias
+ * responderam que não; `null` = não deu para saber, e quem chama segue como
+ * antes. Compartilha o memo positivo com o envio: conferir antes de abrir a
+ * conversa não duplica o check do `send`.
+ */
+export async function numeroTemContaNoWhatsapp(
+  client: WahaClient,
+  session: string,
+  phone: string,
+): Promise<boolean | null> {
+  return (await consultarContaNoWhatsapp(client, session, phone)).existe;
 }
 
 /**
@@ -174,6 +203,9 @@ export async function resolveCanonicalCusChatId(
   if (variants < 2) {
     return chatId;
   }
-  const r = await firstExistingOnWhatsapp(client, session, digits);
-  return (r && sendChatIdFromCheckResult(r)) || chatId;
+  const r = await consultarContaNoWhatsapp(client, session, digits);
+  // Nenhuma grafia existe: enviar ao número bruto deixava a mensagem parada
+  // num tique para sempre. Falha da consulta (`null`) segue para o bruto.
+  if (r.existe === false) throw new Error("numero_sem_whatsapp");
+  return (r.conta && sendChatIdFromCheckResult(r.conta)) || chatId;
 }

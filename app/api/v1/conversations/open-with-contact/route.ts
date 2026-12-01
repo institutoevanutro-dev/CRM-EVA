@@ -60,6 +60,9 @@ export async function POST(req: NextRequest): Promise<Response> {
     return ok(result, { requestId });
   } catch (err) {
     const msg = err instanceof Error ? err.message : "open_failed";
+    if (msg === "numero_sem_whatsapp") {
+      return fail("numero_sem_whatsapp", t("Este número não tem WhatsApp."), 422, { requestId });
+    }
     if (msg === "contact_not_found") {
       return fail("not_found", t("Contato não encontrado."), 404, { requestId });
     }
