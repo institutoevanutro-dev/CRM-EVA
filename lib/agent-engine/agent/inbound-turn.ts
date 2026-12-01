@@ -4584,7 +4584,9 @@ async function executarTurnoDoAgente(
               passagemDispensaCasoHumano({
                 corpo: body,
                 alvosExtras: agentConfig?.handoffKeywords ?? [],
-                passagemDisponivel: rawTools.request_human_handoff !== undefined,
+                // Recusa do caso no turno: o gate ensina a recusa, não a passagem.
+                passagemDisponivel:
+                  rawTools.request_human_handoff !== undefined && !aberturaDeCasoRecusadaNoTurno,
               })
             ) {
               runLog.warn('fail-safe de caso: passagem explícita e ferramenta no turno — caso NÃO aberto', {
@@ -5574,6 +5576,8 @@ async function executarTurnoDoAgente(
               // Síncrono: sem a leitura das enviadas fora da janela — o Testar pode mostrar
               // um veto que a produção resolveria com elas.
               lastroComercial: lastroDoTurno(),
+              // O MESMO sinal dos dois envios do turno real (porte do upstream #5194).
+              handoffDisponivel: rawTools.request_human_handoff !== undefined,
             }),
           )
         : rawTools;

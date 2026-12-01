@@ -621,10 +621,12 @@ export const casePromiseGate: Gate = {
             'já foi confirmado, sem executar nenhuma ação adicional.',
       };
     }
+    // A recusa do caso no turno vence a passagem: a pendência nova é do caso que espera
+    // o cliente (`provide_case_update`), e a razão da recusa já cita a transferência.
     return {
       pass: false,
       code: 'case_promise_without_case',
-      reason: ensinaPassagem
+      reason: ensinaPassagem && !recusado
         ? RAZAO_DE_PASSAGEM_SEM_CASO
         : ensinaFollowup
         ? 'Você prometeu voltar a falar com o cliente, mas não deixou o retorno marcado. ' +

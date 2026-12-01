@@ -109,6 +109,19 @@ describe("ponto 1 — o gate aponta a passagem como destino (e só ela)", () => 
     }
   });
 
+  it("caso RECUSADO no turno (só do fork, incidente de 14/10): a razão da recusa vence a da passagem", () => {
+    // Com a ferramenta no turno (o padrão), a frase que casa a passagem não pode trocar
+    // a razão da recusa ("provide_case_update no caso que espera o cliente") pela da
+    // passagem inteira: a pendência nova é do caso que espera o cliente.
+    const body = "Ele precisa ser conferido pela equipe, já te retorno";
+    const v = casePromiseGate.evaluate(
+      baseCtx({ body, hasOpenCase: true, caseOpenRefusedThisTurn: true, handoffDisponivel: true }),
+    );
+    expect(v).toMatchObject({ pass: false, code: "case_promise_without_case" });
+    expect(razao(v)).toContain("recusad");
+    expect(razao(v)).not.toBe(RAZAO_DE_PASSAGEM_SEM_CASO);
+  });
+
   it("controles do caminho antigo: caso já aberto e caller sem configuração passam", () => {
     expect(casePromiseGate.evaluate(baseCtx({ body: AVISOS[0], hasOpenCase: true, handoffDisponivel: true }))).toEqual({ pass: true });
     expect(casePromiseGate.evaluate(baseCtx({ body: AVISOS[0], casesEnabled: undefined }))).toEqual({ pass: true });
@@ -171,10 +184,21 @@ describe("ponto 3 — o fail-safe não abre caso quando a passagem está dispon�
     expect(bloco).toMatch(
       /if \(\s*passagemDispensaCasoHumano\(\{[\s\S]{0,500}?\}\)\s*\)\s*\{[\s\S]{0,600}?RAZAO_DE_PASSAGEM_SEM_CASO/,
     );
+    // Caso recusado no turno: o fail-safe não troca a razão da recusa pela da passagem
+    // (o mesmo critério do gate).
+    const chamada = bloco.slice(dispensa, abreCaso);
+    expect(chamada).toMatch(
+      /passagemDisponivel:\s*rawTools\.request_human_handoff !== undefined && !aberturaDeCasoRecusadaNoTurno/,
+    );
   });
 
-  it("os dois envios do turno (send_media e send_message) dizem ao gate se a ferramenta está no conjunto real", () => {
+  it("os dois envios do turno (send_media e send_message) e a prévia dizem ao gate se a ferramenta está no conjunto real", () => {
     const turno = fonte("lib/agent-engine/agent/inbound-turn.ts");
-    expect(turno.match(/handoffDisponivel:\s*rawTools\.request_human_handoff !== undefined/g)).toHaveLength(2);
+    expect(turno.match(/handoffDisponivel:\s*rawTools\.request_human_handoff !== undefined/g)).toHaveLength(3);
+    // A prévia (Testar e Sugerir resposta) arma o gate igual ao turno real.
+    const i = turno.indexOf("applyPreviewPolicy(");
+    expect(i, "a chamada da prévia sumiu do turno").toBeGreaterThan(-1);
+    const fim = turno.indexOf(": rawTools;", i);
+    expect(turno.slice(i, fim)).toMatch(/handoffDisponivel:\s*rawTools\.request_human_handoff !== undefined/);
   });
 });
