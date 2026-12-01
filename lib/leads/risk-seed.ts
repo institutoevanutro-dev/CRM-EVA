@@ -3,6 +3,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { classifyRisk, resolveStageWindow, type RiskBucket } from "@/lib/leads/risk-radar";
 import { sinceDoBucket } from "@/lib/leads/risk-since";
+import { IDS_POR_LOTE } from "@/lib/supabase/em-lotes";
 
 /**
  * A ESTREIA do estado de risco: grava o que JÁ existe, sem mentir sobre quando
@@ -100,18 +101,48 @@ export async function calculaBucketsAtuais(
   return estados;
 }
 
+/**
+ * Lê TODAS as linhas de uma consulta, por keyset em `id`.
+ *
+ * O PostgREST corta toda resposta em 1.000 linhas SEM ERRO, então um `.select()`
+ * sem página devolve um pedaço e parece a tabela inteira. Só página VAZIA prova
+ * o fim — mesma régua de `lib/agenda/protecao-followup.ts`.
+ */
+const LINHAS_POR_PAGINA = 1000;
+
+async function lerTudoPorId<T extends { id: string }>(
+  oQue: string,
+  pagina: (
+    depoisDe: string | null,
+  ) => PromiseLike<{ data: T[] | null; error: { message: string } | null }>,
+): Promise<T[]> {
+  const linhas: T[] = [];
+  let depoisDe: string | null = null;
+  for (;;) {
+    const { data, error } = await pagina(depoisDe);
+    if (error) throw new Error(`${oQue}: ${error.message}`);
+    const lote = data ?? [];
+    if (lote.length === 0) return linhas;
+    linhas.push(...lote);
+    depoisDe = lote[lote.length - 1]!.id;
+  }
+}
+
 async function coletaEClassifica(
   admin: SupabaseClient,
   organizationId: string,
   now: Date,
 ): Promise<{ estados: EstadoCalculado[]; semRelogio: number }> {
-  const { data: leadRows, error: leadErr } = await admin
-    .from("crm_leads")
-    .select("id, stage_id, contact_id, last_activity_at, created_at")
-    .eq("organization_id", organizationId)
-    .eq("status", "open");
-  if (leadErr) throw new Error(`seed de risco: ${leadErr.message}`);
-  const leads = (leadRows ?? []) as LeadRow[];
+  const leads = await lerTudoPorId<LeadRow>("seed de risco", (depoisDe) => {
+    const q = admin
+      .from("crm_leads")
+      .select("id, stage_id, contact_id, last_activity_at, created_at")
+      .eq("organization_id", organizationId)
+      .eq("status", "open")
+      .order("id", { ascending: true })
+      .limit(LINHAS_POR_PAGINA);
+    return depoisDe ? q.gt("id", depoisDe) : q;
+  });
 
   const stageIds = [...new Set(leads.map((l) => l.stage_id).filter(Boolean))];
   const janelaPorEstagio = new Map<string, ReturnType<typeof resolveStageWindow>>();
@@ -130,19 +161,31 @@ async function coletaEClassifica(
   // entraria como `critico` na estreia e apareceria como abandono — o oposto do
   // que ele é. A fonte é a mesma que o radar usa.
   const contactIds = [...new Set(leads.map((l) => l.contact_id).filter((c): c is string => !!c))];
+  //
+  // ⚠️ EM LOTES, E O ERRO SOBE. Com centenas de contatos num `.in()` só, a
+  // leitura falhava inteira (`lib/supabase/em-lotes.ts`) e o erro era
+  // descartado: ninguém ficava "em voo", e quem a IA prometeu retomar aparecia
+  // como abandono. Sem saber quem tem retorno agendado, não se classifica.
   const followupPorContato = new Set<string>();
-  if (contactIds.length > 0) {
-    const { data: jobs } = await admin
-      .from("cron_jobs")
-      .select("contact_id")
-      .eq("organization_id", organizationId)
-      .eq("kind", "at")
-      .eq("enabled", true)
-      .gt("next_run_at", now.toISOString())
-      .in("contact_id", contactIds);
-    for (const j of (jobs ?? []) as Array<{ contact_id: string }>) {
-      followupPorContato.add(j.contact_id);
-    }
+  for (let i = 0; i < contactIds.length; i += IDS_POR_LOTE) {
+    const lote = contactIds.slice(i, i + IDS_POR_LOTE);
+    const jobs = await lerTudoPorId<{ id: string; contact_id: string }>(
+      "risco: retorno agendado indisponível",
+      (depoisDe) => {
+        const q = admin
+          .from("cron_jobs")
+          .select("id, contact_id")
+          .eq("organization_id", organizationId)
+          .eq("kind", "at")
+          .eq("enabled", true)
+          .gt("next_run_at", now.toISOString())
+          .in("contact_id", lote)
+          .order("id", { ascending: true })
+          .limit(LINHAS_POR_PAGINA);
+        return depoisDe ? q.gt("id", depoisDe) : q;
+      },
+    );
+    for (const j of jobs) followupPorContato.add(j.contact_id);
   }
 
   const agenda = await protecaoAgendaSupabase(admin, organizationId, contactIds, now);
