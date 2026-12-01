@@ -212,6 +212,18 @@ describe("chegou na recepção (0447)", () => {
     await expect(chegou(id, 1, true, null)).rejects.toThrow(/arrival_invalid_args/);
   });
 
+  it("membro revogado da organização não marca", async () => {
+    const id = await compromisso(await paciente());
+    const revogado = randomUUID();
+    await pool.query("insert into auth.users(id,email) values($1,$2)", [revogado, `${revogado}@invariant.test`]);
+    await pool.query(
+      "insert into user_organizations(user_id,organization_id,role,accepted_at,revoked_at) values($1,$2,'agent',now(),now())",
+      [revogado, ORG],
+    );
+    await expect(chegou(id, 1, true, revogado)).rejects.toThrow(/arrival_user_not_member/);
+    expect((await marcas(id)).arrived_at).toBeNull();
+  });
+
   it("Em atendimento recusa sessão de usuário", async () => {
     const id = await compromisso(await paciente());
     await chegou(id, 1);

@@ -41259,7 +41259,8 @@ begin
   or a.revision is distinct from p_expected_revision then
   return 'nao_se_aplica'; end if;
  if p_chegou then
-  if not exists(select 1 from public.user_organizations u where u.user_id=p_user_id and u.organization_id=a.organization_id) then
+  if not exists(select 1 from public.user_organizations u where u.user_id=p_user_id and u.organization_id=a.organization_id
+   and u.revoked_at is null and u.accepted_at is not null) then
    raise exception 'arrival_user_not_member' using errcode='42501'; end if;
   -- "Hoje" é o dia no fuso do compromisso. Pode ser antes do horário (paciente que chega cedo).
   if (a.starts_at at time zone a.time_zone)::date <> (now() at time zone a.time_zone)::date then
