@@ -21,8 +21,10 @@ export function describeWahaServer(input: unknown): WahaServerCapabilities {
     version: facts.version ?? null,
     engine: facts.engine ?? null,
     tier: facts.tier ?? null,
-    // Prova local qa-waha-core: somente duas SCAN_QR_CODE, sem pairing/envio.
+    // 2026.7.2: prova local qa-waha-core, somente duas SCAN_QR_CODE, sem pairing/envio.
+    // 2026.10.1: produção de uma clínica em 01/12/2026, duas sessões CORE WORKING.
     // Nenhuma combinação não medida recebe bloqueio por tier ou idade.
-    multipleSessions: facts.version === "2026.7.2" && facts.engine === "NOWEB" ? "supported" : "unknown",
+    multipleSessions:
+      (facts.version === "2026.7.2" || facts.version === "2026.10.1") && facts.engine === "NOWEB" ? "supported" : "unknown",
   };
 }
