@@ -49,6 +49,7 @@ import {
   type LeadContextMessage,
   type LeadContextResult,
 } from '../edge/crm/get-lead-context';
+import { semACitacao } from './citacao-da-bolha';
 import { esperarMidiaDerivavel } from './espera-da-midia';
 import { TETO_ESPERA_DERIVACAO_MS } from '@/lib/messaging/media/derivable';
 import { citationsFromHits, searchKnowledge } from './search-knowledge';
@@ -1747,9 +1748,13 @@ export function buildOpeningMessage(
   currentInboundText?: string,
 ): string {
   const entregue = (nome: string): boolean => entregues.includes(nome);
+  // Sem a linha do job, a última recebida do histórico — SEM a bolha citada (#5415):
+  // este bloco é o que o cliente digitou, como `currentInboundText`; a citação já
+  // está no histórico logo acima.
+  const ultimaRecebida = [...context.messages].reverse().find((m) => m.direction === 'inbound');
   const mensagemAtual =
     currentInboundText === undefined
-      ? [...context.messages].reverse().find((m) => m.direction === 'inbound')
+      ? ultimaRecebida && { body: semACitacao(ultimaRecebida.body) }
       : { body: currentInboundText };
   const mensagemAtualBlock =
     mensagemAtual !== undefined && mensagemAtual.body.trim() !== ''
@@ -1861,7 +1866,10 @@ export function inboundsNaoRespondidos(messages: readonly LeadContextMessage[]):
     const m = messages[i];
     if (m === undefined) continue;
     if (m.direction === 'outbound') break;
-    if (m.body.trim() !== '') pendentes.unshift(m.body);
+    // #5415 — o que o cliente DIGITOU, sem a bolha citada: os detectores (pedido de
+    // humano, palavra-chave de passagem, opt-out, urgência) rodam sobre esta lista, e
+    // uma bolha NOSSA citada com "atendente" não pode disparar a passagem.
+    if (m.body.trim() !== '') pendentes.unshift(semACitacao(m.body));
   }
   return pendentes;
 }

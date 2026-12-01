@@ -28,6 +28,7 @@
  */
 import { detectHumanHandoffRequest } from '../agent/human-handoff';
 import { matchesHandoffKeyword } from '../agent/agent-config';
+import { semACitacao } from '../agent/citacao-da-bolha';
 
 import { detectHumanHandoffPromise } from './human-promise';
 import { detectUrgencySignal } from './sinal-de-urgencia';
@@ -87,7 +88,9 @@ export function deveAbrirCasoDoFailsafe(entrada: EntradaDoFailsafeDoCaso): boole
   const alvos = entrada.alvosExtras ?? [];
   if (
     entrada.mensagens.some(
-      (m) => m.direction === 'inbound' && temSinalDePessoaNaMensagem(m.body, alvos),
+      // Sem a bolha citada (#5415): uma bolha NOSSA citada que nomeia a doutora ou a
+      // recepção não é o paciente pedindo gente.
+      (m) => m.direction === 'inbound' && temSinalDePessoaNaMensagem(semACitacao(m.body), alvos),
     )
   ) {
     return true;
