@@ -8,6 +8,12 @@ Se você roda o DeskcommCRM numa VPS, **leia a seção da versão para a qual es
 
 ## [Não lançado]
 
+## [5.52.0] — 2026-12-01
+
+### Adicionado
+
+- **"Marcar também na Clinicorp": a consulta marcada no CRM entra na agenda da Clinicorp** Em Configurações › Tipos de agendamento › Agenda da Clinicorp, quem tem o módulo API da Clinicorp pode ligar "Marcar também na Clinicorp" (desligado por padrão). Ligado, a consulta que a IA ou a equipe marcar no CRM é criada na Clinicorp, com nome, telefone e e-mail do paciente, no profissional do "Quem é quem", na clínica escolhida para a unidade e na categoria escolhida para o tipo; remarcar aqui remarca lá, e desmarcar ou excluir aqui desmarca lá. Só vai o que for marcado depois de ligar. Se a Clinicorp recusar ou ficar fora do ar, a consulta continua no CRM e abre um aviso na Central, com o botão do compromisso, para a equipe lançar à mão. A cópia da agenda da Clinicorp deixa de mostrar duas vezes a consulta que o próprio CRM criou lá. Os dados do paciente vão só no pedido à Clinicorp, nunca em log, auditoria ou aviso. A atualização aplica a migration 0446 pelo `update.sh` e não pede ação de quem opera a VPS.
+
 ## [5.51.0] — 2026-11-30
 
 ### Adicionado
@@ -10377,7 +10383,8 @@ Primeira versão marcada do DeskcommCRM. O projeto vinha sendo desenvolvido publ
 
 - **Node 22 é obrigatório para desenvolvimento.** A suíte de invariantes instancia o cliente do Supabase, que exige o `WebSocket` global — nativo apenas a partir do Node 22. Isso não afeta quem apenas hospeda: a VPS roda a imagem pronta.
 
-[Não lançado]: https://github.com/melgarafael/DeskcommCRM/compare/v5.51.0...HEAD
+[Não lançado]: https://github.com/melgarafael/DeskcommCRM/compare/v5.52.0...HEAD
+[5.52.0]: https://github.com/melgarafael/DeskcommCRM/compare/v5.51.0...v5.52.0
 [5.51.0]: https://github.com/melgarafael/DeskcommCRM/compare/v5.50.0...v5.51.0
 [5.50.0]: https://github.com/melgarafael/DeskcommCRM/compare/v5.49.0...v5.50.0
 [5.49.0]: https://github.com/melgarafael/DeskcommCRM/compare/v5.48.1...v5.49.0
