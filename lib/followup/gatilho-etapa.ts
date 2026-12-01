@@ -159,6 +159,10 @@ export async function aplicaGatilhoDeEtapa(
   // gatilho espera. `matched:false` faz o dispatcher registrar 'skipped' — o
   // evento fica marcado como visto, não como consumido com efeito.
   if (!etapaDestino || !negocioId) return summary;
+  // Reordenar dentro da mesma etapa NÃO é entrada (upstream #5337). A rota de
+  // mover emite `lead.stage_changed` também nesse caso; quem decide que o fato
+  // não é mudança de etapa é este gatilho. `matched:false` → 'skipped'.
+  if (textoOuNulo(row.payload.from_stage_id) === etapaDestino) return summary;
   summary.matched = true;
 
   const armados = (await deps.db.carregaPointersDeEtapa(row.organization_id)).filter(
