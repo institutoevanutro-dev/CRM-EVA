@@ -3,6 +3,7 @@ import { registrarRetornoNaoEnviado } from "@/lib/agent-engine/agent/human-cases
 import { claimOfJob } from "@/lib/agent-engine/queue/claim";
 import { cancelJob, type JobRow } from "@/lib/agent-engine/queue/queue";
 import { avisarRespostaDeCasoObsoleto } from "./aviso-caso-obsoleto";
+import { createLogger } from "@/lib/agent-engine/obs/logger";
 import { StaleServiceBoundaryError } from "./fronteira";
 
 /**
@@ -47,12 +48,21 @@ export async function encerrarTurnoRevogado(
   ) {
     await avisarRespostaDeCasoObsoleto(pool, job.organization_id, job.payload.case_id);
     // Como no caminho comum do worker: a recusa também vira linha na timeline do caso.
-    await registrarRetornoNaoEnviado(
-      pool,
-      job.organization_id,
-      job.payload.case_id,
-      "uma pessoa assumiu a conversa antes do envio",
-    );
+    // Nota de auditoria: se falhar, o turno revogado segue encerrado; lançar aqui
+    // faria o worker cair no caminho comum e repetir o aviso na Central.
+    try {
+      await registrarRetornoNaoEnviado(
+        pool,
+        job.organization_id,
+        job.payload.case_id,
+        "uma pessoa assumiu a conversa antes do envio",
+      );
+    } catch (notaErr) {
+      createLogger().warn("nota do retorno não enviado indisponível", {
+        job_id: job.id,
+        error: notaErr instanceof Error ? notaErr.message : String(notaErr),
+      });
+    }
   }
   const claim = claimOfJob(job);
   if (job.kind === "followup_turn" && claim) {

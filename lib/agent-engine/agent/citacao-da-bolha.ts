@@ -1,7 +1,7 @@
 /**
  * A BOLHA CITADA — a metade do AGENTE (porte do upstream #5415, issue #2474).
  *
- * O ingest já grava `messages.reply_to_message_id` (`lib/waha/ingest.ts`) e a tela
+ * O ingest do canal já grava `messages.reply_to_message_id` e a tela
  * já desenha o fio (`components/inbox/ChatThread.tsx`). O TURNO, porém, lia só o
  * corpo de cada linha: quando o paciente respondeu "esse" citando a bolha
  * "Hoje, 15:30", o modelo recebeu um "esse" solto e podia escolher o horário

@@ -508,12 +508,17 @@ export async function startWorker(
         ) {
           await avisarRespostaDeCasoObsoleto(pool, job.organization_id, job.payload.case_id);
           // A recusa também vira linha na timeline do CASO, não só aviso na Central.
-          await registrarRetornoNaoEnviado(
-            pool,
-            job.organization_id,
-            job.payload.case_id,
-            "o atendimento mudou antes do envio (fronteira do atendimento vencida)",
-          );
+          // Nota de auditoria: a falha dela nunca impede a disposição do job abaixo.
+          try {
+            await registrarRetornoNaoEnviado(
+              pool,
+              job.organization_id,
+              job.payload.case_id,
+              "o atendimento mudou antes do envio (fronteira do atendimento vencida)",
+            );
+          } catch (notaErr) {
+            log.warn("nota do retorno não enviado indisponível", { job_id: job.id, error: errMsg(notaErr) });
+          }
         }
         if (terminal) {
           await cancelJob(pool, job.id, workerId, errMsg(err), claimOfJob(job)?.acquired_at);
