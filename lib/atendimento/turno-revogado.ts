@@ -1,4 +1,5 @@
 import type { Pool } from "pg";
+import { registrarRetornoNaoEnviado } from "@/lib/agent-engine/agent/human-cases";
 import { claimOfJob } from "@/lib/agent-engine/queue/claim";
 import { cancelJob, type JobRow } from "@/lib/agent-engine/queue/queue";
 import { avisarRespostaDeCasoObsoleto } from "./aviso-caso-obsoleto";
@@ -45,6 +46,13 @@ export async function encerrarTurnoRevogado(
     typeof job.payload.case_id === "string"
   ) {
     await avisarRespostaDeCasoObsoleto(pool, job.organization_id, job.payload.case_id);
+    // Como no caminho comum do worker: a recusa também vira linha na timeline do caso.
+    await registrarRetornoNaoEnviado(
+      pool,
+      job.organization_id,
+      job.payload.case_id,
+      "uma pessoa assumiu a conversa antes do envio",
+    );
   }
   const claim = claimOfJob(job);
   if (job.kind === "followup_turn" && claim) {
