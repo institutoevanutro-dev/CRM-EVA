@@ -41333,6 +41333,51 @@ comment on column public.calendar_clinicorp_professionals.unit_id is
   'Migration 0448: a unidade do CRM desta agenda da Clinicorp. A "Marcar também na Clinicorp" cria a consulta na agenda da pessoa na unidade da consulta; null = vale para as outras unidades.';
 -- ---- fim: a agenda da Clinicorp de cada unidade (migration 0448) ----
 
+-- ---- escopo do negócio uma vez por consulta (migration 0449) ----
+-- Derivado de supabase/migrations/20261201180000_0449_escopo_do_negocio_uma_vez_por_consulta.sql
+-- (porte do original 9313 / #4323; motivo, medidas e a diferença do papel provider no cabeçalho de lá).
+-- A função nasce com este corpo na primeira definição (junto de fn_can_view_lead) e as
+-- quatro policies de leitura (`crm_leads_select`, `crm_lead_activities_select`,
+-- `crm_lead_links_select`, `crm_tasks_select`) nascem uma vez, nos blocos
+-- `do $politica$` de lá, que as recriam em quem atualiza quando a impressão
+-- digital não confere. Aqui só se repete o corpo final.
+create or replace function public.fn_lead_scope()
+returns table (organization_id uuid, org_wide_read boolean, sees_unassigned boolean)
+language sql stable security definer
+set search_path = public
+as $$
+  -- Membro = a mesma regra de fn_user_org_ids(), escrita aqui para só chamar
+  -- fn_support_context() quando HÁ sessão de suporte aberta (como
+  -- fn_user_role_in_org e fn_conversation_scope; vigiado por
+  -- rls-sem-custo-por-linha.test.ts).
+  select x.organization_id,
+         x.papel in ('viewer','manager','admin')
+           or (x.papel <> 'provider' and x.modo = 'all'),
+         x.papel <> 'provider' and x.modo = 'own_and_unassigned'
+  from (
+    select o.organization_id,
+           public.fn_user_role_in_org(o.organization_id) as papel,
+           coalesce((select z.settings->>'visibility_mode' from public.organizations z
+                     where z.id = o.organization_id), 'own_and_unassigned') as modo
+      from (
+        select u.organization_id from public.user_organizations u
+         where u.user_id = auth.uid() and u.revoked_at is null
+        union
+        select (c.s->>'organization_id')::uuid
+          from (select public.fn_support_context() as s
+                 where exists (select 1 from public.platform_support_sessions p
+                                where p.actor_user_id = auth.uid() and p.ended_at is null)) c
+         where c.s->>'status' = 'active'
+      ) o
+  ) x;
+$$;
+
+do $janela$ begin
+  revoke all on function public.fn_lead_scope() from public, anon;
+  grant execute on function public.fn_lead_scope() to authenticated, service_role;
+end $janela$;
+-- ---- fim: escopo do negócio uma vez por consulta (migration 0449) ----
+
 -- ---- VARREDURA anon: função nova nasce exposta em quem ATUALIZA (migration 0116) ----
 --
 -- ⚠️ ESTE BLOCO É, DE PROPÓSITO, O ÚLTIMO DO ARQUIVO. Apêndice novo entra ANTES
@@ -41970,49 +42015,3 @@ comment on column public.calendar_appointments.converted_by_kind is
 comment on column public.calendar_appointments.converted_by_user_id is
   'A pessoa que converteu o lead, quando converted_by_kind = user. Migration 0422.';
 -- ---- fim: quem converteu o lead no agendamento (migration 0422) ----
-
-
--- ---- escopo do negócio uma vez por consulta (migration 0449) ----
--- Derivado de supabase/migrations/20261201180000_0449_escopo_do_negocio_uma_vez_por_consulta.sql
--- (porte do original 9313 / #4323; motivo, medidas e a diferença do papel provider no cabeçalho de lá).
--- A função nasce com este corpo na primeira definição (junto de fn_can_view_lead) e as
--- quatro policies de leitura (`crm_leads_select`, `crm_lead_activities_select`,
--- `crm_lead_links_select`, `crm_tasks_select`) nascem uma vez, nos blocos
--- `do $politica$` de lá, que as recriam em quem atualiza quando a impressão
--- digital não confere. Aqui só se repete o corpo final.
-create or replace function public.fn_lead_scope()
-returns table (organization_id uuid, org_wide_read boolean, sees_unassigned boolean)
-language sql stable security definer
-set search_path = public
-as $$
-  -- Membro = a mesma regra de fn_user_org_ids(), escrita aqui para só chamar
-  -- fn_support_context() quando HÁ sessão de suporte aberta (como
-  -- fn_user_role_in_org e fn_conversation_scope; vigiado por
-  -- rls-sem-custo-por-linha.test.ts).
-  select x.organization_id,
-         x.papel in ('viewer','manager','admin')
-           or (x.papel <> 'provider' and x.modo = 'all'),
-         x.papel <> 'provider' and x.modo = 'own_and_unassigned'
-  from (
-    select o.organization_id,
-           public.fn_user_role_in_org(o.organization_id) as papel,
-           coalesce((select z.settings->>'visibility_mode' from public.organizations z
-                     where z.id = o.organization_id), 'own_and_unassigned') as modo
-      from (
-        select u.organization_id from public.user_organizations u
-         where u.user_id = auth.uid() and u.revoked_at is null
-        union
-        select (c.s->>'organization_id')::uuid
-          from (select public.fn_support_context() as s
-                 where exists (select 1 from public.platform_support_sessions p
-                                where p.actor_user_id = auth.uid() and p.ended_at is null)) c
-         where c.s->>'status' = 'active'
-      ) o
-  ) x;
-$$;
-
-do $janela$ begin
-  revoke all on function public.fn_lead_scope() from public, anon;
-  grant execute on function public.fn_lead_scope() to authenticated, service_role;
-end $janela$;
--- ---- fim: escopo do negócio uma vez por consulta (migration 0449) ----
