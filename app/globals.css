@@ -772,6 +772,16 @@
     border-color: var(--color-border);
   }
 
+  /* O navegador dá a todo <fieldset> `min-inline-size: min-content`: ele NÃO
+     encolhe abaixo do conteúdo mais largo, mesmo dentro de uma coluna estreita.
+     No painel do contato do Inbox (248px) o nome da etapa do funil, que não
+     quebra linha, alargava o fieldset para 249px: os campos passavam 19px da
+     borda da tela e o painel ganhava rolagem para o lado (medido em produção,
+     01/12/2026). O preflight não trata disto; é o mesmo reset do normalize. */
+  fieldset {
+    min-inline-size: 0;
+  }
+
   /* ---- cursor de botão · reposto do preflight do Tailwind v3 -------------
      NÃO É REDUNDANTE — não apague achando que o preflight já faz isto. Até a
      v3 estas duas regras vinham de graça no `@tailwind base`
