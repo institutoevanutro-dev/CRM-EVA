@@ -4,6 +4,7 @@ import { createMeetDeliveryHandler } from "@/lib/agent-engine/agent/meet-deliver
 import { claimOfJob } from "@/lib/agent-engine/queue/claim";
 import { AgendaDeferredError } from "@/lib/agenda/protecao-followup";
 import { avisarRespostaDeCasoObsoleto } from "@/lib/atendimento/aviso-caso-obsoleto";
+import { registrarRetornoNaoEnviado } from "@/lib/agent-engine/agent/human-cases";
 import { encerrarTurnoRevogado } from "@/lib/atendimento/turno-revogado";
 import { withServiceJob } from "@/lib/atendimento/fronteira-server";
 import { StaleServiceBoundaryError } from "@/lib/atendimento/fronteira";
@@ -506,6 +507,13 @@ export async function startWorker(
           typeof job.payload.case_id === "string"
         ) {
           await avisarRespostaDeCasoObsoleto(pool, job.organization_id, job.payload.case_id);
+          // A recusa também vira linha na timeline do CASO, não só aviso na Central.
+          await registrarRetornoNaoEnviado(
+            pool,
+            job.organization_id,
+            job.payload.case_id,
+            "o atendimento mudou antes do envio (fronteira do atendimento vencida)",
+          );
         }
         if (terminal) {
           await cancelJob(pool, job.id, workerId, errMsg(err), claimOfJob(job)?.acquired_at);

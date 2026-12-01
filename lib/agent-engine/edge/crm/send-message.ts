@@ -9,7 +9,7 @@ import { escolhaDoFluxoPg } from '@/lib/agenda/escolha-no-envio-leitura';
 import { AgendaDeferredError } from '@/lib/agenda/protecao-followup';
 import { StaleServiceBoundaryError } from '@/lib/atendimento/fronteira';
 import { requireCurrentAutonomousTurn, requireCurrentServiceBoundary } from '@/lib/atendimento/fronteira-server';
-import { parseServiceBoundary } from '@/lib/atendimento/fronteira';
+import { parseServiceBoundary, regraDaFronteiraDoJob } from '@/lib/atendimento/fronteira';
 import { pessoaNoComandoDaConversa } from '@/lib/ai/elegibilidade/consulta-pg';
 import { ehPassoFixoDoFluxo, passoFixoIgnoraPausaDaIA } from '@/lib/followup/bloqueios-obrigatorios';
 /**
@@ -186,9 +186,14 @@ export async function sendTurnMessage(
     'select payload,kind from job_queue where id=$1 and organization_id=$2 and contact_id=$3',
     [input.jobId, input.tenantId, input.leadId],
   );
+  // O retorno humano de um caso confere a fronteira pela referência ESTÁVEL
+  // (`regraDaFronteiraDoJob`): editar o próximo passo da demanda não o mata.
+  // A regra sai do JOB lido do banco, nunca de quem chama.
+  const regraDaFronteira = regraDaFronteiraDoJob(sourceJobs[0]?.kind);
   await requireCurrentServiceBoundary(
     db,
     parseServiceBoundary(sourceJobs[0]?.payload.service_boundary),
+    regraDaFronteira,
   );
   // Assumir/Transferir revogou este turno no banco (migration 0361): a bolha não
   // sai, e o turno para aqui. Vem antes da régua do #212 porque ela não distingue
@@ -260,6 +265,7 @@ export async function sendTurnMessage(
           actor: { type: 'ai_agent', id: cfg.agentActorId ?? AGENT_ACTOR_ID, role: 'manager' },
           requestId: idempotencyKey,
           serviceBoundary: parseServiceBoundary(sourceJobs[0]?.payload.service_boundary),
+          regraDaFronteira,
           proactiveContext,
           meetingDelivery,
           approvedReply,

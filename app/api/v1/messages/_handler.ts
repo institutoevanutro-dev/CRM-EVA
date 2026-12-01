@@ -459,7 +459,7 @@ export async function sendMessageHandler(
       ctx.serviceBoundary.conversation_id !== input.conversation_id
     )
       throw new StaleServiceBoundaryError();
-    await assertServiceBoundarySupabase(supabase, ctx.serviceBoundary);
+    await assertServiceBoundarySupabase(supabase, ctx.serviceBoundary, ctx.regraDaFronteira);
   }
   // `archived_at` entra pelo helper tolerante porque este é O caminho de saída do
   // sistema inteiro (UI, automação, MCP e o agente passam por aqui): num clone que
@@ -1059,7 +1059,8 @@ export async function sendMessageHandler(
         await guardAgendaEffect();
         if (ctx.meetingDelivery) await assertMeetingDeliverySupabase(supabase, ctx.meetingDelivery);
         if (ctx.proactiveContext) await assertAgendaEffectSupabase(supabase, ctx.proactiveContext);
-        if (ctx.serviceBoundary) await assertServiceBoundarySupabase(supabase, ctx.serviceBoundary);
+        if (ctx.serviceBoundary)
+          await assertServiceBoundarySupabase(supabase, ctx.serviceBoundary, ctx.regraDaFronteira);
         if (ctx.approvedReply) await prepareApprovedReplySupabase(supabase, ctx.approvedReply);
         if (ctx.agentOperation) await assertAgentOperationSupabase(supabase, ctx.agentOperation);
       };

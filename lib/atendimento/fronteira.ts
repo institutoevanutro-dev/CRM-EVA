@@ -50,10 +50,72 @@ function demandaTrocou(expected: ServiceBoundary, current: CurrentServiceBoundar
     expected.demanda_revision !== current.demanda_revision
   );
 }
+/** Por que o retorno de um caso já não pode tocar o atendimento atual. */
+export type MotivoForaDoCaso =
+  | "sem_fronteira"
+  | "atendimento_encerrado"
+  | "demanda_fechada"
+  | "conversa_trocada"
+  | "atendimento_trocado"
+  | "demanda_trocada";
+
+/**
+ * A REFERÊNCIA ESTÁVEL DO RETORNO HUMANO.
+ *
+ * Mesma pergunta que `assertCurrentServiceBoundary` faz, com UMA diferença: a
+ * demanda é comparada por ID, nunca por `demandas.revision`. O gatilho
+ * `fn_demanda_revision` (0222) sobe a revisão quando alguém edita próximo passo,
+ * prazo, estado ou desfecho — rotina de retaguarda que NÃO troca o atendimento.
+ * E o `case_reply_turn` carrega a fronteira gravada na ABERTURA do caso
+ * (`fn_job_service_boundary` lê `agent_cases.context_snapshot`): comparar a
+ * revisão como snapshot matava a resposta da equipe a qualquer edição da
+ * demanda entre abrir o caso e responder, e o paciente ficava sem retorno.
+ *
+ * O que continua vetando: conversa terminal, demanda fechada, troca de conversa,
+ * atendimento novo (`service_revision`) e troca de demanda — todos estáveis.
+ * Devolve o motivo (null = pode enviar) para quem recusa poder registrar por quê.
+ * Portado do projeto original (DeskcommCRM PR #5399, de @webtecnica).
+ */
+export function motivoDoCasoForaDaFronteira(
+  expected: ServiceBoundary | null,
+  current: CurrentServiceBoundary | null,
+): MotivoForaDoCaso | null {
+  if (!expected || !current) return "sem_fronteira";
+  if (["closed", "resolved", "archived"].includes(current.status)) return "atendimento_encerrado";
+  if (current.demanda_fechada_em) return "demanda_fechada";
+  if (
+    expected.organization_id !== current.organization_id ||
+    expected.contact_id !== current.contact_id ||
+    expected.conversation_id !== current.conversation_id
+  )
+    return "conversa_trocada";
+  if (expected.service_revision !== current.service_revision) return "atendimento_trocado";
+  if (expected.demanda_id !== null && expected.demanda_id !== current.demanda_id) return "demanda_trocada";
+  return null;
+}
+
+/**
+ * Regra de comparação da fronteira. `caso` é a do retorno humano
+ * (`motivoDoCasoForaDaFronteira`); `snapshot` é a dos demais turnos e entregas
+ * (follow-up, agenda, resposta aprovada), onde a revisão da demanda faz parte da
+ * identidade do trabalho. Mora aqui, e não em `fronteira-server`, porque o
+ * envio (`send-message.ts`) também a usa e os testes dele substituem
+ * `fronteira-server` por um dublê.
+ */
+export type RegraDaFronteira = "snapshot" | "caso";
+export function regraDaFronteiraDoJob(kind: string | null | undefined): RegraDaFronteira {
+  return kind === "case_reply_turn" ? "caso" : "snapshot";
+}
+
 export function assertCurrentServiceBoundary(
   expected: ServiceBoundary | null,
   current: CurrentServiceBoundary | null,
+  regra: RegraDaFronteira = "snapshot",
 ): void {
+  if (regra === "caso") {
+    if (motivoDoCasoForaDaFronteira(expected, current) !== null) throw new StaleServiceBoundaryError();
+    return;
+  }
   if (
     !expected ||
     !current ||
