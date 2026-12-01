@@ -58,6 +58,7 @@ import { WahaChannelAdapter } from '../edge/channel/waha-adapter';
 // applySendOutcome é disposição de FILA (cancel/reschedule + cache de opt-out), não
 // egress de canal — o envio em si vai pelo adapter (ChannelAdapter). Ver F2-25.
 import { applySendOutcome, MidiaRecusadaError } from '../edge/crm/send-message';
+import { falhaDoEnvioVoltaParaAFila } from '../edge/crm/send-ledger';
 import {
   LlmBudgetExceededError,
   runModelCall,
@@ -5882,7 +5883,16 @@ async function executarTurnoDoAgente(
     if (runError !== null) {
       throw runError; // job falha → retry da fila; o ledger segura duplicata de envio
     }
-    if (outcomes.some((o) => o.kind === 'failed')) {
+    // "Número sem WhatsApp" é desfecho final, não falha passageira: o retry
+    // rodaria o modelo de novo e gravaria outra bolha vermelha por tentativa, até
+    // o `job_dead` (porte do original #5298). A bolha já diz o motivo.
+    const falhaVoltaParaAFila = () =>
+      falhaDoEnvioVoltaParaAFila(
+        pool,
+        tenantId,
+        outcomes.flatMap((o) => (o.kind === 'failed' ? [o.messageId] : [])),
+      );
+    if (await falhaVoltaParaAFila()) {
       // ponytail: retry re-roda o run inteiro (LLM incluso); seq N re-encontra a
       // linha do ledger — 'accepted' pula, 'failed' rotaciona a key (F2-06).
       throw new Error('envio marcado como failed pelo CRM — run re-tentado pela fila');
@@ -6041,7 +6051,7 @@ async function executarTurnoDoAgente(
       });
       mensagensDoTurno = [...mensagensDoTurno, pedidoDeCorrecao, ...correcao.result.responseMessages];
       if (runError !== null) throw runError;
-      if (outcomes.some((o) => o.kind === 'failed')) {
+      if (await falhaVoltaParaAFila()) {
         throw new Error('envio marcado como failed pelo CRM — run re-tentado pela fila');
       }
       runLog.info('correção do turno mudo concluída', { messages_sent: outcomes.length });

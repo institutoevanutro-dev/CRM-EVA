@@ -7001,6 +7001,7 @@ export const DICIONARIO: Traducoes = {
     es: "era para el {quando}; el flujo siguió hasta la próxima espera",
   },
   "Passo pulado: fora das 24h do Instagram.": { es: "Paso omitido: fuera de las 24 h de Instagram." },
+  "Passo pulado: este número não tem WhatsApp.": { es: "Paso omitido: este número no tiene WhatsApp." },
   "O agente interpretou a resposta": { es: "El agente interpretó la respuesta" },
   "Fluxo concluído": { es: "Flujo concluido" },
   "O fluxo parou de tentar": { es: "El flujo dejó de intentar" },

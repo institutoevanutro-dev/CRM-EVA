@@ -15,7 +15,7 @@ import type { EnrollmentRow } from "@/lib/followup/node-handlers";
 import { completeTurnForEnrollment, type TurnBridgeAdminClient } from "@/lib/followup/turn-bridge";
 import { logger } from "@/lib/logger";
 import { automaticoPodeEnviar } from "@/lib/channels/janela";
-import { ERRO_FORA_DAS_24H } from "@/lib/agent-engine/edge/crm/send-ledger";
+import { ERRO_FORA_DAS_24H, ERRO_NUMERO_SEM_WHATSAPP, PULO_NUMERO_SEM_WHATSAPP } from "@/lib/agent-engine/edge/crm/send-ledger";
 import {
   MOTIVO_TEXTO_VAZIO_SEM_VALOR,
   OUTCOME_DO_BLOQUEIO,
@@ -178,9 +178,9 @@ export async function enviarTextoFixoPendente(
       }
       // Fora das 24h do Instagram o passo é PULADO e o fluxo segue: nem
       // cancela, nem reagenda, nem reenvia. Mesma porta da recusa do servidor.
-      const pular = async () => {
+      const pular = async (reason: string = TEXTO_DO_BLOQUEIO.fora_das_24h_do_instagram) => {
         await completeTurnForEnrollment(ponte, job.organization_id, enrollmentId, nodeId, {
-          kind: "pulado", reason: TEXTO_DO_BLOQUEIO.fora_das_24h_do_instagram,
+          kind: "pulado", reason,
         },undefined,job.id,jobClaim);
         await settle(job.organization_id,job.id,jobClaim.acquired_at,true);
       };
@@ -277,6 +277,8 @@ export async function enviarTextoFixoPendente(
         return m;
       });
       if(resultado.kind==="failed" && erroDoServidor===ERRO_FORA_DAS_24H){ await pular(); continue; }
+      // Número sem WhatsApp: repetir dá a mesma recusa e outra bolha vermelha (#5298).
+      if(resultado.kind==="failed" && erroDoServidor===ERRO_NUMERO_SEM_WHATSAPP){ await pular(PULO_NUMERO_SEM_WHATSAPP); continue; }
       if(resultado.kind!=="sent" && resultado.kind!=="already_sent") throw new Error(`message_${resultado.kind}`);
       enviados++;
       await completeTurnForEnrollment(ponte, job.organization_id, enrollmentId, nodeId, {
