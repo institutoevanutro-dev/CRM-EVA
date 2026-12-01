@@ -1485,14 +1485,29 @@ async function fecharOLaco(
     return;
   }
 
-  await supabase.from("crm_lead_links").insert({
-    organization_id: ctx.organization_id,
-    lead_id: leadId,
-    target_kind: ALVO_DE_VINCULO_DO_AGENDAMENTO,
-    target_id: args.appointmentId,
-    link_kind: VINCULO_DE_AGENDAMENTO,
-    created_by_user_id: ctx.actor.type === "user" ? ctx.actor.id : null,
-  });
+  // `ignoreDuplicates` (on conflict do nothing, upstream #5373): o vínculo nasce
+  // na marcação e as transições seguintes (remarcar, concluir, faltar, cancelar)
+  // não o reescrevem nem estouram `uniq_crm_lead_links_lead_target_link` (23505)
+  // no log do Postgres. Falha de verdade vai ao logger, sem derrubar a marcação.
+  const { error: erroDoVinculo } = await supabase.from("crm_lead_links").upsert(
+    {
+      organization_id: ctx.organization_id,
+      lead_id: leadId,
+      target_kind: ALVO_DE_VINCULO_DO_AGENDAMENTO,
+      target_id: args.appointmentId,
+      link_kind: VINCULO_DE_AGENDAMENTO,
+      created_by_user_id: ctx.actor.type === "user" ? ctx.actor.id : null,
+    },
+    { onConflict: "lead_id,target_kind,target_id,link_kind", ignoreDuplicates: true },
+  );
+  if (erroDoVinculo) {
+    logger.error("[agenda] falha ao vincular compromisso ao negócio", {
+      appointment_id: args.appointmentId,
+      lead_id: leadId,
+      organization_id: ctx.organization_id,
+      error: erroDoVinculo.message,
+    });
+  }
 
   await emitLeadActivity(supabase, {
     organizationId: ctx.organization_id,
