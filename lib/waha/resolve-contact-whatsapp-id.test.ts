@@ -151,6 +151,16 @@ describe("numeroTemContaNoWhatsapp e a recusa no envio", () => {
     ).rejects.toThrow("numero_sem_whatsapp");
   });
 
+  it("nono dígito: uma grafia nega e a outra existe → tem conta (porte do #5438)", async () => {
+    const client = {
+      checkContactExists: vi
+        .fn()
+        .mockResolvedValueOnce({ numberExists: false })
+        .mockResolvedValueOnce({ numberExists: true, pn: "553198966398@c.us" }),
+    };
+    expect(await numeroTemContaNoWhatsapp(client as never, "s", "+5531998966398")).toBe(true);
+  });
+
   it("negativo não entra no memo: a próxima consulta pergunta de novo", async () => {
     const client = { checkContactExists: vi.fn().mockResolvedValue({ numberExists: false }) };
     await numeroTemContaNoWhatsapp(client as never, "s", "5532984793302");
