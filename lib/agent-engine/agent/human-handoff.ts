@@ -29,6 +29,7 @@ import { sqlContatoInterno } from '@/lib/contacts/tags-internas';
 import { PROVIDERS_COM_SILENCIO_DE_ROTEAMENTO } from '@/lib/channels/capabilities';
 import { CONVERSATION_TERMINAL_STATUSES } from '@/lib/schemas/messaging';
 import { emitAgentActivityForContact } from '@/lib/leads/agent-activity';
+import { semACitacao } from './citacao-da-bolha';
 
 import type { Logger } from '../obs/logger';
 import { cancelPendingCronsForLead } from '../cron/scheduler';
@@ -262,7 +263,8 @@ export function chegouNaJanelaDaSaudacaoAutomatica(
   let avaliada: MensagemDoHistorico | null = null;
   for (let i = historico.length - 1; i >= 0; i -= 1) {
     const m = historico[i];
-    if (m !== undefined && m.direction === 'inbound' && m.body.trim() === corpo) {
+    // #5415 — o histórico do turno traz a bolha citada na frente; `mensagem` não.
+    if (m !== undefined && m.direction === 'inbound' && semACitacao(m.body).trim() === corpo) {
       avaliada = m;
       break;
     }

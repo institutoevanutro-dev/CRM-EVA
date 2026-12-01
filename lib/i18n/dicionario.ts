@@ -7001,6 +7001,7 @@ export const DICIONARIO: Traducoes = {
     es: "era para el {quando}; el flujo siguió hasta la próxima espera",
   },
   "Passo pulado: fora das 24h do Instagram.": { es: "Paso omitido: fuera de las 24 h de Instagram." },
+  "Passo pulado: este número não tem WhatsApp.": { es: "Paso omitido: este número no tiene WhatsApp." },
   "O agente interpretou a resposta": { es: "El agente interpretó la respuesta" },
   "Fluxo concluído": { es: "Flujo concluido" },
   "O fluxo parou de tentar": { es: "El flujo dejó de intentar" },
@@ -7251,6 +7252,11 @@ export const DICIONARIO: Traducoes = {
   "Dados inválidos": { es: "Datos inválidos" },
   "Contato atualizado": { es: "Contacto actualizado" },
   "Editar contato": { es: "Editar contacto" },
+  // Nome do WhatsApp oferecido no "Editar contato" quando o cadastro não tem nome (porte do upstream #5314).
+  "Este contato ainda não tem nome no cadastro.": {
+    es: "Este contacto todavía no tiene nombre en su registro.",
+  },
+  "Usar este nome": { es: "Usar este nombre" },
   "Atualize os dados deste contato.": { es: "Actualiza los datos de este contacto." },
   // Autocompletar de etiquetas na ficha do contato (issue #2732).
   "Nenhuma etiqueta neste contato.": { es: "Ninguna etiqueta en este contacto." },

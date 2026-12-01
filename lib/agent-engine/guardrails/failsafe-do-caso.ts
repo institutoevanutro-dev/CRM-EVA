@@ -28,6 +28,7 @@
  */
 import { detectHumanHandoffRequest } from '../agent/human-handoff';
 import { matchesHandoffKeyword } from '../agent/agent-config';
+import { semACitacao } from '../agent/citacao-da-bolha';
 
 import { detectHumanHandoffPromise } from './human-promise';
 import { detectUrgencySignal } from './sinal-de-urgencia';
@@ -87,10 +88,34 @@ export function deveAbrirCasoDoFailsafe(entrada: EntradaDoFailsafeDoCaso): boole
   const alvos = entrada.alvosExtras ?? [];
   if (
     entrada.mensagens.some(
-      (m) => m.direction === 'inbound' && temSinalDePessoaNaMensagem(m.body, alvos),
+      // Sem a bolha citada (#5415): uma bolha NOSSA citada que nomeia a doutora ou a
+      // recepção não é o paciente pedindo gente.
+      (m) => m.direction === 'inbound' && temSinalDePessoaNaMensagem(semACitacao(m.body), alvos),
     )
   ) {
     return true;
   }
   return detectHumanHandoffPromise(entrada.corpo, alvos);
+}
+
+/**
+ * A PASSAGEM explícita prometida dispensa o caso do fail-safe (porte do upstream
+ * #5194, issue #5191).
+ *
+ * O defeito que isto evita: com casos ligados, o modelo escreve o aviso ("vou chamar
+ * alguém da equipe"); o `casePromiseGate` veta; na 2ª insistência o fail-safe ABRIA
+ * UM CASO — e o modelo, no mesmo turno, chamava a ferramenta de passagem. Dois
+ * caminhos para o MESMO pedido: um caso que ninguém pediu ao lado da passagem.
+ *
+ * A passagem já é destino real (conversa para a equipe, aviso ao paciente pelo
+ * sistema). Então, quando o corpo promete PASSAGEM (`detectHumanHandoffPromise`, a
+ * família da AÇÃO) e a ferramenta está no turno, o fail-safe NÃO abre caso: devolve
+ * o erro-de-ensino que manda chamar `request_human_handoff`. Sem a ferramenta, ou com
+ * promessa só de RETORNO, nada muda: o caso (ou o veto) segue sendo a garantia.
+ */
+export function passagemDispensaCasoHumano(
+  entrada: Pick<EntradaDoFailsafeDoCaso, 'corpo' | 'alvosExtras'> & { passagemDisponivel: boolean },
+): boolean {
+  if (!entrada.passagemDisponivel) return false;
+  return detectHumanHandoffPromise(entrada.corpo, entrada.alvosExtras);
 }

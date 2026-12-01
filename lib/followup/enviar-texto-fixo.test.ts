@@ -168,6 +168,15 @@ it.each(["queued","failed"])("%s não conta envio nem avança o fluxo",async sta
  expect(completeTurnForEnrollment).not.toHaveBeenCalled();expect(statusUpdates).toContain("pending");
 });
 
+it("o servidor recusa com numero_sem_whatsapp: pula o passo com o motivo, sem voltar para a fila (#5298)",async()=>{
+ sendMessageHandler.mockResolvedValueOnce({id:"msg-1",status:"failed",error_code:"numero_sem_whatsapp"} as never);
+ expect(await enviarTextoFixoPendente(admin())).toBe(0);
+ expect(completeTurnForEnrollment).toHaveBeenCalledWith(
+  expect.anything(),"org-1","enr-1","node-1",{kind:"pulado",reason:"Passo pulado: este número não tem WhatsApp."},undefined,"job-1",expect.anything(),
+ );
+ expect(statusUpdates).toContain("done");expect(statusUpdates).not.toContain("pending");
+});
+
 describe("enviarTextoFixoPendente · 24h do Instagram", () => {
   const RAZAO = "Passo pulado: fora das 24h do Instagram.";
   const horasAtras = (h: number) => new Date(Date.now() - h * 3_600_000).toISOString();

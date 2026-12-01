@@ -52,6 +52,8 @@ export const FRASES_DE_FALHA: Record<string, string> = {
     "O WhatsApp devolveu um erro para esta mensagem depois de aceitá-la. Pode ser que ela tenha chegado; confira na conversa antes de reenviar.",
   // Recusas assíncronas da plataforma oficial, gravadas pelo código numérico.
   "131026": "Este número não tem WhatsApp.",
+  // O check-exists respondeu que nenhuma grafia do telefone tem conta (#5298).
+  numero_sem_whatsapp: "Este número não tem WhatsApp.",
   "131047": "A janela de 24 horas fechou. Envie um modelo aprovado ou aguarde o cliente escrever.",
 };
 

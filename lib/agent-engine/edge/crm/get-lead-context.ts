@@ -16,6 +16,8 @@ import type { CrmEdgeConfig } from './mcp-client';
 import { deriveLgpdFromContact, type LgpdInput } from '../../guardrails/lgpd/legal-basis';
 import { isoLocalComOffset } from '@/lib/tempo/agora';
 import { nomeDoContato } from '@/lib/contacts/rotulo-do-contato';
+import { createLogger } from '../../obs/logger';
+import { corpoComACitacao } from '../../agent/citacao-da-bolha';
 
 /**
  * Heurística conservadora de contagem: ~3,5 chars/token para pt-br (BPE real fica
@@ -174,6 +176,14 @@ interface HistoryRow {
   media_mime: string | null;
   media_derived_text: string | null;
   sent_at: Date;
+  /**
+   * #2474 (porte do upstream #5415) — a bolha que esta mensagem CITA (o
+   * "responder" do WhatsApp, gravado pelo ingest e pela rota de envio). Sem isto
+   * o turno lê "esse" e não sabe a que "esse" se refere.
+   */
+  reply_to_message_id?: string | null;
+  /** O corpo da citada, já composto; preenchido por `resolverCitacoes`. */
+  citada?: string | null;
 }
 
 export async function getLeadContext(
@@ -231,7 +241,7 @@ export async function getLeadContext(
     ? (
         await db.query<HistoryRow>(
           `select direction, type, body, media_url, media_storage_path, media_mime,
-                  media_derived_text, sent_at
+                  media_derived_text, sent_at, reply_to_message_id
            from messages
            where organization_id = $1 and conversation_id = $2
              and direction in ('inbound', 'outbound')
@@ -245,6 +255,9 @@ export async function getLeadContext(
         )
       ).rows.reverse()
     : [];
+  // A bolha citada, DEPOIS do corte da janela (uma ida ao banco só, e nenhuma
+  // quando ninguém citou): o resto do turno não muda.
+  if (conversationId) await resolverCitacoes(db, input.tenantId, conversationId, history);
 
   // LGPD: base legal derivada DIRETO do contato (fonte da verdade, mesmo banco).
   // isProspecting=false: o MVP é inbound + follow-up — ambos respondem a lead que
@@ -333,6 +346,65 @@ export function corpoDaMensagem(m: CorpoDaMensagemRow): string {
     : (m.body ?? (hasMedia ? `[${m.type}]` : ''));
 }
 
+const logger = createLogger();
+
+/**
+ * Preenche `citada` nas linhas do histórico (#2474, porte do upstream #5415) — UMA
+ * consulta por turno, e só quando alguma linha realmente cita outra (sem citação,
+ * zero consultas e contexto byte a byte igual ao de antes).
+ *
+ * Escopo duro: `organization_id` + `conversation_id` da própria leitura. Uma citada
+ * de outra conversa/tenant não é achada, não entra, e o motivo vai para o log.
+ * Falha da consulta também NÃO derruba o turno: fica sem citação e registra.
+ */
+async function resolverCitacoes(
+  db: Queryable,
+  tenantId: string,
+  conversationId: string,
+  history: readonly HistoryRow[],
+): Promise<void> {
+  const ids = [
+    ...new Set(
+      history
+        .map((m) => m.reply_to_message_id)
+        .filter((id): id is string => typeof id === 'string' && id.trim() !== ''),
+    ),
+  ];
+  if (ids.length === 0) return;
+  let porId: Map<string, string>;
+  try {
+    const { rows } = await db.query<CorpoDaMensagemRow & { id: string }>(
+      `select id, type, body, media_url, media_storage_path, media_derived_text
+       from messages
+       where organization_id = $1 and conversation_id = $2 and id = any($3::uuid[])`,
+      [tenantId, conversationId, ids],
+    );
+    porId = new Map(rows.map((r) => [r.id, corpoDaMensagem(r)]));
+  } catch (erro) {
+    logger.warn('citacao_indisponivel: turno segue sem o texto da bolha citada', {
+      error: (erro instanceof Error ? erro.message : String(erro)).slice(0, 160),
+      tenantId,
+      conversationId,
+      citacoes: ids.length,
+    });
+    return;
+  }
+  for (const linha of history) {
+    const id = linha.reply_to_message_id;
+    if (typeof id !== 'string' || id.trim() === '') continue;
+    const texto = porId.get(id);
+    if (texto === undefined) {
+      logger.warn('citacao_nao_encontrada: id fora desta conversa/tenant ou mensagem apagada', {
+        tenantId,
+        conversationId,
+        citada: id,
+      });
+      continue;
+    }
+    linha.citada = texto;
+  }
+}
+
 /**
  * Encaixa o payload no orçamento (determinístico):
  *   1. mensagens mais ANTIGAS caem primeiro;
@@ -350,7 +422,7 @@ function fitToBudget(
     // A composição do corpo é UMA só, exportada logo acima: a linha canônica do
     // job passa pela mesma função. Duas receitas para a mesma linha foi o defeito
     // da #617 — o histórico mostrava o texto do áudio e a abertura dizia vazio.
-    const body = corpoDaMensagem(m);
+    const body = corpoComACitacao(corpoDaMensagem(m), m.citada);
     return {
       direction: m.direction,
       body,

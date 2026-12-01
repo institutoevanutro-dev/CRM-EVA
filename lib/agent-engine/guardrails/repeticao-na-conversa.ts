@@ -52,6 +52,7 @@ import type pg from 'pg';
 import { ehSoDespedida, type UltimaEntrada } from '@/lib/escalacao/devolucao-automatica';
 
 import type { Logger } from '../obs/logger';
+import { semACitacao } from '../agent/citacao-da-bolha';
 import { jaccard, tokens } from '../spinning/engine';
 
 export interface RepeticaoKnobs {
@@ -113,7 +114,8 @@ export function ultimaEntradaDoCliente(
 ): UltimaEntrada | null {
   for (let i = mensagens.length - 1; i >= 0; i -= 1) {
     const m = mensagens[i]!;
-    if (m.direction === 'inbound') return { type: m.type ?? 'text', body: m.body };
+    // Sem a bolha citada (#5415): "sim" citando a nossa pergunta continua sendo "sim".
+    if (m.direction === 'inbound') return { type: m.type ?? 'text', body: semACitacao(m.body) };
   }
   return null;
 }
