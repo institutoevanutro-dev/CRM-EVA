@@ -6265,13 +6265,67 @@ do $politica$ begin if exists (select 1 from pg_policies where schemaname = 'pub
 drop policy if exists "tenant_isolation_crm_leads_all" on public.crm_leads;
 end if; end $politica$;
 
+-- O escopo de leitura do negócio, resolvido UMA VEZ por consulta (migration 0449,
+-- porte do original 9313 / #4323, no molde da 0420). A função nasce aqui, logo
+-- antes da policy que a usa; o motivo, as medidas e a diferença do papel
+-- provider estão no cabeçalho da migration. `fn_can_view_lead` segue sendo a
+-- régua de quem ESCREVE.
+create or replace function public.fn_lead_scope()
+returns table (organization_id uuid, org_wide_read boolean, sees_unassigned boolean)
+language sql stable security definer
+set search_path = public
+as $$
+  -- Membro = a mesma regra de fn_user_org_ids(), escrita aqui para só chamar
+  -- fn_support_context() quando HÁ sessão de suporte aberta (como
+  -- fn_user_role_in_org e fn_conversation_scope; vigiado por
+  -- rls-sem-custo-por-linha.test.ts).
+  select x.organization_id,
+         x.papel in ('viewer','manager','admin')
+           or (x.papel <> 'provider' and x.modo = 'all'),
+         x.papel <> 'provider' and x.modo = 'own_and_unassigned'
+  from (
+    select o.organization_id,
+           public.fn_user_role_in_org(o.organization_id) as papel,
+           coalesce((select z.settings->>'visibility_mode' from public.organizations z
+                     where z.id = o.organization_id), 'own_and_unassigned') as modo
+      from (
+        select u.organization_id from public.user_organizations u
+         where u.user_id = auth.uid() and u.revoked_at is null
+        union
+        select (c.s->>'organization_id')::uuid
+          from (select public.fn_support_context() as s
+                 where exists (select 1 from public.platform_support_sessions p
+                                where p.actor_user_id = auth.uid() and p.ended_at is null)) c
+         where c.s->>'status' = 'active'
+      ) o
+  ) x;
+$$;
+
+do $janela$ begin
+  revoke all on function public.fn_lead_scope() from public, anon;
+  grant execute on function public.fn_lead_scope() to authenticated, service_role;
+end $janela$;
+
 do $politica$ begin -- só recria quando a definição no banco não é esta (reaplicar-o-baseline-nao-abre-janela.test.ts)
 if not exists (select 1 from pg_policies where schemaname = 'public' and tablename = 'crm_leads' and policyname = 'crm_leads_select'
-    and md5(concat_ws('|', permissive, cmd, roles::text, coalesce(qual, '~'), coalesce(with_check, '~'))) = '7325563dc67af47d9962ed45c2a3e194') then
+    and md5(concat_ws('|', permissive, cmd, roles::text, coalesce(qual, '~'), coalesce(with_check, '~'))) = 'bd82023c4bca798d2d923f160f3a8764') then
 drop policy if exists "crm_leads_select" on public.crm_leads;
 create policy "crm_leads_select" on public.crm_leads
   for select using (
-    public.fn_can_view_lead(organization_id, owner_user_id)
+    (select public.fn_is_platform_admin())
+    or organization_id in (
+         select s.organization_id from public.fn_lead_scope() s where s.org_wide_read
+       )
+    or (
+         owner_user_id = auth.uid()
+         and organization_id in (select s.organization_id from public.fn_lead_scope() s)
+       )
+    or (
+         owner_user_id is null
+         and organization_id in (
+              select s.organization_id from public.fn_lead_scope() s where s.sees_unassigned
+            )
+       )
   );
 end if;
 end $politica$;
@@ -6968,14 +7022,29 @@ end if; end $politica$;
 
 do $politica$ begin -- só recria quando a definição no banco não é esta (reaplicar-o-baseline-nao-abre-janela.test.ts)
 if not exists (select 1 from pg_policies where schemaname = 'public' and tablename = 'crm_lead_activities' and policyname = 'crm_lead_activities_select'
-    and md5(concat_ws('|', permissive, cmd, roles::text, coalesce(qual, '~'), coalesce(with_check, '~'))) = '3983535ff34b15bbc11b803b72c75485') then
+    and md5(concat_ws('|', permissive, cmd, roles::text, coalesce(qual, '~'), coalesce(with_check, '~'))) = 'ae541b922e9ed914e844b75755170f15') then
 drop policy if exists "crm_lead_activities_select" on public.crm_lead_activities;
 create policy "crm_lead_activities_select" on public.crm_lead_activities
   for select using (
     exists (
       select 1 from public.crm_leads l
       where l.id = crm_lead_activities.lead_id
-        and public.fn_can_view_lead(l.organization_id, l.owner_user_id)
+        and (
+          (select public.fn_is_platform_admin())
+          or l.organization_id in (
+               select s.organization_id from public.fn_lead_scope() s where s.org_wide_read
+             )
+          or (
+               l.owner_user_id = auth.uid()
+               and l.organization_id in (select s.organization_id from public.fn_lead_scope() s)
+             )
+          or (
+               l.owner_user_id is null
+               and l.organization_id in (
+                    select s.organization_id from public.fn_lead_scope() s where s.sees_unassigned
+                  )
+             )
+        )
     )
   );
 end if;
@@ -6999,14 +7068,29 @@ end if; end $politica$;
 
 do $politica$ begin -- só recria quando a definição no banco não é esta (reaplicar-o-baseline-nao-abre-janela.test.ts)
 if not exists (select 1 from pg_policies where schemaname = 'public' and tablename = 'crm_lead_links' and policyname = 'crm_lead_links_select'
-    and md5(concat_ws('|', permissive, cmd, roles::text, coalesce(qual, '~'), coalesce(with_check, '~'))) = 'b2360d021453f29bbe474b4a5b0c585b') then
+    and md5(concat_ws('|', permissive, cmd, roles::text, coalesce(qual, '~'), coalesce(with_check, '~'))) = 'ae6e952bb41d5ce0eeae8f3b6fd4ae40') then
 drop policy if exists "crm_lead_links_select" on public.crm_lead_links;
 create policy "crm_lead_links_select" on public.crm_lead_links
   for select using (
     exists (
       select 1 from public.crm_leads l
       where l.id = crm_lead_links.lead_id
-        and public.fn_can_view_lead(l.organization_id, l.owner_user_id)
+        and (
+          (select public.fn_is_platform_admin())
+          or l.organization_id in (
+               select s.organization_id from public.fn_lead_scope() s where s.org_wide_read
+             )
+          or (
+               l.owner_user_id = auth.uid()
+               and l.organization_id in (select s.organization_id from public.fn_lead_scope() s)
+             )
+          or (
+               l.owner_user_id is null
+               and l.organization_id in (
+                    select s.organization_id from public.fn_lead_scope() s where s.sees_unassigned
+                  )
+             )
+        )
     )
   );
 end if;
@@ -18549,18 +18633,34 @@ alter table public.crm_tasks enable row level security;
 -- no fim do arquivo, e no cabeçalho da migration.
 do $politica$ begin -- só recria quando a definição no banco não é esta (reaplicar-o-baseline-nao-abre-janela.test.ts)
 if not exists (select 1 from pg_policies where schemaname = 'public' and tablename = 'crm_tasks' and policyname = 'crm_tasks_select'
-    and md5(concat_ws('|', permissive, cmd, roles::text, coalesce(qual, '~'), coalesce(with_check, '~'))) = '0d6670dc0a1c5c4d3e95b9d05f6ee2ef') then
+    and md5(concat_ws('|', permissive, cmd, roles::text, coalesce(qual, '~'), coalesce(with_check, '~'))) = 'fe17ad8851ec09b0860a0d81121a84e9') then
 drop policy if exists crm_tasks_select on public.crm_tasks;
 create policy crm_tasks_select on public.crm_tasks
   for select using (
-    public.fn_is_platform_admin()
+    (select public.fn_is_platform_admin())
     or ((organization_id in (select public.fn_user_org_ids()))
         and (assigned_to = (select auth.uid())
              or (lead_id is null and public.fn_user_role_in_org(organization_id) <> 'provider')
-             or exists (select 1 from public.crm_leads l
-                         where l.id = crm_tasks.lead_id
-                           and l.organization_id = crm_tasks.organization_id
-                           and public.fn_can_view_lead(l.organization_id, l.owner_user_id))))
+             or exists (
+                  select 1 from public.crm_leads l
+                   where l.id = crm_tasks.lead_id
+                     and l.organization_id = crm_tasks.organization_id
+                     and (
+                       (select public.fn_is_platform_admin())
+                       or l.organization_id in (
+                            select s.organization_id from public.fn_lead_scope() s where s.org_wide_read
+                          )
+                       or (
+                            l.owner_user_id = auth.uid()
+                            and l.organization_id in (select s.organization_id from public.fn_lead_scope() s)
+                          )
+                       or (
+                            l.owner_user_id is null
+                            and l.organization_id in (
+                                 select s.organization_id from public.fn_lead_scope() s where s.sees_unassigned
+                               )
+                          )
+                     ))))
   );
 end if;
 end $politica$;
@@ -41853,3 +41953,48 @@ comment on column public.calendar_appointments.converted_by_user_id is
   'A pessoa que converteu o lead, quando converted_by_kind = user. Migration 0422.';
 -- ---- fim: quem converteu o lead no agendamento (migration 0422) ----
 
+
+-- ---- escopo do negócio uma vez por consulta (migration 0449) ----
+-- Derivado de supabase/migrations/20261201180000_0449_escopo_do_negocio_uma_vez_por_consulta.sql
+-- (porte do original 9313 / #4323; motivo, medidas e a diferença do papel provider no cabeçalho de lá).
+-- A função nasce com este corpo na primeira definição (junto de fn_can_view_lead) e as
+-- quatro policies de leitura (`crm_leads_select`, `crm_lead_activities_select`,
+-- `crm_lead_links_select`, `crm_tasks_select`) nascem uma vez, nos blocos
+-- `do $politica$` de lá, que as recriam em quem atualiza quando a impressão
+-- digital não confere. Aqui só se repete o corpo final.
+create or replace function public.fn_lead_scope()
+returns table (organization_id uuid, org_wide_read boolean, sees_unassigned boolean)
+language sql stable security definer
+set search_path = public
+as $$
+  -- Membro = a mesma regra de fn_user_org_ids(), escrita aqui para só chamar
+  -- fn_support_context() quando HÁ sessão de suporte aberta (como
+  -- fn_user_role_in_org e fn_conversation_scope; vigiado por
+  -- rls-sem-custo-por-linha.test.ts).
+  select x.organization_id,
+         x.papel in ('viewer','manager','admin')
+           or (x.papel <> 'provider' and x.modo = 'all'),
+         x.papel <> 'provider' and x.modo = 'own_and_unassigned'
+  from (
+    select o.organization_id,
+           public.fn_user_role_in_org(o.organization_id) as papel,
+           coalesce((select z.settings->>'visibility_mode' from public.organizations z
+                     where z.id = o.organization_id), 'own_and_unassigned') as modo
+      from (
+        select u.organization_id from public.user_organizations u
+         where u.user_id = auth.uid() and u.revoked_at is null
+        union
+        select (c.s->>'organization_id')::uuid
+          from (select public.fn_support_context() as s
+                 where exists (select 1 from public.platform_support_sessions p
+                                where p.actor_user_id = auth.uid() and p.ended_at is null)) c
+         where c.s->>'status' = 'active'
+      ) o
+  ) x;
+$$;
+
+do $janela$ begin
+  revoke all on function public.fn_lead_scope() from public, anon;
+  grant execute on function public.fn_lead_scope() to authenticated, service_role;
+end $janela$;
+-- ---- fim: escopo do negócio uma vez por consulta (migration 0449) ----

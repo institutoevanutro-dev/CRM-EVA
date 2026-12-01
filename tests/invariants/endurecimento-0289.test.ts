@@ -256,23 +256,33 @@ describe("A3 — provider só vê o que é dele", () => {
     expect(sqlAs(AGENT_A, `select count(*) from public.crm_leads where id = '${LEAD_SEM_DONO}';`)).toBe("1");
   });
 
-  // O ramo do provider somou uma TERCEIRA chamada de fn_user_role_in_org por
-  // linha (~0,3 ms cada): o Radar do agent, que varre 500+ leads, estourou o
-  // timeout da tela no e2e. A régua é a contagem de chamadas, não o relógio.
-  it.each([["crm_leads", "fn_can_view_lead"]])("%s: a RLS lê o papel UMA vez por linha (%s)", (tabela) => {
-    const saida = sql(`
+  // Migration 0449 (porte do original 9313 / #4323): a policy de negócios resolve
+  // o escopo por ORGANIZAÇÃO, uma vez por consulta (`fn_lead_scope`), como a de
+  // conversas logo abaixo. Até a 0449 a régua deste caso era "o papel é lido UMA
+  // vez por linha": o ramo do provider tinha somado uma terceira chamada de
+  // fn_user_role_in_org por linha (~0,3 ms cada) e o Radar do agent, que varre
+  // 500+ leads, estourou o timeout da tela no e2e. Agora ele não é lido por
+  // linha nenhuma. A régua segue sendo a contagem de chamadas, não o relógio.
+  it("crm_leads: a RLS lê o papel por organização, não por linha (fn_lead_scope)", () => {
+    const medir = (filtro: string): string[] =>
+      sql(`
       begin;
       set local track_functions = 'all';
       set local role authenticated;
       select set_config('request.jwt.claims', '{"sub":"${AGENT_A}","role":"authenticated"}', true);
-      select count(*) from public.${tabela} where organization_id = '${ORG_A}';
+      select count(*) from public.crm_leads where ${filtro};
       select coalesce(pg_stat_get_xact_function_calls('public.fn_user_role_in_org(uuid)'::regprocedure), 0);
+      select coalesce(pg_stat_get_xact_function_calls('public.fn_can_view_lead(uuid,uuid)'::regprocedure), 0);
       commit;`).split("\n").filter((l) => /^\d+$/.test(l));
-    const [visiveis, chamadas] = saida;
-    const escaneadas = sql(`select count(*) from public.${tabela} where organization_id = '${ORG_A}';`);
+    const [visiveis, papelTodas, porLinha] = medir(`organization_id = '${ORG_A}'`);
+    const [, papelUma] = medir(`id = '${LEAD_SEM_DONO}'`);
+    const escaneadas = sql(`select count(*) from public.crm_leads where organization_id = '${ORG_A}';`);
     expect(visiveis).not.toBe("0");
     expect(Number(escaneadas)).toBeGreaterThan(1);
-    expect(chamadas).toBe(escaneadas);
+    expect(porLinha).toBe("0");
+    // O custo não cresce com o número de linhas: ler 1 ou todas chama o papel
+    // o mesmo número de vezes.
+    expect(papelTodas).toBe(papelUma);
   });
   // Migration 0420 (porte do original #3199): a policy de conversas resolve o
   // escopo por ORGANIZAÇÃO, uma vez por consulta (`fn_conversation_scope`). O
