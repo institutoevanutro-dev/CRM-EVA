@@ -764,6 +764,34 @@ completar_segredos_da_voz() {  # completar_segredos_da_voz [envfile]
   printf '%s' "${criados# }"
 }
 
+# A imagem do WAHA que o kit grava no .env. O `install.sh` escreve WAHA_IMAGE
+# por extenso, então o default do compose nunca chega a quem já instalou: subir
+# o pin exige reescrever o valor ANTIGO aqui, sem pedir edição à mão.
+#
+# Medido em 01/12/2026: o WhatsApp passou a recusar o login do 2026.7.2 (anuncia
+# wa.version 2.3000.1043857760) — "logging in → Connection Failure" em laço, e a
+# sessão termina FAILED. Pegou todas as instalações ao mesmo tempo, em servidores
+# e IPs diferentes. Com o 2026.10.1 as sessões pareadas voltaram WORKING sozinhas,
+# sem QR (o pareamento mora no volume waha-data, que a troca não toca).
+WAHA_IMAGE_PADRAO="devlikeapro/waha:latest-2026.10.1"
+WAHA_PINS_ANTIGOS="devlikeapro/waha:latest-2026.7.2"
+
+# Reescreve WAHA_IMAGE só quando o valor é um pin ANTIGO do próprio kit. Imagem
+# escolhida por quem opera (waha-plus, outra tag) é decisão dele e fica. Ecoa o
+# valor substituído, ou nada.
+atualizar_pin_do_waha() {  # atualizar_pin_do_waha [envfile]
+  local envfile="${1:-.env}" atual antigo
+  [ -f "$envfile" ] && [ -w "$envfile" ] || return 0
+  atual="$(valor_do_env "$envfile" WAHA_IMAGE)"
+  for antigo in $WAHA_PINS_ANTIGOS; do
+    if [ "$atual" = "$antigo" ]; then
+      set_env_var "$envfile" WAHA_IMAGE "\"$WAHA_IMAGE_PADRAO\""
+      printf '%s' "$antigo"
+      return 0
+    fi
+  done
+}
+
 # Grava (ou reescreve) uma chave no .env — sem duplicar linha se ela já existe.
 #   set_env_var .env APP_IMAGE ghcr.io/…:1.1.0
 #
