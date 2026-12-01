@@ -69,8 +69,8 @@ function montar(ag: Record<string, unknown> = agendamento(), integracao: Record<
       { organization_id: OUTRA, professional_id: "9002", user_id: DRA },
     ],
     calendar_units: [
-      { id: UNIDADE, organization_id: ORG, clinicorp_business_id: "7001" },
-      { id: "88888888-0000-4000-8000-000000000008", organization_id: ORG, clinicorp_business_id: "7002" },
+      { id: UNIDADE, organization_id: ORG, clinicorp_business_id: "7001", active: true },
+      { id: "88888888-0000-4000-8000-000000000008", organization_id: ORG, clinicorp_business_id: "7002", active: true },
     ],
     calendar_event_types: [{ id: TIPO, organization_id: ORG, name: "Avaliação", clinicorp_category_id: "3001" }],
     contacts: [{ id: CONTATO, organization_id: ORG, name: NOME, phone_number: TELEFONE, email: EMAIL, is_anonymized: false }],
@@ -333,5 +333,69 @@ describe("contato anonimizado", () => {
     expect(auditados).toHaveLength(1);
     // E o pedido à Clinicorp não levou o nome guardado no contato anonimizado.
     expect(pedidos.find((p) => p.caminho === "appointment/create_appointment_by_api")!.corpo).not.toContain(NOME);
+  });
+});
+
+describe("uma agenda da Clinicorp por unidade (0448)", () => {
+  const OUTRA_UNIDADE = "88888888-0000-4000-8000-000000000008";
+  const dentista = () => JSON.parse(pedidos.find((p) => p.caminho === "appointment/create_appointment_by_api")!.corpo!).Dentist_PersonId;
+  /** A mesma pessoa com duas agendas na Clinicorp, como na clínica real que achou o defeito. */
+  const duasAgendas = (daOutra: string | null, daUnidade: string | null) => {
+    db.tabelas.calendar_clinicorp_professionals = [
+      { organization_id: ORG, professional_id: "9001", user_id: DRA, unit_id: daOutra },
+      { organization_id: ORG, professional_id: "9003", user_id: DRA, unit_id: daUnidade },
+    ];
+  };
+
+  it("vale a agenda da unidade da consulta", async () => {
+    db = montar();
+    duasAgendas(OUTRA_UNIDADE, UNIDADE);
+    expect(await rodar()).toMatchObject({ status: "ok", detail: "criada" });
+    expect(dentista()).toBe(9003);
+  });
+
+  it("sem agenda dessa unidade, vale a única sem unidade", async () => {
+    db = montar();
+    duasAgendas(null, OUTRA_UNIDADE);
+    await rodar();
+    expect(dentista()).toBe(9001);
+  });
+
+  it("duas em Qualquer unidade e nenhuma da unidade: aviso com o porquê, sem chute e sem falar com a Clinicorp", async () => {
+    db = montar();
+    duasAgendas(null, null);
+    const r = await rodar();
+    expect(r).toMatchObject({ status: "skipped", detail: "falhou:agendas_em_qualquer_unidade" });
+    expect(pedidos).toHaveLength(0);
+    expect(avisos()).toEqual([expect.objectContaining({ title: TITULO_LANCAR, ref_id: AG })]);
+    expect(JSON.stringify(avisos())).toContain("deixe só uma assim e escolha a unidade das outras");
+    semPaciente(r.detail);
+  });
+
+  it("duas agendas na unidade da consulta: o aviso manda escolher unidades diferentes", async () => {
+    db = montar();
+    duasAgendas(UNIDADE, UNIDADE);
+    expect(await rodar()).toMatchObject({ detail: "falhou:agenda_ambigua" });
+    expect(pedidos).toHaveLength(0);
+    expect(JSON.stringify(avisos())).toContain("escolha uma unidade diferente para cada uma");
+  });
+
+  it("todas com unidade e nenhuma é a da consulta: o aviso manda deixar uma em Qualquer unidade", async () => {
+    db = montar(agendamento({ unit_id: null }));
+    duasAgendas(OUTRA_UNIDADE, OUTRA_UNIDADE);
+    expect(await rodar()).toMatchObject({ detail: "falhou:agenda_fora_da_unidade" });
+    expect(pedidos).toHaveLength(0);
+    expect(JSON.stringify(avisos())).toContain('deixe uma delas em \\"Qualquer unidade\\"');
+  });
+
+  it("sem unidade ativa na organização, o aviso não manda escolher unidade", async () => {
+    db = montar();
+    duasAgendas(null, null);
+    for (const u of db.tabelas.calendar_units!) u.active = false;
+    expect(await rodar()).toMatchObject({ detail: "falhou:agenda_ambigua_sem_unidades" });
+    expect(pedidos).toHaveLength(0);
+    const texto = JSON.stringify(avisos());
+    expect(texto).toContain("deixe só uma ligada a essa pessoa, ou ative ou cadastre uma unidade");
+    expect(texto).not.toContain("escolha uma unidade");
   });
 });
