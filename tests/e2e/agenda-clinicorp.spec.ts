@@ -750,10 +750,12 @@ test("marcar também na Clinicorp: a consulta marcada pela tela vai para lá, e 
 
     await test.step("duas agendas da mesma pessoa: o gestor diz a unidade de cada uma e a consulta vai para a certa", async () => {
       duasAgendas = true;
-      // "Unidade" só aparece com duas ou mais unidades: a segunda nasce aqui e sai no fim.
-      await db.from("calendar_units").upsert({ organization_id: creds.org_id, name: UNIDADE_SUL } as never, {
-        onConflict: "organization_id,name",
-      });
+      // A segunda unidade, para a consulta sem agenda dela: nasce aqui (ativa, mesmo se
+      // uma rodada anterior a desativou) e é desativada no fim.
+      const { error: erroDaSul } = await db
+        .from("calendar_units")
+        .upsert({ organization_id: creds.org_id, name: UNIDADE_SUL, active: true } as never, { onConflict: "organization_id,name" });
+      expect(erroDaSul).toBeNull();
       let sanfona = await abrirSanfona(page, "Agenda da Clinicorp");
       await sanfona.getByRole("button", { name: "Copiar agora" }).click();
       // Sair antes de a cópia responder a cancelaria: a segunda agenda nunca chegaria.
@@ -822,7 +824,13 @@ test("marcar também na Clinicorp: a consulta marcada pela tela vai para lá, e 
     for (const id of criadosAqui) {
       await page.request.post(`/api/v1/agenda/agendamentos/${id}/excluir`, { data: { reason: "limpeza do teste da Clinicorp" } });
     }
-    // A segunda unidade (0448) mudaria as telas de unidade das specs seguintes.
-    await db.from("calendar_units").delete().eq("organization_id", creds.org_id).eq("name", UNIDADE_SUL);
+    // A segunda unidade (0448) mudaria as telas de unidade das specs seguintes. Apagar não
+    // dá: a consulta excluída (soft) ainda aponta para ela, e a FK é `on delete restrict`.
+    const { error: erroAoDesativar } = await db
+      .from("calendar_units")
+      .update({ active: false } as never)
+      .eq("organization_id", creds.org_id)
+      .eq("name", UNIDADE_SUL);
+    expect(erroAoDesativar).toBeNull();
   }
 });

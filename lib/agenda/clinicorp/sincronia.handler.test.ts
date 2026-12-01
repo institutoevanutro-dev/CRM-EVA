@@ -361,15 +361,23 @@ describe("uma agenda da Clinicorp por unidade (0448)", () => {
     expect(dentista()).toBe(9001);
   });
 
-  it("duas que servem igualmente: aviso com o porquê, sem chute e sem falar com a Clinicorp", async () => {
+  it("duas em Qualquer unidade e nenhuma da unidade: aviso com o porquê, sem chute e sem falar com a Clinicorp", async () => {
     db = montar();
     duasAgendas(null, null);
     const r = await rodar();
-    expect(r).toMatchObject({ status: "skipped", detail: "falhou:agenda_ambigua" });
+    expect(r).toMatchObject({ status: "skipped", detail: "falhou:agendas_em_qualquer_unidade" });
     expect(pedidos).toHaveLength(0);
     expect(avisos()).toEqual([expect.objectContaining({ title: TITULO_LANCAR, ref_id: AG })]);
-    expect(JSON.stringify(avisos())).toContain("escolha uma unidade diferente para cada uma");
+    expect(JSON.stringify(avisos())).toContain("deixe só uma assim e escolha a unidade das outras");
     semPaciente(r.detail);
+  });
+
+  it("duas agendas na unidade da consulta: o aviso manda escolher unidades diferentes", async () => {
+    db = montar();
+    duasAgendas(UNIDADE, UNIDADE);
+    expect(await rodar()).toMatchObject({ detail: "falhou:agenda_ambigua" });
+    expect(pedidos).toHaveLength(0);
+    expect(JSON.stringify(avisos())).toContain("escolha uma unidade diferente para cada uma");
   });
 
   it("todas com unidade e nenhuma é a da consulta: o aviso manda deixar uma em Qualquer unidade", async () => {
@@ -387,7 +395,7 @@ describe("uma agenda da Clinicorp por unidade (0448)", () => {
     expect(await rodar()).toMatchObject({ detail: "falhou:agenda_ambigua_sem_unidades" });
     expect(pedidos).toHaveLength(0);
     const texto = JSON.stringify(avisos());
-    expect(texto).toContain("deixe só uma ligada a essa pessoa, ou cadastre as unidades");
+    expect(texto).toContain("deixe só uma ligada a essa pessoa, ou ative ou cadastre uma unidade");
     expect(texto).not.toContain("escolha uma unidade");
   });
 });

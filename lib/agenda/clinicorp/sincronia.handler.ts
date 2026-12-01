@@ -75,11 +75,14 @@ export const MOTIVOS = {
   formato: "A Clinicorp respondeu num formato que o CRM não reconhece.",
   token_ilegivel: "Não consegui ler o Token API guardado. Salve a credencial de novo.",
   sem_profissional: "Quem atende não está ligado a um profissional da Clinicorp (em Quem é quem).",
-  agenda_ambigua: "Quem atende tem mais de uma agenda na Clinicorp. Em Quem é quem, escolha uma unidade diferente para cada uma.",
+  agenda_ambigua:
+    "Mais de uma agenda de quem atende na Clinicorp está na unidade desta consulta. Em Quem é quem, escolha uma unidade diferente para cada uma.",
+  agendas_em_qualquer_unidade:
+    'Quem atende tem mais de uma agenda da Clinicorp em "Qualquer unidade". Em Quem é quem, deixe só uma assim e escolha a unidade das outras.',
   agenda_fora_da_unidade:
     'Nenhuma agenda de quem atende na Clinicorp é da unidade desta consulta. Em Quem é quem, deixe uma delas em "Qualquer unidade".',
   agenda_ambigua_sem_unidades:
-    "Quem atende tem mais de uma agenda na Clinicorp, e não há unidades cadastradas. Em Quem é quem, deixe só uma ligada a essa pessoa, ou cadastre as unidades.",
+    "Quem atende tem mais de uma agenda na Clinicorp, e não há unidade ativa. Em Quem é quem, deixe só uma ligada a essa pessoa, ou ative ou cadastre uma unidade.",
   sem_clinica: "A unidade da consulta não está ligada a uma clínica da Clinicorp.",
   gravacao: "Não consegui guardar no CRM o id da consulta criada na Clinicorp.",
 } as const;
@@ -206,7 +209,10 @@ async function profissionalDe(
   org: string,
   dono: string | null,
   unidade: string | null,
-): Promise<{ id: string } | { falta: "sem_profissional" | "agenda_ambigua" | "agenda_fora_da_unidade" | "agenda_ambigua_sem_unidades" }> {
+): Promise<
+  | { id: string }
+  | { falta: "sem_profissional" | "agenda_ambigua" | "agendas_em_qualquer_unidade" | "agenda_fora_da_unidade" | "agenda_ambigua_sem_unidades" }
+> {
   if (!dono) return { falta: "sem_profissional" };
   const { data } = await admin
     .from("calendar_clinicorp_professionals")
@@ -218,17 +224,20 @@ async function profissionalDe(
   if (agendas.length === 0) return { falta: "sem_profissional" };
   if (agendas.length === 1) return { id: String(agendas[0]!.professional_id) };
   const daUnidade = unidade ? agendas.filter((a) => a.unit_id === unidade) : [];
-  const servem = daUnidade.length > 0 ? daUnidade : agendas.filter((a) => !a.unit_id);
-  if (servem.length === 1) return { id: String(servem[0]!.professional_id) };
-  // Todas com unidade, e nenhuma é a da consulta: o conserto é deixar uma em "Qualquer unidade".
-  if (servem.length === 0) return { falta: "agenda_fora_da_unidade" };
-  // Sem unidade nenhuma, não há o que escolher na tela: o aviso não pode mandar escolher.
-  const { count } = await admin
+  if (daUnidade.length === 1) return { id: String(daUnidade[0]!.professional_id) };
+  // Cada caso tem o seu conserto, e o aviso diz qual.
+  if (daUnidade.length > 1) return { falta: "agenda_ambigua" };
+  const semUnidade = agendas.filter((a) => !a.unit_id);
+  if (semUnidade.length === 1) return { id: String(semUnidade[0]!.professional_id) };
+  if (semUnidade.length === 0) return { falta: "agenda_fora_da_unidade" };
+  // Sem unidade ativa o seletor nem aparece: o aviso não pode mandar escolher unidade.
+  // Erro na contagem cai no texto que aponta para Quem é quem, que vale nos dois casos.
+  const { count, error } = await admin
     .from("calendar_units")
     .select("id", { count: "exact", head: true })
     .eq("organization_id", org)
     .eq("active", true);
-  return { falta: (count ?? 0) > 0 ? "agenda_ambigua" : "agenda_ambigua_sem_unidades" };
+  return { falta: error || (count ?? 0) > 0 ? "agendas_em_qualquer_unidade" : "agenda_ambigua_sem_unidades" };
 }
 
 /**
