@@ -222,7 +222,7 @@ export function PainelDeVendas({ periodoInicial, tz }: { periodoInicial: Periodo
         </div>
       )}
       {painel?.fonte === "financeiro_indisponivel" && (
-        <p className="rounded-md border border-danger/40 bg-danger/5 p-3 text-sm text-danger" role="alert" data-testid="financeiro-fora">
+        <p className="rounded-md border border-destructive/40 bg-destructive/5 p-3 text-sm text-destructive" role="alert" data-testid="financeiro-fora">
           {t("O Financeiro não respondeu. Vendas, valor e ticket ficam em branco até ele voltar; a conversão continua vindo do funil.")}
         </p>
       )}
@@ -230,7 +230,7 @@ export function PainelDeVendas({ periodoInicial, tz }: { periodoInicial: Periodo
       {isLoading ? (
         <p className="text-sm text-text-muted">{t("Carregando…")}</p>
       ) : isError || !painel ? (
-        <p className="text-sm text-danger">{t("Erro ao carregar o painel de vendas.")}</p>
+        <p className="text-sm text-destructive">{t("Erro ao carregar o painel de vendas.")}</p>
       ) : (
         <>
           {/* ── Os cartões ──────────────────────────────────────────────────── */}
