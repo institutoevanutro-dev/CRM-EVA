@@ -76,14 +76,22 @@ function idLead(org: string, ordinal: number): string {
 }
 
 /**
- * 19 negócios. Em cada organização: o do agent, o sem responsável e o de outra
- * pessoa. Mais o do PROVEDOR em ORG_TUDO e o do DUAS_ORGS em ORG_OWN.
+ * 21 negócios. Em cada organização: o do agent, o sem responsável e o de outra
+ * pessoa. Mais o do PROVEDOR em ORG_TUDO, o do DUAS_ORGS em ORG_OWN e os dois
+ * de ORG_OWN atribuídos a quem NÃO é membro dela (ver LEADS_DE_QUEM_NAO_E_MEMBRO).
  */
 const LEADS: Lead[] = [
   { id: idLead(ORG_OWN, 1), org: ORG_OWN, owner: AGENTE_OWN },
   { id: idLead(ORG_OWN, 2), org: ORG_OWN, owner: null },
   { id: idLead(ORG_OWN, 3), org: ORG_OWN, owner: OUTRO },
   { id: idLead(ORG_OWN, 4), org: ORG_OWN, owner: DUAS_ORGS },
+  // A GUARDA DE ORGANIZAÇÃO do ramo do responsável. O negócio é DELE no papel
+  // (`owner_user_id = auth.uid()`), mas ele não é membro de ORG_OWN: o vínculo
+  // do REVOGADO foi revogado e o FORASTEIRO só pertence a ORG_ALHEIA. Sem o
+  // `and organization_id in (select ... from fn_lead_scope())` ao lado do
+  // `owner_user_id = auth.uid()`, os dois enxergariam estes negócios.
+  { id: idLead(ORG_OWN, 5), org: ORG_OWN, owner: REVOGADO },
+  { id: idLead(ORG_OWN, 6), org: ORG_OWN, owner: FORASTEIRO },
   { id: idLead(ORG_FILA, 1), org: ORG_FILA, owner: AGENTE_FILA },
   { id: idLead(ORG_FILA, 2), org: ORG_FILA, owner: null },
   { id: idLead(ORG_FILA, 3), org: ORG_FILA, owner: OUTRO },
@@ -104,6 +112,9 @@ const LEADS: Lead[] = [
   { id: idLead(ORG_INVALIDO, 2), org: ORG_INVALIDO, owner: null },
   { id: idLead(ORG_INVALIDO, 3), org: ORG_INVALIDO, owner: OUTRO },
 ];
+
+/** Atribuídos a quem não é membro da organização: invisíveis para o próprio dono. */
+const LEADS_DE_QUEM_NAO_E_MEMBRO = [idLead(ORG_OWN, 5), idLead(ORG_OWN, 6)];
 
 const FILHAS = ["crm_lead_activities", "crm_lead_links", "crm_tasks"] as const;
 
@@ -315,19 +326,42 @@ function filhosPelaPolicy(userId: string): Record<string, string[]> {
   return resultado;
 }
 
+/**
+ * A expressão INSTALADA de uma policy filha, avaliada como superusuário: a RLS
+ * de `crm_leads` não filtra o `EXISTS`, então só a régua da própria filha decide.
+ * É o único jeito de exercitar a guarda de organização que a filha carrega — pelo
+ * caminho normal a policy do negócio barra antes.
+ */
+function filhaSemARlsDoPai(tabela: "crm_lead_activities" | "crm_lead_links", userId: string): string[] {
+  const qual = sql(`
+    select qual from pg_policies
+     where schemaname = 'public' and tablename = '${tabela}' and policyname = '${tabela}_select';
+  `);
+  return lista(
+    sql(`
+      select set_config('request.jwt.claims', '${claimsDe(userId)}', false);
+      select coalesce(string_agg(lead_id::text, ',' order by lead_id), '-')
+        from public.${tabela}
+       where ${qual};
+    `),
+  );
+}
+
 const COMBINACOES: Array<{ nome: string; userId: string; esperado: number }> = [
-  { nome: "platform admin", userId: PLATAFORMA, esperado: 19 },
-  { nome: "admin da organização", userId: ADMIN, esperado: 4 },
-  { nome: "manager da organização em visibility_mode = own", userId: GERENTE, esperado: 4 },
+  { nome: "platform admin", userId: PLATAFORMA, esperado: 21 },
+  { nome: "admin da organização", userId: ADMIN, esperado: 6 },
+  { nome: "manager da organização em visibility_mode = own", userId: GERENTE, esperado: 6 },
   { nome: "viewer em visibility_mode = all", userId: VIEWER, esperado: 4 },
-  { nome: "viewer da organização em visibility_mode = own", userId: VIEWER_OWN, esperado: 4 },
+  { nome: "viewer da organização em visibility_mode = own", userId: VIEWER_OWN, esperado: 6 },
   { nome: "agent em visibility_mode = all", userId: AGENTE_TUDO, esperado: 4 },
   { nome: "agent em visibility_mode = own", userId: AGENTE_OWN, esperado: 1 },
   { nome: "agent em visibility_mode = own_and_unassigned", userId: AGENTE_FILA, esperado: 2 },
   { nome: "agent em visibility_mode inválido", userId: AGENTE_INVALIDO, esperado: 1 },
+  // dono de um negócio em ORG_OWN, com o vínculo revogado: nem o dele aparece
   { nome: "membro com vínculo revogado (papel nulo)", userId: REVOGADO, esperado: 0 },
+  // só o de ORG_ALHEIA; o que está no nome dele em ORG_OWN não aparece
   { nome: "organização alheia", userId: FORASTEIRO, esperado: 1 },
-  { nome: "platform admin em sessão de suporte ativa", userId: SUPORTE, esperado: 19 },
+  { nome: "platform admin em sessão de suporte ativa", userId: SUPORTE, esperado: 21 },
   // own 1 + fila 2 + alheia 1 + padrão 2 + tudo 4 + inválido 1
   { nome: "agent em seis organizações, uma de settings vazio", userId: OUTRO, esperado: 11 },
   // só o negócio dele: nem a organização 'all', nem a fila sem responsável
@@ -382,11 +416,60 @@ describe("0449 — escopo de leitura do negócio avaliado uma vez, não por linh
     expect(negocioPelaPolicy(SUPORTE)).toEqual(negocioPelaPolicy(PLATAFORMA));
   });
 
-  it("organização alheia é invisível, e vínculo revogado não abre nada", () => {
+  it("organização alheia é invisível para quem não é membro dela", () => {
     for (const lead of negocioPelaPolicy(AGENTE_OWN)) {
       expect(LEADS.find((l) => l.id === lead)?.org).toBe(ORG_OWN);
     }
+  });
+
+  it("⛔ negócio atribuído a quem não é membro da organização não aparece nem para o dono", () => {
+    // A guarda de organização do ramo do responsável. Quem decide aqui é a
+    // policy do NEGÓCIO: sabotado e conferido, tirar o `and organization_id in
+    // (select ... from fn_lead_scope())` de `crm_leads_select` deixa este caso
+    // vermelho. Tirar a mesma guarda de uma policy FILHA não muda nada por este
+    // caminho, porque o `EXISTS` dela lê `crm_leads` já filtrado pela policy do
+    // negócio — a guarda da filha é exercitada no caso seguinte.
     expect(negocioPelaPolicy(REVOGADO)).toEqual([]);
+    expect(negocioPelaPolicy(FORASTEIRO)).toEqual([idLead(ORG_ALHEIA, 1)]);
+    for (const [quem, esperado] of [
+      [REVOGADO, [] as string[]],
+      [FORASTEIRO, [idLead(ORG_ALHEIA, 1)]],
+    ] as const) {
+      const filhas = filhosPelaPolicy(quem);
+      for (const tabela of FILHAS) {
+        expect({ quem, tabela, leads: filhas[tabela] }).toEqual({ quem, tabela, leads: esperado });
+        for (const proibido of LEADS_DE_QUEM_NAO_E_MEMBRO) {
+          expect({ quem, tabela, vaza: filhas[tabela]?.includes(proibido) }).toEqual({ quem, tabela, vaza: false });
+        }
+      }
+    }
+    // E a régua antiga diz o mesmo: papel nulo ⇒ nada, mesmo sendo o dono.
+    expect(negocioPelaReguaAntiga(REVOGADO)).toEqual([]);
+    expect(negocioPelaReguaAntiga(FORASTEIRO)).toEqual([idLead(ORG_ALHEIA, 1)]);
+  });
+
+  it("⛔ a filha esconde SOZINHA o negócio de quem não é membro, sem contar com a policy do pai", () => {
+    // Defesa em profundidade: se um dia `crm_leads_select` afrouxar, a linha do
+    // tempo e os vínculos não podem afrouxar junto. Sabotado e conferido: tirar
+    // a guarda de organização do ramo do responsável em
+    // `crm_lead_activities_select` deixa este caso vermelho naquela tabela.
+    // (`crm_tasks_select` fica de fora: lá o `organization_id in (select
+    // fn_user_org_ids())` de fora já barra quem não é membro.)
+    for (const tabela of ["crm_lead_activities", "crm_lead_links"] as const) {
+      expect({ tabela, leads: filhaSemARlsDoPai(tabela, REVOGADO) }).toEqual({ tabela, leads: [] });
+      expect({ tabela, leads: filhaSemARlsDoPai(tabela, FORASTEIRO) }).toEqual({
+        tabela,
+        leads: [idLead(ORG_ALHEIA, 1)],
+      });
+      // E para quem É membro a régua isolada devolve o mesmo que a policy do pai.
+      for (const membro of [AGENTE_FILA, DUAS_ORGS, PROVEDOR, ADMIN]) {
+        expect({ tabela, membro, leads: filhaSemARlsDoPai(tabela, membro) }).toEqual({
+          tabela,
+          membro,
+          leads: negocioPelaPolicy(membro),
+        });
+      }
+    }
   });
 
   it("as três filhas seguem o MESMO conjunto do negócio-pai", () => {
@@ -479,7 +562,7 @@ describe("0449 — escopo de leitura do negócio avaliado uma vez, não por linh
       };
     };
 
-    // A forma nova: três avaliações (uma por disjunção) para 19 negócios.
+    // A forma nova: três avaliações (uma por disjunção) para 21 negócios.
     expect(sonda("por_consulta")).toEqual({ visiveis: 11, execucoes: 3 });
     // A forma antiga (o defeito): uma avaliação por LINHA candidata.
     expect(sonda("por_linha")).toEqual({ visiveis: 11, execucoes: LEADS.length });
