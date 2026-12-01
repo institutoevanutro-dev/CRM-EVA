@@ -155,6 +155,47 @@ describe("quem é quem", () => {
     // O relógio da clínica, para a tela: 13:00 UTC é 10:00 em São Paulo.
     expect(data.fuso).toBe("America/Sao_Paulo");
   });
+
+  describe("a unidade de cada agenda (0448)", () => {
+    const NORTE = "66666666-6666-4666-8666-666666666666";
+    const DE_FORA = "77777777-7777-4777-8777-777777777777";
+    beforeEach(() => {
+      db.tabelas.calendar_units = [
+        { id: NORTE, organization_id: ORG, name: "Norte", active: true },
+        { id: "88888888-8888-4888-8888-888888888888", organization_id: ORG, name: "Desativada", active: false },
+        { id: DE_FORA, organization_id: OUTRA, name: "De outra casa", active: true },
+      ];
+    });
+
+    it("grava a unidade; sem o campo, a guardada fica", async () => {
+      await PATCH(pedir("PATCH", { profissionais: [{ professional_id: "9001", user_id: DRA, unit_id: NORTE }] }));
+      expect(db.tabelas.calendar_clinicorp_professionals![0]).toMatchObject({ organization_id: ORG, unit_id: NORTE });
+      await PATCH(pedir("PATCH", { profissionais: [{ professional_id: "9001", user_id: DRA }] }));
+      expect(db.tabelas.calendar_clinicorp_professionals![0]).toMatchObject({ unit_id: NORTE });
+      await PATCH(pedir("PATCH", { profissionais: [{ professional_id: "9001", user_id: DRA, unit_id: null }] }));
+      expect(db.tabelas.calendar_clinicorp_professionals![0]).toMatchObject({ unit_id: null });
+    });
+
+    it("unidade de outra organização é recusada, sem gravar nada", async () => {
+      const res = await PATCH(pedir("PATCH", { profissionais: [{ professional_id: "9001", user_id: DRA, unit_id: DE_FORA }] }));
+      expect(res.status).toBe(422);
+      expect(db.tabelas.calendar_clinicorp_professionals![0]).toMatchObject({ user_id: null });
+      expect(db.tabelas.calendar_clinicorp_professionals![0]!.unit_id ?? null).toBeNull();
+    });
+
+    it("o GET traz a unidade de cada agenda e as unidades desta organização, a desativada marcada", async () => {
+      db.tabelas.calendar_clinicorp_professionals![0]!.unit_id = NORTE;
+      const { data } = await (await GET()).json();
+      expect(data.profissionais[0]).toMatchObject({ professional_id: "9001", unit_id: NORTE });
+      expect(data.unidades).toEqual(
+        expect.arrayContaining([
+          { id: NORTE, nome: "Norte", ativa: true },
+          { id: "88888888-8888-4888-8888-888888888888", nome: "Desativada", ativa: false },
+        ]),
+      );
+      expect(data.unidades).toHaveLength(2);
+    });
+  });
 });
 
 describe("desligar", () => {
