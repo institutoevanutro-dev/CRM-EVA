@@ -57,7 +57,15 @@ type Situacao =
       fuso: string;
       webhook: Webhook;
       importacao: Importacao;
-      profissionais: Array<{ professional_id: string; nome: string | null; user_id: string | null; proximo: string | null }>;
+      profissionais: Array<{
+        professional_id: string;
+        nome: string | null;
+        user_id: string | null;
+        /** 0448: a unidade desta agenda; null = vale para as outras. */
+        unit_id: string | null;
+        proximo: string | null;
+      }>;
+      unidades: Array<{ id: string; nome: string; ativa: boolean }>;
     };
 
 const CHAVE = ["agenda", "clinicorp"];
@@ -243,6 +251,13 @@ function Conteudo({
   const [mapa, setMapa] = React.useState<Record<string, string>>(
     situacao.configurada ? Object.fromEntries(situacao.profissionais.map((p) => [p.professional_id, p.user_id ?? ""])) : {},
   );
+  const [unidadeDe, setUnidadeDe] = React.useState<Record<string, string>>(
+    situacao.configurada ? Object.fromEntries(situacao.profissionais.map((p) => [p.professional_id, p.unit_id ?? ""])) : {},
+  );
+  // Com uma unidade já há o que escolher: a mesma pessoa com duas agendas resolve
+  // pondo uma na unidade e a outra em "Qualquer unidade". Sem unidade nenhuma, não.
+  const unidadesAtivas = situacao.configurada ? situacao.unidades.filter((u) => u.ativa) : [];
+  const variasUnidades = unidadesAtivas.length > 0;
 
   // A Agenda também muda: a ocupação copiada tira horário da consulta.
   const recarregar = () => void qc.invalidateQueries({ queryKey: ["agenda"] });
@@ -292,6 +307,7 @@ function Conteudo({
         profissionais: Object.entries(mapa).map(([professional_id, user_id]) => ({
           professional_id,
           user_id: user_id || null,
+          ...(variasUnidades ? { unit_id: unidadeDe[professional_id] || null } : {}),
         })),
       }),
     onSuccess: () => {
@@ -503,6 +519,13 @@ function Conteudo({
               "Ligue cada profissional da Clinicorp à pessoa da Agenda. Sem pessoa ligada, a ocupação dele não tira horário de ninguém. Pelo webhook o nome não vem: ache o profissional na Clinicorp pelo próximo horário dele.",
             )}
           </p>
+          {variasUnidades ? (
+            <p className="text-sm text-text-muted">
+              {t(
+                "Se a pessoa tem uma agenda por unidade na Clinicorp, escolha a unidade de cada uma: é nela que entra a consulta marcada no CRM naquela unidade.",
+              )}
+            </p>
+          ) : null}
           <ul className="space-y-1">
             {situacao.profissionais.map((p) => (
               <li key={p.professional_id} className="flex flex-wrap items-center gap-2 text-sm">
@@ -527,6 +550,23 @@ function Conteudo({
                     </option>
                   ))}
                 </select>
+                {variasUnidades ? (
+                  <select
+                    aria-label={`${t("Unidade da agenda")} ${p.nome ?? p.professional_id}`}
+                    className="rounded-md border p-2"
+                    value={unidadeDe[p.professional_id] ?? ""}
+                    onChange={(e) => setUnidadeDe((m) => ({ ...m, [p.professional_id]: e.target.value }))}
+                  >
+                    <option value="">{t("Qualquer unidade")}</option>
+                    {situacao.unidades
+                      .filter((u) => u.ativa || u.id === unidadeDe[p.professional_id])
+                      .map((u) => (
+                        <option key={u.id} value={u.id}>
+                          {u.ativa ? u.nome : `${u.nome} ${t("(desativada)")}`}
+                        </option>
+                      ))}
+                  </select>
+                ) : null}
               </li>
             ))}
           </ul>

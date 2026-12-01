@@ -250,6 +250,13 @@ gravar_imagens .env "$VERSAO_ALVO"
 VOZ_CRIADA="$(completar_segredos_da_voz .env)" || VOZ_CRIADA=""
 [ -n "$VOZ_CRIADA" ] && c_ylw "  (preparei as credenciais da chamada de voz no .env — ela segue DESLIGADA)"
 
+# O pin do WAHA gravado pelo install. Sem isto, um pin que o WhatsApp passou a
+# recusar ficaria no .env para sempre — o `dc up -d` abaixo recria o WAHA na
+# imagem nova, e o WHATSAPP_RESTART_ALL_SESSIONS retoma as sessões pareadas.
+WAHA_ANTIGO="$(atualizar_pin_do_waha .env)" || WAHA_ANTIGO=""
+[ -n "$WAHA_ANTIGO" ] && export WAHA_IMAGE="$WAHA_IMAGE_PADRAO" \
+  && c_ylw "  (o WhatsApp passou a recusar o WAHA ${WAHA_ANTIGO##*:}; troquei para ${WAHA_IMAGE_PADRAO##*:})"
+
 # `dc pull` falha se alguma das três imagens ainda não existir no registro — o
 # que acontece numa instalação atualizando para a primeira versão publicada
 # depois desta mudança, ou se um run de publicação quebrou. Nesse caso o compose
