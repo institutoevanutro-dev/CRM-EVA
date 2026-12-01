@@ -41215,6 +41215,24 @@ grant  execute on function public.fn_agenda_ocupacao_externa_do_dono(uuid, uuid,
 notify pgrst, 'reload schema';
 -- ---- fim: marcar também na Clinicorp (migration 0446) ----
 
+-- ---- a agenda da Clinicorp de cada unidade (migration 0448) ----
+-- Derivado de supabase/migrations/20261201160000_0448_clinicorp_agenda_por_unidade.sql
+-- (o porquê está lá). Idempotente; não cria função.
+alter table public.calendar_clinicorp_professionals
+  add column if not exists unit_id uuid;
+
+do $c$ begin
+  if not exists (select 1 from pg_constraint where conname = 'calendar_clinicorp_professionals_unit_fk') then
+    alter table public.calendar_clinicorp_professionals
+      add constraint calendar_clinicorp_professionals_unit_fk foreign key (organization_id, unit_id)
+      references public.calendar_units (organization_id, id) on delete restrict;
+  end if;
+end $c$;
+
+comment on column public.calendar_clinicorp_professionals.unit_id is
+  'Migration 0448: a unidade do CRM desta agenda da Clinicorp. A "Marcar também na Clinicorp" cria a consulta na agenda da pessoa na unidade da consulta; null = vale para as outras unidades.';
+-- ---- fim: a agenda da Clinicorp de cada unidade (migration 0448) ----
+
 -- ---- VARREDURA anon: função nova nasce exposta em quem ATUALIZA (migration 0116) ----
 --
 -- ⚠️ ESTE BLOCO É, DE PROPÓSITO, O ÚLTIMO DO ARQUIVO. Apêndice novo entra ANTES

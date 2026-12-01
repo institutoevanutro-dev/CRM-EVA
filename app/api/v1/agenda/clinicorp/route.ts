@@ -4,7 +4,7 @@
  *   GET    situação da cópia, do webhook (0434), da importação (0435) e os profissionais com a pessoa do CRM
  *          e o próximo horário de cada um (o webhook não traz o nome do profissional)
  *   PUT    salva a credencial ("Usuário API" + "Token API" + assinante opcional)
- *   PATCH  mapeia profissional da Clinicorp -> pessoa da Agenda do CRM
+ *   PATCH  mapeia profissional da Clinicorp -> pessoa da Agenda do CRM (e a unidade da agenda dele, 0448)
  *   DELETE desliga: apaga credencial, endereço do webhook, mapeamento e a ocupação copiada
  *
  * Gate = manager+, o mesmo da tela onde mora (Configurações › Tipos de
@@ -39,7 +39,14 @@ const credencialSchema = z.strictObject({
 
 const mapeamentoSchema = z.strictObject({
   profissionais: z
-    .array(z.strictObject({ professional_id: z.string().regex(/^\d{1,30}$/), user_id: z.string().uuid().nullable() }))
+    .array(
+      z.strictObject({
+        professional_id: z.string().regex(/^\d{1,30}$/),
+        user_id: z.string().uuid().nullable(),
+        /** 0448. Ausente = manter a unidade guardada. */
+        unit_id: z.string().uuid().nullable().optional(),
+      }),
+    )
     .min(1)
     .max(200),
 });
@@ -64,6 +71,7 @@ export async function GET(): Promise<Response> {
     { data: ultimaImportacao },
     { data: proximos },
     { data: organizacao },
+    { data: unidades },
   ] = await Promise.all([
     admin
       .from("calendar_clinicorp_integrations")
@@ -72,7 +80,7 @@ export async function GET(): Promise<Response> {
       .maybeSingle(),
     admin
       .from("calendar_clinicorp_professionals")
-      .select("professional_id, name, user_id")
+      .select("professional_id, name, user_id, unit_id")
       .eq("organization_id", org)
       .order("name", { nullsFirst: false }),
     admin
@@ -106,6 +114,8 @@ export async function GET(): Promise<Response> {
       .limit(1000),
     // O próximo horário é de consulta: a tela o mostra no relógio da clínica, não no do navegador.
     admin.from("organizations").select("timezone").eq("id", org).maybeSingle(),
+    // A unidade de cada agenda (0448): a marcação cria na agenda da unidade da consulta.
+    admin.from("calendar_units").select("id, name").eq("organization_id", org).eq("active", true).order("name"),
   ]);
   if (error) return fail("internal_error", error.message, 500, { requestId });
   if (!integracao) return ok({ configurada: false }, { requestId });
@@ -138,8 +148,10 @@ export async function GET(): Promise<Response> {
         professional_id: p.professional_id,
         nome: p.name,
         user_id: p.user_id,
+        unit_id: p.unit_id,
         proximo: proximoDe.get(p.professional_id) ?? null,
       })),
+      unidades: (unidades ?? []).map((u) => ({ id: u.id, nome: u.name })),
     },
     { requestId },
   );
@@ -239,11 +251,29 @@ export async function PATCH(req: NextRequest): Promise<Response> {
     }
   }
 
+  // A unidade tem de ser desta organização (a FK composta também barra; aqui vira 422).
+  const unidades = [...new Set(lido.data.profissionais.flatMap((p) => (p.unit_id ? [p.unit_id] : [])))];
+  if (unidades.length > 0) {
+    const { data: daqui, error } = await admin
+      .from("calendar_units")
+      .select("id")
+      .eq("organization_id", org)
+      .in("id", unidades);
+    if (error) return fail("internal_error", error.message, 500, { requestId });
+    if ((daqui ?? []).length !== unidades.length) {
+      return fail("validation_failed", t("Essa unidade não é desta organização."), 422, { requestId });
+    }
+  }
+
   let alterados = 0;
   for (const p of lido.data.profissionais) {
     const { data, error } = await admin
       .from("calendar_clinicorp_professionals")
-      .update({ user_id: p.user_id, updated_at: new Date().toISOString() })
+      .update({
+        user_id: p.user_id,
+        ...(p.unit_id !== undefined ? { unit_id: p.unit_id } : {}),
+        updated_at: new Date().toISOString(),
+      })
       .eq("organization_id", org)
       .eq("professional_id", p.professional_id)
       .select("professional_id");

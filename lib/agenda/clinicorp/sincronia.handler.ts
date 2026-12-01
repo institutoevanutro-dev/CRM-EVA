@@ -75,6 +75,7 @@ export const MOTIVOS = {
   formato: "A Clinicorp respondeu num formato que o CRM não reconhece.",
   token_ilegivel: "Não consegui ler o Token API guardado. Salve a credencial de novo.",
   sem_profissional: "Quem atende não está ligado a um profissional da Clinicorp (em Quem é quem).",
+  agenda_ambigua: "Quem atende tem mais de uma agenda na Clinicorp. Em Quem é quem, escolha a unidade de cada uma.",
   sem_clinica: "A unidade da consulta não está ligada a uma clínica da Clinicorp.",
   gravacao: "Não consegui guardar no CRM o id da consulta criada na Clinicorp.",
 } as const;
@@ -190,16 +191,31 @@ function registrar(org: string, agendamentoId: string, metadata: Record<string, 
   });
 }
 
-/** O profissional da Clinicorp ligado a quem atende. Dois ligados à mesma pessoa é ambíguo. */
-async function profissionalDe(admin: SupabaseClient, org: string, dono: string | null): Promise<string | null> {
-  if (!dono) return null;
+/**
+ * A agenda da Clinicorp de quem atende (0448). Na Clinicorp a mesma pessoa pode
+ * ter uma agenda por lugar ("Dra X" e "Norte - Dra X"), as duas ligadas a ela em
+ * "Quem é quem": vale a da unidade da consulta; sem nenhuma dessa unidade, a única
+ * sem unidade. Duas que servem igualmente é ambíguo: aviso, nunca chute.
+ */
+async function profissionalDe(
+  admin: SupabaseClient,
+  org: string,
+  dono: string | null,
+  unidade: string | null,
+): Promise<{ id: string } | { falta: "sem_profissional" | "agenda_ambigua" }> {
+  if (!dono) return { falta: "sem_profissional" };
   const { data } = await admin
     .from("calendar_clinicorp_professionals")
-    .select("professional_id")
+    .select("professional_id, unit_id")
     .eq("organization_id", org)
     .eq("user_id", dono)
-    .limit(2);
-  return data?.length === 1 ? String(data[0]!.professional_id) : null;
+    .limit(50);
+  const agendas = (data ?? []) as Array<{ professional_id: string; unit_id: string | null }>;
+  if (agendas.length === 0) return { falta: "sem_profissional" };
+  if (agendas.length === 1) return { id: String(agendas[0]!.professional_id) };
+  const daUnidade = unidade ? agendas.filter((a) => a.unit_id === unidade) : [];
+  const servem = daUnidade.length > 0 ? daUnidade : agendas.filter((a) => !a.unit_id);
+  return servem.length === 1 ? { id: String(servem[0]!.professional_id) } : { falta: "agenda_ambigua" };
 }
 
 /**
@@ -371,8 +387,8 @@ async function handle(row: EventRow): Promise<HandlerResult> {
 
   let novo: string;
   try {
-    const profissional = await profissionalDe(admin, org, ag.owner_user_id);
-    if (!profissional) return falhar("sem_profissional", "lancar", ag.starts_at);
+    const profissional = await profissionalDe(admin, org, ag.owner_user_id, ag.unit_id);
+    if ("falta" in profissional) return falhar(profissional.falta, "lancar", ag.starts_at);
     const clinica = await clinicaDe(admin, org, ag.unit_id, credencial);
     if (!clinica) return falhar("sem_clinica", "lancar", ag.starts_at);
     const pacienteId = await pacienteDaClinicorp(credencial, paciente);
@@ -380,7 +396,7 @@ async function handle(row: EventRow): Promise<HandlerResult> {
       inicio: new Date(ag.starts_at),
       fim: new Date(ag.ends_at),
       fuso,
-      profissionalId: profissional,
+      profissionalId: profissional.id,
       clinicaId: clinica,
       categoriaId: t?.clinicorp_category_id ?? null,
       procedimento: t?.name ?? null,

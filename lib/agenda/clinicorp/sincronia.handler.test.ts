@@ -335,3 +335,47 @@ describe("contato anonimizado", () => {
     expect(pedidos.find((p) => p.caminho === "appointment/create_appointment_by_api")!.corpo).not.toContain(NOME);
   });
 });
+
+describe("uma agenda da Clinicorp por unidade (0448)", () => {
+  const OUTRA_UNIDADE = "88888888-0000-4000-8000-000000000008";
+  const dentista = () => JSON.parse(pedidos.find((p) => p.caminho === "appointment/create_appointment_by_api")!.corpo!).Dentist_PersonId;
+  /** A mesma pessoa com duas agendas na Clinicorp, como na clínica real que achou o defeito. */
+  const duasAgendas = (daOutra: string | null, daUnidade: string | null) => {
+    db.tabelas.calendar_clinicorp_professionals = [
+      { organization_id: ORG, professional_id: "9001", user_id: DRA, unit_id: daOutra },
+      { organization_id: ORG, professional_id: "9003", user_id: DRA, unit_id: daUnidade },
+    ];
+  };
+
+  it("vale a agenda da unidade da consulta", async () => {
+    db = montar();
+    duasAgendas(OUTRA_UNIDADE, UNIDADE);
+    expect(await rodar()).toMatchObject({ status: "ok", detail: "criada" });
+    expect(dentista()).toBe(9003);
+  });
+
+  it("sem agenda dessa unidade, vale a única sem unidade", async () => {
+    db = montar();
+    duasAgendas(null, OUTRA_UNIDADE);
+    await rodar();
+    expect(dentista()).toBe(9001);
+  });
+
+  it("duas que servem igualmente: aviso com o porquê, sem chute e sem falar com a Clinicorp", async () => {
+    db = montar();
+    duasAgendas(null, null);
+    const r = await rodar();
+    expect(r).toMatchObject({ status: "skipped", detail: "falhou:agenda_ambigua" });
+    expect(pedidos).toHaveLength(0);
+    expect(avisos()).toEqual([expect.objectContaining({ title: TITULO_LANCAR, ref_id: AG })]);
+    expect(JSON.stringify(avisos())).toContain("escolha a unidade de cada uma");
+    semPaciente(r.detail);
+  });
+
+  it("consulta sem unidade e as duas agendas com unidade: também é ambíguo", async () => {
+    db = montar(agendamento({ unit_id: null }));
+    duasAgendas(OUTRA_UNIDADE, UNIDADE);
+    expect(await rodar()).toMatchObject({ detail: "falhou:agenda_ambigua" });
+    expect(pedidos).toHaveLength(0);
+  });
+});

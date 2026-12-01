@@ -66,6 +66,9 @@ import { esperarAgenda } from "./helpers/tela-agenda";
  * 14. Excluir pela tela desmarca na Clinicorp.
  * 15. A Clinicorp recusa: a consulta fica no CRM e a Central mostra o aviso para
  *     lançar à mão.
+ * 16. A mesma pessoa com duas agendas na Clinicorp (uma por lugar, como numa
+ *     clínica real): o gestor escolhe a unidade de cada uma em "Quem é quem", e a
+ *     consulta vai para a agenda certa em vez de virar aviso (0448).
  *
  * Dados: tudo fictício. Fixtures: `scripts/seed-e2e-agenda.ts` (tipo de 30 min
  * e jornada seg–sex 09:00–18:00 do atendente).
@@ -78,6 +81,9 @@ const PORTA_DA_CLINICORP = 47815;
 const USUARIO_API = "usuario-e2e-ficticio";
 const TOKEN_API = "token-e2e-ficticio-0123456789";
 const PROFISSIONAL = { id: 990001, name: "Dra. Clinicorp E2E" };
+/** 0448: a segunda agenda da mesma pessoa, a de outro lugar. */
+const PROFISSIONAL_DA_NORTE = { id: 990003, name: "Norte - Dra. Clinicorp E2E" };
+const UNIDADE_SUL = "Unidade Sul E2E";
 const PACIENTE = { nome: "Paciente Ficticia Clinicorp", fone: "27900001111" };
 const UNIDADE = "Unidade Norte E2E";
 const CLINICAS = [
@@ -124,6 +130,8 @@ const recebidos: Array<{
 let agendaDaClinicorp: Array<Record<string, unknown>> = [];
 /** Marcar também na Clinicorp (0446): a resposta de `create_appointment_by_api`. */
 let recusarCriacao = false;
+/** 0448: a Clinicorp passa a listar a segunda agenda da mesma pessoa. */
+let duasAgendas = false;
 let proximoId = 7701001;
 let receptor: Server;
 
@@ -143,7 +151,8 @@ test.beforeAll(async () => {
       });
       res.setHeader("content-type", "application/json");
       if (url.pathname.endsWith("/professional/list_all_professionals")) {
-        res.end(JSON.stringify([{ ...PROFISSIONAL, cpf: "00000000000", email: "dra@exemplo.test" }]));
+        const lista = duasAgendas ? [PROFISSIONAL, PROFISSIONAL_DA_NORTE] : [PROFISSIONAL];
+        res.end(JSON.stringify(lista.map((p) => ({ ...p, cpf: "00000000000", email: "dra@exemplo.test" }))));
         return;
       }
       if (url.pathname.endsWith("/appointment/list")) {
@@ -738,6 +747,47 @@ test("marcar também na Clinicorp: a consulta marcada pela tela vai para lá, e 
       expect(data).toEqual({ clinicorp_appointment_id: null });
     });
 
+    await test.step("duas agendas da mesma pessoa: o gestor diz a unidade de cada uma e a consulta vai para a certa", async () => {
+      duasAgendas = true;
+      // "Unidade" só aparece com duas ou mais unidades: a segunda nasce aqui e sai no fim.
+      await db.from("calendar_units").upsert({ organization_id: creds.org_id, name: UNIDADE_SUL } as never, {
+        onConflict: "organization_id,name",
+      });
+      let sanfona = await abrirSanfona(page, "Agenda da Clinicorp");
+      await sanfona.getByRole("button", { name: "Copiar agora" }).click();
+      // Sair antes de a cópia responder a cancelaria: a segunda agenda nunca chegaria.
+      await expect(page.getByText("Agenda da Clinicorp copiada").first()).toBeVisible({ timeout: 30_000 });
+      sanfona = await abrirSanfona(page, "Agenda da Clinicorp");
+      await expect(sanfona.getByLabel(`Pessoa da Agenda para ${PROFISSIONAL_DA_NORTE.name}`)).toBeVisible({ timeout: 30_000 });
+      await sanfona.getByLabel(`Pessoa da Agenda para ${PROFISSIONAL_DA_NORTE.name}`).selectOption(creds.agenda!.dono_user_id);
+      await sanfona.getByLabel(`Unidade da agenda ${PROFISSIONAL_DA_NORTE.name}`).selectOption({ label: UNIDADE });
+      await sanfona.getByLabel(`Unidade da agenda ${PROFISSIONAL.name}`).selectOption({ label: "Qualquer unidade" });
+      await evidencia(page, info, "duas-agendas-com-unidade");
+      await sanfona.getByRole("button", { name: "Salvar quem é quem" }).click();
+      await expect(page.getByText("Profissionais ligados.")).toBeVisible({ timeout: 15_000 });
+
+      const { data: norte } = await db.from("calendar_units").select("id").eq("organization_id", creds.org_id).eq("name", UNIDADE).single();
+      const { data: agendas } = await db
+        .from("calendar_clinicorp_professionals")
+        .select("professional_id, user_id, unit_id")
+        .eq("organization_id", creds.org_id)
+        .order("professional_id");
+      expect(agendas).toEqual([
+        { professional_id: String(PROFISSIONAL.id), user_id: creds.agenda!.dono_user_id, unit_id: null },
+        { professional_id: String(PROFISSIONAL_DA_NORTE.id), user_id: creds.agenda!.dono_user_id, unit_id: (norte as { id: string }).id },
+      ]);
+
+      recebidos.length = 0;
+      const nova = await marcarPelaTela(page, quinta);
+      const criar = () => recebidos.filter((r) => r.caminho.endsWith("/appointment/create_appointment_by_api"));
+      // Sem a unidade de cada agenda, as duas serviam e a consulta virava aviso: nada chegava aqui.
+      await drenarAte(page, () => criar().length > 0, "com duas agendas, a Clinicorp não recebeu o agendamento");
+      const { data: lida } = await db.from("calendar_appointments").select("unit_id").eq("id", nova.id).single();
+      // A agenda da unidade da consulta; consulta de outra unidade (ou sem unidade) fica com a agenda sem unidade.
+      const esperada = (lida as { unit_id: string | null }).unit_id === (norte as { id: string }).id ? PROFISSIONAL_DA_NORTE : PROFISSIONAL;
+      expect(JSON.parse(criar()[0]!.corpo)).toMatchObject({ Dentist_PersonId: esperada.id });
+    });
+
     await test.step("a Clinicorp recusa: a consulta fica no CRM e a Central pede para lançar à mão", async () => {
       recusarCriacao = true;
       try {
@@ -759,11 +809,14 @@ test("marcar também na Clinicorp: a consulta marcada pela tela vai para lá, e 
   } finally {
     // A marcação ligada, a cópia e as consultas daqui ocupariam a agenda (e o dreno)
     // das specs que rodam depois nesta mesma parte do CI.
+    duasAgendas = false;
     await db.from("calendar_clinicorp_integrations").delete().eq("organization_id", creds.org_id);
     await db.from("calendar_units").update({ clinicorp_business_id: null } as never).eq("organization_id", creds.org_id);
     await db.from("calendar_event_types").update({ clinicorp_category_id: null } as never).eq("organization_id", creds.org_id);
     for (const id of criadosAqui) {
       await page.request.post(`/api/v1/agenda/agendamentos/${id}/excluir`, { data: { reason: "limpeza do teste da Clinicorp" } });
     }
+    // A segunda unidade (0448) mudaria as telas de unidade das specs seguintes.
+    await db.from("calendar_units").delete().eq("organization_id", creds.org_id).eq("name", UNIDADE_SUL);
   }
 });
