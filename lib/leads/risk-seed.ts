@@ -147,11 +147,16 @@ async function coletaEClassifica(
   const stageIds = [...new Set(leads.map((l) => l.stage_id).filter(Boolean))];
   const janelaPorEstagio = new Map<string, ReturnType<typeof resolveStageWindow>>();
   if (stageIds.length > 0) {
-    const { data: stages } = await admin
+    const { data: stages, error: stagesErr } = await admin
       .from("crm_stages")
       .select("id, expected_duration_hours")
       .eq("organization_id", organizationId)
       .in("id", stageIds);
+    // ⚠️ O ERRO SOBE. Descartado, todo negócio caía na janela GLOBAL: quem estava
+    // dentro do prazo da etapa virava `critico` nesta passada ("esfriou") e
+    // `em_dia` na seguinte ("voltou a ter movimento") — duas linhas falsas na
+    // timeline por causa de uma leitura que falhou uma vez.
+    if (stagesErr) throw new Error(`risco: janela das etapas indisponível: ${stagesErr.message}`);
     for (const s of (stages ?? []) as Array<{ id: string; expected_duration_hours: number | null }>) {
       janelaPorEstagio.set(s.id, resolveStageWindow(s));
     }

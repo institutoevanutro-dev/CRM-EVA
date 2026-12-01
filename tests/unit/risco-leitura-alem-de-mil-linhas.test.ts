@@ -152,4 +152,34 @@ describe("observador de risco: leitura além de 1.000 linhas", () => {
 
     await expect(calculaBucketsAtuais(admin, ORG, AGORA)).rejects.toThrow(/retorno agendado/);
   });
+
+  // A etapa dá 10 dias de prazo; o negócio está quieto há 5. Pela janela da
+  // etapa ele está em dia. Pela janela GLOBAL (24 h / 72 h) ele é `critico`.
+  const negocioDentroDoPrazoDaEtapa = (): Linha => ({
+    ...negocioParado(0),
+    last_activity_at: "2026-11-26T15:00:00Z",
+  });
+  const etapaDeDezDias = { id: "estagio", organization_id: ORG, expected_duration_hours: 240 };
+
+  it("CONTROLE: com a janela da etapa lida, o negócio dentro do prazo está em dia", async () => {
+    const { calculaBucketsAtuais } = await import("@/lib/leads/risk-seed");
+    tabelas.crm_leads = [negocioDentroDoPrazoDaEtapa()];
+    tabelas.crm_stages = [etapaDeDezDias];
+
+    const estados = await calculaBucketsAtuais(admin, ORG, AGORA);
+
+    expect(estados[0]?.bucket).toBe("em_dia");
+  });
+
+  it("⛔ sem a janela das etapas, NÃO classifica pela janela global (falha alto)", async () => {
+    const { calculaBucketsAtuais } = await import("@/lib/leads/risk-seed");
+    tabelas.crm_leads = [negocioDentroDoPrazoDaEtapa()];
+    tabelas.crm_stages = [etapaDeDezDias];
+    // Falha passageira da leitura: o erro era descartado, o negócio caía na
+    // janela global, virava `critico` ("esfriou") e, na passada seguinte, com a
+    // leitura de volta, `em_dia` ("voltou a ter movimento") — as duas falsas.
+    falharTabela = "crm_stages";
+
+    await expect(calculaBucketsAtuais(admin, ORG, AGORA)).rejects.toThrow(/janela das etapas/);
+  });
 });
