@@ -188,6 +188,11 @@ describe("a sétima cópia não nasce", () => {
       motivo: "a ficha mostra a COLUNA `display_name` com rótulo próprio, logo abaixo de `name`",
     },
     {
+      arquivo: "components/contacts/EditContactDialog.tsx",
+      trecho: 'const nomeDoWhatsapp = contact.display_name?.trim() ?? "";',
+      motivo: "o Editar lê a COLUNA `display_name` sozinha para OFERECÊ-LA num clique quando `name` está vazio (porte do upstream #5314); não decide o nome exibido",
+    },
+    {
       arquivo: "components/connections/CanalParceiroClient.tsx",
       trecho: 'estado?.display_name ?? t("Número conectado")',
       motivo: "nome do CANAL conectado",

@@ -25,6 +25,7 @@ import {
 } from "@/components/contacts/EtiquetasDoContato";
 import type { Contact } from "@/lib/types/contacts";
 import { phoneForDisplay } from "@/lib/channels/phone-variants";
+import { ehIdentificadorTecnico } from "@/lib/contacts/rotulo-do-contato";
 import {
   ORIGENS_INFORMADAS,
   ROTULO_DA_ORIGEM_INFORMADA,
@@ -85,6 +86,13 @@ export function EditContactDialog({
 
   const customFields = useWatch({ control: form.control, name: "custom_fields" });
   const tags = useWatch({ control: form.control, name: "tags" }) ?? [];
+  // Sem nome no cadastro, a ficha chama a pessoa pelo nome do WhatsApp e o campo
+  // abria vazio, como formulário que não carregou. O nome é OFERECIDO, nunca
+  // preenchido sozinho (porte do upstream #5314).
+  const nomeDigitado = useWatch({ control: form.control, name: "name" }) ?? "";
+  const nomeDoWhatsapp = contact.display_name?.trim() ?? "";
+  const ofereceNomeDoWhatsapp =
+    !contact.name?.trim() && !nomeDigitado.trim() && !ehIdentificadorTecnico(nomeDoWhatsapp);
   // A etiqueta que o texto AINDA digitado no campo de etiquetas viraria — o
   // campo avisa pelo `onPendente`, e o `Salvar` inclui isto no payload. Sem
   // isso, quem digita e salva sem Enter perde o texto em silêncio (defeito
@@ -187,6 +195,27 @@ export function EditContactDialog({
           <div className="space-y-2">
             <Label htmlFor="ec-name">{t("Nome")}</Label>
             <Input id="ec-name" {...form.register("name")} />
+            {ofereceNomeDoWhatsapp && (
+              <div className="space-y-1 text-xs text-muted-foreground">
+                <p>{t("Este contato ainda não tem nome no cadastro.")}</p>
+                <div className="flex flex-wrap items-center gap-x-2">
+                  <span className="break-all">
+                    {t("Nome")} · WhatsApp: {nomeDoWhatsapp}
+                  </span>
+                  <Button
+                    type="button"
+                    variant="link"
+                    size="sm"
+                    className="h-auto p-0 text-xs"
+                    aria-label={`${t("Usar este nome")}: ${nomeDoWhatsapp}`}
+                    disabled={update.isPending}
+                    onClick={() => form.setValue("name", nomeDoWhatsapp, { shouldDirty: true })}
+                  >
+                    {t("Usar este nome")}
+                  </Button>
+                </div>
+              </div>
+            )}
           </div>
           <div className="space-y-2">
             <Label htmlFor="ec-email">Email</Label>

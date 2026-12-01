@@ -7251,6 +7251,11 @@ export const DICIONARIO: Traducoes = {
   "Dados inválidos": { es: "Datos inválidos" },
   "Contato atualizado": { es: "Contacto actualizado" },
   "Editar contato": { es: "Editar contacto" },
+  // Nome do WhatsApp oferecido no "Editar contato" quando o cadastro não tem nome (porte do upstream #5314).
+  "Este contato ainda não tem nome no cadastro.": {
+    es: "Este contacto todavía no tiene nombre en su registro.",
+  },
+  "Usar este nome": { es: "Usar este nombre" },
   "Atualize os dados deste contato.": { es: "Actualiza los datos de este contacto." },
   // Autocompletar de etiquetas na ficha do contato (issue #2732).
   "Nenhuma etiqueta neste contato.": { es: "Ninguna etiqueta en este contacto." },
