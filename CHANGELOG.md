@@ -8,6 +8,16 @@ Se você roda o DeskcommCRM numa VPS, **leia a seção da versão para a qual es
 
 ## [Não lançado]
 
+## [5.55.1] — 2026-12-02
+
+### Alterado
+
+- **"Seguir mesmo com a equipe atendendo" vale para todo fluxo de follow-up** Um fluxo com "Seguir mesmo com a equipe atendendo" não é mais encerrado quando alguém da equipe responde o cliente, qualquer que seja o gatilho (silêncio, etapa, manual, webhook, caso, fim de conversa). Antes só o acompanhamento de consulta seguia; nos outros, a pausa da IA que a resposta da equipe grava encerrava a sequência, e um antirresfriamento numa conversa atendida à mão nunca saía. Agora, com a IA pausada na conversa, os passos fixos (texto, modelo de mensagem, mídia da biblioteca) saem e o passo escrito pela IA é pulado, com o motivo no histórico da sequência. "Pausar quando a equipe assume" e "Cancelar quando a equipe assume" continuam como estavam, e opt-out, contato oculto, "Pausar a IA" do Início, etapa que interrompe follow-up, "Cancelar se o lead responder" e o horário de envio seguem valendo. Quem quer o comportamento antigo troca o fluxo para "Pausar quando a equipe assume". No gatilho de silêncio, a sequência que a equipe já encerrou antes desta versão não recomeça sozinha: a próxima abre quando o contato voltar a escrever e calar de novo.
+
+### Corrigido
+
+- **No número oficial, a mensagem que o WhatsApp entrega em duas partes chega inteira, e os tiques mostram entregue e lida** Num número oficial que também está no WhatsApp Business do celular, o WhatsApp às vezes entrega a mensagem do cliente primeiro sem o conteúdo e, segundos depois, de novo com o texto. O CRM guardava só a primeira, como `[unsupported]`, e descartava a segunda: a equipe via a conversa sem saber o que a pessoa escreveu, a IA respondia às cegas e a origem do anúncio se perdia. Agora a primeira entrega espera alguns segundos pela segunda e é preenchida no mesmo lugar, com o texto, a mídia e o anúncio; a IA, as automações, o funil e as notificações reagem ao conteúdo real uma vez só. Se o conteúdo não chegar em 2 minutos, a conversa mostra "O WhatsApp oficial não entregou o conteúdo desta mensagem ao CRM. Leia no WhatsApp Business do celular ou peça para a pessoa reenviar", a recepção recebe um aviso na Central e a IA pede para a pessoa reenviar em vez de adivinhar. Os outros tipos que o CRM ainda não mostra (mensagem editada, resposta a botão, item do histórico que não veio) aparecem com um nome em português na conversa e na lista, no lugar do código entre colchetes. E as mensagens enviadas pelo número oficial passam a mostrar os dois tiques de entregue e de lida, que antes ficavam sempre em um. A atualização aplica a migration 0450 pelo `update.sh` e não pede ação de quem opera a VPS.
+
 ## [5.55.0] — 2026-12-02
 
 ### Adicionado
@@ -10457,7 +10467,8 @@ Primeira versão marcada do DeskcommCRM. O projeto vinha sendo desenvolvido publ
 
 - **Node 22 é obrigatório para desenvolvimento.** A suíte de invariantes instancia o cliente do Supabase, que exige o `WebSocket` global — nativo apenas a partir do Node 22. Isso não afeta quem apenas hospeda: a VPS roda a imagem pronta.
 
-[Não lançado]: https://github.com/melgarafael/DeskcommCRM/compare/v5.55.0...HEAD
+[Não lançado]: https://github.com/melgarafael/DeskcommCRM/compare/v5.55.1...HEAD
+[5.55.1]: https://github.com/melgarafael/DeskcommCRM/compare/v5.55.0...v5.55.1
 [5.55.0]: https://github.com/melgarafael/DeskcommCRM/compare/v5.54.0...v5.55.0
 [5.54.0]: https://github.com/melgarafael/DeskcommCRM/compare/v5.53.1...v5.54.0
 [5.53.1]: https://github.com/melgarafael/DeskcommCRM/compare/v5.53.0...v5.53.1
