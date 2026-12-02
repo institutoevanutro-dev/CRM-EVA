@@ -4,10 +4,11 @@
 // projeto) tem seu próprio File/FormData que corrompe o corpo ao passar pelo
 // parser de multipart do NextRequest (undici). Mesmo achado documentado em
 // app/api/v1/ai/skills/import/route.test.ts.
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
 
 import { requireRole } from "@/lib/auth/require-role";
+import { logger } from "@/lib/logger";
 import { createClient } from "@/lib/supabase/server";
 
 vi.mock("@/lib/auth/require-role", () => ({ requireRole: vi.fn() }));
@@ -31,7 +32,27 @@ let upserts: Array<Array<Record<string, unknown>>> = [];
  * Por isso o fake abaixo espera duas chamadas distintas a `.upsert()`, uma por
  * grupo, e é isso que os testes verificam.
  */
-function supabaseCom(moedaDaOrg: string, codigosExistentes: string[]) {
+/**
+ * Erro de rede como o postgrest-js entrega: `code` VAZIO, e o código da causa só
+ * em `details`, na linha "Caused by: ... (CODIGO)", seguida da pilha com a URL.
+ */
+const ERRO_DE_REDE = {
+  code: "",
+  message: "TypeError: fetch failed",
+  details:
+    "TypeError: fetch failed\n\nCaused by: HeadersOverflowError: Headers Overflow Error (UND_ERR_HEADERS_OVERFLOW)\n" +
+    "    at fetch (https://banco.example/rest/v1/catalog_products?codigo=in.(...))",
+};
+
+function supabaseCom(
+  moedaDaOrg: string,
+  codigosExistentes: string[],
+  /**
+   * `tetoDoHeader`: um `.in()` grande demais falha como no banco de verdade
+   * (`lib/supabase/em-lotes.ts`). `conferenciaFalha`: a leitura falha sempre.
+   */
+  opcoes: { tetoDoHeader?: number; conferenciaFalha?: boolean } = {},
+) {
   return {
     from: (tabela: string) => {
       if (tabela === "organizations") {
@@ -47,10 +68,15 @@ function supabaseCom(moedaDaOrg: string, codigosExistentes: string[]) {
       return {
         select: () => ({
           eq: () => ({
-            in: async () => ({
-              data: codigosExistentes.map((codigo) => ({ codigo })),
-              error: null,
-            }),
+            // Bytes de verdade: o que pesa no header é a lista como vai na URL.
+            in: async (_coluna: string, valores: string[]) =>
+              opcoes.conferenciaFalha ||
+              (opcoes.tetoDoHeader && encodeURIComponent(valores.join(",")).length > opcoes.tetoDoHeader)
+                ? { data: null, error: ERRO_DE_REDE }
+                : {
+                    data: codigosExistentes.filter((c) => valores.includes(c)).map((codigo) => ({ codigo })),
+                    error: null,
+                  },
           }),
         }),
         upsert: (linhas: Array<Record<string, unknown>>) => {
@@ -127,6 +153,75 @@ describe("POST /api/v1/products/import — reimportar não pisa a moeda de quem 
     const existente = todas.find((l) => l.codigo === "AND-01");
     expect(novo).toMatchObject({ moeda: "USD" });
     expect(existente).not.toHaveProperty("moeda");
+  });
+});
+
+describe("POST /api/v1/products/import — conferência do que já existe em planilha grande", () => {
+  // Código é texto livre de até 60 letras. O lote de 300 foi medido com uuid
+  // (39 bytes); 300 códigos deste tamanho estouram o mesmo header. Por isso 100.
+  const codigo = (i: number) => `CATALOGO-2026-LINHA-PREMIUM-TAMANHO-UNICO-COR-GRAFITE-${String(i).padStart(4, "0")}`;
+  const planilha = Array.from({ length: 450 }, (_, i) => `${codigo(i)},Produto ${i},10,00`).join("\n");
+
+  /**
+   * A conferência ia num `.in()` só, com até 500 códigos. Quando o pedido
+   * falhava, o erro era descartado e TODO produto virava "novo": o resumo
+   * mentia ("450 criados") e, pior, a moeda de quem já existia era reescrita,
+   * que é exatamente o que o bloco de cima existe para impedir.
+   */
+  it("reimportar 450 produtos de código comprido não toca a moeda de nenhum e diz que foram atualizados", async () => {
+    const todos = Array.from({ length: 450 }, (_, i) => codigo(i));
+    vi.mocked(createClient).mockResolvedValue(supabaseCom("MXN", todos, { tetoDoHeader: 16_000 }) as never);
+    const { POST } = await import("./route");
+
+    const resposta = await POST(pedido(csv(planilha)));
+    const { data } = (await resposta.json()) as { data: { criados: number; atualizados: number } };
+
+    expect(upserts.flat().filter((l) => "moeda" in l)).toEqual([]);
+    expect(data).toMatchObject({ criados: 0, atualizados: 450 });
+  });
+
+  describe("quando não dá para conferir", () => {
+    let log: ReturnType<typeof vi.spyOn>;
+    beforeEach(() => {
+      log = vi.spyOn(logger, "error").mockImplementation(() => {});
+      vi.mocked(createClient).mockResolvedValue(supabaseCom("MXN", [], { conferenciaFalha: true }) as never);
+    });
+    afterEach(() => {
+      vi.unstubAllEnvs();
+      log.mockRestore();
+    });
+
+    it("nada é gravado", async () => {
+      const { POST } = await import("./route");
+      const resposta = await POST(pedido(csv("IP15,iPhone 15,5499,00")));
+
+      expect(resposta.ok).toBe(false);
+      expect(upserts).toHaveLength(0);
+    });
+
+    /**
+     * Em produção o wrapper troca a mensagem de TODO 500 por "Erro interno.
+     * Tente de novo." (`lib/api/wrappers.ts`). A frase daqui é a única que diz
+     * que nada foi gravado, e a tela mostra `message` no aviso: por isso 503.
+     */
+    it("a tela recebe a frase que diz que nada foi importado, também em produção", async () => {
+      vi.stubEnv("NODE_ENV", "production");
+      const { POST } = await import("./route");
+      const resposta = await POST(pedido(csv("IP15,iPhone 15,5499,00")));
+      const corpo = (await resposta.json()) as { error: { message: string } };
+
+      expect(resposta.status).toBe(503);
+      expect(corpo.error.message).toContain("Nada foi importado");
+    });
+
+    it("o log leva o código da causa, sem a URL e sem a pilha", async () => {
+      const { POST } = await import("./route");
+      await POST(pedido(csv("IP15,iPhone 15,5499,00")));
+
+      expect(log).toHaveBeenCalledTimes(1);
+      expect(log.mock.calls[0]?.[1]).toMatchObject({ codigo: "UND_ERR_HEADERS_OVERFLOW" });
+      expect(JSON.stringify(log.mock.calls)).not.toContain("banco.example");
+    });
   });
 });
 

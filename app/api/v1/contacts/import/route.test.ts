@@ -1,10 +1,11 @@
 // @vitest-environment node
 import { NextRequest } from "next/server";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { audit } from "@/lib/audit";
 import { requireRole } from "@/lib/auth/require-role";
 import { requireSupportWrite } from "@/lib/impersonate/support";
+import { logger } from "@/lib/logger";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 import { POST } from "./route";
@@ -27,10 +28,30 @@ interface Resumo {
   avisos: Array<{ linha: number; motivo: string }>;
 }
 
+/**
+ * Erro de rede como o postgrest-js entrega: `code` VAZIO, e o código da causa só
+ * em `details`, na linha "Caused by: ... (CODIGO)", seguida da pilha com a URL.
+ */
+const ERRO_DE_REDE = {
+  code: "",
+  message: "TypeError: fetch failed",
+  details:
+    "TypeError: fetch failed\n\nCaused by: HeadersOverflowError: Headers Overflow Error (UND_ERR_HEADERS_OVERFLOW)\n" +
+    "    at fetch (https://banco.example/rest/v1/contacts?phone_number=in.(...))",
+};
+
 /** Só as fronteiras externas são dubladas; multipart, CSV e schemas são reais. */
 function banco(opcoes: {
   existentes?: Array<{ phone_number?: string; email_normalized?: string }>;
   falhas?: Array<{ code: string; message: string } | null>;
+  /**
+   * Como o banco de verdade: um `.in()` grande demais não volta. O PostgREST
+   * devolve a query no header da resposta, o Node recusa header acima de 16 KB
+   * e o postgrest-js entrega erro de rede (`lib/supabase/em-lotes.ts`).
+   */
+  tetoDoHeader?: number;
+  /** A conferência de duplicados falha sempre (rede fora, por exemplo). */
+  conferenciaFalha?: boolean;
 } = {}) {
   const tentativas: Record<string, unknown>[] = [];
   const rpc = vi.fn().mockResolvedValue({ error: null });
@@ -42,6 +63,11 @@ function banco(opcoes: {
       not: vi.fn().mockReturnThis(),
       in: vi.fn(async (coluna: "phone_number" | "email_normalized", valores: string[]) => {
         expect(consulta.eq).toHaveBeenCalledWith("organization_id", ORG);
+        // Bytes de verdade: o que pesa no header é a lista como vai na URL.
+        const bytes = encodeURIComponent(valores.join(",")).length;
+        if (opcoes.conferenciaFalha || (opcoes.tetoDoHeader && bytes > opcoes.tetoDoHeader)) {
+          return { data: null, error: ERRO_DE_REDE };
+        }
         return {
           data: (opcoes.existentes ?? []).filter((r) => valores.includes(r[coluna] ?? "")),
           error: null,
@@ -236,5 +262,96 @@ describe("POST /api/v1/contacts/import — CPF é par (hash + cifra) ou nada", (
     });
     // A cifra NÃO passa pelo client da sessão do usuário.
     expect(db.rpc).not.toHaveBeenCalledWith("encrypt_cpf", expect.anything());
+  });
+});
+
+describe("POST /api/v1/contacts/import — conferência de duplicados em planilha grande", () => {
+  // Celular com o nono dígito na planilha e SEM ele no cadastro: a busca leva as
+  // duas grafias de cada número, 900 valores para 450 linhas.
+  const naPlanilha = (i: number) => `+55119${String(90000000 + i)}`;
+  const noCadastro = (i: number) => `+5511${String(90000000 + i)}`;
+
+  /**
+   * A conferência ia num `.in()` só, com até 1.000 telefones (500 linhas, duas
+   * grafias do nono dígito). O pedido falhava, o erro era descartado e a
+   * importação seguia como se ninguém existisse: quem já estava cadastrado com
+   * a OUTRA grafia entrava de novo, e o índice único só barra a grafia idêntica.
+   */
+  it("não recria quem já está cadastrado com a outra grafia do nono dígito", async () => {
+    const planilha = Array.from({ length: 450 }, (_, i) => `Paciente ${i},${naPlanilha(i)},`);
+    const db = banco({
+      existentes: planilha.map((_, i) => ({ phone_number: noCadastro(i) })),
+      tetoDoHeader: 16_000,
+    });
+    const resumo = await importar(planilha);
+
+    expect(resumo).toMatchObject({ total_linhas: 450, imported: 0, skipped_duplicates: 450 });
+    expect(db.tentativas).toHaveLength(0);
+  });
+
+  /**
+   * O lote de 300 foi medido com uuid (39 bytes). Um e-mail comprido passa de
+   * 70: 300 deles estouram o mesmo header. É para isso que o lote daqui é 100.
+   */
+  it("e-mails compridos cabem no lote da conferência", async () => {
+    const email = (i: number) =>
+      `paciente.de.nome.bem.comprido.${String(i).padStart(4, "0")}@clinica-de-exemplo-bem-longa.com.br`;
+    const planilha = Array.from({ length: 450 }, (_, i) => `Paciente ${i},,${email(i)}`);
+    const db = banco({
+      existentes: planilha.map((_, i) => ({ email_normalized: email(i) })),
+      tetoDoHeader: 16_000,
+    });
+    const resumo = await importar(planilha);
+
+    expect(resumo).toMatchObject({ total_linhas: 450, imported: 0, skipped_duplicates: 450 });
+    expect(db.tentativas).toHaveLength(0);
+  });
+
+  describe("quando não dá para conferir", () => {
+    const enviar = async () => {
+      const form = new FormData();
+      form.set("file", new File([["nome,telefone,email", `Ana,${PHONE},`].join("\n")], "contatos.csv", { type: "text/csv" }));
+      return POST(new NextRequest("http://localhost/api/v1/contacts/import", { method: "POST", body: form }));
+    };
+    let log: ReturnType<typeof vi.spyOn>;
+    beforeEach(() => {
+      log = vi.spyOn(logger, "error").mockImplementation(() => {});
+    });
+    afterEach(() => {
+      vi.unstubAllEnvs();
+      log.mockRestore();
+    });
+
+    it("nada é importado", async () => {
+      const db = banco({ conferenciaFalha: true });
+      const resposta = await enviar();
+
+      expect(resposta.ok).toBe(false);
+      expect(db.tentativas).toHaveLength(0);
+    });
+
+    /**
+     * Em produção o wrapper troca a mensagem de TODO 500 por "Erro interno.
+     * Tente de novo." (`lib/api/wrappers.ts`). A frase daqui é a única que diz
+     * que nada foi gravado, e a tela mostra `message` no aviso: por isso 503.
+     */
+    it("a tela recebe a frase que diz que nada foi importado, também em produção", async () => {
+      vi.stubEnv("NODE_ENV", "production");
+      banco({ conferenciaFalha: true });
+      const resposta = await enviar();
+      const corpo = (await resposta.json()) as { error: { message: string } };
+
+      expect(resposta.status).toBe(503);
+      expect(corpo.error.message).toContain("Nada foi importado");
+    });
+
+    it("o log leva o código da causa, sem a URL e sem a pilha", async () => {
+      banco({ conferenciaFalha: true });
+      await enviar();
+
+      expect(log).toHaveBeenCalledTimes(1);
+      expect(log.mock.calls[0]?.[1]).toMatchObject({ codigo: "UND_ERR_HEADERS_OVERFLOW" });
+      expect(JSON.stringify(log.mock.calls)).not.toContain("banco.example");
+    });
   });
 });
