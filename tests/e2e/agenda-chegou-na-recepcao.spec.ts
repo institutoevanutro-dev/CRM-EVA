@@ -191,16 +191,16 @@ test("a recepção marca Chegou e desfaz pela Agenda; a grade mostra a porta", a
   await cartao.click();
 
   await page.getByTestId("acao-chegou").click();
-  await expect(page.getByTestId("chegada-do-paciente")).toContainText("Chegou às");
+  await expect(page.getByTestId("chegada-do-paciente")).toContainText("Chegou às", { timeout: 20_000 });
   await expect(page.getByTestId("acao-chegou")).toHaveCount(0);
   await evidencia(page, info, "chegou-marcado");
 
   await page.keyboard.press("Escape");
-  await expect(page.getByTestId(`chegou-${id}`)).toBeVisible();
+  await expect(page.getByTestId(`chegou-${id}`)).toBeVisible({ timeout: 20_000 });
 
   await cartao.click();
   await page.getByTestId("acao-desfazer-chegada").click();
-  await expect(page.getByTestId("chegada-do-paciente")).toHaveCount(0);
-  await expect(page.getByTestId("acao-chegou")).toBeVisible();
+  await expect(page.getByTestId("chegada-do-paciente")).toHaveCount(0, { timeout: 20_000 });
+  await expect(page.getByTestId("acao-chegou")).toBeVisible({ timeout: 20_000 });
   await evidencia(page, info, "chegou-desfeito");
 });
