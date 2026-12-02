@@ -117,6 +117,9 @@ export type Agendamento = {
   /** Presença confirmada pelo paciente (migration 0441): quando e por onde. Marca separada da situação. */
   presencaConfirmadaEm?: string;
   presencaConfirmadaOrigem?: OrigemDaConfirmacaoDoPaciente;
+  /** "Chegou" e "Em atendimento" (migration 0447). */
+  chegouEm?: string;
+  emAtendimentoEm?: string;
   /** Quando o lembrete do horário ATUAL saiu (o de antes de uma remarcação não conta). */
   lembreteEnviadoEm?: string;
   /** O tipo pede SIM no lembrete. Sem isso, "Sem confirmação" não se aplica. */

@@ -32,7 +32,7 @@ import {
 import { inicioDaGradeDoMes, SEMANAS_DA_GRADE_DO_MES } from "@/lib/agenda/recorte-da-grade";
 import type { FechamentoDaGrade } from "@/lib/agenda/fechamentos-na-grade";
 import { dataDeParede, diaLocalISO, instanteDe, partesNoFuso } from "@/lib/agenda/fuso";
-import { Bell, BellSlash, CheckCircle, Checks, Clock, Lock, Warning, XCircle } from "@/lib/ui/icons";
+import { Bell, BellSlash, CheckCircle, Checks, Clock, DoorOpen, Lock, Stethoscope, Warning, XCircle } from "@/lib/ui/icons";
 import { ROTULO_DA_SITUACAO } from "@/lib/agenda/tipos";
 import { cn } from "@/lib/utils";
 import { useT } from "@/hooks/i18n/useT";
@@ -43,6 +43,7 @@ import {
   conflitosDaGrade,
   formaDaSituacao,
   lembreteSemResposta,
+  marcaDaRecepcao,
   mostraPresencaConfirmada,
   type IconeDaSituacao,
 } from "./situacao-do-bloco";
@@ -790,9 +791,19 @@ function BlocoDeAgendamento({
   // MESMAS regras para só explicar o que algum bloco mostra.
   const presencaConfirmada = mostraPresencaConfirmada(agendamento);
   const semResposta = lembreteSemResposta(agendamento, agora);
+  // 0447: "Chegou 14:05" / "Em atendimento" — ícone no canto, texto no title e
+  // no aria-label (decisão 7). Só enquanto Agendado.
+  const recepcao = marcaDaRecepcao(agendamento);
+  const rotuloDaRecepcao =
+    recepcao === "em_atendimento"
+      ? t("Em atendimento")
+      : recepcao === "chegou"
+        ? t("Chegou {hora}").replace("{hora}", rotuloHora(new Date(agendamento.chegouEm!), fuso))
+        : null;
   const avisos = [
     situacao,
     presencaConfirmada ? t("Presença confirmada") : null,
+    rotuloDaRecepcao,
     semResposta ? t("Sem confirmação") : null,
     conflito ? t("Conflito de horário") : null,
     semLembrete ? t("Sem lembrete") : null,
@@ -800,9 +811,15 @@ function BlocoDeAgendamento({
   ].filter(Boolean);
 
   if (baseMin <= topoMin) return null;
-  const nosCantos = [faltaNome, conflito, Boolean(forma.icone), presencaConfirmada, semResposta, semLembrete].filter(
-    Boolean,
-  ).length;
+  const nosCantos = [
+    faltaNome,
+    conflito,
+    Boolean(forma.icone),
+    presencaConfirmada,
+    recepcao !== null,
+    semResposta,
+    semLembrete,
+  ].filter(Boolean).length;
 
   return (
     <button
@@ -850,6 +867,8 @@ function BlocoDeAgendamento({
       }${
         doGoogle && !agendamento.bloqueio && !agendamento.fonteExterna ? `, ${t("ocupado na agenda do Google")}` : ""
       }${situacao ? `, ${situacao}` : ""}${presencaConfirmada ? `, ${t("presença confirmada")}` : ""}${
+        rotuloDaRecepcao ? `, ${rotuloDaRecepcao.toLowerCase()}` : ""
+      }${
         semResposta ? `, ${t("sem confirmação")}` : ""
       }${conflito ? `, ${t("conflito de horário")}` : ""}${
         semLembrete ? `, ${t("sem lembrete")}` : ""
@@ -938,6 +957,27 @@ function BlocoDeAgendamento({
             aria-label={t("Presença confirmada")}
             alt={t("Presença confirmada")}
             data-testid={`presenca-confirmada-${agendamento.id}`}
+            size={12}
+            weight="bold"
+            className="shrink-0 text-success-fg"
+          />
+        ) : null}
+        {recepcao === "chegou" ? (
+          <DoorOpen
+            role="img"
+            aria-label={rotuloDaRecepcao!}
+            alt={rotuloDaRecepcao!}
+            data-testid={`chegou-${agendamento.id}`}
+            size={12}
+            weight="bold"
+            className="shrink-0 text-info"
+          />
+        ) : recepcao === "em_atendimento" ? (
+          <Stethoscope
+            role="img"
+            aria-label={rotuloDaRecepcao!}
+            alt={rotuloDaRecepcao!}
+            data-testid={`em-atendimento-${agendamento.id}`}
             size={12}
             weight="bold"
             className="shrink-0 text-success-fg"

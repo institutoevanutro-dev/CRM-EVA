@@ -13083,6 +13083,13 @@ export const DICIONARIO: Traducoes = {
   "pelo WhatsApp em {data} às {hora}": { es: "por WhatsApp el {data} a las {hora}" },
   "pela equipe em {data} às {hora}": { es: "por el equipo el {data} a las {hora}" },
   "Paciente confirmou": { es: "El paciente confirmó" },
+  // 0447: a recepção marca "Chegou"; o Prontuário marca "Em atendimento".
+  "Chegou": { es: "Llegó" },
+  "Chegou {hora}": { es: "Llegó {hora}" },
+  "Chegou às {hora} · marcado por {quem}": { es: "Llegó a las {hora} · marcado por {quem}" },
+  "Em atendimento desde {hora}": { es: "En atención desde {hora}" },
+  "Chegada registrada": { es: "Llegada registrada" },
+  "Chegada desfeita": { es: "Llegada deshecha" },
 };
 
 /**

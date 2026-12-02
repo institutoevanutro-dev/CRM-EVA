@@ -59,6 +59,8 @@ export {
   Smiley,
   Check,
   Checks,
+  DoorOpen,
+  Stethoscope,
   X,
   Plus,
   Trash,

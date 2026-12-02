@@ -77,6 +77,10 @@ export function useAgendamentos(recorte: RecorteDaGrade | null) {
   return useQuery({
     queryKey: ["agenda", "agendamentos", recorte],
     enabled: recorte !== null,
+    // 0447: a recepção vê "Em atendimento" aparecer sem recarregar. Só com a aba
+    // visível (refetchIntervalInBackground fica no padrão, false). Com os dados
+    // iguais, o structuralSharing mantém o mesmo objeto e a grade não redesenha.
+    refetchInterval: 30_000,
     queryFn: async (): Promise<Agendamento[]> => {
       const qs = new URLSearchParams({ de: recorte!.de, ate: recorte!.ate });
       if (recorte!.owner_user_id) qs.set("owner_user_id", recorte!.owner_user_id);
@@ -127,6 +131,8 @@ export function useAgendamentos(recorte: RecorteDaGrade | null) {
           presencaConfirmadaOrigem: a.presencaConfirmadaOrigem ?? undefined,
           lembreteEnviadoEm: a.lembreteEnviadoEm ?? undefined,
           lembretePedeConfirmacao: a.lembretePedeConfirmacao === true,
+          chegouEm: a.chegouEm ?? undefined,
+          emAtendimentoEm: a.emAtendimentoEm ?? undefined,
         }));
       } catch (err) {
         showApiError(err);
