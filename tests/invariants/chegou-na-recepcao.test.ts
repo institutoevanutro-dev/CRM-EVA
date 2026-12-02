@@ -75,6 +75,28 @@ async function marcas(id: string) {
   return rows[0];
 }
 
+/** Uma pessoa do suporte da plataforma com UMA sessão aberta em `alvo`, pelo fn_start_support. */
+async function suporte(modo: "full" | "support_readonly", alvo = ORG) {
+  const pessoa = randomUUID();
+  const sessao = randomUUID();
+  await pool.query("insert into auth.users(id,email) values($1,$2)", [pessoa, `${pessoa}@invariant.test`]);
+  await pool.query("insert into auth.sessions(id,user_id,aal) values($1,$2,'aal1')", [sessao, pessoa]);
+  await pool.query(
+    "insert into platform_admins(user_id,granted_by,scope,mfa_required,reason) values($1,$1,'full',false,'Teste')",
+    [pessoa],
+  );
+  await pool.query("select fn_start_support($1,$2,$3,null,$4,3600)", [pessoa, sessao, alvo, modo]);
+  return pessoa;
+}
+
+/** Sessão de suporte vencida e órfã (sem auth.sessions) que ficou aberta: o signOut não chama fn_end_support. */
+const sessaoEsquecida = (pessoa: string) =>
+  pool.query(
+    `insert into platform_support_sessions(organization_id,actor_user_id,auth_session_id,access_mode,expires_at)
+     values($1,$2,$3,'full',now()-interval '1 minute')`,
+    [ORG, pessoa, randomUUID()],
+  );
+
 beforeAll(async () => {
   for (const [org, nome] of [[ORG, "Chegou"], [OUTRA_ORG, "Outra"]] as const) {
     await pool.query("insert into organizations(id,slug,legal_name,display_name) values($1::uuid,$1::text,$2,$2)", [org, nome]);
@@ -309,18 +331,6 @@ describe("chegou na recepção (0447)", () => {
   it("suporte com escrita liberada nesta organização marca; só leitura, outra organização e estranho não", async () => {
     // O acompanhamento da plataforma passa no requireRole('agent') da rota sem ser membro;
     // a função tem de aceitar o mesmo suporte, e só ele (fn_support_callback_write_allowed).
-    async function suporte(modo: "full" | "support_readonly", alvo = ORG) {
-      const pessoa = randomUUID();
-      const sessao = randomUUID();
-      await pool.query("insert into auth.users(id,email) values($1,$2)", [pessoa, `${pessoa}@invariant.test`]);
-      await pool.query("insert into auth.sessions(id,user_id,aal) values($1,$2,'aal1')", [sessao, pessoa]);
-      await pool.query(
-        "insert into platform_admins(user_id,granted_by,scope,mfa_required,reason) values($1,$1,'full',false,'Teste')",
-        [pessoa],
-      );
-      await pool.query("select fn_start_support($1,$2,$3,null,$4,3600)", [pessoa, sessao, alvo, modo]);
-      return pessoa;
-    }
     const contato = await paciente();
     const comEscrita = await compromisso(contato);
     expect(await chegou(comEscrita, 1, true, await suporte("full"))).toBe("marcado");
@@ -334,6 +344,35 @@ describe("chegou na recepção (0447)", () => {
     await expect(chegou(soLeitura, 1, true, estranho)).rejects.toThrow(/arrival_user_not_member/);
     expect((await marcas(soLeitura)).arrived_at).toBeNull();
     expect((await marcas(deOutra)).arrived_at).toBeNull();
+  });
+
+  it("sessão de suporte velha esquecida aberta não trava quem tem outra sessão válida", async () => {
+    const contato = await paciente();
+    const comVelha = await suporte("full");
+    await sessaoEsquecida(comVelha);
+    expect(await chegou(await compromisso(contato), 1, true, comVelha)).toBe("marcado");
+
+    // Só com a esquecida (admin da plataforma, sem sessão válida), não marca.
+    const soVelha = randomUUID();
+    await pool.query("insert into auth.users(id,email) values($1,$2)", [soVelha, `${soVelha}@invariant.test`]);
+    await pool.query(
+      "insert into platform_admins(user_id,granted_by,scope,mfa_required,reason) values($1,$1,'full',false,'Teste')",
+      [soVelha],
+    );
+    await sessaoEsquecida(soVelha);
+    const id = await compromisso(contato);
+    await expect(chegou(id, 1, true, soVelha)).rejects.toThrow(/arrival_user_not_member/);
+    expect((await marcas(id)).arrived_at).toBeNull();
+  });
+
+  it("fuso que o Postgres não conhece: 'hoje' é o dia de São Paulo, sem erro", async () => {
+    for (const fuso of ["Fuso/Inexistente", ""]) {
+      const contato = await paciente();
+      const hoje = await compromisso(contato, hojeEmSP("9 hours"), "confirmed", ORG, fuso);
+      expect(await chegou(hoje, 1), `fuso ${JSON.stringify(fuso)}`).toBe("marcado");
+      const amanha = await compromisso(contato, hojeEmSP("33 hours"), "confirmed", ORG, fuso);
+      expect(await chegou(amanha, 1), `fuso ${JSON.stringify(fuso)}, amanhã`).toBe("nao_se_aplica");
+    }
   });
 
   it("Em atendimento recusa sessão de usuário", async () => {

@@ -16,13 +16,14 @@
 --   - quando starts_at muda de DIA no fuso do compromisso (remarcação para outro dia),
 --     as 3 voltam a null. Mudar o horário no mesmo dia as mantém: o paciente já está na
 --     clínica (decisão do André em 02/12). A presença da 0441 segue zerando a cada mudança.
---     A data só é comparada quando starts_at muda (mudar só o fuso não as apaga), e um
---     fuso gravado que o Postgres não reconhece cai em America/Sao_Paulo.
+--     A data só é comparada quando starts_at muda e há marca (mudar só o fuso não as
+--     apaga), e um fuso gravado que o Postgres não reconhece cai em America/Sao_Paulo.
 -- * fn_appointment_arrival: a recepção, pela rota (a rota lê o compromisso pela
---   sessão antes). Só `confirmed`, com contato, de hoje no fuso do compromisso e
---   na revisão esperada; desfazer só sem attending_at. Marca quem é membro ativo
---   ou o suporte da plataforma com escrita liberada nesta organização
---   (fn_support_callback_write_allowed, a régua sem auth.uid()).
+--   sessão antes). Só `confirmed`, com contato, de hoje no fuso do compromisso (com
+--   a mesma reserva de São Paulo do gatilho) e na revisão esperada; desfazer só sem
+--   attending_at. Marca quem é membro ativo ou o suporte da plataforma com UMA sessão
+--   aberta de escrita liberada nesta organização (fn_support_callback_write_allowed
+--   por sessão, a régua sem auth.uid(); uma sessão velha esquecida aberta não trava).
 -- * fn_appointment_attending: a integração do Prontuário (escopo agenda:outcome),
 --   com a organização do token. Exige arrived_at.
 -- * Nenhuma das duas muda starts_at, ends_at, status, contact_id ou
@@ -90,13 +91,16 @@ begin
   -- 0447: "Chegou" e "Em atendimento" valem para o dia, não para o horário (decisão do André
   -- em 02/12): mudar a hora no mesmo dia não as apaga, porque o paciente já está na clínica.
   -- Só remarcar para outro dia, no fuso do compromisso, as zera. Só aqui dentro, quando o
-  -- horário muda: time_zone não tem CHECK (a validação é do Intl) e um nome que o Postgres
-  -- não conhece faria o `at time zone` lançar e derrubar a escrita; cai no fuso de reserva,
-  -- como em fn_crm_tasks_encerramento_e_prazo.
-  v_tz:=coalesce(nullif(btrim(new.time_zone),''),'America/Sao_Paulo');
-  if not exists(select 1 from pg_catalog.pg_timezone_names where name=v_tz) then v_tz:='America/Sao_Paulo'; end if;
-  if (old.starts_at at time zone v_tz)::date is distinct from (new.starts_at at time zone v_tz)::date then
-   new.arrived_at:=null; new.arrived_user_id:=null; new.attending_at:=null;
+  -- horário muda E há marca: pg_timezone_names relê os arquivos de fuso a cada consulta.
+  -- time_zone não tem CHECK (a validação é do Intl) e um nome que o Postgres não conhece
+  -- faria o `at time zone` lançar e derrubar a escrita; cai no fuso de reserva, como em
+  -- fn_crm_tasks_encerramento_e_prazo e fn_appointment_arrival.
+  if old.arrived_at is not null or old.attending_at is not null then
+   v_tz:=coalesce(nullif(btrim(new.time_zone),''),'America/Sao_Paulo');
+   if not exists(select 1 from pg_catalog.pg_timezone_names where name=v_tz) then v_tz:='America/Sao_Paulo'; end if;
+   if (old.starts_at at time zone v_tz)::date is distinct from (new.starts_at at time zone v_tz)::date then
+    new.arrived_at:=null; new.arrived_user_id:=null; new.attending_at:=null;
+   end if;
   end if;
  end if;
  if new.status is distinct from old.status and new.status in ('completed','no_show') then
@@ -141,7 +145,7 @@ revoke all on function public.fn_appointment_stamp() from public,anon,authentica
 create or replace function public.fn_appointment_arrival(
  p_appointment_id uuid, p_expected_revision bigint, p_user_id uuid, p_chegou boolean)
 returns text language plpgsql security definer set search_path=public as $$
-declare a public.calendar_appointments; v_org uuid; v_contact uuid;
+declare a public.calendar_appointments; v_org uuid; v_contact uuid; v_tz text;
 begin
  if p_chegou is null or (p_chegou and p_user_id is null) then
   raise exception 'arrival_invalid_args' using errcode='22023'; end if;
@@ -157,16 +161,22 @@ begin
  if p_chegou then
   -- Membro ativo, ou o suporte da plataforma com escrita liberada NESTA organização (o
   -- acompanhamento que passa no requireRole da rota sem ser membro). Sem auth.uid() aqui:
-  -- a régua é a do callback OAuth, fn_support_callback_write_allowed, pela pessoa e pela
-  -- organização; só leitura, vencido ou revogado não passa.
+  -- a régua é a do callback OAuth, fn_support_callback_write_allowed, pela pessoa, pela
+  -- organização e por SESSÃO; só leitura, vencido ou revogado não passa. Basta UMA sessão
+  -- aberta liberada: o signOut não chama fn_end_support e nada varre as velhas, então uma
+  -- sessão vencida esquecida aberta não pode travar a recepção para sempre.
   if not exists(select 1 from public.user_organizations u where u.user_id=p_user_id and u.organization_id=a.organization_id
    and u.revoked_at is null and u.accepted_at is not null)
-   and not (exists(select 1 from public.platform_support_sessions s where s.actor_user_id=p_user_id
-     and s.organization_id=a.organization_id and s.ended_at is null)
-    and public.fn_support_callback_write_allowed(a.organization_id,p_user_id)) then
+   and not exists(select 1 from public.platform_support_sessions s where s.actor_user_id=p_user_id
+    and s.organization_id=a.organization_id and s.ended_at is null
+    and public.fn_support_callback_write_allowed(a.organization_id,p_user_id,s.auth_session_id)) then
    raise exception 'arrival_user_not_member' using errcode='42501'; end if;
   -- "Hoje" é o dia no fuso do compromisso. Pode ser antes do horário (paciente que chega cedo).
-  if (a.starts_at at time zone a.time_zone)::date <> (now() at time zone a.time_zone)::date then
+  -- Fuso vazio ou que o Postgres não conhece cai em São Paulo, a mesma reserva de
+  -- fn_appointment_stamp: as duas regras de dia concordam e o clique não vira erro.
+  v_tz:=coalesce(nullif(btrim(a.time_zone),''),'America/Sao_Paulo');
+  if not exists(select 1 from pg_catalog.pg_timezone_names where name=v_tz) then v_tz:='America/Sao_Paulo'; end if;
+  if (a.starts_at at time zone v_tz)::date <> (now() at time zone v_tz)::date then
    return 'nao_se_aplica'; end if;
   if a.arrived_at is not null then return 'ja_marcado'; end if;
  else

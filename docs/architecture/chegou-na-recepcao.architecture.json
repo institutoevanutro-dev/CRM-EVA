@@ -237,7 +237,7 @@
       "id": "e17",
       "from": "patch",
       "to": "timeline",
-      "label": "desfazer: Chegada desfeita (marcada por engano); a linha da chegada fica, nada é apagado"
+      "label": "desfazer: Chegada desfeita (marcada por engano) no negócio da chegada; a linha da chegada fica, nada é apagado"
     }
   ],
   "cards": [
@@ -247,7 +247,7 @@
     },
     {
       "titulo": "Não-ligações declaradas",
-      "texto": "O status do compromisso não muda (segue Agendado até Realizado ou Faltou). Em atendimento não tem desfazer. O Em atendimento não entra na timeline do negócio. O desfazer não apaga a linha da chegada: emite Chegada desfeita (marcada por engano), para a timeline e o export LGPD não guardarem um fato falso. O agente de atendimento não recebe crm_start_appointment_attendance (risco crítico, fora de pacote)."
+      "texto": "O status do compromisso não muda (segue Agendado até Realizado ou Faltou). Em atendimento não tem desfazer. O Em atendimento não entra na timeline do negócio. O desfazer não apaga a linha da chegada: emite Chegada desfeita (marcada por engano) no negócio em que a chegada foi contada (mesmo que outro tenha aberto depois), para a timeline e o export LGPD não guardarem um fato falso. O agente de atendimento não recebe crm_start_appointment_attendance (risco crítico, fora de pacote)."
     }
   ]
 }

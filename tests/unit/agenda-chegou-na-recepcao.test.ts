@@ -63,12 +63,17 @@ function sessao() {
   return {
     from: (tabela: string) => {
       const filtros: Array<[string, unknown]> = [];
+      const casa = (l: Linha) => filtros.every(([c, v]) => l[c] === v);
       const daTabela = () =>
         tabela === "calendar_appointments"
-          ? ((l) => (l ? { ...l } : null))(estado.linhas.find((l) => filtros.every(([c, v]) => l[c] === v)))
-          : null;
+          ? ((l) => (l ? { ...l } : null))(estado.linhas.find(casa))
+          : tabela === "crm_lead_activities"
+            ? ((estado.inserido.crm_lead_activities ?? []).filter(casa).at(-1) ?? null)
+            : null;
       const cadeia: Record<string, unknown> = {
         select: () => cadeia,
+        order: () => cadeia,
+        limit: () => cadeia,
         eq: (coluna: string, valor: unknown) => {
           filtros.push([coluna, valor]);
           return cadeia;
@@ -176,6 +181,22 @@ describe("Chegou pela recepção (0447)", () => {
     ]);
     expect(activityLabel("appointment_patient_arrival_undone")).toBe("Chegada desfeita (marcada por engano)");
     expect(traduzir("Chegada desfeita (marcada por engano)", "es")).not.toBe("Chegada desfeita (marcada por engano)");
+  });
+
+  it("'Chegada desfeita' vai para o negócio em que a chegada foi contada, não para o aberto agora", async () => {
+    const NEGOCIO_B = "eeeeeeee-0000-4000-8000-0000000000eb";
+    await marcar({ id: ID, revision: 4, arrived: true });
+    // O negócio A fechou e o B abriu entre a chegada e o desfazer.
+    estado.leads = [
+      { ...estado.leads[0], status: "won" },
+      { id: NEGOCIO_B, organization_id: ORG, pipeline_id: "p-1", status: "open", last_activity_at: null, created_at: "2026-12-01T10:00:00Z" },
+    ];
+    estado.desfecho = "desfeito";
+    await marcar({ id: ID, revision: 4, arrived: false });
+    expect(estado.inserido.crm_lead_activities ?? []).toEqual([
+      expect.objectContaining({ type: "appointment_patient_arrived", lead_id: NEGOCIO }),
+      expect.objectContaining({ type: "appointment_patient_arrival_undone", lead_id: NEGOCIO, source_id: ID }),
+    ]);
   });
 
   it("ja_desfeito não conta outra vez na linha do tempo", async () => {

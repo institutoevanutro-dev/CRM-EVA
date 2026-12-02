@@ -6,7 +6,8 @@
  * negócio ativo do contato, pela mesma âncora da presença confirmada
  * (emitirNaLinhaDoTempoDoNegocio). Desfazer não apaga essa linha: emite outra,
  * "Chegada desfeita (marcada por engano)", para a timeline (e o export LGPD) não
- * ficar com um fato falso. "Em atendimento" só audita.
+ * ficar com um fato falso, no negócio em que a chegada foi contada (mesmo que ele
+ * tenha fechado e outro aberto no meio). "Em atendimento" só audita.
  * Nunca lança: a marca já está gravada.
  */
 import { audit } from "@/lib/audit";
@@ -44,6 +45,7 @@ export async function registrarChegada(
     payload: {},
     origem: e.chegou ? "agenda (chegada na recepção)" : "agenda (chegada desfeita na recepção)",
     requestId: e.requestId,
+    ancorarNoNegocioDe: e.chegou ? undefined : ATIVIDADE_DA_CHEGADA,
   });
 }
 

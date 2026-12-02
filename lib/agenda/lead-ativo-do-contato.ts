@@ -68,6 +68,12 @@ export async function emitirNaLinhaDoTempoDoNegocio(
     /** Onde aconteceu, para o aviso de falha apontar o caminho. */
     origem: string;
     requestId?: string;
+    /**
+     * Ancora no negócio da atividade MAIS RECENTE deste tipo do mesmo compromisso, e não
+     * no aberto agora: o desmentido vai para onde o fato foi contado. Sem ela, a régua de
+     * sempre.
+     */
+    ancorarNoNegocioDe?: AtividadeDaAgenda;
   },
 ): Promise<void> {
   const falha = (ancora: string, erro: string | undefined, origem = e.origem) =>
@@ -81,7 +87,20 @@ export async function emitirNaLinhaDoTempoDoNegocio(
     });
   let leadId: string | null = null;
   try {
-    leadId = await leadAtivoDoContato(db, e.organizationId, e.contactId);
+    if (e.ancorarNoNegocioDe) {
+      const { data } = await db
+        .from("crm_lead_activities")
+        .select("lead_id")
+        .eq("organization_id", e.organizationId)
+        .eq("source_module", "agenda")
+        .eq("type", e.ancorarNoNegocioDe)
+        .eq("source_id", e.appointmentId)
+        .order("created_at", { ascending: false })
+        .limit(1)
+        .maybeSingle();
+      leadId = (data as { lead_id: string } | null)?.lead_id ?? null;
+    }
+    leadId ??= await leadAtivoDoContato(db, e.organizationId, e.contactId);
     if (!leadId) return await falha(e.contactId, undefined, "agenda (sem negócio aberto para ancorar)");
 
     const { ok, error } = await emitLeadActivity(db, {
