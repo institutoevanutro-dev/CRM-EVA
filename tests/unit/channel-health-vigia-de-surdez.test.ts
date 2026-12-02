@@ -44,7 +44,7 @@ vi.mock("@/lib/audit", () => ({ audit: (...a: unknown[]) => audit(...a) }));
 type Filtro = [op: string, coluna: string, valor: unknown];
 const db: {
   sessao: Record<string, unknown>;
-  entradas: Array<{ created_at: string }>;
+  entradas: Array<{ created_at: string; sent_at?: string }>;
   erroNasMensagens: { message: string } | null;
   avisos: Array<Record<string, unknown>>;
   resolucoes: Filtro[][];
@@ -276,6 +276,9 @@ describe("cron channel-health × vigia de surdez", () => {
   });
 
   it("fora da janela: nem consulta as mensagens", async () => {
+    // Janela fechada: dentro dela o vigia de ATRASO lê as mensagens toda rodada
+    // (o de surdez continua sem ler, e o teste de baixo cobre a madrugada).
+    db.knobs = { ...JANELA_24H, window_start_hour: 0, window_end_hour: 0 };
     db.sessao.last_status_change_at = ha(10 * MIN);
     await rodar();
     expect(db.filtrosDeMensagem).toHaveLength(0);
@@ -369,5 +372,36 @@ describe("cron channel-health × vigia de surdez", () => {
 
     await rodar();
     expect(db.avisos).toHaveLength(1);
+  });
+
+  describe("atraso (lib/channels/vigia-de-atraso.ts)", () => {
+    /** Gravada há `gravadaMin`, enviada `atrasoMin` antes disso. */
+    const atrasada = (gravadaMin: number, atrasoMin: number) => ({
+      created_at: ha(gravadaMin * MIN),
+      sent_at: ha((gravadaMin + atrasoMin) * MIN),
+    });
+    const avisosDeAtraso = () => db.avisos.filter((a) => String(a.title).endsWith("está recebendo mensagens com atraso"));
+
+    it("dois lotes atrasados de horas: UM aviso crítico com o nome da conexão, sem reiniciar", async () => {
+      db.sessao.last_status_change_at = ha(5 * MIN);
+      db.entradas = [atrasada(70, 600), atrasada(70, 610), atrasada(10, 900), atrasada(10, 905)];
+      const { data } = await rodar();
+      expect(data.atraso_avisado).toBe(1);
+      expect(restart).not.toHaveBeenCalled();
+      expect(avisosDeAtraso()).toHaveLength(1);
+      expect(avisosDeAtraso()[0]).toMatchObject({
+        organization_id: ORG, kind: "channel_number_alert", severity: "critical", ref_id: "s1",
+        title: 'WhatsApp "Recepção" está recebendo mensagens com atraso',
+      });
+    });
+
+    it("mensagens na hora: fecha o aviso de atraso aberto", async () => {
+      db.sessao.last_status_change_at = ha(5 * MIN);
+      db.entradas = [{ created_at: ha(3 * MIN), sent_at: ha(3 * MIN + 2000) }];
+      // O fake devolve `null` para a leitura dos avisos: sem aviso aberto, não fecha nada.
+      const { data } = await rodar();
+      expect(data.atraso_resolvido).toBeUndefined();
+      expect(avisosDeAtraso()).toHaveLength(0);
+    });
   });
 });

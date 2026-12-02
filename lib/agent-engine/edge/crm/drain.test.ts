@@ -352,6 +352,7 @@ function poolElegibilidade(
   calls: string[],
   opts: {
     ultimaInboundId?: string;
+    atrasoMs?: number | null;
     aiGate?: string | null;
     aiGateMode?: string | null;
     aiTestPhoneNumbers?: string[];
@@ -369,7 +370,7 @@ function poolElegibilidade(
     if (sql.includes('is_group')) return { rows: [{ is_group: false }] };
     if (sql.includes('tem_agente')) return { rows: [{ tem_agente: true, tem_roteador: false }] };
     if (sql.includes("direction = 'inbound'")) {
-      return { rows: [{ id: opts.ultimaInboundId ?? inboundId }] };
+      return { rows: [{ id: opts.ultimaInboundId ?? inboundId, atraso_ms: opts.atrasoMs ?? 1500 }] };
     }
     if (sql.includes('channel_metadata')) {
       return {
@@ -401,6 +402,23 @@ it('evento superado por inbound mais recente: turno pulado, sem job, sem gasto',
   expect(calls.some((s) => s.includes("direction = 'inbound'"))).toBe(true);
   expect(calls.some((s) => s.includes('job_queue'))).toBe(false);
   expect(calls.some((s) => s.includes("status = 'done'"))).toBe(true);
+});
+
+it('mensagem que chegou com mais de 2 h de atraso: IA calada, aviso na Central, sem job', async () => {
+  const calls: string[] = [];
+  await drainTick(poolElegibilidade(calls, { atrasoMs: 16 * 60 * 60_000 }), knobs, log);
+  expect(calls.some((s) => s.includes('insert into agent_inbox_items'))).toBe(true);
+  expect(calls.some((s) => s.includes('job_queue'))).toBe(false);
+  expect(calls.some((s) => s.includes("status = 'done'"))).toBe(true);
+});
+
+it('atraso normal (1,5 s) e atraso de 2 h exatas seguem para a IA', async () => {
+  for (const atrasoMs of [1500, 2 * 60 * 60_000]) {
+    const calls: string[] = [];
+    await drainTick(poolElegibilidade(calls, { atrasoMs }), knobs, log);
+    expect(calls.some((s) => s.includes('insert into agent_inbox_items'))).toBe(false);
+    expect(calls.some((s) => s.includes('job_queue'))).toBe(true);
+  }
 });
 
 it("gate 'allowlist' + contato NÃO autorizado: turno pulado, sem job, sem gasto", async () => {
@@ -514,7 +532,7 @@ type LinhaDaConversa = { id: string; type: string; sent_at: string };
 function poolDaConversa(calls: string[], linhas: LinhaDaConversa[]) {
   const base = poolElegibilidade(calls);
   const query = vi.fn().mockImplementation((sql: string, params?: unknown[]) => {
-    if (sql.includes('select id from messages') && sql.includes("direction = 'inbound'")) {
+    if (/select id\b[^]*from messages/.test(sql) && sql.includes("direction = 'inbound'")) {
       calls.push(sql);
       const excluiReacao = /\btype\s*(?:<>|!=)\s*'reaction'/.test(sql);
       const ultima = linhas
