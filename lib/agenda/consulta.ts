@@ -68,6 +68,7 @@ import { googleRpc } from "./google/sync-store";
  * passava pela coleta sem dublar o admin ia para a rede.
  */
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { logger } from "@/lib/logger";
 import { lerPassosFixos, type PassoDoLembreteFixo } from "@/lib/agenda/lembrete-horario-fixo";
 
 import { faltaNomeCompleto, nomeDoContato, type ContatoNomeavel } from "@/lib/contacts/rotulo-do-contato";
@@ -664,6 +665,11 @@ export interface ParametrosDaLista {
   ownerUserId?: string | null;
   situacao?: SituacaoDoAgendamento | null;
   limite: number;
+  /**
+   * Deslocamento, para ler um período inteiro em páginas
+   * (`listaAgendamentosDoPeriodo`). Sem ele, vale só o `limite`.
+   */
+  inicio?: number;
 }
 
 export type ResultadoDaLista =
@@ -819,7 +825,13 @@ export async function listaAgendamentos(
     // ninguém. Some da grade, das listas, da visão do contato e da IA.
     .is("excluded_at", null)
     .order("starts_at", { ascending: true })
-    .limit(params.limite);
+    // `id` desempata: sem ele, dois compromissos no mesmo instante podem trocar
+    // de página, e a leitura em páginas repetiria um e pularia o outro.
+    .order("id", { ascending: true });
+  q =
+    params.inicio === undefined
+      ? q.limit(params.limite)
+      : q.range(params.inicio, params.inicio + params.limite - 1);
 
   if (idsPorLead) q = q.in("id", idsPorLead);
   if (params.contactId) q = q.eq("contact_id", params.contactId);
@@ -893,6 +905,46 @@ export async function listaAgendamentos(
       lembretePedeConfirmacao: tipoPedeConfirmacaoNoEmbed(l.calendar_event_types),
     })),
   };
+}
+
+/** Página da leitura do período. Abaixo do `max_rows` do PostgREST (1.000), de propósito. */
+const PAGINA_DO_PERIODO = 500;
+/** 10 páginas = 5.000 compromissos num recorte. Acima disso a grade precisa de outra forma. */
+const PAGINAS_DO_PERIODO = 10;
+
+/**
+ * O período INTEIRO, para a grade (semana e mês).
+ *
+ * A grade pede um recorte por instantes e desenha todos os dias dele. Com um
+ * `limite` fixo e a leitura ordenada por início, um mês cheio vinha cortado: os
+ * dias do FIM do recorte apareciam vazios, sem aviso (o teto era 200).
+ *
+ * Só página VAZIA prova o fim (`lib/supabase/pagina.ts`): página curta não
+ * prova, se o `max_rows` do banco for menor que a página.
+ */
+export async function listaAgendamentosDoPeriodo(
+  supabase: SupabaseClient,
+  organizationId: string,
+  params: Omit<ParametrosDaLista, "limite" | "inicio"> & { de: string; ate: string },
+): Promise<ResultadoDaLista> {
+  const agendamentos: AgendamentoListado[] = [];
+  for (let pagina = 0; pagina < PAGINAS_DO_PERIODO; pagina++) {
+    const lida = await listaAgendamentos(supabase, organizationId, {
+      ...params,
+      limite: PAGINA_DO_PERIODO,
+      inicio: pagina * PAGINA_DO_PERIODO,
+    });
+    if (!lida.ok) return lida;
+    if (lida.agendamentos.length === 0) return { ok: true, agendamentos };
+    agendamentos.push(...lida.agendamentos);
+  }
+  // ponytail: teto de 5.000 compromissos por recorte; a saída é a grade pedir
+  // por semana ou por profissional.
+  logger.warn("[agenda] período com mais compromissos do que a grade lê; o fim do recorte ficou de fora", {
+    organization_id: organizationId,
+    lidos: agendamentos.length,
+  });
+  return { ok: true, agendamentos };
 }
 
 
