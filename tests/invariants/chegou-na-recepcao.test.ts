@@ -4,7 +4,8 @@
  * Marcas separadas do status, gravadas só por fn_appointment_arrival (equipe,
  * pela rota) e fn_appointment_attending (integração do Prontuário). "Chegou" só
  * em compromisso Agendado, com paciente, de hoje no fuso do compromisso e na
- * revisão esperada. Desfazer só sem "Em atendimento". Remarcar apaga as três.
+ * revisão esperada. Desfazer só sem "Em atendimento". Remarcar para outro dia (no fuso do
+ * compromisso) apaga as três; mudar o horário no mesmo dia as mantém.
  */
 import { randomUUID } from "node:crypto";
 import pg from "pg";
@@ -150,15 +151,55 @@ describe("chegou na recepção (0447)", () => {
     expect((await marcas(id)).attending_at).toBeNull();
   });
 
-  it("remarcar apaga as três marcas no mesmo UPDATE", async () => {
-    const id = await compromisso(await paciente());
-    await chegou(id, 1);
-    await atender(id);
-    await pool.query(
-      "update calendar_appointments set starts_at=starts_at+interval '2 hours', ends_at=ends_at+interval '2 hours' where id=$1",
+  // Decisão do André em 02/12: o paciente já está na clínica; mudar o horário no mesmo dia
+  // mantém as marcas. Só remarcar para outro dia (no fuso do compromisso) as apaga.
+  const mover = (id: string, intervalo: string) =>
+    pool.query(
+      `update calendar_appointments set starts_at=starts_at+interval '${intervalo}', ends_at=ends_at+interval '${intervalo}' where id=$1`,
       [id],
     );
+  const SP = "America/Sao_Paulo";
+  const hojeEmSP = (hora: string) =>
+    `((now() at time zone '${SP}')::date::timestamp + interval '${hora}') at time zone '${SP}'`;
+
+  it("remarcar para outro dia apaga as três marcas", async () => {
+    const id = await compromisso(await paciente());
+    expect(await chegou(id, 1)).toBe("marcado");
+    expect(await atender(id)).toBe("em_atendimento");
+    await mover(id, "1 day");
     expect(await marcas(id)).toMatchObject({ arrived_at: null, arrived_user_id: null, attending_at: null, revision: 2 });
+  });
+
+  it("mudar o horário no mesmo dia mantém Chegou e Em atendimento", async () => {
+    const id = await compromisso(await paciente());
+    expect(await chegou(id, 1)).toBe("marcado");
+    expect(await atender(id)).toBe("em_atendimento");
+    const antes = await marcas(id);
+    await mover(id, "30 minutes");
+    expect(await marcas(id)).toEqual({ ...antes, revision: 2 });
+  });
+
+  it("23h30 → 0h30 em São Paulo é outro dia, mesmo caindo na mesma data UTC: apaga", async () => {
+    const id = await compromisso(await paciente(), hojeEmSP("23 hours 30 minutes"), "confirmed", ORG, SP);
+    expect(await chegou(id, 1)).toBe("marcado");
+    expect(await atender(id)).toBe("em_atendimento");
+    await mover(id, "1 hour");
+    const { rows } = await pool.query(
+      `select (starts_at at time zone 'UTC')::date = ((starts_at - interval '1 hour') at time zone 'UTC')::date mesma_utc
+       from calendar_appointments where id=$1`,
+      [id],
+    );
+    expect(rows[0].mesma_utc, "o caso só prova algo se as duas pontas caem no mesmo dia UTC").toBe(true);
+    expect(await marcas(id)).toMatchObject({ arrived_at: null, arrived_user_id: null, attending_at: null, revision: 2 });
+  });
+
+  it("9h → 21h30 em São Paulo é o mesmo dia, mesmo virando a data UTC: mantém", async () => {
+    const id = await compromisso(await paciente(), hojeEmSP("9 hours"), "confirmed", ORG, SP);
+    expect(await chegou(id, 1)).toBe("marcado");
+    expect(await atender(id)).toBe("em_atendimento");
+    const antes = await marcas(id);
+    await mover(id, "12 hours 30 minutes");
+    expect(await marcas(id)).toEqual({ ...antes, revision: 2 });
   });
 
   it("a marca já gravada fica depois de Realizado (vira histórico)", async () => {

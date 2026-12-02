@@ -71,7 +71,7 @@
       "lane": "banco",
       "col": 1,
       "type": "service",
-      "label": "fn_appointment_stamp: só as duas funções gravam; remarcou, as 3 marcas voltam a null"
+      "label": "fn_appointment_stamp: só as duas funções gravam; remarcou para outro dia, as 3 marcas voltam a null"
     },
     {
       "id": "compromisso",
@@ -219,7 +219,7 @@
       "id": "e14",
       "from": "stamp",
       "to": "compromisso",
-      "label": "remarcou: as marcas não passam para o horário novo"
+      "label": "remarcou para outro dia: as marcas não passam para o dia novo; mesmo dia, ficam"
     },
     {
       "id": "e15",
@@ -243,7 +243,7 @@
   "cards": [
     {
       "titulo": "O laço de retorno (invariante 7)",
-      "texto": "A recepção marcou o paciente errado: Desfazer no mesmo painel, enquanto o profissional não clicou Atender (depois disso o botão some; se o Atender chegou com o painel aberto, a função recusa com 409 e a tela diz por quê). Remarcou: as marcas voltam a null e não aparecem no horário novo. O Atender falhou no CRM: a ficha abre do mesmo jeito e o aviso do Prontuário pede para avisar a recepção; o atendimento não espera a agenda."
+      "texto": "A recepção marcou o paciente errado: Desfazer no mesmo painel, enquanto o profissional não clicou Atender (depois disso o botão some; se o Atender chegou com o painel aberto, a função recusa com 409 e a tela diz por quê). Remarcou para outro dia: as marcas voltam a null e não aparecem no dia novo; mudou só o horário no mesmo dia, elas ficam (o paciente já está na clínica). O Atender falhou no CRM: a ficha abre do mesmo jeito e o aviso do Prontuário pede para avisar a recepção; o atendimento não espera a agenda."
     },
     {
       "titulo": "Não-ligações declaradas",

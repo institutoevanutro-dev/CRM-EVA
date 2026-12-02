@@ -20218,7 +20218,7 @@ begin
 end $$;
 -- ---- as colunas da chegada na recepção (migration 0447), AQUI e não no bloco dela,
 -- pela mesma razão das colunas da 0441 logo acima: fn_appointment_stamp, abaixo, já nasce
--- com o corpo FINAL, que as recusa por fora do RPC e as zera ao remarcar.
+-- com o corpo FINAL, que as recusa por fora do RPC e as zera ao remarcar para outro dia.
 alter table public.calendar_appointments
  add column if not exists arrived_at timestamptz,
  add column if not exists arrived_user_id uuid references auth.users(id) on delete set null,
@@ -20276,7 +20276,11 @@ begin
  if new.starts_at is distinct from old.starts_at then
   new.patient_confirmed_at:=null; new.patient_confirmed_source:=null;
   new.patient_confirmed_message_id:=null; new.patient_confirmed_user_id:=null;
-  -- 0447: "Chegou" e "Em atendimento" valiam para o horário antigo.
+ end if;
+ -- 0447: "Chegou" e "Em atendimento" valem para o dia, não para o horário (decisão do André
+ -- em 02/12): mudar a hora no mesmo dia não as apaga, porque o paciente já está na clínica.
+ -- Só remarcar para outro dia, no fuso do compromisso, as zera.
+ if (new.starts_at at time zone new.time_zone)::date is distinct from (old.starts_at at time zone old.time_zone)::date then
   new.arrived_at:=null; new.arrived_user_id:=null; new.attending_at:=null;
  end if;
  if new.status is distinct from old.status and new.status in ('completed','no_show') then
@@ -41414,7 +41418,7 @@ revoke execute on function public.fn_appointment_attending(uuid,uuid) from publi
 grant execute on function public.fn_appointment_attending(uuid,uuid) to service_role;
 
 comment on column public.calendar_appointments.arrived_at is
- 'Quando a recepção marcou "Chegou". Marca separada do status. Gravada só por fn_appointment_arrival; zerada por fn_appointment_stamp quando starts_at muda. Migration 0447.';
+ 'Quando a recepção marcou "Chegou". Marca separada do status. Gravada só por fn_appointment_arrival; zerada por fn_appointment_stamp quando starts_at muda de dia no fuso do compromisso. Migration 0447.';
 comment on column public.calendar_appointments.arrived_user_id is
  'Quem da equipe marcou "Chegou". Migration 0447.';
 comment on column public.calendar_appointments.attending_at is
