@@ -153,13 +153,13 @@ export async function executarTickDoRelogio(): Promise<{
 
   await uma("recover-stuck-messages", async () => {
     const agora = new Date();
-    const summary = {
-      ...(await recoverStuckMessages(admin, agora, "relogio")),
-      // A mensagem de entrada segurada à espera do conteúdo — a mesma rodada da rota.
-      conteudos_liberados: await liberarConteudosVencidos(admin, agora),
-    };
-    if (summary.failed > 0 || summary.conteudos_liberados > 0) mexeu = true;
-    return summary;
+    const summary = await recoverStuckMessages(admin, agora, "relogio");
+    if (summary.failed > 0) mexeu = true;
+    // A mensagem de entrada segurada à espera do conteúdo — a mesma rodada da
+    // rota. Se falhar, a tarefa aparece como falha, com o que já foi feito acima.
+    const conteudos_liberados = await liberarConteudosVencidos(admin, agora);
+    if (conteudos_liberados > 0) mexeu = true;
+    return { ...summary, conteudos_liberados };
   });
 
   return { tarefas, mexeu };

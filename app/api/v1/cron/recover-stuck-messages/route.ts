@@ -224,10 +224,17 @@ async function handle(req: NextRequest): Promise<Response> {
     // ficou segurada esperando a reentrega (`lib/channels/conteudo-aguardado.ts`).
     // Vencido o prazo, ela é solta como indisponível — sem isto, a mensagem do
     // cliente ficaria invisível para a IA e para a Central para sempre.
-    result = {
-      ...(await recoverStuckMessages(admin, agora, requestId)),
-      conteudos_liberados: await liberarConteudosVencidos(admin, agora),
-    };
+    const recuperados = await recoverStuckMessages(admin, agora, requestId);
+    // Falha aqui não apaga o que a parte de cima já fez (e precisa auditar):
+    // vai ao log, e a rodada seguinte tenta de novo.
+    const conteudosLiberados = await liberarConteudosVencidos(admin, agora).catch((err: unknown) => {
+      logger.error("[recover-stuck-messages] mensagens seguradas não liberadas", {
+        error: err instanceof Error ? err.message : String(err),
+        requestId,
+      });
+      return 0;
+    });
+    result = { ...recuperados, conteudos_liberados: conteudosLiberados };
   } catch (err) {
     const detail = err instanceof Error ? err.message : String(err);
     logger.error("[recover-stuck-messages] falhou", { error: detail, requestId });
