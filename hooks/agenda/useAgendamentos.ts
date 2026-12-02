@@ -1,6 +1,6 @@
 "use client";
 
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { showApiError } from "@/components/feedback/ApiErrorToast";
 import { apiClient } from "@/lib/api/client";
@@ -74,8 +74,10 @@ export interface RecorteDaGrade {
  * a tela.
  */
 export function useAgendamentos(recorte: RecorteDaGrade | null) {
+  const qc = useQueryClient();
+  const queryKey = ["agenda", "agendamentos", recorte];
   return useQuery({
-    queryKey: ["agenda", "agendamentos", recorte],
+    queryKey,
     enabled: recorte !== null,
     // 0447: a recepção vê "Em atendimento" aparecer sem recarregar. Só com a aba
     // visível (refetchIntervalInBackground fica no padrão, false). Com os dados
@@ -135,7 +137,10 @@ export function useAgendamentos(recorte: RecorteDaGrade | null) {
           emAtendimentoEm: a.emAtendimentoEm ?? undefined,
         }));
       } catch (err) {
-        showApiError(err);
+        // A releitura de 30 s também falha (deploy, rede): com a grade já
+        // desenhada, um toast a cada rodada não ajuda a recepção. Só avisa
+        // quando não há nada na tela.
+        if (qc.getQueryData(queryKey) === undefined) showApiError(err);
         throw err;
       }
     },

@@ -2248,6 +2248,10 @@ function LegendaDaGrade({ agendamentos, agora }: { agendamentos: Agendamento[]; 
   // Com a chave do tipo desligada eles nunca aparecem, e a legenda fica como era.
   const comPresenca = agendamentos.some(mostraPresencaConfirmada);
   const comSemConfirmacao = agendamentos.some((a) => lembreteSemResposta(a, agora));
+  // 0447: idem para as marcas da recepção — no toque, a legenda é o único lugar
+  // que diz o que a porta e o estetoscópio querem dizer.
+  const comChegou = agendamentos.some((a) => marcaDaRecepcao(a) === "chegou");
+  const comEmAtendimento = agendamentos.some((a) => marcaDaRecepcao(a) === "em_atendimento");
   return (
     <p
       data-testid="legenda-da-grade"
@@ -2276,6 +2280,18 @@ function LegendaDaGrade({ agendamentos, agora }: { agendamentos: Agendamento[]; 
         <span className={item}>
           <Bell aria-hidden size={12} />
           {t("Sem confirmação")}
+        </span>
+      ) : null}
+      {comChegou ? (
+        <span className={item}>
+          <DoorOpen aria-hidden size={12} weight="bold" className="text-info" />
+          {t("Chegou")}
+        </span>
+      ) : null}
+      {comEmAtendimento ? (
+        <span className={item}>
+          <Stethoscope aria-hidden size={12} weight="bold" className="text-success-fg" />
+          {t("Em atendimento")}
         </span>
       ) : null}
       <span className={item}>
