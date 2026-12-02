@@ -5,7 +5,8 @@
  * `not(…, "is", null)`, a contagem `select(…, { count, head })`, `maybeSingle/single`, `insert`,
  * `update`, `upsert`, `delete` e `rpc` (espionado). `from` também é espionado: é como o teste conta
  * quantas consultas uma rota faz por tabela (N+1). Embutidos do `select` são
- * ignorados. Os filtros são
+ * ignorados, com uma exceção: filtro em relação (`or(..., { referencedTable })`)
+ * lê o `select` para saber se a relação está embutida e se é `!inner`. Os filtros são
  * aplicados de verdade: é o que deixa o teste de isolamento entre organizações
  * falhar quando a rota esquece o `organization_id`.
  */
@@ -57,6 +58,9 @@ export function supabaseEmMemoria(
     let comContagem = false;
     let estourouOHeader = false;
     let descPor: string | null = null;
+    let colunas = "";
+    /** Filtros de `or(..., { referencedTable })`: o efeito depende do `!inner` no `select`. */
+    const filtrosDeRelacao: Array<{ relacao: string; casa: (l: Linha) => boolean }> = [];
 
     function executar(): Resposta {
       if (acao.tipo !== "select" && recusar[tabela]) return { data: null, error: recusar[tabela]! };
@@ -90,7 +94,18 @@ export function supabaseEmMemoria(
           },
         };
       }
-      const todas = linhas.filter((l) => filtros.every((f) => f(l)));
+      let todas = linhas.filter((l) => filtros.every((f) => f(l)));
+      // Como no PostgREST: com `!inner` a linha-pai some quando o embutido não
+      // casa; sem ele a linha fica e só o embutido vem nulo. Cortar sempre
+      // deixaria verde a rota que perdesse o `!inner`.
+      for (const { relacao, casa } of filtrosDeRelacao) {
+        if (acao.tipo !== "select") throw new Error("dublê: filtro em relação só em leitura");
+        const embute = new RegExp(`(?:^|[\\s,])${relacao}\\s*(?::[^(,!]*)?((?:![A-Za-z_0-9]+)*)\\s*\\(`).exec(colunas);
+        if (!embute) throw new Error(`dublê: o select não embute "${relacao}" (referencedTable)`);
+        todas = embute[1]!.includes("!inner")
+          ? todas.filter(casa)
+          : todas.map((l) => (casa(l) ? l : { ...l, [relacao]: null }));
+      }
       if (descPor) {
         const c = descPor;
         todas.sort((a, b) => (String(a[c]) < String(b[c]) ? 1 : String(a[c]) > String(b[c]) ? -1 : 0));
@@ -113,8 +128,11 @@ export function supabaseEmMemoria(
     };
 
     const q = {
-      select: (_colunas?: string, opcoes?: { count?: string; head?: boolean }) => (
-        (soContar = !!(opcoes?.count && opcoes.head)), (comContagem = !!(opcoes?.count && !opcoes.head)), q
+      select: (doSelect?: string, opcoes?: { count?: string; head?: boolean }) => (
+        (colunas = doSelect ?? ""),
+        (soContar = !!(opcoes?.count && opcoes.head)),
+        (comContagem = !!(opcoes?.count && !opcoes.head)),
+        q
       ),
       eq: (c: string, v: unknown) => (filtros.push((l) => l[c] === v), q),
       in: (c: string, vs: unknown[]) => {
@@ -123,8 +141,8 @@ export function supabaseEmMemoria(
         return q;
       },
       // Só `coluna.ilike.%termo%` separados por vírgula — a busca por nome ou telefone.
-      // Com `referencedTable`, o filtro vale para a relação embutida (`!inner`):
-      // a linha só fica se o embutido casar, como no PostgREST.
+      // Com `referencedTable`, o filtro vale para a relação embutida; o que ele
+      // faz com a linha-pai depende do `!inner` (ver `executar`).
       or: (filtro: string, daRelacao?: { referencedTable?: string }) => {
         const termos = filtro.split(",").map((parte) => {
           const m = /^([a-z_]+)\.ilike\.%(.*)%$/.exec(parte);
@@ -132,11 +150,13 @@ export function supabaseEmMemoria(
           return { coluna: m[1]!, termo: m[2]!.toLowerCase() };
         });
         const relacao = daRelacao?.referencedTable;
-        filtros.push((l) => {
+        const casa = (l: Linha) => {
           const embutido = relacao ? l[relacao] : l;
           const alvo = (Array.isArray(embutido) ? embutido[0] : embutido) as Linha | null | undefined;
           return !!alvo && termos.some((t) => String(alvo[t.coluna] ?? "").toLowerCase().includes(t.termo));
-        });
+        };
+        if (relacao) filtrosDeRelacao.push({ relacao, casa });
+        else filtros.push(casa);
         return q;
       },
       gt: (c: string, v: unknown) => (filtros.push((l) => String(l[c]) > String(v)), q),
