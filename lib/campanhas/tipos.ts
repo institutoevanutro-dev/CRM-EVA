@@ -148,7 +148,9 @@ export function legendaDaCampanhaQuePrende(
   return t(
     "Já está na campanha “{campanha}” ({estado}) — conclua ou cancele essa campanha para liberar o contato",
   )
-    // Função, não string: um "$&" no nome da campanha viraria padrão do replace.
-    .replace("{campanha}", () => prende.nome)
-    .replace("{estado}", rotuloDoEstadoNaLegenda(prende.status, t).toLowerCase());
+    // Uma passada só, com função: um "$&" ou um "{estado}" dentro do nome da
+    // campanha não pode virar padrão nem marcador da frase.
+    .replace(/\{(campanha|estado)\}/g, (_m, chave: string) =>
+      chave === "campanha" ? prende.nome : rotuloDoEstadoNaLegenda(prende.status, t).toLowerCase(),
+    );
 }

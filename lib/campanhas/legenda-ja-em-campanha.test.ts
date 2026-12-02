@@ -141,6 +141,11 @@ describe("a legenda de ja_em_campanha", () => {
     expect(texto).toContain("“Promo $& 50%” (rascunho)");
   });
 
+  it("um marcador {estado} dentro do nome não rouba o estado da frase", () => {
+    const texto = legendaDaCampanhaQuePrende({ id: "c", nome: "Promo {estado}", status: "paused" });
+    expect(texto).toContain("“Promo {estado}” (pausada)");
+  });
+
   it("a frase em espanhol existe INTEIRA: nome e estado entram como argumento", () => {
     const texto = legendaDaCampanhaQuePrende(
       { id: "c-antiga", nome: "Promo de novembro", status: "paused" },
