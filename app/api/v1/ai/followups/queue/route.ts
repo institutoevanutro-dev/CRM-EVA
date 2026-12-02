@@ -27,6 +27,7 @@ import type { NextRequest } from "next/server";
 import { ok, fail } from "@/lib/api/wrappers";
 import { requireRole } from "@/lib/auth/require-role";
 import { situacaoDoRetorno } from "@/lib/followup/retorno";
+import { IDS_POR_LOTE } from "@/lib/supabase/em-lotes";
 import { createClient } from "@/lib/supabase/server";
 import { rotuloDoContato } from "@/lib/contacts/rotulo-do-contato";
 import { traduzir } from "@/lib/i18n/dicionario";
@@ -173,7 +174,12 @@ export async function GET(req: NextRequest): Promise<Response> {
       .select("id")
       .eq("organization_id", activeOrg.orgId)
       .or(`name.ilike.%${safeQ}%,display_name.ilike.%${safeQ}%,phone_number.ilike.%${safeQ}%`)
-      .limit(500); // ponytail: fila é escala MVP; sobe se virar hot path
+      // O teto é o do `.in()` das duas consultas abaixo, não um palpite: com mais
+      // de ~400 ids o header da resposta passa de 16 KB, as duas consultas são
+      // repetidas por 7 s e a rota devolve 500 (era 500 ids, e bastava buscar "ana").
+      // ponytail: termo que casa com mais de 300 contatos olha só 300 deles; a
+      // saída é filtrar pelo contato embutido (`contacts!inner`) em vez de ids.
+      .limit(IDS_POR_LOTE);
     if (cErr) return fail("internal_error", cErr.message, 500, { requestId });
     contactIds = (matches ?? []).map((m) => m.id);
     if (contactIds.length === 0) {
