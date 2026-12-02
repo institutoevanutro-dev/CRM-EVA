@@ -258,11 +258,11 @@ export const TOOLS_AGENDAMENTO = declararTools([
     explicacao:
       "Marca \"Em atendimento\" no horário de hoje cujo paciente a recepção já marcou como chegou. Só o prontuário usa.",
     oQueToca: "Agenda da equipe",
-    // `atencao`: escreve, e a régua do repo reprova `seguro` em escrita. Fica
-    // fora de `vender` (o pacote com que todo agente nasce): lá ela ocuparia uma
-    // vaga do teto em todo agente novo sem nunca servir a ele, e nenhuma outra
-    // jornada caberia mais (pacote-reserva-vaga-da-critica).
-    risco: "atencao",
+    // `critico`: "Em atendimento" não tem desfazer (spec), e crítico nunca entra
+    // por pacote. Com `atencao`, ligar "Atender" a daria a todo agente, que só
+    // leva a recusa: uma vaga do teto perdida e o modelo aprendendo o limite
+    // errando. O token do Prontuário não passa por pacote (hasMcpToolScope).
+    risco: "critico",
     pacotes: ["atender"],
   },
   {

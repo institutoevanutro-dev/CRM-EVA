@@ -54,4 +54,16 @@ describe("crm_start_appointment_attendance", () => {
     expect(hasMcpToolScope(["agenda:outcome"], "crm_book_appointment", "mcp:write")).toBe(false);
     expect(hasMcpToolScope(["agenda:read"], "crm_start_appointment_attendance", "mcp:write")).toBe(false);
   });
+
+  it("nenhum pacote liga a ferramenta sozinho: o agente só a recebe marcada à mão", async () => {
+    // O agente sempre leva a recusa. Se um pacote a ligasse, ela ocuparia uma
+    // vaga do teto em todo agente com o pacote e o modelo aprenderia o limite
+    // errando (ponte-nao-monta-apenas-humano). `critico` não entra por pacote.
+    const { TOOL_CATALOG } = await import("@/lib/mcp/tools/catalog");
+    const { PACOTES } = await import("@/lib/mcp/tools/pacotes");
+    const { ligarPacote } = await import("@/lib/mcp/tools/selecao-por-pacote");
+    for (const p of PACOTES) {
+      expect(ligarPacote([], TOOL_CATALOG, p.id), p.id).not.toContain("crm_start_appointment_attendance");
+    }
+  });
 });
