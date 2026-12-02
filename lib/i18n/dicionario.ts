@@ -13107,6 +13107,14 @@ export const DICIONARIO: Traducoes = {
   "Em atendimento desde {hora}": { es: "En atención desde {hora}" },
   "Chegada registrada": { es: "Llegada registrada" },
   "Chegada desfeita": { es: "Llegada deshecha" },
+  // As recusas do PATCH com `arrived` (a rota as traduz com o idioma de quem chama).
+  "Só alguém da equipe marca que o paciente chegou.": { es: "Solo alguien del equipo marca que el paciente llegó." },
+  "Não dá para marcar a chegada: o compromisso precisa ter paciente, estar Agendado, ser de hoje e não ter mudado desde que você o abriu. Recarregue e confira.": {
+    es: "No se puede marcar la llegada: la cita necesita tener paciente, estar Agendada, ser de hoy y no haber cambiado desde que la abriste. Recarga y verifica.",
+  },
+  "Não dá para desfazer: o paciente já está em atendimento, ou o compromisso mudou. Recarregue e confira.": {
+    es: "No se puede deshacer: el paciente ya está en atención, o la cita cambió. Recarga y verifica.",
+  },
 };
 
 /**

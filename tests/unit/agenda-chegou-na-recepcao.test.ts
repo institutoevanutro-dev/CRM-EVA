@@ -26,6 +26,7 @@ type Papel = keyof typeof RANK;
 
 const estado = vi.hoisted(() => ({
   papel: "agent" as string,
+  idioma: "pt-BR" as string,
   linhas: [] as Record<string, unknown>[],
   leads: [] as Record<string, unknown>[],
   desfecho: "marcado" as string,
@@ -45,14 +46,16 @@ vi.mock("@/lib/auth/require-role", () => ({
     if (RANK[estado.papel as Papel] < RANK[min]) {
       return { ok: false, response: Response.json({ error: { code: "forbidden_role" } }, { status: 403 }) };
     }
-    return { ok: true, org: { orgId: ORG, role: estado.papel }, user: { id: USUARIO, idioma: "pt-BR" } };
+    return { ok: true, org: { orgId: ORG, role: estado.papel }, user: { id: USUARIO, idioma: estado.idioma } };
   }),
 }));
 vi.mock("@/lib/supabase/server", () => ({ createClient: vi.fn(async () => sessao()) }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: vi.fn(() => servico()) }));
 
 const { PATCH } = await import("@/app/api/v1/agenda/agendamentos/route");
+const { alterarAgendamentoHandler } = await import("@/app/api/v1/agenda/agendamentos/_handler");
 const { audit } = await import("@/lib/audit");
+const { traduzir } = await import("@/lib/i18n/dicionario");
 
 /** O client da SESSÃO: lê com o filtro de organização aplicado de verdade. Não executa o RPC (como no banco). */
 function sessao() {
@@ -129,12 +132,13 @@ async function marcar(corpo: unknown) {
   const res = await PATCH(
     new NextRequest("http://x/api/v1/agenda/agendamentos", { method: "PATCH", body: JSON.stringify(corpo) }),
   );
-  return { status: res.status, corpo: (await res.json()) as { data?: Linha; error?: { code: string } } };
+  return { status: res.status, corpo: (await res.json()) as { data?: Linha; error?: { code: string; message: string } } };
 }
 
 beforeEach(() => {
   vi.mocked(audit).mockClear();
   estado.papel = "agent";
+  estado.idioma = "pt-BR";
   estado.linhas = [linha(), linha({ id: ID_ALHEIO, organization_id: OUTRA_ORG })];
   estado.leads = [
     { id: NEGOCIO, organization_id: ORG, pipeline_id: "p-1", status: "open", last_activity_at: null, created_at: "2026-11-01T10:00:00Z" },
@@ -231,5 +235,43 @@ describe("Chegou pela recepção (0447)", () => {
     expect(estado.inserido.crm_lead_activities ?? []).toEqual([
       expect.objectContaining({ type: "appointment_patient_arrived", source_id: ID }),
     ]);
+  });
+});
+
+/**
+ * As recusas desta ação FALAM ESPANHOL. A rota traduz a mensagem do handler
+ * (`t(err.message)`) com o idioma de quem chama; frase sem par no dicionário
+ * volta em português pelo fallback. As frases são tiradas da RESPOSTA, provocando
+ * cada ramo, e não copiadas aqui: mudar a frase e esquecer o par deixa isto vermelho.
+ */
+describe("Chegou pela recepção, em espanhol", () => {
+  async function mensagemNasDuasLinguas(corpo: Linha) {
+    const pt = (await marcar(corpo)).corpo.error?.message ?? "";
+    estado.idioma = "es";
+    const es = (await marcar(corpo)).corpo.error?.message ?? "";
+    return { pt, es };
+  }
+
+  it.each([
+    ["marcar", true],
+    ["desfazer", false],
+  ])("a recusa de %s (409) volta traduzida", async (_, chegou) => {
+    estado.desfecho = "nao_se_aplica";
+    const { pt, es } = await mensagemNasDuasLinguas({ id: ID, revision: 4, arrived: chegou });
+    expect(pt).toMatch(/^Não dá para/);
+    expect(es).not.toBe(pt);
+    expect(es).toMatch(/^No se puede/);
+  });
+
+  it("a recusa a quem não é da equipe (403) tem par em espanhol", async () => {
+    // Pela rota o ator é sempre `user`; o ramo só é alcançável chamando o handler.
+    const erro = await alterarAgendamentoHandler(
+      {} as never,
+      { organization_id: ORG, actor: { type: "api_token", id: "tok" }, requestId: "r" },
+      { id: ID, revision: 4, arrived: true },
+    ).catch((e: Error) => e);
+    const pt = (erro as Error).message;
+    expect(pt).toMatch(/^Só alguém da equipe/);
+    expect(traduzir(pt, "es")).not.toBe(pt);
   });
 });
