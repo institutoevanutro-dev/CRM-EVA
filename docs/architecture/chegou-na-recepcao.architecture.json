@@ -113,7 +113,7 @@
       "lane": "prontuario",
       "col": 3,
       "type": "tool",
-      "label": "crm_start_appointment_attendance (escopo agenda:outcome; risco crítico, fora dos pacotes)"
+      "label": "crm_start_appointment_attendance (escopo agenda:outcome; apenasIntegracao: sem pacote, fora da tela e do turno do agente)"
     },
     {
       "id": "auditoria",
@@ -247,7 +247,7 @@
     },
     {
       "titulo": "Não-ligações declaradas",
-      "texto": "O status do compromisso não muda (segue Agendado até Realizado ou Faltou). Em atendimento não tem desfazer. O Em atendimento não entra na timeline do negócio. O desfazer não apaga a linha da chegada: emite Chegada desfeita (marcada por engano) no negócio em que a chegada foi contada (mesmo que outro tenha aberto depois), para a timeline e o export LGPD não guardarem um fato falso. O agente de atendimento não recebe crm_start_appointment_attendance (risco crítico, fora de pacote)."
+      "texto": "O status do compromisso não muda (segue Agendado até Realizado ou Faltou). Em atendimento não tem desfazer. O Em atendimento não entra na timeline do negócio. O desfazer não apaga a linha da chegada: emite Chegada desfeita (marcada por engano) no negócio em que a chegada foi contada (mesmo que outro tenha aberto depois), para a timeline e o export LGPD não guardarem um fato falso. O agente de atendimento não recebe crm_start_appointment_attendance: é apenasIntegracao, sem pacote, a tela do agente não a oferece (não ocupa vaga do teto) e a ponte do turno não a monta."
     }
   ]
 }

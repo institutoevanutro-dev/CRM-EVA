@@ -92,9 +92,13 @@ describe("catálogo real ↔ handlers reais", () => {
     expect(semHandler).toEqual([]);
   });
 
-  it("a junção do catálogo real não lança e serve todas as capacidades", () => {
+  it("a junção do catálogo real não lança e serve todas as capacidades do agente", () => {
     const servidas = juntarCatalogoComHandlers(allTools, TOOL_CATALOG);
-    expect(servidas).toHaveLength(allTools.length);
+    // As `apenasIntegracao` ficam de fora: são do token, não do agente.
+    const soIntegracao = TOOL_CATALOG.filter((e) => e.apenasIntegracao).map((e) => e.name);
+    expect(soIntegracao.length, "guarda de vacuidade").toBeGreaterThan(0);
+    expect(servidas).toHaveLength(allTools.length - soIntegracao.length);
+    expect(servidas.filter((s) => soIntegracao.includes(s.id))).toEqual([]);
     for (const s of servidas) {
       expect(s.rotulo.length, `${s.id} sem rotulo`).toBeGreaterThan(0);
       expect(s.pacotes.length, `${s.id} sem pacote`).toBeGreaterThan(0);

@@ -45,7 +45,7 @@ export function juntarCatalogoComHandlers(
 ): CapacidadeServida[] {
   const porNome = new Map(catalogo.map((entrada) => [entrada.name, entrada]));
 
-  return handlers.map((handler) => {
+  return handlers.flatMap((handler) => {
     const entrada = porNome.get(handler.name);
     if (!entrada) {
       throw new Error(
@@ -53,7 +53,9 @@ export function juntarCatalogoComHandlers(
           `a tela mostraria a capacidade sem rotulo nem explicacao`,
       );
     }
-    return {
+    // Só da integração: não é capacidade do agente, a tela não a oferece.
+    if (entrada.apenasIntegracao) return [];
+    return [{
       id: handler.name,
       description: handler.description,
       category: handler.category,
@@ -64,6 +66,6 @@ export function juntarCatalogoComHandlers(
       o_que_toca: entrada.oQueToca,
       risco: entrada.risco,
       pacotes: entrada.pacotes,
-    };
+    }];
   });
 }
