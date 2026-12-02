@@ -46,3 +46,16 @@ export async function buscaEmLotes<T>(
   }
   return { data, error: null };
 }
+
+/**
+ * O código de uma leitura que falhou, para o log.
+ *
+ * Em erro de REDE o postgrest-js devolve `code` vazio; o código da causa (ex.:
+ * `UND_ERR_HEADERS_OVERFLOW`) só existe em `details`, na linha
+ * "Caused by: ... (CODIGO)". Dali sai o código, e mais nada: a URL do pedido
+ * carrega os valores do `.in()` e os `details` trazem a pilha inteira.
+ */
+export function codigoDaFalha(erro: { message: string; code?: unknown; details?: unknown }): string | null {
+  if (erro.code) return String(erro.code);
+  return typeof erro.details === "string" ? (/\(([A-Z][A-Z0-9_]+)\)/.exec(erro.details)?.[1] ?? null) : null;
+}

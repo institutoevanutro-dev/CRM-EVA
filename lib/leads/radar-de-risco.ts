@@ -21,7 +21,7 @@ import { nomeDoContato, type ContatoNomeavel } from "@/lib/contacts/rotulo-do-co
 
 import { ativoDesdeORecomeco, lerInicioDoRadar } from "@/lib/leads/inicio-do-radar";
 import { logger } from "@/lib/logger";
-import { buscaEmLotes } from "@/lib/supabase/em-lotes";
+import { buscaEmLotes, codigoDaFalha } from "@/lib/supabase/em-lotes";
 import {
   classifyRisk,
   compareRisk,
@@ -542,20 +542,13 @@ interface LinhaDeDemanda {
  * Só a mensagem e o código. A URL do pedido NÃO entra: ela carrega os ids, e os
  * `details` do postgrest-js trazem a pilha inteira.
  *
- * Em erro de REDE o postgrest-js devolve `code` vazio; o código da causa (ex.:
- * `UND_ERR_HEADERS_OVERFLOW`) só existe em `details`, na linha
- * "Caused by: ... (CODIGO)". Dali sai o código, e mais nada.
+ * De onde sai o código: `codigoDaFalha` (`lib/supabase/em-lotes.ts`).
  */
 function leituraFalhou(
   etapa: string,
   erro: { message: string; code?: unknown; details?: unknown },
 ): never {
-  const daCausa = typeof erro.details === "string" ? /\(([A-Z][A-Z0-9_]+)\)/.exec(erro.details)?.[1] : undefined;
-  logger.error("[radar] leitura falhou", {
-    etapa,
-    erro: erro.message,
-    codigo: (erro.code ? String(erro.code) : daCausa) ?? null,
-  });
+  logger.error("[radar] leitura falhou", { etapa, erro: erro.message, codigo: codigoDaFalha(erro) });
   throw new Error(`radar_${etapa}_failed: ${erro.message}`);
 }
 

@@ -26,9 +26,10 @@ import { requireRole } from "@/lib/auth/require-role";
 import { moedaDaOrganizacao } from "@/lib/catalogo/moeda-da-org";
 import { lerPlanilha, type ErroDaLinha } from "@/lib/catalogo/planilha";
 import { traduzir } from "@/lib/i18n/dicionario";
+import { logger } from "@/lib/logger";
 import { CSV_MAX_BYTES, CSV_MAX_DATA_ROWS, decodificarCsv } from "@/lib/contacts/csv";
 import { COLUNAS_DO_PRODUTO } from "@/lib/schemas/produtos";
-import { buscaEmLotes } from "@/lib/supabase/em-lotes";
+import { buscaEmLotes, codigoDaFalha } from "@/lib/supabase/em-lotes";
 import { createClient } from "@/lib/supabase/server";
 
 export const dynamic = "force-dynamic";
@@ -146,10 +147,18 @@ export async function POST(req: NextRequest): Promise<Response> {
     100,
   );
   if (conferenciaErr) {
+    // 503, e não 500: em produção o wrapper troca a mensagem de todo 500 por
+    // "Erro interno. Tente de novo." (`lib/api/wrappers.ts`), e a frase abaixo é
+    // a única que diz que NADA foi gravado. A causa vai para o log, só o código.
+    logger.error("[products.import] conferência do que já existe falhou", {
+      requestId,
+      erro: conferenciaErr.message,
+      codigo: codigoDaFalha(conferenciaErr),
+    });
     return fail(
       "internal_error",
       t("Não foi possível conferir os produtos que já existem. Nada foi importado; tente de novo."),
-      500,
+      503,
       { requestId },
     );
   }

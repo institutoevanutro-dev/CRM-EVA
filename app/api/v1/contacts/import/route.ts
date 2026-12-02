@@ -26,6 +26,7 @@ import { requireRole } from "@/lib/auth/require-role";
 import { audit } from "@/lib/audit";
 import { MSG_CPF_SEM_CIFRA, parDoCpf } from "@/lib/contacts/cpf";
 import { traduzir } from "@/lib/i18n/dicionario";
+import { logger } from "@/lib/logger";
 import {
   CSV_MAX_BYTES,
   CSV_MAX_DATA_ROWS,
@@ -37,7 +38,7 @@ import {
 import { contactCreateSchema, isValidCpf } from "@/lib/schemas";
 import { phoneLookupVariants } from "@/lib/channels/phone-variants";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { buscaEmLotes } from "@/lib/supabase/em-lotes";
+import { buscaEmLotes, codigoDaFalha } from "@/lib/supabase/em-lotes";
 import { createClient } from "@/lib/supabase/server";
 
 export const dynamic = "force-dynamic";
@@ -195,13 +196,23 @@ export async function POST(req: NextRequest): Promise<Response> {
   // (`lib/supabase/em-lotes.ts`). O erro era descartado, a importação seguia
   // como se ninguém existisse, e quem já estava cadastrado com a OUTRA grafia
   // do nono dígito entrava de novo: o índice único só barra a grafia idêntica.
-  const naoConferiu = () =>
-    fail(
+  //
+  // 503, e não 500: em produção o wrapper troca a mensagem de todo 500 por
+  // "Erro interno. Tente de novo." (`lib/api/wrappers.ts`), e a frase abaixo é a
+  // única que diz que NADA foi gravado. A causa vai para o log, só o código.
+  const naoConferiu = (erro: { message: string }) => {
+    logger.error("[contacts.import] conferência de duplicados falhou", {
+      requestId,
+      erro: erro.message,
+      codigo: codigoDaFalha(erro),
+    });
+    return fail(
       "internal_error",
       t("Não foi possível conferir os contatos que já existem. Nada foi importado; tente de novo."),
-      500,
+      503,
       { requestId },
     );
+  };
   const existentes = new Set<string>();
   if (phones.length > 0) {
     const lookup = [...new Set(phones.flatMap((p) => phoneLookupVariants(p)))];
@@ -216,7 +227,7 @@ export async function POST(req: NextRequest): Promise<Response> {
           .in("phone_number", lote),
       VALORES_POR_CONSULTA,
     );
-    if (error) return naoConferiu();
+    if (error) return naoConferiu(error);
     for (const r of data) {
       for (const v of phoneLookupVariants(r.phone_number)) {
         existentes.add(`tel:${v}`);
@@ -234,7 +245,7 @@ export async function POST(req: NextRequest): Promise<Response> {
           .in("email_normalized", lote),
       VALORES_POR_CONSULTA,
     );
-    if (error) return naoConferiu();
+    if (error) return naoConferiu(error);
     for (const r of data) existentes.add(`email:${r.email_normalized}`);
   }
 
