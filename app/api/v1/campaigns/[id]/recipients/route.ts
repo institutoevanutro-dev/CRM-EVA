@@ -13,7 +13,12 @@ import type { NextRequest } from "next/server";
 import { fail, ok } from "@/lib/api/wrappers";
 import { requireRole } from "@/lib/auth/require-role";
 import { codificarCursor, decodificarCursor, listarDestinatariosSchema } from "@/lib/campanhas/schemas";
-import { TEXTO_DA_EXCLUSAO } from "@/lib/campanhas/tipos";
+import { campanhasQuePrendem } from "@/lib/campanhas/consulta-de-audiencia";
+import {
+  legendaDaCampanhaQuePrende,
+  TEXTO_DA_EXCLUSAO,
+  type CampanhaQuePrende,
+} from "@/lib/campanhas/tipos";
 import { traduzir } from "@/lib/i18n/dicionario";
 import { createClient } from "@/lib/supabase/server";
 
@@ -78,8 +83,26 @@ export async function GET(
   const pagina = temMais ? linhas.slice(0, q.limit) : linhas;
   const ultima = pagina[pagina.length - 1] as { created_at: string; id: string } | undefined;
 
+  // "Já está em outra campanha" mandava o operador adivinhar QUAL. A conta é a
+  // mesma da preparação, limitada aos contatos desta página e feita só quando
+  // alguma linha saiu por esse motivo (upstream #5445).
+  const idsPresos = pagina
+    .filter((l) => l.exclusion_reason === "ja_em_campanha")
+    .map((l) => String(l.contact_id));
+  let presos: ReadonlyMap<string, CampanhaQuePrende> = new Map();
+  if (idsPresos.length > 0) {
+    try {
+      presos = await campanhasQuePrendem(supabase, authz.org.orgId, { exceto: id, contactIds: idsPresos });
+    } catch {
+      // Sem o nome, a frase genérica sai — a lista não cai por causa da legenda.
+    }
+  }
+
   return ok(
-    pagina.map((l) => ({ ...l, legenda_da_exclusao: rotulo(l.exclusion_reason) })),
+    pagina.map((l) => ({
+      ...l,
+      legenda_da_exclusao: legenda(l.exclusion_reason, l.contact_id, presos, t),
+    })),
     {
       requestId,
       meta: { cursor: temMais && ultima ? codificarCursor(ultima) : null, has_more: temMais },
@@ -87,7 +110,16 @@ export async function GET(
   );
 }
 
-function rotulo(motivo: unknown): string | null {
+function legenda(
+  motivo: unknown,
+  contactId: unknown,
+  presos: ReadonlyMap<string, CampanhaQuePrende>,
+  t: (texto: string) => string,
+): string | null {
   if (typeof motivo !== "string") return null;
+  const prende = motivo === "ja_em_campanha" ? presos.get(String(contactId)) : undefined;
+  // A frase com o nome é montada aqui, já no idioma de quem lê: o nome é dado,
+  // não chave, e o `t()` da tela não a acharia no dicionário.
+  if (prende) return legendaDaCampanhaQuePrende(prende, t);
   return (TEXTO_DA_EXCLUSAO as Record<string, string>)[motivo] ?? motivo;
 }
