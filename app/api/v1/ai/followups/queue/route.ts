@@ -27,7 +27,6 @@ import type { NextRequest } from "next/server";
 import { ok, fail } from "@/lib/api/wrappers";
 import { requireRole } from "@/lib/auth/require-role";
 import { situacaoDoRetorno } from "@/lib/followup/retorno";
-import { IDS_POR_LOTE } from "@/lib/supabase/em-lotes";
 import { createClient } from "@/lib/supabase/server";
 import { rotuloDoContato } from "@/lib/contacts/rotulo-do-contato";
 import { traduzir } from "@/lib/i18n/dicionario";
@@ -159,33 +158,26 @@ export async function GET(req: NextRequest): Promise<Response> {
 
   const supabase = await createClient();
 
-  // `q` resolve pra um conjunto de contact_ids ANTES das 2 queries (mesma
-  // filtragem aplicada às duas fontes). Sem match → resultado vazio direto.
-  let contactIds: string[] | null = null;
-  if (q) {
-    // Mesmo escape de %/_ de conversations/_handler.ts (LIKE wildcards literais).
-    // Diferente de lá (um `.ilike()` fluente só), aqui os 3 termos vão dentro de
-    // um `.or()` cru — vírgula/parêntese são delimitadores do PRÓPRIO DSL do
-    // `.or()`, então também são removidos (não só escapados) pra um termo de
-    // busca nunca injetar uma condição extra na string do filtro.
-    const safeQ = q.replace(/[%_]/g, (m) => `\\${m}`).replace(/[,()]/g, " ");
-    const { data: matches, error: cErr } = await supabase
-      .from("contacts")
-      .select("id")
-      .eq("organization_id", activeOrg.orgId)
-      .or(`name.ilike.%${safeQ}%,display_name.ilike.%${safeQ}%,phone_number.ilike.%${safeQ}%`)
-      // O teto é o do `.in()` das duas consultas abaixo, não um palpite: com mais
-      // de ~400 ids o header da resposta passa de 16 KB, as duas consultas são
-      // repetidas por 7 s e a rota devolve 500 (era 500 ids, e bastava buscar "ana").
-      // ponytail: termo que casa com mais de 300 contatos olha só 300 deles; a
-      // saída é filtrar pelo contato embutido (`contacts!inner`) em vez de ids.
-      .limit(IDS_POR_LOTE);
-    if (cErr) return fail("internal_error", cErr.message, 500, { requestId });
-    contactIds = (matches ?? []).map((m) => m.id);
-    if (contactIds.length === 0) {
-      return ok<QueueRow[]>([], { requestId, meta: { cursor: null, has_more: false } });
-    }
-  }
+  // A BUSCA FILTRA PELO CONTATO EMBUTIDO, nas duas consultas, sem lista de ids.
+  //
+  // Antes o termo era resolvido para ids de contato, e a lista ia num `.in()`.
+  // Com mais de ~400 ids o header da resposta passa de 16 KB, as duas consultas
+  // são repetidas por 7 s e a rota devolve 500: bastava buscar "ana". Limitar a
+  // lista não serve: 300 contatos quaisquer, de 800 que casam, podem não trazer
+  // nenhum dos que estão na fila, e a tela diria "nenhum resultado".
+  //
+  // Com `!inner` e o `.or()` na relação (`referencedTable`), o banco devolve só
+  // as linhas da fila cujo contato casa com o termo, na ordem e com o limite da
+  // própria fila. Mesmo padrão de `cron/contact-avatars` e de
+  // `instagram/renovacao`.
+  //
+  // O escape é o de conversations/_handler.ts (curingas do LIKE literais), e
+  // vírgula/parêntese são REMOVIDOS: são delimitadores do DSL do `.or()`, e um
+  // termo de busca não pode injetar uma condição a mais no filtro.
+  const safeQ = q ? q.replace(/[%_]/g, (m) => `\\${m}`).replace(/[,()]/g, " ") : null;
+  const filtroDoContato = safeQ
+    ? `name.ilike.%${safeQ}%,display_name.ilike.%${safeQ}%,phone_number.ilike.%${safeQ}%`
+    : null;
 
   const skipPromises = status !== null || pointerId !== null;
 
@@ -193,7 +185,12 @@ export async function GET(req: NextRequest): Promise<Response> {
   let enrollQuery = supabase
     .from("followup_enrollments")
     .select(
-      `id, pointer_id, contact_id, status, current_node_id, next_eval_at, outcome, updated_at, agent_id,
+      filtroDoContato
+        ? `id, pointer_id, contact_id, status, current_node_id, next_eval_at, outcome, updated_at, agent_id,
+       contacts:contact_id!inner(id, name, display_name, phone_number),
+       followup_flow_pointers:pointer_id(name),
+       ai_agents:agent_id(name)`
+        : `id, pointer_id, contact_id, status, current_node_id, next_eval_at, outcome, updated_at, agent_id,
        contacts:contact_id(id, name, display_name, phone_number),
        followup_flow_pointers:pointer_id(name),
        ai_agents:agent_id(name)`,
@@ -204,7 +201,7 @@ export async function GET(req: NextRequest): Promise<Response> {
     .limit(limit + 1);
   if (status !== null) enrollQuery = enrollQuery.eq("status", status);
   if (pointerId !== null) enrollQuery = enrollQuery.eq("pointer_id", pointerId);
-  if (contactIds) enrollQuery = enrollQuery.in("contact_id", contactIds);
+  if (filtroDoContato) enrollQuery = enrollQuery.or(filtroDoContato, { referencedTable: "contacts" });
   if (cursor) {
     enrollQuery =
       cursor.next_fire_at !== null
@@ -218,7 +215,9 @@ export async function GET(req: NextRequest): Promise<Response> {
   let promiseQuery = supabase
     .from("cron_jobs")
     .select(
-      "id, contact_id, next_run_at, enabled, cancelled_at, payload, contacts:contact_id(id, name, display_name, phone_number)",
+      filtroDoContato
+        ? "id, contact_id, next_run_at, enabled, cancelled_at, payload, contacts:contact_id!inner(id, name, display_name, phone_number)"
+        : "id, contact_id, next_run_at, enabled, cancelled_at, payload, contacts:contact_id(id, name, display_name, phone_number)",
     )
     .eq("organization_id", activeOrg.orgId)
     .eq("kind", "at")
@@ -226,7 +225,7 @@ export async function GET(req: NextRequest): Promise<Response> {
     .order("next_run_at", { ascending: true, nullsFirst: false })
     .order("id", { ascending: true })
     .limit(limit + 1);
-  if (contactIds) promiseQuery = promiseQuery.in("contact_id", contactIds);
+  if (filtroDoContato) promiseQuery = promiseQuery.or(filtroDoContato, { referencedTable: "contacts" });
   if (cursor) {
     promiseQuery =
       cursor.next_fire_at !== null

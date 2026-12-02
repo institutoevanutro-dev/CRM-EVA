@@ -123,13 +123,20 @@ export function supabaseEmMemoria(
         return q;
       },
       // Só `coluna.ilike.%termo%` separados por vírgula — a busca por nome ou telefone.
-      or: (filtro: string) => {
+      // Com `referencedTable`, o filtro vale para a relação embutida (`!inner`):
+      // a linha só fica se o embutido casar, como no PostgREST.
+      or: (filtro: string, daRelacao?: { referencedTable?: string }) => {
         const termos = filtro.split(",").map((parte) => {
           const m = /^([a-z_]+)\.ilike\.%(.*)%$/.exec(parte);
           if (!m) throw new Error(`or() não suportado no dublê: ${parte}`);
           return { coluna: m[1]!, termo: m[2]!.toLowerCase() };
         });
-        filtros.push((l) => termos.some((t) => String(l[t.coluna] ?? "").toLowerCase().includes(t.termo)));
+        const relacao = daRelacao?.referencedTable;
+        filtros.push((l) => {
+          const embutido = relacao ? l[relacao] : l;
+          const alvo = (Array.isArray(embutido) ? embutido[0] : embutido) as Linha | null | undefined;
+          return !!alvo && termos.some((t) => String(alvo[t.coluna] ?? "").toLowerCase().includes(t.termo));
+        });
         return q;
       },
       gt: (c: string, v: unknown) => (filtros.push((l) => String(l[c]) > String(v)), q),
