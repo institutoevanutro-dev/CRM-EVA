@@ -25,6 +25,8 @@ import type { NextRequest } from "next/server";
 import { fail, ok } from "@/lib/api/wrappers";
 import type { LeadCandidate } from "@/lib/leads/active-lead";
 import { roteiaProximasAcoes, type EstadoDoContato } from "@/lib/leads/next-action";
+import { buscaEmLotes } from "@/lib/supabase/em-lotes";
+import { lerPaginado } from "@/lib/supabase/pagina";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { isServiceRoleConfigured } from "@/lib/audit";
@@ -71,28 +73,45 @@ export async function GET(req: NextRequest): Promise<Response> {
   const supabase = await createClient();
 
   // ── PENDENTES ────────────────────────────────────────────────────────────
-  const [{ data: estados, error: estadosErr }, { data: candidatos, error: candErr }] =
-    await Promise.all([
-      supabase
+  //
+  // PAGINADO (`lerPaginado`): sem `.range()` o PostgREST corta em 1.000 linhas,
+  // calado. Numa organização com mais de mil negócios abertos, a proposta do
+  // negócio que ficava depois do corte sumia desta lista sem aviso nenhum.
+  // ponytail: o teto vira 5.000 linhas por leitura (`PAGINAS_MAXIMAS`); passando
+  // disso, a forma é filtrar os negócios pelos contatos que têm proposta.
+  type Candidato = LeadCandidate & { contact_id: string | null };
+  const [estados, candidatos] = await Promise.all([
+    lerPaginado<EstadoDoContato>(async (inicio, fim, contar) => {
+      const { data, error, count } = await supabase
         .from("lead_state")
-        .select("contact_id, next_action, next_action_seq, updated_at")
+        .select(
+          "contact_id, next_action, next_action_seq, updated_at",
+          contar ? { count: "exact" } : undefined,
+        )
         .eq("organization_id", orgId)
-        .not("next_action", "is", null),
-      supabase
+        .not("next_action", "is", null)
+        .order("contact_id", { ascending: true })
+        .range(inicio, fim);
+      return { data: (data ?? []) as EstadoDoContato[], error, count: count ?? null };
+    }),
+    lerPaginado<Candidato>(async (inicio, fim, contar) => {
+      const { data, error, count } = await supabase
         .from("crm_leads")
         .select(
           "id, organization_id, pipeline_id, status, last_activity_at, created_at, contact_id",
+          contar ? { count: "exact" } : undefined,
         )
         .eq("organization_id", orgId)
-        .eq("status", "open"),
-    ]);
-  if (estadosErr) return fail("internal", estadosErr.message, 500, { requestId });
-  if (candErr) return fail("internal", candErr.message, 500, { requestId });
+        .eq("status", "open")
+        .order("id", { ascending: true })
+        .range(inicio, fim);
+      return { data: (data ?? []) as Candidato[], error, count: count ?? null };
+    }),
+  ]);
+  if (estados.erro) return fail("internal", estados.erro, 500, { requestId });
+  if (candidatos.erro) return fail("internal", candidatos.erro, 500, { requestId });
 
-  const { porLead } = roteiaProximasAcoes(
-    (estados ?? []) as EstadoDoContato[],
-    (candidatos ?? []) as Array<LeadCandidate & { contact_id: string | null }>,
-  );
+  const { porLead } = roteiaProximasAcoes(estados.linhas, candidatos.linhas);
 
   // As ambíguas NÃO entram nesta lista: elas já viram item na caixa de avisos,
   // e repetir aqui faria o mesmo caso pedir duas ações em dois lugares. Lá a
@@ -102,19 +121,25 @@ export async function GET(req: NextRequest): Promise<Response> {
   const pendentes: PropostaPendente[] = [];
 
   if (leadIds.length > 0) {
-    const { data: leads, error: leadsErr } = await supabase
-      .from("crm_leads")
-      .select("id, title, contact_id, crm_stages!crm_leads_stage_id_fkey(name), contacts(name, display_name)")
-      .eq("organization_id", orgId)
-      .in("id", leadIds);
-    if (leadsErr) return fail("internal", leadsErr.message, 500, { requestId });
-
-    for (const l of (leads ?? []) as unknown as Array<{
+    // EM LOTES (`buscaEmLotes`): com ~400 ids num `.in()` só, o header da
+    // resposta passa de 16 KB, o pedido é repetido por 7 s e a tela cai em erro.
+    type NegocioDaProposta = {
       id: string;
       title: string | null;
       crm_stages: { name: string | null } | null;
       contacts: { name: string | null; display_name: string | null } | null;
-    }>) {
+    };
+    const { data: leads, error: leadsErr } = await buscaEmLotes<NegocioDaProposta>(leadIds, async (lote) => {
+      const { data, error } = await supabase
+        .from("crm_leads")
+        .select("id, title, contact_id, crm_stages!crm_leads_stage_id_fkey(name), contacts(name, display_name)")
+        .eq("organization_id", orgId)
+        .in("id", lote);
+      return { data: (data ?? null) as unknown as NegocioDaProposta[] | null, error };
+    });
+    if (leadsErr) return fail("internal", leadsErr.message, 500, { requestId });
+
+    for (const l of leads) {
       const proposta = porLead.get(l.id);
       if (!proposta) continue;
       pendentes.push({
