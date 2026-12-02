@@ -3445,7 +3445,13 @@ CREATE OR REPLACE TRIGGER "trg_lgpd_requests_updated_at" BEFORE UPDATE ON "publi
 
 
 
-CREATE OR REPLACE TRIGGER "trg_messages_emit_event" AFTER INSERT ON "public"."messages" FOR EACH ROW EXECUTE FUNCTION "public"."fn_emit_message_event"();
+-- Definição FINAL (migration 0450): a mensagem segurada à espera do conteúdo
+-- não emite no INSERT. Repetida no bloco da 0450, no fim do arquivo.
+create or replace trigger trg_messages_emit_event
+  after insert on public.messages
+  for each row
+  when (coalesce(new.metadata->>'aguarda_conteudo', '') <> 'true')
+  execute function public.fn_emit_message_event();
 
 
 
@@ -10807,6 +10813,10 @@ alter table public.agent_inbox_items
     -- equipe, um dado diferente do cadastro: a sugestão espera na ficha.
     -- Entra NESTA lista (bloco único por constraint, #159).
     'contact_data_divergent',
+    -- (migration 0450) O canal não entregou o CONTEÚDO de uma mensagem do
+    -- cliente (número oficial: 131051, ou 131060 sem reentrega no prazo). Um
+    -- aberto por conversa. Entra NESTA lista (bloco único por constraint, #159).
+    'mensagem_indisponivel',
     'other'
   ));
 
@@ -11460,9 +11470,13 @@ end; $$;
 revoke all     on function public.fn_demanda_abre_no_inbound() from public;
 revoke execute on function public.fn_demanda_abre_no_inbound() from anon, authenticated;
 
+-- Definição FINAL (migration 0450): a mensagem segurada à espera do conteúdo
+-- não abre demanda no INSERT. Repetida no bloco da 0450, no fim do arquivo.
 create or replace trigger trg_demanda_abre_no_inbound
   after insert on public.messages
-  for each row execute function public.fn_demanda_abre_no_inbound();
+  for each row
+  when (coalesce(new.metadata->>'aguarda_conteudo', '') <> 'true')
+  execute function public.fn_demanda_abre_no_inbound();
 
 -- ---------------------------------------------------------------------------
 -- Fechamento. Sem ele a demanda nunca termina e o denominador do índice (que
@@ -21833,7 +21847,13 @@ begin
 end;$$;
 revoke all on function public.fn_reply_conversation_revision() from public,anon,authenticated;
 create or replace trigger trg_reply_conversation_revision before update on public.conversations for each row execute function public.fn_reply_conversation_revision();
-create or replace trigger trg_reply_inbound_revision after insert on public.messages for each row execute function public.fn_reply_inbound_revision();
+-- Definição FINAL (migration 0450): a mensagem segurada não mexe na revisão no
+-- INSERT. Repetida no bloco da 0450, no fim do arquivo.
+create or replace trigger trg_reply_inbound_revision
+  after insert on public.messages
+  for each row
+  when (coalesce(new.metadata->>'aguarda_conteudo', '') <> 'true')
+  execute function public.fn_reply_inbound_revision();
 
 create or replace function public.fn_reply_channel_revision() returns trigger language plpgsql security definer set search_path=public as $$
 begin
@@ -41501,6 +41521,73 @@ do $janela$ begin
   grant execute on function public.fn_lead_scope() to authenticated, service_role;
 end $janela$;
 -- ---- fim: escopo do negócio uma vez por consulta (migration 0449) ----
+
+-- ---- a reentrega da Meta preenche a mensagem sem conteúdo (migration 0450) ----
+-- Derivado de supabase/migrations/20261202120000_0450_reentrega_da_meta_preenche_a_mensagem.sql
+-- (defeito, desenho e medidas no cabeçalho de lá). Os três AFTER INSERT já nascem
+-- com o WHEN final na primeira definição (dump, 0138 e o bloco da revisão de
+-- contexto); aqui se repetem, e entram os três AFTER UPDATE que soltam a
+-- mensagem, com as MESMAS funções. O kind `mensagem_indisponivel` entrou na lista
+-- única de `agent_inbox_items_kind_check`, lá em cima. Sem função nova, sem GRANT.
+create or replace trigger trg_messages_emit_event
+  after insert on public.messages
+  for each row
+  when (coalesce(new.metadata->>'aguarda_conteudo', '') <> 'true')
+  execute function public.fn_emit_message_event();
+
+create or replace trigger trg_demanda_abre_no_inbound
+  after insert on public.messages
+  for each row
+  when (coalesce(new.metadata->>'aguarda_conteudo', '') <> 'true')
+  execute function public.fn_demanda_abre_no_inbound();
+
+create or replace trigger trg_reply_inbound_revision
+  after insert on public.messages
+  for each row
+  when (coalesce(new.metadata->>'aguarda_conteudo', '') <> 'true')
+  execute function public.fn_reply_inbound_revision();
+
+create or replace trigger trg_demanda_abre_ao_soltar_o_conteudo
+  after update of metadata on public.messages
+  for each row
+  when (new.direction = 'inbound' and (
+    (coalesce(old.metadata->>'aguarda_conteudo', '') = 'true'
+      and coalesce(new.metadata->>'aguarda_conteudo', '') <> 'true')
+    or (coalesce(old.metadata->>'conteudo_indisponivel', '') = 'true'
+      and coalesce(new.metadata->>'conteudo_indisponivel', '') <> 'true'
+      and coalesce(new.metadata->>'aguarda_conteudo', '') <> 'true')))
+  execute function public.fn_demanda_abre_no_inbound();
+
+create or replace trigger trg_messages_emit_event_ao_soltar_o_conteudo
+  after update of metadata on public.messages
+  for each row
+  when (new.direction = 'inbound' and (
+    (coalesce(old.metadata->>'aguarda_conteudo', '') = 'true'
+      and coalesce(new.metadata->>'aguarda_conteudo', '') <> 'true')
+    or (coalesce(old.metadata->>'conteudo_indisponivel', '') = 'true'
+      and coalesce(new.metadata->>'conteudo_indisponivel', '') <> 'true'
+      and coalesce(new.metadata->>'aguarda_conteudo', '') <> 'true')))
+  execute function public.fn_emit_message_event();
+
+create or replace trigger trg_reply_inbound_revision_ao_soltar_o_conteudo
+  after update of metadata on public.messages
+  for each row
+  when (new.direction = 'inbound' and (
+    (coalesce(old.metadata->>'aguarda_conteudo', '') = 'true'
+      and coalesce(new.metadata->>'aguarda_conteudo', '') <> 'true')
+    or (coalesce(old.metadata->>'conteudo_indisponivel', '') = 'true'
+      and coalesce(new.metadata->>'conteudo_indisponivel', '') <> 'true'
+      and coalesce(new.metadata->>'aguarda_conteudo', '') <> 'true')))
+  execute function public.fn_reply_inbound_revision();
+
+create index if not exists messages_aguarda_conteudo_idx
+  on public.messages (created_at)
+  where (metadata->>'aguarda_conteudo') = 'true';
+
+create unique index if not exists agent_inbox_mensagem_indisponivel_aberta
+  on public.agent_inbox_items (organization_id, ref_id)
+  where kind = 'mensagem_indisponivel' and status = 'open';
+-- ---- fim: a reentrega da Meta preenche a mensagem sem conteúdo (migration 0450) ----
 
 -- ---- VARREDURA anon: função nova nasce exposta em quem ATUALIZA (migration 0116) ----
 --

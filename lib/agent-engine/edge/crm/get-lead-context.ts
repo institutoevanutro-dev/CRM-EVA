@@ -16,6 +16,7 @@ import type { CrmEdgeConfig } from './mcp-client';
 import { deriveLgpdFromContact, type LgpdInput } from '../../guardrails/lgpd/legal-basis';
 import { isoLocalComOffset } from '@/lib/tempo/agora';
 import { nomeDoContato } from '@/lib/contacts/rotulo-do-contato';
+import { CORPO_INDISPONIVEL_NO_PROMPT, ehConteudoIndisponivel } from '@/lib/messaging/marcador-de-tipo';
 import { createLogger } from '../../obs/logger';
 import { corpoComACitacao } from '../../agent/citacao-da-bolha';
 
@@ -336,6 +337,9 @@ export interface CorpoDaMensagemRow {
  * `messages` para o prompt passa por aqui, senão a composição volta a divergir.
  */
 export function corpoDaMensagem(m: CorpoDaMensagemRow): string {
+  // A mensagem cujo conteúdo o canal não entregou: o modelo lê o que aconteceu,
+  // não o marcador cru (`lib/messaging/marcador-de-tipo.ts`).
+  if (ehConteudoIndisponivel(m)) return CORPO_INDISPONIVEL_NO_PROMPT;
   const hasMedia = Boolean(m.media_storage_path || m.media_url);
   const derived = m.media_derived_text;
   // Onda 3: legenda e derivado (transcrição/visão/pdf) COEXISTEM, e o derivado

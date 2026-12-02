@@ -119,6 +119,7 @@ import { buildFatosDoCrmDoContato } from './fatos-do-crm-do-contato';
 import { ehMenuDeRoboComOpcoes, ehMensagemDeRobo } from './human-handoff';
 import { historicoRecente, renderHistoricoRecente } from './historico-recente';
 import { corpoDaMensagem, type CorpoDaMensagemRow } from '../edge/crm/get-lead-context';
+import { ehConteudoIndisponivel } from '@/lib/messaging/marcador-de-tipo';
 import {
   CHAVE_DA_DEVOLUCAO_MANUAL,
   NAO_REABRE_JANELA_DIAS_PADRAO,
@@ -686,8 +687,11 @@ export async function resolveConversationTurn(
   // sticky sem o classificador rodar. Áudio AINDA sem transcrição fica de fora
   // (a espera do handler, `espera-da-midia.ts`, já roda antes deste ponto); sem
   // nada com texto, o sinal segue `null` (mantém o agente atual).
+  // A mensagem cujo conteúdo o canal não entregou não diz nada sobre o assunto:
+  // fica fora do sinal, como o áudio sem transcrição.
   const falas = doTurno
     .filter((r) => (r.body ?? '').trim() !== '' || (r.media_derived_text ?? '').trim() !== '')
+    .filter((r) => !ehConteudoIndisponivel(r))
     .reverse()
     .map((r) => corpoDaMensagem(r));
   const signal = falas.length > 0 ? falas.join('\n') : null;

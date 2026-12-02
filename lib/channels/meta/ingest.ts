@@ -27,10 +27,18 @@ import { pausarIaPorAtendimentoManual } from "@/lib/escalacao/atendimento-manual
 import { estamparAtribuicaoDoContato } from "@/lib/leads/atribuicao-de-anuncio";
 import { aplicarCodigoDeCliqueGoogle } from "@/lib/leads/codigo-de-clique-google";
 import { logger } from "@/lib/logger";
+import {
+  MARCA_AGUARDA_CONTEUDO,
+  MARCA_CONTEUDO_INDISPONIVEL,
+  marcadorDoTipo,
+  rotuloDoMarcador,
+} from "@/lib/messaging/marcador-de-tipo";
 import { nomeDeArquivoLimpo } from "@/lib/messaging/media/nome-de-arquivo";
+import { ROTULO_DO_TIPO } from "@/lib/messaging/previa-da-mensagem";
 
 import { ARCHIVED_AT, queryTolerantToMissingArchived } from "../archived";
 import { extrairAtribuicaoMeta } from "../atribuicao-de-anuncio-oficial";
+import { avisarConteudoIndisponivel } from "../conteudo-aguardado";
 import { aplicarEfeitosPosEntrada } from "../pos-entrada";
 import { encontrarContatoPorTelefone } from "../contato-por-telefone";
 import { marcarConversaComMensagem } from "../marcar-conversa";
@@ -42,9 +50,21 @@ type Admin = SupabaseClient;
 
 export type IngestOutcome =
   | { status: "ingested"; messageId: string; conversationId: string }
+  /** O 131060 gravado e SEGURADO: nada reagiu ainda, espera a reentrega (migration 0450). */
+  | { status: "aguardando_conteudo"; messageId: string; conversationId: string }
+  /** A reentrega PREENCHEU a linha do placeholder: a mesma mensagem, agora com o conteúdo. */
+  | { status: "preenchida"; messageId: string; conversationId: string }
   | { status: "duplicate" }
   | { status: "no_session" }
   | { status: "failed"; reason: string };
+
+/**
+ * O erro que a Meta manda quando entrega a mensagem SEM o conteúdo e o conteúdo
+ * costuma vir logo depois, na MESMA mensagem (mesmo `wamid`): "This message is
+ * unavailable", o caso da coexistência. Só ele segura a linha; o 131051 (tipo
+ * sem suporte) e os demais não têm reentrega e entram já como indisponíveis.
+ */
+export const ERRO_DO_CONTEUDO_A_CAMINHO = 131060;
 
 /**
  * Sessão dona do número que RECEBEU, **dentro da organização do token**.
@@ -176,7 +196,7 @@ export const TIPOS_DO_CRM: ReadonlySet<string> = new Set([
 export function tipoDoCrm(tipo: string): { type: string; bodyDeSistema: string | null } {
   if (tipo === "contacts") return { type: "contact", bodyDeSistema: null };
   if (TIPOS_DO_CRM.has(tipo)) return { type: tipo, bodyDeSistema: null };
-  return { type: "system", bodyDeSistema: `[${tipo || "unknown"}]` };
+  return { type: "system", bodyDeSistema: marcadorDoTipo(tipo) };
 }
 
 /**
@@ -207,7 +227,11 @@ export async function pedirPersistenciaDeMidia(
   }
 }
 
-/** Prévia curta para a lista de conversas. Mídia vira rótulo, nunca URL. */
+/**
+ * Prévia curta para a lista de conversas. Mídia vira rótulo, nunca URL; tipo
+ * sem desenho próprio vira o rótulo em português (`previaNaTela` o traduz), e
+ * não o `[tipo]` do canal que a lista mostrava cru.
+ */
 function previewOf(
   e: Pick<InboundMessageEvent, "type" | "text" | "media"> & Partial<Pick<InboundMessageEvent, "sharedContact">>,
 ): string {
@@ -217,7 +241,156 @@ function previewOf(
   if (e.type === "image") return "📷 Imagem";
   if (e.type === "video") return "🎬 Vídeo";
   if (e.type === "document") return "📎 Documento";
-  return `[${e.type}]`;
+  if (Object.hasOwn(ROTULO_DO_TIPO, e.type)) return ROTULO_DO_TIPO[e.type]!;
+  return rotuloDoMarcador(marcadorDoTipo(e.type)) ?? marcadorDoTipo(e.type);
+}
+
+/** O corpo da linha: o marcador do tipo exótico, o nome do cartão, ou o texto. */
+function corpoDaLinha(e: InboundMessageEvent, type: string, bodyDeSistema: string | null): string | null {
+  return bodyDeSistema ?? (type === "contact" ? (e.sharedContact?.name ?? e.text) : e.text);
+}
+
+/** O que a metadata diz do CONTEÚDO — o mesmo no INSERT e no preenchimento. */
+function metadataDoConteudo(e: InboundMessageEvent): Record<string, unknown> {
+  return {
+    tipo_da_meta: e.type,
+    ...(e.media ? { meta_media_id: e.media.id, voice: e.media.voice } : {}),
+    ...(nomeDeArquivoLimpo(e.media?.filename)
+      ? { media_filename: nomeDeArquivoLimpo(e.media?.filename) }
+      : {}),
+    ...(e.sharedContact ? { shared_contact: e.sharedContact } : {}),
+  };
+}
+
+interface AlvoDaEntrada {
+  orgId: string;
+  sessaoId: string;
+  contactId: string;
+  conversationId: string;
+}
+
+/**
+ * O que a INGESTÃO faz depois que a linha passou a valer (o banco já disparou
+ * evento, demanda e revisão): carimbar a conversa, pedir a mídia e os efeitos
+ * de entrada. Uma vez por mensagem — no INSERT, ou no preenchimento da linha
+ * que estava segurada.
+ */
+async function efeitosDaEntrada(
+  admin: Admin,
+  e: InboundMessageEvent,
+  alvo: AlvoDaEntrada,
+  messageId: string,
+): Promise<void> {
+  // Carimba a conversa — é ISTO que move `last_message_at`, `last_inbound_at` e
+  // abre a janela de 24h. Falha aqui não derruba a ingestão (a mensagem já
+  // entrou), mas a prévia, a ordenação da Inbox e a janela ficariam paradas.
+  //
+  // ⚠️ O RETORNO ERA IGNORADO, e o comentário que estava aqui afirmava o
+  // contrário — "o erro sobe como `failed` parcial no log do chamador em vez de
+  // sumir". Sumia: era um `await` sem destino para o `{ error }`. O canal
+  // oficial era o pior dos três justamente onde a falha dói mais, porque é ele
+  // que tem janela de 24h — e conversa sem carimbo é janela que ninguém vê
+  // fechar. Quem decide o que fazer com a falha agora é uma função só.
+  await marcarConversaComMensagem(admin, {
+    organizationId: alvo.orgId,
+    conversationId: alvo.conversationId,
+    direction: "inbound",
+    preview: previewOf(e),
+    at: e.sentAt.toISOString(),
+    canal: "meta",
+  });
+
+  if (e.media && messageId) {
+    await pedirPersistenciaDeMidia(admin, alvo.orgId, messageId, alvo.conversationId, "meta_webhook");
+  }
+  await aplicarEfeitosPosEntrada(admin, {
+    organizationId: alvo.orgId,
+    contactId: alvo.contactId,
+    conversationId: alvo.conversationId,
+    messageId: messageId || null,
+    channelSessionId: alvo.sessaoId,
+    texto: e.text ?? null,
+    nomeDoContato: e.profileName ?? null,
+    origem: "meta_webhook",
+  });
+}
+
+/**
+ * A REENTREGA: a mesma `external_id` já existe. Quando a linha que existe é o
+ * placeholder sem conteúdo (`tipo_da_meta = 'unsupported'`) e o que chegou agora
+ * traz o conteúdo, PREENCHE a mesma linha — tipo, corpo, mídia e metadata — e
+ * mantém o resto (status, `delivered_at`, `read_at`, `sent_at`: nada rebaixa).
+ *
+ * O `tipo_da_meta = 'unsupported'` no WHERE é o claim: duas cópias simultâneas
+ * da reentrega preenchem uma vez só, e a segunda volta `duplicate`. Real antes
+ * do placeholder, ou a mesma mensagem repetida, também é `duplicate`.
+ *
+ * Os efeitos rodam quando a linha estava segurada (`aguarda_conteudo`) ou já
+ * tinha sido dada por indisponível (`conteudo_indisponivel`, o prazo venceu):
+ * o UPDATE dispara os gatilhos da 0450 e aqui roda o resto, uma vez. A linha de
+ * antes desta versão, sem marca nenhuma, já acordou todo mundo quando entrou:
+ * ganha o conteúdo, e só a mídia é pedida.
+ */
+async function preencherPlaceholder(admin: Admin, e: InboundMessageEvent, alvo: AlvoDaEntrada): Promise<IngestOutcome> {
+  const { data: existente, error: erroLeitura } = await admin
+    .from("messages")
+    .select("id, conversation_id, direction, metadata")
+    .eq("organization_id", alvo.orgId)
+    .eq("external_id", e.externalId)
+    .maybeSingle();
+  if (erroLeitura) return { status: "failed", reason: `reentrega: ${erroLeitura.message}` };
+  const linha = existente as {
+    id: string;
+    conversation_id: string;
+    direction: string;
+    metadata: Record<string, unknown> | null;
+  } | null;
+  const meta = linha?.metadata ?? {};
+  if (!linha || linha.direction !== "inbound" || meta.tipo_da_meta !== "unsupported") {
+    return { status: "duplicate" };
+  }
+
+  const tinhaMarca = meta[MARCA_AGUARDA_CONTEUDO] === true || meta[MARCA_CONTEUDO_INDISPONIVEL] === true;
+  const {
+    [MARCA_AGUARDA_CONTEUDO]: _segurada,
+    [MARCA_CONTEUDO_INDISPONIVEL]: _indisponivel,
+    ...resto
+  } = meta;
+  const { type, bodyDeSistema } = tipoDoCrm(e.type);
+  const { data: preenchida, error: erroUpdate } = await admin
+    .from("messages")
+    .update({
+      type,
+      body: corpoDaLinha(e, type, bodyDeSistema),
+      media_url: e.media ? `meta-media:${e.media.id}` : null,
+      media_mime: e.media?.mime ?? null,
+      // O motivo da primeira entrega (`meta_erro`) fica: é o rastro de que esta
+      // mensagem chegou em duas partes.
+      metadata: { ...resto, ...metadataDoConteudo(e), conteudo_reentregue_em: new Date().toISOString() },
+    })
+    .eq("organization_id", alvo.orgId)
+    .eq("id", linha.id)
+    .eq("metadata->>tipo_da_meta", "unsupported")
+    .select("id")
+    .maybeSingle();
+  if (erroUpdate) return { status: "failed", reason: `reentrega: ${erroUpdate.message}` };
+  if (!preenchida) return { status: "duplicate" };
+
+  // A conversa da linha, e não a que a resolução de agora achou: é a mesma
+  // pessoa, mas a mensagem mora onde nasceu.
+  const daLinha = { ...alvo, conversationId: linha.conversation_id };
+  if (tinhaMarca) {
+    await efeitosDaEntrada(admin, e, daLinha, linha.id);
+  } else if (e.media) {
+    await pedirPersistenciaDeMidia(admin, alvo.orgId, linha.id, daLinha.conversationId, "meta_webhook");
+  }
+  logger.info("[meta.ingest] reentrega preencheu a mensagem que chegou sem conteúdo", {
+    organization_id: alvo.orgId,
+    message_id: linha.id,
+    tipo: e.type,
+    efeitos: tinhaMarca,
+  });
+  return { status: "preenchida", messageId: linha.id, conversationId: daLinha.conversationId };
 }
 
 export async function ingestMetaInbound(
@@ -246,6 +419,9 @@ export async function ingestMetaInbound(
   // Clique em anúncio: o `referral` vem na própria mensagem e só nela. Estampar
   // AQUI, antes de `aplicarEfeitosPosEntrada`, porque é lá que o lead nasce. A
   // guarda de primeiro toque fica no banco, então a re-entrega não reescreve.
+  // Na coexistência o `referral` costuma vir só na REENTREGA que preenche o
+  // placeholder: carimbar aqui, antes do INSERT que vai bater em 23505, é o que
+  // faz o lead nascer (no preenchimento) já com a origem do anúncio.
   const atribuicao = extrairAtribuicaoMeta(e.referral);
   if (atribuicao) await estamparAtribuicaoDoContato(admin, contactId, atribuicao);
   else await aplicarCodigoDeCliqueGoogle(admin, orgId, contactId, e.text);
@@ -253,6 +429,12 @@ export async function ingestMetaInbound(
   // Tipo fora do CHECK (`interactive`, `button`, …) derrubava o INSERT — e a
   // mensagem do cliente sumia. Passa pelo mesmo mapa do eco e do histórico.
   const { type, bodyDeSistema } = tipoDoCrm(e.type);
+  // A mensagem chegou SEM o conteúdo. Com 131060 o conteúdo costuma vir em
+  // segundos, na mesma mensagem: a linha nasce SEGURADA e nada reage a ela até
+  // a reentrega preencher, ou o prazo vencer (`lib/channels/conteudo-aguardado.ts`).
+  const semConteudo = e.type === "unsupported";
+  const segurada = semConteudo && e.erro?.code === ERRO_DO_CONTEUDO_A_CAMINHO;
+  const alvoDaEntrada: AlvoDaEntrada = { orgId, sessaoId: sessao.id, contactId, conversationId };
   const { data: inserida, error: erroInsert } = await admin
     .from("messages")
     .insert({
@@ -265,7 +447,7 @@ export async function ingestMetaInbound(
       direction: "inbound",
       status: "delivered",
       type,
-      body: bodyDeSistema ?? (type === "contact" ? (e.sharedContact?.name ?? e.text) : e.text),
+      body: corpoDaLinha(e, type, bodyDeSistema),
       external_id: e.externalId,
       // O webhook oficial entrega o media_id, não um arquivo que o browser
       // consiga abrir. Mantemos um ponteiro opaco para o adapter resolver pela
@@ -274,56 +456,40 @@ export async function ingestMetaInbound(
       media_mime: e.media?.mime ?? null,
       sent_at: e.sentAt.toISOString(),
       metadata: {
-        tipo_da_meta: e.type,
-        ...(e.media ? { meta_media_id: e.media.id, voice: e.media.voice } : {}),
-        ...(nomeDeArquivoLimpo(e.media?.filename)
-          ? { media_filename: nomeDeArquivoLimpo(e.media?.filename) }
-          : {}),
-        ...(e.sharedContact ? { shared_contact: e.sharedContact } : {}),
+        ...metadataDoConteudo(e),
+        // O MOTIVO da Meta, para diagnóstico: sem ele `[unsupported]` não diz
+        // se o conteúdo vinha a caminho (131060) ou nunca viria (131051).
+        ...(e.erro ? { meta_erro: e.erro } : {}),
+        ...(e.tipoSemSuporte ? { meta_tipo_sem_suporte: e.tipoSemSuporte } : {}),
+        ...(semConteudo ? { [segurada ? MARCA_AGUARDA_CONTEUDO : MARCA_CONTEUDO_INDISPONIVEL]: true } : {}),
       },
     })
     .select("id")
     .maybeSingle();
 
-  // 23505 = a mesma `external_id` já entrou. Não é erro: é a Meta re-entregando.
+  // 23505 = a mesma `external_id` já entrou: é a Meta re-entregando. Se o que
+  // entrou antes foi o placeholder e agora chegou o conteúdo, a linha é
+  // PREENCHIDA; senão, é duplicata de verdade.
   if (erroInsert) {
-    if (erroInsert.code === "23505") return { status: "duplicate" };
-    return { status: "failed", reason: `mensagem: ${erroInsert.message}` };
+    if (erroInsert.code !== "23505") return { status: "failed", reason: `mensagem: ${erroInsert.message}` };
+    return semConteudo ? { status: "duplicate" } : preencherPlaceholder(admin, e, alvoDaEntrada);
   }
-
-  // Carimba a conversa — é ISTO que move `last_message_at`, `last_inbound_at` e
-  // abre a janela de 24h. Falha aqui não derruba a ingestão (a mensagem já
-  // entrou), mas a prévia, a ordenação da Inbox e a janela ficariam paradas.
-  //
-  // ⚠️ O RETORNO ERA IGNORADO, e o comentário que estava aqui afirmava o
-  // contrário — "o erro sobe como `failed` parcial no log do chamador em vez de
-  // sumir". Sumia: era um `await` sem destino para o `{ error }`. O canal
-  // oficial era o pior dos três justamente onde a falha dói mais, porque é ele
-  // que tem janela de 24h — e conversa sem carimbo é janela que ninguém vê
-  // fechar. Quem decide o que fazer com a falha agora é uma função só.
-  await marcarConversaComMensagem(admin, {
-    organizationId: orgId,
-    conversationId: conversationId,
-    direction: "inbound",
-    preview: previewOf(e),
-    at: e.sentAt.toISOString(),
-    canal: "meta",
-  });
 
   const messageId = (inserida as { id: string } | null)?.id ?? "";
-  if (e.media && messageId) {
-    await pedirPersistenciaDeMidia(admin, orgId, messageId, conversationId, "meta_webhook");
+  if (segurada) {
+    // Nem carimbo, nem efeito: os gatilhos de `messages` também a ignoraram.
+    logger.info("[meta.ingest] mensagem sem conteúdo segurada à espera da reentrega", {
+      organization_id: orgId,
+      message_id: messageId,
+      erro: e.erro?.code ?? null,
+    });
+    return { status: "aguardando_conteudo", messageId, conversationId };
   }
-  await aplicarEfeitosPosEntrada(admin, {
-    organizationId: orgId,
-    contactId: contactId,
-    conversationId: conversationId,
-    messageId: messageId || null,
-    channelSessionId: sessao.id,
-    texto: e.text ?? null,
-    nomeDoContato: e.profileName ?? null,
-    origem: "meta_webhook",
-  });
+
+  await efeitosDaEntrada(admin, e, alvoDaEntrada, messageId);
+  // Conteúdo que não vem (131051, ou outro erro sem reentrega): a recepção
+  // precisa saber, porque a conversa mostra uma mensagem que ninguém leu.
+  if (semConteudo) await avisarConteudoIndisponivel(admin, { organizationId: orgId, conversationId });
 
   return {
     status: "ingested",

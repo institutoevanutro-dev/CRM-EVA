@@ -1,5 +1,6 @@
 import type { EventHandler, EventRow, HandlerResult } from "@/lib/event-log/dispatcher";
 import { marcaDaSaida } from "@/lib/branding/saida";
+import { rotuloDoMarcador } from "@/lib/messaging/marcador-de-tipo";
 import { eCaminhoDeOrganizacaoApagada } from "@/lib/messaging/media/caminho-legado";
 import { isAvatarPathOwnedBy } from "@/lib/messaging/media/upload-validation";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -24,7 +25,9 @@ async function handleInbound(row: EventRow): Promise<HandlerResult> {
   const previewRaw = row.payload.body_preview;
   const preview = typeof previewRaw === "string" && previewRaw.trim() ? previewRaw : "Nova mensagem";
   const type = typeof row.payload.type === "string" ? row.payload.type : "text";
-  const body = type === "text" ? preview : "Mídia";
+  // O `[tipo]` que o CRM não mostra (o conteúdo que não chegou, inclusive) sai
+  // pelo rótulo dele, e não como "Mídia", que ele não é.
+  const body = type === "text" ? preview : (type === "system" ? rotuloDoMarcador(preview) : null) ?? "Mídia";
 
   const marca = await marcaDaSaida(row.organization_id);
   const contactId = typeof row.payload.contact_id === "string" ? row.payload.contact_id : null;
