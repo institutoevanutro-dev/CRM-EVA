@@ -25,7 +25,9 @@ import {
 } from "@/lib/leads/next-action";
 import type { LeadCandidate } from "@/lib/leads/active-lead";
 import { anexarTarefasAosNegocios, type LinhaDaTarefaNoQuadro } from "@/lib/kanban/tarefas-no-quadro";
+import { logger } from "@/lib/logger";
 import { buscaEmLotes } from "@/lib/supabase/em-lotes";
+import { lerPaginado } from "@/lib/supabase/pagina";
 import { createClient } from "@/lib/supabase/server";
 import type { BoardData, Pipeline, Stage } from "@/lib/kanban/types";
 import type { Lead } from "@/lib/types/leads";
@@ -521,7 +523,7 @@ export async function GET(req: NextRequest, ctx: RouteCtx): Promise<Response> {
   const [
     { data: pipeline, error: pipelineErr },
     { data: stages, error: stagesErr },
-    { data: leads, error: leadsErr },
+    negocios,
     { count: fechadosAntigos },
   ] = await Promise.all([
     supabase.from("crm_pipelines").select("*").eq("id", pipelineId).maybeSingle(),
@@ -531,13 +533,24 @@ export async function GET(req: NextRequest, ctx: RouteCtx): Promise<Response> {
       .eq("pipeline_id", pipelineId)
       .eq("is_archived", false)
       .order("position"),
-    supabase
-      .from("crm_leads")
-      .select("*")
-      .eq("pipeline_id", pipelineId)
-      .neq("status", "archived")
-      .or(recorte)
-      .order("position_in_stage"),
+    // PAGINADO (`lerPaginado`): sem `.range()` o PostgREST corta em 1.000 linhas,
+    // calado, e num funil com mais de mil negócios no recorte o quadro abria sem
+    // os de maior `position_in_stage` de cada coluna. `id` desempata a ordem,
+    // senão a página seguinte não é determinística.
+    // ponytail: o teto vira 5.000 negócios por quadro (`PAGINAS_MAXIMAS`); antes
+    // disso o quadro precisa de outra forma de mostrar (coluna com "ver mais").
+    lerPaginado<Lead>(async (inicio, fim, contar) => {
+      const { data, error, count } = await supabase
+        .from("crm_leads")
+        .select("*", contar ? { count: "exact" } : undefined)
+        .eq("pipeline_id", pipelineId)
+        .neq("status", "archived")
+        .or(recorte)
+        .order("position_in_stage")
+        .order("id")
+        .range(inicio, fim);
+      return { data: (data ?? []) as Lead[], error, count: count ?? null };
+    }),
     supabase
       .from("crm_leads")
       .select("id", { count: "exact", head: true })
@@ -548,14 +561,20 @@ export async function GET(req: NextRequest, ctx: RouteCtx): Promise<Response> {
 
   if (pipelineErr) return fail("internal_error", pipelineErr.message, 500, { requestId });
   if (stagesErr) return fail("internal_error", stagesErr.message, 500, { requestId });
-  if (leadsErr) return fail("internal_error", leadsErr.message, 500, { requestId });
+  if (negocios.erro) return fail("internal_error", negocios.erro, 500, { requestId });
+  if (negocios.truncado) {
+    logger.warn("[quadro] funil com mais negócios do que o quadro lê; os de maior posição ficaram de fora", {
+      pipeline_id: pipelineId,
+      lidos: negocios.linhas.length,
+    });
+  }
   if (!pipeline) return fail("resource_not_found", t("Pipeline não encontrado."), 404, { requestId });
 
   // Os enriquecimentos são independentes entre si: cada um devolve a MESMA lista,
   // na mesma ordem, com os seus campos a mais. Em paralelo, a abertura espera o
   // mais lento deles em vez da soma dos seis.
   const orgId = (pipeline as Pipeline).organization_id;
-  const base = (leads ?? []) as Lead[];
+  const base = negocios.linhas;
   const partes = await Promise.all([
     withOwnerAgents(supabase, orgId, base),
     withNextActions(supabase, orgId, base),

@@ -53,14 +53,37 @@ function stub(consultas: Array<{ tabela: string; ids: number }>) {
     const registro = { tabela, ids: 0 };
     consultas.push(registro);
     let filtro: ((linha: Record<string, unknown>) => boolean) | null = null;
+    // A leitura dos negócios é paginada: como o PostgREST, o dublê respeita o
+    // `.range()` e devolve a contagem quando o `select` a pede. Um dublê que
+    // ignorasse a página devolveria os mesmos 800 negócios cinco vezes.
+    let faixa: [number, number] | null = null;
+    let contar = false;
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const proxy: any = new Proxy(() => proxy, {
       get(_t, prop) {
         if (prop === "then") {
           const todas = tabela in tabelas ? tabelas[tabela] : [];
-          const data = filtro && Array.isArray(todas) ? todas.filter(filtro) : todas;
+          const filtradas = filtro && Array.isArray(todas) ? todas.filter(filtro) : todas;
+          const data =
+            faixa && Array.isArray(filtradas) ? filtradas.slice(faixa[0], faixa[1] + 1) : filtradas;
+          const resposta =
+            contar && Array.isArray(filtradas)
+              ? { data, error: null, count: filtradas.length }
+              : { data, error: null };
           // eslint-disable-next-line @typescript-eslint/no-explicit-any
-          return (ok: any, ko: any) => Promise.resolve({ data, error: null }).then(ok, ko);
+          return (ok: any, ko: any) => Promise.resolve(resposta).then(ok, ko);
+        }
+        if (prop === "select") {
+          return (_colunas?: string, opcoes?: { count?: string; head?: boolean }) => {
+            if (opcoes?.count && !opcoes.head) contar = true;
+            return proxy;
+          };
+        }
+        if (prop === "range") {
+          return (de: number, ate: number) => {
+            faixa = [de, ate];
+            return proxy;
+          };
         }
         if (prop === "in") {
           return (col: string, lista: string[]) => {
