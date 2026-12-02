@@ -712,6 +712,7 @@ jobs:
         inbox-em-lote-e-iniciar-conversa.spec.ts
         motivo-do-publicar-na-tela.spec.ts
         navegacao.spec.ts
+        numero-sem-whatsapp.spec.ts
         organizacoes-criacao-convite-e-cache.spec.ts
         painel-do-funil.spec.ts
 

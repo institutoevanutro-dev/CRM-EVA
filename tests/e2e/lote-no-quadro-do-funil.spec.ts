@@ -477,6 +477,123 @@ test.describe("Quadro do funil — agir em vários cards de uma vez", () => {
   });
 
   /**
+   * QUEM SÓ VISUALIZA NÃO RECEBE ESCRITA EM LOTE (porte do upstream #5235).
+   *
+   * A rota (`app/api/v1/leads/bulk/route.ts`) exige `agent` para mover,
+   * etiquetar, perder e excluir. O `viewer` via os quatro botões e cada clique
+   * morria em 403. O teste de componente prova a matriz em jsdom; este prova
+   * o quadro de verdade, com 2 cards marcados, nos dois papéis.
+   *
+   * Funil PRÓPRIO, com etapa de perda: sem ela "Marcar como perdido…" não
+   * aparece nem para o agent, e o zero do viewer passaria por omissão errada.
+   * O nome começa com "Lote E2E " para o `limparFixtures` levá-lo junto.
+   */
+  test.describe("o papel decide o que a barra oferece", () => {
+    const CARD_A = `Lote ${SUFIXO} papel A`;
+    const CARD_B = `Lote ${SUFIXO} papel B`;
+    const ESCRITAS = ["Mover para…", "Etiqueta…", "Marcar como perdido…", "Excluir"] as const;
+    let funilDePapeisId = "";
+
+    test.beforeAll(async () => {
+      const { data: funil, error } = await admin
+        .from("crm_pipelines")
+        .insert({
+          organization_id: creds.org_id,
+          name: `Lote E2E papeis ${SUFIXO}`,
+          slug: `lote-e2e-papeis-${SUFIXO}`,
+        })
+        .select("id")
+        .single();
+      if (error) throw new Error(`funil de papéis: ${error.message}`);
+      funilDePapeisId = (funil as { id: string }).id;
+
+      const { data: etapas, error: erroEtapas } = await admin
+        .from("crm_stages")
+        .insert([
+          {
+            organization_id: creds.org_id,
+            pipeline_id: funilDePapeisId,
+            name: "Aberto",
+            slug: `aberto-${SUFIXO}`,
+            position: 1000,
+            // Explícito: num insert em lote o PostgREST manda null na coluna
+            // que só a OUTRA linha tem, e `is_lost` é not null.
+            is_lost: false,
+          },
+          {
+            organization_id: creds.org_id,
+            pipeline_id: funilDePapeisId,
+            name: "Perdido",
+            slug: `perdido-${SUFIXO}`,
+            position: 2000,
+            is_lost: true,
+          },
+        ])
+        .select("id, name");
+      if (erroEtapas) throw new Error(`etapas de papéis: ${erroEtapas.message}`);
+      const aberto = (etapas as { id: string; name: string }[]).find((e) => e.name === "Aberto")!;
+
+      const { error: erroLeads } = await admin.from("crm_leads").insert(
+        [CARD_A, CARD_B].map((title, i) => ({
+          organization_id: creds.org_id,
+          pipeline_id: funilDePapeisId,
+          stage_id: aberto.id,
+          title,
+          position_in_stage: (i + 1) * 1000,
+          source: "manual",
+        })),
+      );
+      if (erroLeads) throw new Error(`leads de papéis: ${erroLeads.message}`);
+    });
+
+    async function marcarOsDois(page: Page): Promise<Locator> {
+      await page.goto(`/app/pipelines/${funilDePapeisId}`);
+      await expect(page.getByText(CARD_A, { exact: true })).toBeVisible({ timeout: 30_000 });
+      await caixaDoCard(page, CARD_A).click();
+      await caixaDoCard(page, CARD_B).click();
+      const barra = page.locator("[data-lote-selecionados]");
+      await expect(barra).toBeVisible();
+      await expect(barra.getByText("2 selecionados")).toBeVisible();
+      return barra;
+    }
+
+    test("viewer vê só a contagem e Cancelar", async ({ page }) => {
+      await login(page, creds.users.viewer!.email, creds.password);
+      const barra = await marcarOsDois(page);
+
+      for (const rotulo of [...ESCRITAS, "Responsável…"]) {
+        await expect(
+          barra.getByRole("button", { name: rotulo, exact: true }),
+          `"${rotulo}" é escrita que a rota recusa ao viewer`,
+        ).toHaveCount(0);
+      }
+      await expect(barra.getByRole("button", { name: "Cancelar", exact: true })).toBeVisible();
+      await captura(page, "08-viewer-so-contagem-e-cancelar");
+
+      // Cancelar não é escrita: o viewer limpa a própria seleção.
+      await barra.getByRole("button", { name: "Cancelar", exact: true }).click();
+      await expect(page.locator("[data-lote-selecionados]")).toHaveCount(0);
+    });
+
+    test("agent vê as quatro escritas, sem Responsável…", async ({ page }) => {
+      await login(page, creds.users.agent!.email, creds.password);
+      const barra = await marcarOsDois(page);
+
+      // Controle positivo do teste acima: os mesmos seletores ACHAM os botões
+      // para quem pode — senão o zero do viewer seria seletor errado.
+      for (const rotulo of ESCRITAS) {
+        await expect(barra.getByRole("button", { name: rotulo, exact: true })).toBeVisible();
+      }
+      await expect(
+        barra.getByRole("button", { name: "Responsável…", exact: true }),
+        "atribuir em lote é ≥manager",
+      ).toHaveCount(0);
+      await expect(barra.getByRole("button", { name: "Cancelar", exact: true })).toBeVisible();
+      await captura(page, "09-agent-quatro-escritas-sem-responsavel");
+    });
+  });
+
+  /**
    * O QUADRO CABE NA TELA. A página rolava com a janela: com uma etapa cheia, a
    * barra de rolagem lateral só aparecia no pé da coluna mais comprida, e o nome
    * da etapa sumia do alto no caminho (pedido de quem opera, 25/09/2026). Agora

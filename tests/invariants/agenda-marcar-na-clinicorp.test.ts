@@ -229,3 +229,38 @@ describe("o mesmo horário não conta duas vezes", () => {
     );
   });
 });
+
+describe("a unidade de cada agenda da Clinicorp (0448)", () => {
+  it("aceita unidade desta organização e recusa a de outra (FK composta)", async () => {
+    const daqui = randomUUID();
+    const vizinha = randomUUID();
+    const deLa = randomUUID();
+    await pool.query("insert into organizations(id, slug, display_name, legal_name) values ($1, $2, 'Vizinha', 'Vizinha')", [
+      vizinha,
+      `vizinha-${vizinha}`,
+    ]);
+    await pool.query("insert into calendar_units(id, organization_id, name) values ($1, $2, 'Norte 0448'), ($3, $4, 'Da vizinha 0448')", [
+      daqui,
+      GOV_ORG,
+      deLa,
+      vizinha,
+    ]);
+    await pool.query(
+      `insert into calendar_clinicorp_professionals(organization_id, professional_id, user_id) values ($1, '9448', $2)
+       on conflict (organization_id, professional_id) do nothing`,
+      [GOV_ORG, GOV_AGENT_A],
+    );
+    await como(servico, "update calendar_clinicorp_professionals set unit_id = $2 where organization_id = $1 and professional_id = '9448'", [
+      GOV_ORG,
+      daqui,
+    ]);
+    await expect(
+      como(servico, "update calendar_clinicorp_professionals set unit_id = $2 where organization_id = $1 and professional_id = '9448'", [
+        GOV_ORG,
+        deLa,
+      ]),
+    ).rejects.toMatchObject({ code: "23503" });
+    const r = await pool.query("select unit_id from calendar_clinicorp_professionals where organization_id = $1 and professional_id = '9448'", [GOV_ORG]);
+    expect(r.rows[0]).toEqual({ unit_id: daqui });
+  });
+});

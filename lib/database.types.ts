@@ -2762,6 +2762,7 @@ export type Database = {
           name: string | null
           organization_id: string
           professional_id: string
+          unit_id: string | null
           updated_at: string
           user_id: string | null
         }
@@ -2770,6 +2771,7 @@ export type Database = {
           name?: string | null
           organization_id: string
           professional_id: string
+          unit_id?: string | null
           updated_at?: string
           user_id?: string | null
         }
@@ -2778,6 +2780,7 @@ export type Database = {
           name?: string | null
           organization_id?: string
           professional_id?: string
+          unit_id?: string | null
           updated_at?: string
           user_id?: string | null
         }
@@ -8805,6 +8808,14 @@ export type Database = {
         Returns: boolean
       }
       fn_conversation_scope: {
+        Args: never
+        Returns: {
+          organization_id: string
+          org_wide_read: boolean
+          sees_unassigned: boolean
+        }[]
+      }
+      fn_lead_scope: {
         Args: never
         Returns: {
           organization_id: string

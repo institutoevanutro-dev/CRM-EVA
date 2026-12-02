@@ -459,7 +459,7 @@ export async function sendMessageHandler(
       ctx.serviceBoundary.conversation_id !== input.conversation_id
     )
       throw new StaleServiceBoundaryError();
-    await assertServiceBoundarySupabase(supabase, ctx.serviceBoundary);
+    await assertServiceBoundarySupabase(supabase, ctx.serviceBoundary, ctx.regraDaFronteira);
   }
   // `archived_at` entra pelo helper tolerante porque este é O caminho de saída do
   // sistema inteiro (UI, automação, MCP e o agente passam por aqui): num clone que
@@ -1059,7 +1059,8 @@ export async function sendMessageHandler(
         await guardAgendaEffect();
         if (ctx.meetingDelivery) await assertMeetingDeliverySupabase(supabase, ctx.meetingDelivery);
         if (ctx.proactiveContext) await assertAgendaEffectSupabase(supabase, ctx.proactiveContext);
-        if (ctx.serviceBoundary) await assertServiceBoundarySupabase(supabase, ctx.serviceBoundary);
+        if (ctx.serviceBoundary)
+          await assertServiceBoundarySupabase(supabase, ctx.serviceBoundary, ctx.regraDaFronteira);
         if (ctx.approvedReply) await prepareApprovedReplySupabase(supabase, ctx.approvedReply);
         if (ctx.agentOperation) await assertAgentOperationSupabase(supabase, ctx.agentOperation);
       };
@@ -1378,9 +1379,13 @@ export async function sendMessageHandler(
       const msg = err instanceof Error ? err.message : adapter.codes.unknownError;
       // `storage_sign_failed` fica literal: é falha do NOSSO Storage, não do
       // canal — a URL assinada é montada antes de qualquer coisa tocar o adapter.
+      // `numero_sem_whatsapp` também: o canal respondeu que o número não tem
+      // conta, e o motivo legível é dele, não o genérico do adapter (#5298).
       const code = msg.startsWith("storage_sign_failed")
         ? "storage_sign_failed"
-        : adapter.codes.sendFailed;
+        : msg === "numero_sem_whatsapp"
+          ? "numero_sem_whatsapp"
+          : adapter.codes.sendFailed;
 
       // Falta de CREDENCIAL não é falha desta mensagem: é canal ainda não
       // conectado, e o desfecho certo é `queued` — a mesma coisa que o ramo de

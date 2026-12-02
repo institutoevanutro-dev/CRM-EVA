@@ -845,12 +845,19 @@ function PainelDoContato({ conversation, onAlternarRecolhido }: Omit<Props, "rec
   }
 
   return (
-    <aside className="flex h-full flex-col gap-4 overflow-y-auto border-l border-border bg-surface p-4">
+    // `*:shrink-0`: coluna flex que ROLA não pode encolher os filhos. O conteúdo
+    // passa da altura do painel, e sem isto o navegador tirava a diferença de
+    // quem podia ceder: "Marcar consulta" ficava com 20px de altura em vez de
+    // 40 (medido em produção, 01/12/2026).
+    <aside className="flex h-full flex-col gap-4 overflow-y-auto border-l border-border bg-surface p-4 *:shrink-0">
       {/* O controle de recolher, no alto (porte do #3043). `sticky` para não
           rolar junto com o conteúdo; `-mx-4 -mt-4` encostam a faixa nas bordas
-          cancelando o padding do <aside>. */}
+          cancelando o padding do <aside>. O `-top-4` é o par do `-mt-4`: o
+          `sticky` mede a partir de DENTRO do padding, então com `top-0` a faixa
+          descia 16px, colava no botão de baixo e o conteúdo rolado aparecia por
+          cima dela. */}
       {onAlternarRecolhido && (
-        <div className="sticky top-0 z-10 -mx-4 -mt-4 flex shrink-0 justify-end border-b border-border bg-surface px-2 py-1">
+        <div className="sticky -top-4 z-10 -mx-4 -mt-4 flex shrink-0 justify-end border-b border-border bg-surface px-2 py-1">
           <BotaoDeRecolherDoPainel recolhido={false} onAlternar={onAlternarRecolhido} />
         </div>
       )}

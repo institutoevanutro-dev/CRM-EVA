@@ -17,6 +17,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { CAMPANHAS_VIVAS, limiteDeSilencio, usaNegocio, type FiltroDeAudiencia } from "./audiencia";
 import { nomeDoContato } from "@/lib/contacts/rotulo-do-contato";
 import { recusouMarketing, type CandidatoDaAudiencia } from "./elegibilidade";
+import type { CampanhaQuePrende, StatusDaCampanha } from "./tipos";
 
 /** Teto de ids que um filtro de negócio devolve antes de virar `in (...)`. */
 const TETO_DE_IDS_DE_NEGOCIO = 20_000;
@@ -143,24 +144,56 @@ export async function contatosJaEmCampanha(
   organizationId: string,
   exceto?: string,
 ): Promise<Set<string>> {
+  const presos = await campanhasQuePrendem(admin, organizationId, { exceto });
+  return new Set(presos.keys());
+}
+
+/**
+ * Quem prende cada contato — a MESMA conta de `contatosJaEmCampanha`, com o
+ * nome e o estado da campanha, para a legenda dizer QUAL é (upstream #5445).
+ *
+ * `contactIds` limita a leitura à página que a tela mostra (lista de
+ * destinatários); sem ele, a conta é da organização inteira, como antes.
+ */
+export async function campanhasQuePrendem(
+  admin: SupabaseClient,
+  organizationId: string,
+  opts: { exceto?: string; contactIds?: readonly string[] } = {},
+): Promise<Map<string, CampanhaQuePrende>> {
+  const presos = new Map<string, CampanhaQuePrende>();
+  if (opts.contactIds && opts.contactIds.length === 0) return presos;
+
   let vivas = admin
     .from("campaigns")
-    .select("id")
+    .select("id, name, status")
     .eq("organization_id", organizationId)
     .in("status", CAMPANHAS_VIVAS);
-  if (exceto) vivas = vivas.neq("id", exceto);
+  if (opts.exceto) vivas = vivas.neq("id", opts.exceto);
   const { data: campanhas, error } = await vivas;
   if (error) throw new Error(`audiência: campanhas vivas — ${error.message}`);
-  const ids = (campanhas ?? []).map((c) => (c as { id: string }).id);
-  if (ids.length === 0) return new Set();
+  const porId = new Map(
+    ((campanhas ?? []) as Array<{ id: string; name: string; status: StatusDaCampanha }>).map((c) => [c.id, c]),
+  );
+  if (porId.size === 0) return presos;
 
-  const { data, error: erroDest } = await admin
+  let destinos = admin
     .from("campaign_recipients")
-    .select("contact_id")
+    .select("contact_id, campaign_id, created_at")
     .eq("organization_id", organizationId)
-    .in("campaign_id", ids);
+    .in("campaign_id", [...porId.keys()])
+    // Quem entrou primeiro é quem prende: a legenda nomeia sempre a mesma.
+    .order("created_at", { ascending: true });
+  if (opts.contactIds) destinos = destinos.in("contact_id", [...opts.contactIds]);
+  const { data, error: erroDest } = await destinos;
   if (erroDest) throw new Error(`audiência: comprometidos — ${erroDest.message}`);
-  return new Set((data ?? []).map((r) => (r as { contact_id: string }).contact_id));
+
+  for (const linha of (data ?? []) as Array<{ contact_id: string; campaign_id: string }>) {
+    if (presos.has(linha.contact_id)) continue;
+    const campanha = porId.get(linha.campaign_id);
+    if (!campanha) continue;
+    presos.set(linha.contact_id, { id: campanha.id, nome: campanha.name, status: campanha.status });
+  }
+  return presos;
 }
 
 const PAGINA = 1000;

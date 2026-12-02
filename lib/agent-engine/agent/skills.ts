@@ -31,6 +31,7 @@ import { z } from 'zod';
 
 import type { Queryable } from '../queue/queue';
 import { countPayloadTokens, type LeadContextMessage } from '../edge/crm/get-lead-context';
+import { semACitacao } from './citacao-da-bolha';
 import type { Logger } from '../obs/logger';
 
 /** Teto de linhas do corpo de uma skill — skill É playbook situacional (regra 9). */
@@ -291,7 +292,8 @@ export function latestInboundSignal(messages: readonly LeadContextMessage[]): st
   for (let i = messages.length - 1; i >= 0; i -= 1) {
     const m = messages[i];
     if (m !== undefined && m.direction === 'inbound') {
-      return m.body;
+      // O sinal é o que o lead digitou, sem a bolha citada (#5415).
+      return semACitacao(m.body);
     }
   }
   return '';

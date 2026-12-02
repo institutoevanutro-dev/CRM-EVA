@@ -11,8 +11,10 @@ import type { ToolSet } from "@/lib/agent-engine/edge/llm/run-model-call";
 import {
   assertCurrentServiceBoundary,
   parseServiceBoundary,
+  regraDaFronteiraDoJob,
   StaleServiceBoundaryError,
   type CurrentServiceBoundary,
+  type RegraDaFronteira,
   type ServiceBoundary,
 } from "./fronteira";
 
@@ -45,12 +47,14 @@ export async function readCurrentServiceBoundary(
 export async function requireCurrentServiceBoundary(
   db: Queryable,
   boundary: ServiceBoundary | null,
+  regra: RegraDaFronteira = "snapshot",
 ): Promise<void> {
   assertCurrentServiceBoundary(
     boundary,
     boundary
       ? await readCurrentServiceBoundary(db, boundary.organization_id, boundary.conversation_id)
       : null,
+    regra,
   );
 }
 export function currentExecutionBoundary(): ServiceBoundary | null {
@@ -94,7 +98,8 @@ export async function guardServiceEffect(): Promise<void> {
   const scope = execution.getStore();
   if (scope?.job) await requireCurrentAutonomousTurn(scope.db, scope.job);
   if (scope?.agentOperation) await assertAgentOperationPg(scope.db, scope.agentOperation);
-  if (scope) await requireCurrentServiceBoundary(scope.db, scope.boundary);
+  if (scope)
+    await requireCurrentServiceBoundary(scope.db, scope.boundary, regraDaFronteiraDoJob(scope.job?.kind));
   if (scope?.job?.kind === "transactional_delivery") {
     const claim = claimOfJob(scope.job);
     if (!claim) assertCurrentServiceBoundary(null, null);
@@ -148,7 +153,7 @@ export async function withServiceJob<T>(
   ) {
     assertCurrentServiceBoundary(null, null);
   }
-  await requireCurrentServiceBoundary(db, boundary);
+  await requireCurrentServiceBoundary(db, boundary, regraDaFronteiraDoJob(job.kind));
   await requireCurrentAutonomousTurn(db, job);
   return execution.run({ db, boundary, job }, () =>
     job.kind === "followup_turn" && job.contact_id

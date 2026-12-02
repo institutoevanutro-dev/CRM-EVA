@@ -19,6 +19,7 @@
 import { formatCents, parseReaisToCents } from '@/lib/money';
 import type { LeadContext, LeadContextMessage } from '@/lib/agent-engine/edge/crm/get-lead-context';
 import { extractPromises } from './promise/engine';
+import { semACitacao } from '../agent/citacao-da-bolha';
 import type { PromiseTable } from './promise/table';
 
 /**
@@ -193,7 +194,10 @@ export function lastroDoContexto(a: {
     ...(a.historico ?? []),
   ].map((m) => ({
     direction: m.direction,
-    texto: m.body,
+    // Sem a bolha citada (#5415): a citação é texto do OUTRO lado. Um preço nosso
+    // citado pelo cliente não é valor "do cliente", e um pedido do cliente citado
+    // por alguém da equipe não é valor "enviado" pela empresa.
+    texto: semACitacao(m.body),
     nome: 'nome' in m ? m.nome : null,
     t: Date.parse(m.sent_at),
     humana: 'humana' in m && m.humana === true,

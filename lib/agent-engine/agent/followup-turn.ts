@@ -61,7 +61,7 @@ import {
   tipoDoPassoDoFluxo,
   type DecisaoDoEnvio,
 } from '../../followup/bloqueios-obrigatorios';
-import { ERRO_FORA_DAS_24H } from '../edge/crm/send-ledger';
+import { ERRO_FORA_DAS_24H, ERRO_NUMERO_SEM_WHATSAPP, PULO_NUMERO_SEM_WHATSAPP } from '../edge/crm/send-ledger';
 import { fusoDaOrganizacao } from './fuso-da-org';
 import { interpolateTemplate, variaveisDesconhecidas, type TemplateContact } from '@/lib/inbox/template-vars';
 import { trocarSaudacao, usaSaudacao } from '@/lib/campanhas/renderizador';
@@ -1161,6 +1161,7 @@ async function sendFixedOutbound(
   /** Vetado SÓ pela trava de repetição (spinning) — quem chama decide se adia. */
   | "repetido"
   | "pulado"
+  | { kind: "pulado"; reason: string }
   | { kind: "deferred"; until: Date; reason: string }
   | { kind: "skipped"; reason: string; midiaRecusada: true }
 > {
@@ -1295,6 +1296,9 @@ async function sendFixedOutbound(
         [tenantId, outcome.messageId],
       );
       if (rows[0]?.error_code === ERRO_FORA_DAS_24H) return "pulado";
+      // O canal respondeu que o número não tem WhatsApp: repetir dá a mesma
+      // recusa e outra bolha vermelha. Pula o passo, com o motivo (#5298).
+      if (rows[0]?.error_code === ERRO_NUMERO_SEM_WHATSAPP) return { kind: "pulado", reason: PULO_NUMERO_SEM_WHATSAPP };
       throw new Error('envio fixo: CRM marcou o envio como failed — run re-tentado pela fila');
     }
     case 'unavailable':

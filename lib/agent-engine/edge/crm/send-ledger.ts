@@ -249,6 +249,33 @@ export function supabaseSendLedger(db: SupabaseClient): LedgerStore {
 }
 /** `messages.error_code` da recusa do servidor fora das 24h do Instagram (`_handler.ts`). */
 export const ERRO_FORA_DAS_24H = "fora_das_24h_do_instagram";
+/** `messages.error_code` quando o check-exists respondeu que nenhuma grafia do
+ * telefone tem WhatsApp (`resolveCanonicalCusChatId`, porte do original #5298). */
+export const ERRO_NUMERO_SEM_WHATSAPP = "numero_sem_whatsapp";
+/** O passo do fluxo que esbarra nele é PULADO e o fluxo segue, como nas 24h do
+ * Instagram: repetir dá a mesma recusa, e um falso negativo da consulta custa
+ * um passo, não a sequência inteira. */
+export const PULO_NUMERO_SEM_WHATSAPP = "Passo pulado: este número não tem WhatsApp.";
+/**
+ * As falhas de envio do turno voltam para a fila? Não quando TODAS são "número
+ * sem WhatsApp": o retry rodaria o modelo de novo e gravaria outra bolha
+ * vermelha a cada tentativa, até o `job_dead` com aviso na Central. Falha sem id
+ * (não dá para conferir) volta como sempre voltou.
+ */
+export async function falhaDoEnvioVoltaParaAFila(
+  db: Queryable,
+  org: string,
+  messageIds: ReadonlyArray<string | null>,
+): Promise<boolean> {
+  if (messageIds.length === 0) return false;
+  if (messageIds.some((id) => id === null)) return true;
+  const ids = [...new Set(messageIds)];
+  const { rows } = await db.query<{ error_code: string | null }>(
+    "select error_code from messages where organization_id = $1 and id = any($2::uuid[])",
+    [org, ids],
+  );
+  return !(rows.length === ids.length && rows.every((row) => row.error_code === ERRO_NUMERO_SEM_WHATSAPP));
+}
 /** Todo envio do turno vetado pela cadeia — o que dispara o modelo de reserva do passo. */
 export const MOTIVO_ENVIO_VETADO = "O envio foi recusado pelas regras do atendimento.";
 /** Resultado do turno sem importar runtime/env; ausência de envio é terminal explícito. */
@@ -267,6 +294,8 @@ export async function resultadoDoEnvioDoFollowup(
   // é pulado e o fluxo segue (nunca retentado, nunca cancelado).
   if (rows.length && rows.every((row) => row.status === "failed" && row.error_code === ERRO_FORA_DAS_24H))
     return { kind: "pulado", reason: "Passo pulado: fora das 24h do Instagram." };
+  if (rows.length && rows.every((row) => row.status === "failed" && row.error_code === ERRO_NUMERO_SEM_WHATSAPP))
+    return { kind: "pulado", reason: PULO_NUMERO_SEM_WHATSAPP };
   if (!rows.length)
     return {
       kind: "skipped",

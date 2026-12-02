@@ -148,10 +148,11 @@ services:
     # Tag PINADA: `devlikeapro/waha` sem tag é `:latest`, e o `dc pull` do
     # update.sh entregava ao cliente qualquer versão que o upstream tivesse
     # publicado — inclusive uma nunca testada por nós, no meio de uma
-    # atualização. `latest-2026.7.2` é o mesmo digest de `latest` hoje
-    # (65e593e30bb7…), então o pin não muda um bit; muda quem escolhe quando
-    # o WhatsApp do cliente troca de motor. Bumpar faz parte do release.
-    image: ${WAHA_IMAGE:-devlikeapro/waha:latest-2026.7.2}
+    # atualização. O pin muda quem escolhe quando o WhatsApp do cliente troca
+    # de motor. Bumpar faz parte do release — e o pin também envelhece: em
+    # 01/12/2026 o WhatsApp passou a recusar o login do 2026.7.2. Mesmo valor
+    # de `WAHA_IMAGE_PADRAO` em hostgator-setup-kit/_common.sh.
+    image: ${WAHA_IMAGE:-devlikeapro/waha:latest-2026.10.1}
     restart: unless-stopped
     environment:
       # Prefixo sha512: faz o WAHA HASHEAR o X-Api-Key recebido e comparar com este
@@ -182,6 +183,20 @@ services:
       # fazia cair no default WEBJS, engine com browser que trava/corrompe a sessão
       # quando o WhatsApp Web atualiza; NOWEB é websocket direto, estável e leve).
       WHATSAPP_DEFAULT_ENGINE: ${WHATSAPP_DEFAULT_ENGINE:-NOWEB}
+      # A tag pinada traz EMBUTIDA uma versão do WhatsApp Web, e o WhatsApp para
+      # de aceitar versões antigas sem aviso: na virada de 30/11 para 01/12/2026
+      # recusou a do 2026.7.2, a 2.3000.1043857760 (sessões NOWEB caindo com
+      # "Connection Failure"/405 client_too_old logo depois do "logging in", e
+      # nem sessão nova pedia QR). `auto-web` faz o WAHA buscar a versão atual
+      # do WhatsApp Web ao ligar; se a busca falhar (15 s), ele segue com a
+      # embutida, e nunca usa uma MENOR que ela. Pin é para o código do WAHA,
+      # não para o protocolo do WhatsApp. Só 2026.8.1+ entende `auto-web` (as
+      # anteriores só avisam "invalid format" e seguem com a embutida). Uma
+      # versão fixa (`2.3000.x`) também vale; `_FORCE=true` a usa mesmo menor
+      # que a embutida. Sem a linha aqui, pôr a variável no `.env` não chega ao
+      # contêiner: o compose só repassa o que está listado em `environment`.
+      WAHA_NOWEB_WA_VERSION: ${WAHA_NOWEB_WA_VERSION:-auto-web}
+      WAHA_NOWEB_WA_VERSION_FORCE: ${WAHA_NOWEB_WA_VERSION_FORCE:-false}
       WAHA_DASHBOARD_ENABLED: "false"    # nunca expor o dashboard num template público
       # Sem isto o container volta e as sessões ficam STOPPED: o número continua
       # pareado em /app/.sessions, mas nada entra nem sai até alguém clicar

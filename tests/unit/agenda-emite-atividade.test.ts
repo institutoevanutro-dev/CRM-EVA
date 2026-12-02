@@ -5,6 +5,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { ALVO_DE_VINCULO_DO_AGENDAMENTO, VINCULO_DE_AGENDAMENTO } from "@/lib/agenda/tipos";
 import type { ResultadoDaConsulta } from "@/lib/agenda/consulta";
 import type { HandlerCtx } from "@/lib/api/handlers/types";
+import { logger } from "@/lib/logger";
 
 /**
  * O LAÇO DE RETORNO DA AGENDA, PROVADO NA GRAVAÇÃO — não na decisão.
@@ -116,6 +117,8 @@ interface Banco {
   criado: Linha | null;
   erroAoGravar: Record<string, string>;
   inserido: Record<string, Linha[]>;
+  /** Cada upsert com as opções que o handler passou — é o que prova o `on conflict`. */
+  upserts: Array<{ tabela: string; linha: Linha; opcoes?: { onConflict?: string; ignoreDuplicates?: boolean } }>;
   rpc: Array<{ fn: string; args: Linha }>;
 }
 
@@ -187,6 +190,19 @@ function cliente(): SupabaseClient {
     from: (tabela: string) => ({
       select: () => leitura(tabela),
       insert: (linha: Linha) => {
+        const erro = banco.erroAoGravar[tabela];
+        if (!erro) (banco.inserido[tabela] ??= []).push(linha);
+        const resposta = {
+          data: erro ? null : (banco.criado ?? linha),
+          error: erro ? { message: erro } : null,
+        };
+        return {
+          select: () => ({ single: async () => resposta, maybeSingle: async () => resposta }),
+          then: (r: (v: unknown) => unknown) => r(resposta),
+        };
+      },
+      upsert: (linha: Linha, opcoes?: { onConflict?: string; ignoreDuplicates?: boolean }) => {
+        banco.upserts.push({ tabela, linha, opcoes });
         const erro = banco.erroAoGravar[tabela];
         if (!erro) (banco.inserido[tabela] ??= []).push(linha);
         const resposta = {
@@ -272,6 +288,7 @@ beforeEach(() => {
     },
     erroAoGravar: {},
     inserido: {},
+    upserts: [],
     rpc: [],
   };
   vi.mocked(horariosLivresDaOrg).mockImplementation(async () => coletaOk());
@@ -338,6 +355,54 @@ describe("a agenda grava na timeline", () => {
       target_id: AGENDAMENTO,
       link_kind: VINCULO_DE_AGENDAMENTO,
     });
+  });
+
+  it("vincular o compromisso ao negócio é upsert com ignoreDuplicates — remarcar/cancelar não estoura duplicate key (upstream #5373)", async () => {
+    await marcarAgendamentoHandler(cliente(), ctx, {
+      event_type_id: TIPO,
+      starts_at: HORARIO,
+      contact_id: CONTATO,
+    });
+
+    const vinculos = banco.upserts.filter((u) => u.tabela === "crm_lead_links");
+    expect(
+      vinculos,
+      "o vínculo não saiu por upsert: a segunda transição do mesmo compromisso bate em uniq_crm_lead_links_lead_target_link e deixa ERROR no log do Postgres",
+    ).toHaveLength(1);
+    expect(vinculos[0]?.opcoes).toEqual({
+      onConflict: "lead_id,target_kind,target_id,link_kind",
+      ignoreDuplicates: true,
+    });
+    expect(vinculos[0]?.linha).toMatchObject({
+      organization_id: ORG,
+      lead_id: NEGOCIO,
+      target_kind: ALVO_DE_VINCULO_DO_AGENDAMENTO,
+      target_id: AGENDAMENTO,
+      link_kind: VINCULO_DE_AGENDAMENTO,
+    });
+  });
+
+  it("falha no vínculo não derruba a marcação e vai ao logger em vez de sumir calada (upstream #5373)", async () => {
+    const loggerSpy = vi.spyOn(logger, "error").mockImplementation(() => {});
+    banco.erroAoGravar["crm_lead_links"] = "permission denied for table crm_lead_links";
+
+    const criado = await marcarAgendamentoHandler(cliente(), ctx, {
+      event_type_id: TIPO,
+      starts_at: HORARIO,
+      contact_id: CONTATO,
+    });
+
+    expect(criado.id).toBe(AGENDAMENTO);
+    expect(loggerSpy).toHaveBeenCalledWith(
+      "[agenda] falha ao vincular compromisso ao negócio",
+      expect.objectContaining({
+        appointment_id: AGENDAMENTO,
+        lead_id: NEGOCIO,
+        organization_id: ORG,
+        error: "permission denied for table crm_lead_links",
+      }),
+    );
+    loggerSpy.mockRestore();
   });
 
   it("marcar SEM contato não inventa atividade — o par que prova que a sonda enxerga", async () => {

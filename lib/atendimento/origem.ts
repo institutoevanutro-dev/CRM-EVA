@@ -4,6 +4,7 @@ import {
   assertCurrentServiceBoundary,
   parseServiceBoundary,
   type CurrentServiceBoundary,
+  type RegraDaFronteira,
   type ServiceBoundary,
 } from "./fronteira";
 import { currentExecutionBoundary, guardServiceEffect } from "./fronteira-server";
@@ -57,12 +58,14 @@ export async function beginServiceAtOrigin(
 export async function assertServiceBoundarySupabase(
   admin: SupabaseClient,
   boundary: ServiceBoundary | null,
+  regra: RegraDaFronteira = "snapshot",
 ): Promise<void> {
   assertCurrentServiceBoundary(
     boundary,
     boundary
       ? await readServiceBoundarySupabase(admin, boundary.organization_id, boundary.conversation_id)
       : null,
+    regra,
   );
 }
 

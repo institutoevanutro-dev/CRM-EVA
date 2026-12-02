@@ -33,6 +33,7 @@ import { idsComProntuario } from "@/lib/contacts/cliente-pela-agenda";
 import { indiceDoCpf, MSG_CPF_SEM_CIFRA, parDoCpf, type ParDoCpf } from "@/lib/contacts/cpf";
 import type { ConsultaDoContato, Contact } from "@/lib/types/contacts";
 import { ensureConversation, sessaoProntaParaEnvio } from "@/lib/automation/start-conversation";
+import { numeroTemWhatsappNaSessao } from "@/lib/contacts/numero-tem-whatsapp";
 import type {
   ContactCreate,
   ContactPatch,
@@ -597,7 +598,16 @@ export async function createContactHandler(
     try {
       const sessionId = await sessaoProntaParaEnvio(supabase, ctx.organization_id);
       if (sessionId) {
-        await ensureConversation(supabase, ctx.organization_id, contact.id, sessionId);
+        // Número sem WhatsApp não ganha conversa vazia na Inbox (porte do
+        // upstream #5438): só `false` do canal pula; falha (`null`) abre como antes.
+        const temWhatsapp = await numeroTemWhatsappNaSessao(supabase, {
+          organizationId: ctx.organization_id,
+          sessionId,
+          phoneNumber: contact.phone_number,
+        });
+        if (temWhatsapp !== false) {
+          await ensureConversation(supabase, ctx.organization_id, contact.id, sessionId);
+        }
       }
     } catch {
       // conversa no create é best-effort; o contato já existe

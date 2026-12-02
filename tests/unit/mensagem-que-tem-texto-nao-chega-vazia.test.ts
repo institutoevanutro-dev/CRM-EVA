@@ -167,7 +167,12 @@ describe("fiação — histórico e linha do job compõem o corpo pela MESMA fun
 
   it("os dois leitores chamam `corpoDaMensagem`", () => {
     expect(FONTE).toMatch(/corpoDaMensagem\(row\)/);
-    expect(corpoDoHistorico).toMatch(/const body = corpoDaMensagem\(m\)/);
+    // No histórico o corpo composto é a BASE da bolha citada (#2474, porte do
+    // upstream #5415): a mesma `corpoDaMensagem(m)` de sempre, envolvida pela
+    // citação. A asserção fixa a expressão inteira.
+    expect(corpoDoHistorico).toMatch(
+      /const body = corpoComACitacao\(corpoDaMensagem\(m\), m\.citada\)/,
+    );
   });
 
   it("a linha do job não volta a ler a coluna crua", () => {
