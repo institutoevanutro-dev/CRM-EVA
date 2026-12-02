@@ -26,8 +26,10 @@ import { requireRole } from "@/lib/auth/require-role";
 import { moedaDaOrganizacao } from "@/lib/catalogo/moeda-da-org";
 import { lerPlanilha, type ErroDaLinha } from "@/lib/catalogo/planilha";
 import { traduzir } from "@/lib/i18n/dicionario";
+import { logger } from "@/lib/logger";
 import { CSV_MAX_BYTES, CSV_MAX_DATA_ROWS, decodificarCsv } from "@/lib/contacts/csv";
 import { COLUNAS_DO_PRODUTO } from "@/lib/schemas/produtos";
+import { buscaEmLotes, codigoDaFalha } from "@/lib/supabase/em-lotes";
 import { createClient } from "@/lib/supabase/server";
 
 export const dynamic = "force-dynamic";
@@ -133,15 +135,34 @@ export async function POST(req: NextRequest): Promise<Response> {
   // Quem já existia, para o resumo dizer "3 novos, 12 atualizados" em vez de um
   // número só. É a diferença entre a pessoa confiar no que aconteceu e ter de
   // conferir o catálogo linha a linha depois.
-  const { data: jaExistiam } = await supabase
-    .from("catalog_products")
-    .select("codigo")
-    .eq("organization_id", orgId)
-    .in(
-      "codigo",
-      lido.produtos.map((p) => p.codigo),
+  //
+  // EM LOTES, e a falha PARA a importação. São até 500 códigos (texto livre):
+  // num `.in()` só o pedido pode falhar (`lib/supabase/em-lotes.ts`). O erro era
+  // descartado e todo produto virava "novo": o resumo mentia e a moeda de quem
+  // já existia era reescrita, que é o que os dois upserts separados abaixo
+  // existem para impedir.
+  const { data: jaExistiam, error: conferenciaErr } = await buscaEmLotes<{ codigo: string }>(
+    [...new Set(lido.produtos.map((p) => p.codigo))],
+    (lote) => supabase.from("catalog_products").select("codigo").eq("organization_id", orgId).in("codigo", lote),
+    100,
+  );
+  if (conferenciaErr) {
+    // 503, e não 500: em produção o wrapper troca a mensagem de todo 500 por
+    // "Erro interno. Tente de novo." (`lib/api/wrappers.ts`), e a frase abaixo é
+    // a única que diz que NADA foi gravado. A causa vai para o log, só o código.
+    logger.error("[products.import] conferência do que já existe falhou", {
+      requestId,
+      erro: conferenciaErr.message,
+      codigo: codigoDaFalha(conferenciaErr),
+    });
+    return fail(
+      "internal_error",
+      t("Não foi possível conferir os produtos que já existem. Nada foi importado; tente de novo."),
+      503,
+      { requestId },
     );
-  const antigos = new Set((jaExistiam ?? []).map((r) => (r as { codigo: string }).codigo));
+  }
+  const antigos = new Set(jaExistiam.map((r) => r.codigo));
 
   const erros: ErroDaLinha[] = [...lido.erros];
   let gravados = 0;

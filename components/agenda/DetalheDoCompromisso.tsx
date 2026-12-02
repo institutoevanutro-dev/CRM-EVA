@@ -24,7 +24,8 @@ import { useTagDeIdioma } from "@/hooks/i18n/useLocaleDeData";
 import { showApiError } from "@/components/feedback/ApiErrorToast";
 import { ApiError } from "@/lib/api/types";
 import { rotuloDoLocal } from "@/lib/agenda/locais";
-import { CaretRight, Checks } from "@/lib/ui/icons";
+import { diaLocalISO } from "@/lib/agenda/fuso";
+import { CaretRight, Checks, DoorOpen, Stethoscope } from "@/lib/ui/icons";
 import type { OrigemDaConfirmacaoDoPaciente } from "@/lib/agenda/tipos";
 import { AvisoSemLembrete } from "./AvisoSemLembrete";
 import { CAMPO } from "./CampoDaMarcacao";
@@ -70,6 +71,10 @@ type Detalhe = {
   patient_confirmed_at?: string | null;
   patient_confirmed_source?: OrigemDaConfirmacaoDoPaciente | null;
   patient_confirmed_user_id?: string | null;
+  /** "Chegou" e "Em atendimento" (0447). */
+  arrived_at?: string | null;
+  arrived_user_id?: string | null;
+  attending_at?: string | null;
   contact_id: string | null;
   /** Os dois nomes do contato: o do cadastro e o do WhatsApp. */
   contato?: { name: string | null; display_name: string | null } | null;
@@ -292,6 +297,17 @@ export function DetalheDoCompromisso({
       !a.patient_confirmed_at &&
       Date.parse(a.starts_at) > query.dataUpdatedAt,
   );
+  // "Chegou" (0447): só onde a rota aceita — com paciente, Agendado e de hoje no
+  // fuso do compromisso. O "agora" é o da última leitura, como acima.
+  const podeMarcarChegada = Boolean(
+    podeAgir &&
+      a &&
+      a.status === "confirmed" &&
+      a.contact_id &&
+      !a.arrived_at &&
+      diaLocalISO(new Date(a.starts_at), a.time_zone) === diaLocalISO(new Date(query.dataUpdatedAt), a.time_zone),
+  );
+  const podeDesfazerChegada = Boolean(podeAgir && a && a.status === "confirmed" && a.arrived_at && !a.attending_at);
   const mostraRemarcar = podeAgir && Boolean(remarcacao?.aberta);
   const mostraCancelar = podeAgir && cancelando;
   // "MAIS DETALHES" NASCE FECHADO (decisão 6), mas falha do Google ou do Meet
@@ -324,6 +340,18 @@ export function DetalheDoCompromisso({
         return `${t("pela equipe em {data} às {hora}").replace("{data}", data).replace("{hora}", hora)} (${quem})`;
       })()
     : null;
+  const horaNoFuso = (iso: string) =>
+    new Intl.DateTimeFormat(tagDoIdioma, { timeZone: a!.time_zone, hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(
+      new Date(iso),
+    );
+  const chegada =
+    a?.status === "confirmed" && a.attending_at
+      ? t("Em atendimento desde {hora}").replace("{hora}", horaNoFuso(a.attending_at))
+      : a?.status === "confirmed" && a.arrived_at
+        ? t("Chegou às {hora} · marcado por {quem}")
+            .replace("{hora}", horaNoFuso(a.arrived_at))
+            .replace("{quem}", pessoas.data?.find((p) => p.id === a.arrived_user_id)?.nome ?? t("Alguém da equipe"))
+        : null;
   const linha =
     a && formatoDeData
       ? [
@@ -399,6 +427,27 @@ export function DetalheDoCompromisso({
                   <span>
                     {t("Presença confirmada")} · {presenca}
                   </span>
+                </p>
+              ) : null}
+              {chegada ? (
+                <p data-testid="chegada-do-paciente" className="mt-1 flex items-center gap-2 text-sm text-text">
+                  {a?.attending_at ? (
+                    <Stethoscope aria-hidden size={14} weight="bold" className="shrink-0" />
+                  ) : (
+                    <DoorOpen aria-hidden size={14} weight="bold" className="shrink-0" />
+                  )}
+                  <span>{chegada}</span>
+                  {podeDesfazerChegada ? (
+                    <Button
+                      data-testid="acao-desfazer-chegada"
+                      variant="link"
+                      className="h-auto p-0"
+                      disabled={mutation.isPending || staleDraft}
+                      onClick={() => decide({ arrived: false }, t("Chegada desfeita"))}
+                    >
+                      {t("Desfazer")}
+                    </Button>
+                  ) : null}
                 </p>
               ) : null}
               <DialogDescription className="mt-1 text-sm text-text-muted">
@@ -483,6 +532,16 @@ export function DetalheDoCompromisso({
 
               {podeAgir ? (
                 <div className="flex flex-wrap gap-2" data-testid="acoes-do-compromisso">
+                  {podeMarcarChegada ? (
+                    <Button
+                      data-testid="acao-chegou"
+                      className="h-12 min-w-[8rem]"
+                      disabled={mutation.isPending || staleDraft}
+                      onClick={() => decide({ arrived: true }, t("Chegada registrada"))}
+                    >
+                      {t("Chegou")}
+                    </Button>
+                  ) : null}
                   {podeMarcarPresenca ? (
                     // Contorno e largura própria: não há desfazer, então não
                     // pode ter a cara da ação principal.

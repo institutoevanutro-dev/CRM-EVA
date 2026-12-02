@@ -32,6 +32,7 @@ import { rotuloLocal } from "@/lib/tempo/agora";
 import {
   alterarAgendamentoHandler,
   cancelarAgendamentoHandler,
+  emAtendimentoPelaIntegracaoHandler,
   marcarAgendamentoHandler,
   registrarRealizadoPelaIntegracaoHandler,
 } from "@/app/api/v1/agenda/agendamentos/_handler";
@@ -660,6 +661,8 @@ export const crmListAppointments: McpToolDefinition<typeof listarShape> = {
         atendente_id: a.donoId,
         atendente_nome: atendentes.get(a.donoId ?? "")?.nome ?? null,
         atendente_trilha: atendentes.get(a.donoId ?? "")?.trilha ?? null,
+        chegou_em: a.chegouEm ?? null,
+        em_atendimento_em: a.emAtendimentoEm ?? null,
       })),
     };
   },
@@ -696,6 +699,8 @@ const ENSINO_POR_CODIGO: Record<string, string> = {
   agenda_ainda_nao_aconteceu:
     "esse compromisso ainda não começou, então não há desfecho a registrar. Se a pessoa avisou que " +
     "não vem, use `crm_cancel_appointment`; se ela quer outro dia, `crm_reschedule_appointment`.",
+  appointment_attending_not_applicable:
+    "o paciente não está marcado como chegou neste compromisso, ou o compromisso mudou. Não insista: a recepção confere na Agenda.",
   not_found: "não encontrei esse compromisso. Confirme com `crm_list_appointments` antes de tentar de novo.",
   internal_error: "não consegui completar agora. Avise que alguém da equipe confirma, e não repita a tentativa.",
 };
@@ -1262,5 +1267,33 @@ export const crmSetAppointmentOutcome: McpToolDefinition<typeof desfechoShape> =
         },
       );
       return { registrado: true, compromisso: compromissoComHorarioLocal(r) };
+    }),
+};
+
+const emAtendimentoShape = {
+  appointment_id: z.string().uuid().describe("o compromisso, vindo de `crm_list_appointments`"),
+};
+
+export const crmStartAppointmentAttendance: McpToolDefinition<typeof emAtendimentoShape> = {
+  name: "crm_start_appointment_attendance",
+  description:
+    "Só para a integração do prontuário: marca \"Em atendimento\" no compromisso de hoje cujo paciente a " +
+    "recepção já marcou como chegou. Não é desfecho: \"Realizado\" continua em `crm_set_appointment_outcome`. " +
+    "O agente de atendimento não usa esta ferramenta.",
+  inputSchema: emAtendimentoShape,
+  category: "write",
+  requiresRole: "ai_operator",
+  requiresScope: "mcp:write",
+  handler: async (input, ctx) =>
+    semDerrubarOTurno("marcado", async () => {
+      if (ctx.actor.type !== "api_token" || !ctx.scopes?.includes("agenda:outcome")) {
+        return { marcado: false, motivo: "so_integracao_do_prontuario", mensagem: "Só a integração do prontuário marca Em atendimento." };
+      }
+      const r = await emAtendimentoPelaIntegracaoHandler(
+        ctx.supabase,
+        { organization_id: ctx.organizationId, actor: ctx.actor, requestId: ctx.requestId },
+        { id: input.appointment_id, apiTokenId: ctx.apiTokenId },
+      );
+      return { marcado: true, ...r };
     }),
 };

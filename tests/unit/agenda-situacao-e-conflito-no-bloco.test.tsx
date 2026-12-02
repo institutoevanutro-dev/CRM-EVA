@@ -232,3 +232,35 @@ describe("presença confirmada e sem confirmação", () => {
     expect(legenda()).not.toContain("Sem confirmação");
   });
 });
+
+/**
+ * 0447: as marcas da recepção (porta = Chegou, estetoscópio = Em atendimento)
+ * são ícone no canto (decisão 7). No toque não há title, então a legenda é o
+ * único lugar que diz o que a porta e o estetoscópio querem dizer.
+ */
+describe("marcas da recepção na legenda", () => {
+  it("a legenda só explica a marca que algum bloco mostra", () => {
+    const legenda = () => screen.getByTestId("legenda-da-grade").textContent ?? "";
+
+    grade([ag("a")]);
+    expect(legenda()).not.toContain("Chegou");
+    expect(legenda()).not.toContain("Em atendimento");
+    cleanup();
+
+    grade([ag("a", { chegouEm: "2026-09-16T12:55:00-03:00" })]);
+    expect(screen.getByTestId("chegou-a")).toBeInTheDocument();
+    expect(legenda()).toContain("Chegou");
+    expect(legenda()).not.toContain("Em atendimento");
+    cleanup();
+
+    grade([ag("a", { chegouEm: "2026-09-16T12:55:00-03:00", emAtendimentoEm: "2026-09-16T13:05:00-03:00" })]);
+    expect(screen.getByTestId("em-atendimento-a")).toBeInTheDocument();
+    expect(legenda()).toContain("Em atendimento");
+    expect(legenda()).not.toContain("Chegou");
+    cleanup();
+
+    // A marca que o bloco não mostra também não entra: realizado com chegada.
+    grade([ag("a", { situacao: "completed", chegouEm: "2026-09-16T12:55:00-03:00" })]);
+    expect(legenda()).not.toContain("Chegou");
+  });
+});

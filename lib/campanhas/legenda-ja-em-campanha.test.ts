@@ -26,12 +26,14 @@ interface Linha {
 }
 
 /**
- * PostgREST falso: só o que a função usa (`select`, `eq`, `neq`, `in`, `order`).
+ * PostgREST falso: só o que a função usa (`select`, `eq`, `neq`, `in`, `order`,
+ * `range`). A leitura dos destinatários é paginada, e o dublê respeita a página.
  * O `then` é o que faz `await cliente.from(...)...` funcionar.
  */
 function adminFalso(tabelas: { campaigns: Linha[]; campaign_recipients: Linha[] }): SupabaseClient {
   const montar = (nome: keyof typeof tabelas) => {
     const filtros: Array<(l: Linha) => boolean> = [];
+    let faixa: [number, number] | null = null;
     const fila = {
       select: () => fila,
       eq: (campo: string, valor: unknown) => {
@@ -47,11 +49,17 @@ function adminFalso(tabelas: { campaigns: Linha[]; campaign_recipients: Linha[] 
         return fila;
       },
       order: () => fila,
-      then: (resolver: (v: { data: Linha[]; error: null }) => unknown) =>
-        Promise.resolve({
-          data: tabelas[nome].filter((l) => filtros.every((f) => f(l))),
+      range: (de: number, ate: number) => {
+        faixa = [de, ate];
+        return fila;
+      },
+      then: (resolver: (v: { data: Linha[]; error: null }) => unknown) => {
+        const achadas = tabelas[nome].filter((l) => filtros.every((f) => f(l)));
+        return Promise.resolve({
+          data: faixa ? achadas.slice(faixa[0], faixa[1] + 1) : achadas,
           error: null,
-        }).then(resolver),
+        }).then(resolver);
+      },
     };
     return fila;
   };

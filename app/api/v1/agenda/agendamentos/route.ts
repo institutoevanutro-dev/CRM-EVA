@@ -16,7 +16,11 @@ import { randomUUID } from "node:crypto";
 import { type NextRequest } from "next/server";
 import { z } from "zod";
 
-import { listaAgendamentos, type AgendamentoListado } from "@/lib/agenda/consulta";
+import {
+  listaAgendamentos,
+  listaAgendamentosDoPeriodo,
+  type AgendamentoListado,
+} from "@/lib/agenda/consulta";
 import { donosDaAgenda } from "@/lib/agenda/donos-da-agenda";
 import { DURACAO_MAXIMA_MIN, DURACAO_MINIMA_MIN } from "@/lib/agenda/duracao-escolhida";
 import { CANAIS_DA_MARCACAO, QUEM_CONVERTEU } from "@/lib/agenda/tipos";
@@ -136,6 +140,8 @@ const alterarSchema = z
      * vem SÓ com `id` e `revision` (veja o refine abaixo).
      */
     patient_confirmed: z.literal(true).optional(),
+    /** "Chegou" (migration 0447): true marca, false desfaz. Vem SÓ com `id` e `revision`. */
+    arrived: z.boolean().optional(),
   })
   .refine(
     (c) =>
@@ -146,7 +152,8 @@ const alterarSchema = z
       c.notes !== undefined ||
       c.guest_email !== undefined ||
       c.booking_channel !== undefined ||
-      c.patient_confirmed !== undefined,
+      c.patient_confirmed !== undefined ||
+      c.arrived !== undefined,
     {
       message: "Informe pelo menos um campo para alterar.",
     },
@@ -167,10 +174,31 @@ const alterarSchema = z
           c.notes,
           c.guest_email,
           c.booking_channel,
+          c.arrived,
         ].every((v) => v === undefined)),
     {
       message: "\"Paciente confirmou\" vem sozinho, com a revisão do compromisso.",
       path: ["patient_confirmed"],
+    },
+  )
+  .refine(
+    (c) =>
+      c.arrived === undefined ||
+      (c.revision !== undefined &&
+        [
+          c.outcome_message_id,
+          c.confirmation_next_at,
+          c.starts_at,
+          c.duration_minutes,
+          c.status,
+          c.notes,
+          c.guest_email,
+          c.booking_channel,
+          c.patient_confirmed,
+        ].every((v) => v === undefined)),
+    {
+      message: "\"Chegou\" vem sozinho, com a revisão do compromisso.",
+      path: ["arrived"],
     },
   );
 
@@ -229,16 +257,30 @@ export async function GET(req: NextRequest): Promise<Response> {
   }
 
   const supabase = await createClient();
-  const resultado = await listaAgendamentos(supabase, activeOrg.orgId, {
+  const recorte = {
     contactId: parsed.data.contact_id ?? null,
     leadId: parsed.data.lead_id ?? null,
     ownerUserId: parsed.data.owner_user_id ?? null,
     dia: parsed.data.dia ?? null,
-    de: parsed.data.de ?? null,
-    ate: parsed.data.ate ?? null,
     situacao: parsed.data.situacao ?? null,
-    limite: parsed.data.limite ?? 200,
-  });
+  };
+  // A GRADE manda `de` e `ate` e não manda `limite`: ela desenha todos os dias
+  // do recorte, então recebe o período inteiro. Com o teto fixo de 200, um mês
+  // cheio vinha cortado e os últimos dias apareciam vazios, sem aviso.
+  // Quem manda `limite` (ou não manda período) continua com o teto.
+  const resultado =
+    parsed.data.de && parsed.data.ate && parsed.data.limite === undefined
+      ? await listaAgendamentosDoPeriodo(supabase, activeOrg.orgId, {
+          ...recorte,
+          de: parsed.data.de,
+          ate: parsed.data.ate,
+        })
+      : await listaAgendamentos(supabase, activeOrg.orgId, {
+          ...recorte,
+          de: parsed.data.de ?? null,
+          ate: parsed.data.ate ?? null,
+          limite: parsed.data.limite ?? 200,
+        });
 
   if (!resultado.ok) {
     // ⚠️ DUAS DAS TRÊS RECUSAS SÃO ERRO DE QUEM CHAMA — e o `else` de antes

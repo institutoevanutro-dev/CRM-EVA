@@ -1,6 +1,6 @@
 "use client";
 
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { showApiError } from "@/components/feedback/ApiErrorToast";
 import { apiClient } from "@/lib/api/client";
@@ -35,6 +35,8 @@ interface AgendamentoListado {
   presencaConfirmadaOrigem?: OrigemDaConfirmacaoDoPaciente | null;
   lembreteEnviadoEm?: string | null;
   lembretePedeConfirmacao?: boolean;
+  chegouEm?: string | null;
+  emAtendimentoEm?: string | null;
 }
 
 export interface RecorteDaGrade {
@@ -72,9 +74,15 @@ export interface RecorteDaGrade {
  * a tela.
  */
 export function useAgendamentos(recorte: RecorteDaGrade | null) {
+  const qc = useQueryClient();
+  const queryKey = ["agenda", "agendamentos", recorte];
   return useQuery({
-    queryKey: ["agenda", "agendamentos", recorte],
+    queryKey,
     enabled: recorte !== null,
+    // 0447: a recepção vê "Em atendimento" aparecer sem recarregar. Só com a aba
+    // visível (refetchIntervalInBackground fica no padrão, false). Com os dados
+    // iguais, o structuralSharing mantém o mesmo objeto e a grade não redesenha.
+    refetchInterval: 30_000,
     queryFn: async (): Promise<Agendamento[]> => {
       const qs = new URLSearchParams({ de: recorte!.de, ate: recorte!.ate });
       if (recorte!.owner_user_id) qs.set("owner_user_id", recorte!.owner_user_id);
@@ -125,9 +133,14 @@ export function useAgendamentos(recorte: RecorteDaGrade | null) {
           presencaConfirmadaOrigem: a.presencaConfirmadaOrigem ?? undefined,
           lembreteEnviadoEm: a.lembreteEnviadoEm ?? undefined,
           lembretePedeConfirmacao: a.lembretePedeConfirmacao === true,
+          chegouEm: a.chegouEm ?? undefined,
+          emAtendimentoEm: a.emAtendimentoEm ?? undefined,
         }));
       } catch (err) {
-        showApiError(err);
+        // A releitura de 30 s também falha (deploy, rede): com a grade já
+        // desenhada, um toast a cada rodada não ajuda a recepção. Só avisa
+        // quando não há nada na tela.
+        if (qc.getQueryData(queryKey) === undefined) showApiError(err);
         throw err;
       }
     },

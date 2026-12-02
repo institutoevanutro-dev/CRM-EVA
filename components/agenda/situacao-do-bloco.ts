@@ -99,3 +99,15 @@ export function mostraPresencaConfirmada(
 ): boolean {
   return Boolean(a.presencaConfirmadaEm) && a.situacao === "confirmed" && a.origem !== "google_sync";
 }
+
+/**
+ * "Chegou" / "Em atendimento" no bloco (migration 0447): só enquanto Agendado.
+ * Depois de Realizado ou Faltou, o ícone da situação diz o que houve.
+ */
+export function marcaDaRecepcao(
+  a: Pick<Agendamento, "chegouEm" | "emAtendimentoEm" | "situacao" | "origem">,
+): "chegou" | "em_atendimento" | null {
+  if (a.situacao !== "confirmed" || a.origem === "google_sync") return null;
+  if (a.emAtendimentoEm) return "em_atendimento";
+  return a.chegouEm ? "chegou" : null;
+}

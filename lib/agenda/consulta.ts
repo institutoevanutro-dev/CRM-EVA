@@ -68,6 +68,7 @@ import { googleRpc } from "./google/sync-store";
  * passava pela coleta sem dublar o admin ia para a rede.
  */
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { logger } from "@/lib/logger";
 import { lerPassosFixos, type PassoDoLembreteFixo } from "@/lib/agenda/lembrete-horario-fixo";
 
 import { faltaNomeCompleto, nomeDoContato, type ContatoNomeavel } from "@/lib/contacts/rotulo-do-contato";
@@ -630,6 +631,13 @@ export interface AgendamentoListado {
    * paciente não foi convidado a responder, e "Sem confirmação" não se aplica.
    */
   lembretePedeConfirmacao?: boolean;
+  /**
+   * "Chegou" e "Em atendimento" (migration 0447): quando a recepção marcou a
+   * chegada e quando o profissional chamou o paciente no Prontuário. Nulos quando
+   * não há. Marcas separadas da situação.
+   */
+  chegouEm?: string | null;
+  emAtendimentoEm?: string | null;
 }
 
 export interface ParametrosDaLista {
@@ -664,6 +672,11 @@ export interface ParametrosDaLista {
   ownerUserId?: string | null;
   situacao?: SituacaoDoAgendamento | null;
   limite: number;
+  /**
+   * Deslocamento, para ler um período inteiro em páginas
+   * (`listaAgendamentosDoPeriodo`). Sem ele, vale só o `limite`.
+   */
+  inicio?: number;
 }
 
 export type ResultadoDaLista =
@@ -812,14 +825,20 @@ export async function listaAgendamentos(
   let q = supabase
     .from("calendar_appointments")
     .select(
-      "id, title, starts_at, ends_at, time_zone, status, revision, meeting_state, meeting_url, owner_user_id, contact_id, event_type_id, patient_confirmed_at, patient_confirmed_source, reminder_confirmation_asked_at, starts_at_marked_at, calendar_event_types(name, reminder_asks_confirmation), contacts(name, display_name, is_blocked)",
+      "id, title, starts_at, ends_at, time_zone, status, revision, meeting_state, meeting_url, owner_user_id, contact_id, event_type_id, patient_confirmed_at, patient_confirmed_source, arrived_at, attending_at, reminder_confirmation_asked_at, starts_at_marked_at, calendar_event_types(name, reminder_asks_confirmation), contacts(name, display_name, is_blocked)",
     )
     .eq("organization_id", organizationId)
     // Lançado por engano ou de teste (migration 0364): não é compromisso de
     // ninguém. Some da grade, das listas, da visão do contato e da IA.
     .is("excluded_at", null)
     .order("starts_at", { ascending: true })
-    .limit(params.limite);
+    // `id` desempata: sem ele, dois compromissos no mesmo instante podem trocar
+    // de página, e a leitura em páginas repetiria um e pularia o outro.
+    .order("id", { ascending: true });
+  q =
+    params.inicio === undefined
+      ? q.limit(params.limite)
+      : q.range(params.inicio, params.inicio + params.limite - 1);
 
   if (idsPorLead) q = q.in("id", idsPorLead);
   if (params.contactId) q = q.eq("contact_id", params.contactId);
@@ -891,8 +910,50 @@ export async function listaAgendamentos(
       presencaConfirmadaOrigem: (l.patient_confirmed_source as OrigemDaConfirmacaoDoPaciente | null) ?? null,
       lembreteEnviadoEm: lembreteDoHorarioAtual(l.reminder_confirmation_asked_at, l.starts_at_marked_at),
       lembretePedeConfirmacao: tipoPedeConfirmacaoNoEmbed(l.calendar_event_types),
+      chegouEm: l.arrived_at ? String(l.arrived_at) : null,
+      emAtendimentoEm: l.attending_at ? String(l.attending_at) : null,
     })),
   };
+}
+
+/** Página da leitura do período. Abaixo do `max_rows` do PostgREST (1.000), de propósito. */
+const PAGINA_DO_PERIODO = 500;
+/** 10 páginas = 5.000 compromissos num recorte. Acima disso a grade precisa de outra forma. */
+const PAGINAS_DO_PERIODO = 10;
+
+/**
+ * O período INTEIRO, para a grade (semana e mês).
+ *
+ * A grade pede um recorte por instantes e desenha todos os dias dele. Com um
+ * `limite` fixo e a leitura ordenada por início, um mês cheio vinha cortado: os
+ * dias do FIM do recorte apareciam vazios, sem aviso (o teto era 200).
+ *
+ * Só página VAZIA prova o fim (`lib/supabase/pagina.ts`): página curta não
+ * prova, se o `max_rows` do banco for menor que a página.
+ */
+export async function listaAgendamentosDoPeriodo(
+  supabase: SupabaseClient,
+  organizationId: string,
+  params: Omit<ParametrosDaLista, "limite" | "inicio"> & { de: string; ate: string },
+): Promise<ResultadoDaLista> {
+  const agendamentos: AgendamentoListado[] = [];
+  for (let pagina = 0; pagina < PAGINAS_DO_PERIODO; pagina++) {
+    const lida = await listaAgendamentos(supabase, organizationId, {
+      ...params,
+      limite: PAGINA_DO_PERIODO,
+      inicio: pagina * PAGINA_DO_PERIODO,
+    });
+    if (!lida.ok) return lida;
+    if (lida.agendamentos.length === 0) return { ok: true, agendamentos };
+    agendamentos.push(...lida.agendamentos);
+  }
+  // ponytail: teto de 5.000 compromissos por recorte; a saída é a grade pedir
+  // por semana ou por profissional.
+  logger.warn("[agenda] período com mais compromissos do que a grade lê; o fim do recorte ficou de fora", {
+    organization_id: organizationId,
+    lidos: agendamentos.length,
+  });
+  return { ok: true, agendamentos };
 }
 
 
