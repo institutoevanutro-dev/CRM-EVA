@@ -5,6 +5,8 @@ import { ROLE_RANK } from "@/lib/auth/types";
 
 import { DossieDoFollowup } from "./_components/DossieDoFollowup";
 
+export const metadata = { title: "Dossiê do follow-up" };
+
 export const dynamic = "force-dynamic";
 
 /**

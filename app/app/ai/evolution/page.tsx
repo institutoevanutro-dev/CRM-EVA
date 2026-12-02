@@ -5,6 +5,8 @@ import { ROLE_RANK } from "@/lib/auth/types";
 import { traduzir } from "@/lib/i18n/dicionario";
 import { EvolutionClient } from "./_client";
 
+export const metadata = { title: "Evolução da IA" };
+
 export const dynamic = "force-dynamic";
 
 /**

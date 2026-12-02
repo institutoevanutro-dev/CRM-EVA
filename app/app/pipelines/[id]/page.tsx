@@ -4,6 +4,8 @@ import { createClient } from "@/lib/supabase/server";
 import { fusoUtilizavel } from "@/lib/tempo/fusos";
 import { PipelinePageClient } from "./_client";
 
+export const metadata = { title: "Funil" };
+
 export const dynamic = "force-dynamic";
 
 export default async function PipelinePage({

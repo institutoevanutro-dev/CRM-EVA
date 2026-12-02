@@ -11,6 +11,8 @@ import { lerAmbiente } from "@/lib/instalacao/ambiente";
 import { AgentForm } from "../[id]/_components/AgentForm";
 import { lerFunisEMateriais } from "../_escopo-da-tela";
 
+export const metadata = { title: "Novo agente" };
+
 export const dynamic = "force-dynamic";
 
 const CREDENTIAL_COLUMNS =

@@ -44,6 +44,8 @@ import { LembreteDeCasoParado } from "./_lembrete-caso-parado";
 import { traduzir } from "@/lib/i18n/dicionario";
 import { Sanfona } from "@/components/ui/sanfona";
 
+export const metadata = { title: "Distribuição de atendimento" };
+
 export const dynamic = "force-dynamic";
 
 export default async function AtendimentoSettingsPage() {

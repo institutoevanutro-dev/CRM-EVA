@@ -233,3 +233,22 @@ describe("chave do campo (item 92 do lote 8)", () => {
     expect(document.activeElement).toBe(chave);
   });
 });
+
+describe("vocabulário do funil: o rótulo é o nome do campo", () => {
+  it("cada campo responde pelo próprio rótulo — sem isso o leitor de tela anuncia cinco campos sem nome", () => {
+    render(<PipelinesClient pipelines={[FUNIL]} podeEditarConfig />);
+    const valor = (rotulo: string | RegExp) => (screen.getByLabelText(rotulo) as HTMLInputElement).value;
+    expect(valor("Lead")).toBe("Paciente");
+    expect(valor("Deal")).toBe("Tratamento");
+    expect(valor("Won")).toBe("Fechado");
+    expect(valor("Lost")).toBe("Perdido");
+    expect(screen.getByLabelText(/^Motivos de perda/).tagName).toBe("INPUT");
+  });
+
+  it("dois funis na mesma tela não dividem o mesmo id", () => {
+    render(<PipelinesClient pipelines={[FUNIL, { ...FUNIL_SEM_OPCOES, id: "22222222-2222-4222-8222-222222222222" }]} podeEditarConfig />);
+    const ids = screen.getAllByLabelText("Lead").map((campo) => campo.id);
+    expect(ids).toHaveLength(2);
+    expect(new Set(ids).size).toBe(2);
+  });
+});

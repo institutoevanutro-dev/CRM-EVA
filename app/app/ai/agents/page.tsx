@@ -10,6 +10,8 @@ import type { AgentRow } from "@/hooks/ai/useAgent";
 import { AgentsList } from "./_components/AgentsList";
 import { logger } from "@/lib/logger";
 
+export const metadata = { title: "Agentes" };
+
 export const dynamic = "force-dynamic";
 
 /**

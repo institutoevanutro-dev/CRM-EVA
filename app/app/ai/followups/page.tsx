@@ -13,6 +13,8 @@ import { FlowsList } from "./_components/FlowsList";
 import { HorarioDeEnvio } from "./_components/HorarioDeEnvio";
 import { QueueTab } from "./_components/QueueTab";
 
+export const metadata = { title: "Follow-ups" };
+
 export const dynamic = "force-dynamic";
 
 const FLOW_COLUMNS = "id, name, status, active_version_id, handoff_policy, updated_at";

@@ -18,6 +18,8 @@ import type { Agendamento as AgendamentoDaTela } from "@/components/agenda/tipos
 
 import { AgendaClient } from "./_client";
 
+export const metadata = { title: "Agenda" };
+
 export const dynamic = "force-dynamic";
 
 /**

@@ -5,6 +5,8 @@ import { ROLE_RANK } from "@/lib/auth/types";
 import { ApiTokensClient } from "./_components/ApiTokensClient";
 import { traduzir } from "@/lib/i18n/dicionario";
 
+export const metadata = { title: "Chaves de integração" };
+
 export const dynamic = "force-dynamic";
 
 export default async function ApiTokensPage() {

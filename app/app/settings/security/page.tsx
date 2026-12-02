@@ -4,6 +4,8 @@ import { empresaExigeMfa } from "@/lib/auth/politica-mfa";
 import { SecurityClient } from "./_client";
 import { traduzir } from "@/lib/i18n/dicionario";
 
+export const metadata = { title: "Segurança" };
+
 export const dynamic = "force-dynamic";
 
 /**

@@ -14,6 +14,8 @@ import { CanalDoLembrete } from "./_canal-do-lembrete";
 import { AgendaDaClinicorp } from "./_clinicorp";
 import { RecursosDaAgenda, type SalaRow, type UnidadeRow } from "./_resources";
 
+export const metadata = { title: "Tipos de agendamento" };
+
 export const dynamic = "force-dynamic";
 
 /**

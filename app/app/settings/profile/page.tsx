@@ -4,6 +4,8 @@ import { normalizarIdioma } from "@/lib/i18n/idiomas";
 import { SEM_PREFERENCIA_DE_IDIOMA } from "@/lib/schemas/settings";
 import { ProfileForm } from "./_form";
 
+export const metadata = { title: "Perfil" };
+
 export const dynamic = "force-dynamic";
 
 export default async function ProfilePage() {

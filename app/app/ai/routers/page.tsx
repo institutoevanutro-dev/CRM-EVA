@@ -10,6 +10,8 @@ import type { RouterListItem } from "@/hooks/ai/useRouters";
 import { traduzir } from "@/lib/i18n/dicionario";
 import { RoutersClient } from "./_client";
 
+export const metadata = { title: "Roteadores" };
+
 export const dynamic = "force-dynamic";
 
 export default async function RoutersPage() {

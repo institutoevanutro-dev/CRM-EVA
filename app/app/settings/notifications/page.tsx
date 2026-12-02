@@ -5,6 +5,8 @@ import { vapidPronto } from "@/lib/notifications/vapid";
 import { NotificationPrefsClient } from "./_client";
 import { SonsDosAvisos } from "./_sons";
 
+export const metadata = { title: "Notificações" };
+
 export const dynamic = "force-dynamic";
 
 /**

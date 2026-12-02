@@ -22,7 +22,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { Warning } from "@/lib/ui/icons";
+import { ShieldCheck, Warning } from "@/lib/ui/icons";
 import {
   useLgpdRequests,
   type LgpdRequest,
@@ -223,7 +223,8 @@ export function RequestsTable() {
         </Card>
       ) : rows.length === 0 ? (
         <Card className="flex flex-col items-center gap-2 py-12 text-sm text-muted-foreground">
-          <Warning size={32} weight="thin" aria-hidden />
+          {/* Lista vazia é o estado bom: escudo, e não o triângulo de alerta do erro acima. */}
+          <ShieldCheck size={32} weight="thin" aria-hidden />
           <p className="font-medium">{t("Nenhuma solicitação LGPD")}</p>
           <p className="text-xs">{t("Solicitações de dados e anonimizações aparecerão aqui.")}</p>
         </Card>

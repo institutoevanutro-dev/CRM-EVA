@@ -5,6 +5,8 @@ import { ROLE_RANK } from "@/lib/auth/types";
 import { traduzir } from "@/lib/i18n/dicionario";
 import { AgentInboxList } from "./_components/AgentInboxList";
 
+export const metadata = { title: "Central de avisos" };
+
 export const dynamic = "force-dynamic";
 
 // O "Lembrete de caso parado" saiu daqui (decisão do André, 18/11): mora em

@@ -6,6 +6,8 @@ import { traduzir } from "@/lib/i18n/dicionario";
 import { RegistrarPedidoDialog } from "./RegistrarPedidoDialog";
 import { RequestsTable } from "./RequestsTable";
 
+export const metadata = { title: "LGPD" };
+
 export const dynamic = "force-dynamic";
 
 export default async function LgpdRequestsPage() {

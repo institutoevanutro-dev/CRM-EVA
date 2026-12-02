@@ -5,6 +5,8 @@ import { ROLE_RANK } from "@/lib/auth/types";
 
 import { ExecucoesDeIa } from "./_components/ExecucoesDeIa";
 
+export const metadata = { title: "Execuções" };
+
 export const dynamic = "force-dynamic";
 
 /**

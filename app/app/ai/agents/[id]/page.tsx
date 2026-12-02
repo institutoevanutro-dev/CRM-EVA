@@ -21,6 +21,8 @@ import { lerFunisEMateriais } from "../_escopo-da-tela";
 import { lerAmbiente } from "@/lib/instalacao/ambiente";
 import { escolherVersoesDaTela } from "@/lib/ai/agents/versoes-da-tela";
 
+export const metadata = { title: "Agente" };
+
 export const dynamic = "force-dynamic";
 
 const AGENT_COLUMNS =

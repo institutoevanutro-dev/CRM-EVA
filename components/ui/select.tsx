@@ -6,7 +6,23 @@ import { CaretDown, CaretUp, Check } from "@/lib/ui/icons"
 
 import { cn } from "@/lib/utils"
 
-const Select = SelectPrimitive.Root
+/**
+ * O Radix chama `onValueChange("")` sozinho quando, dentro de um `<form>`, o
+ * valor chega no mesmo instante das opções: o `<select>` oculto ainda não tem a
+ * `<option>`, o navegador zera o valor e o `change` sobe como se fosse escolha.
+ * Vazio nunca é escolha de ninguém (o Radix proíbe item com `value=""`), então
+ * o eco para aqui — senão a tela guarda o vazio e o seletor fica em branco.
+ */
+function Select({ onValueChange, ...props }: React.ComponentProps<typeof SelectPrimitive.Root>) {
+  return (
+    <SelectPrimitive.Root
+      {...props}
+      onValueChange={(valor) => {
+        if (valor !== "") onValueChange?.(valor)
+      }}
+    />
+  )
+}
 
 const SelectGroup = SelectPrimitive.Group
 

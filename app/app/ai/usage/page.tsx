@@ -8,6 +8,8 @@ import { getBudgetStatus } from "@/lib/ai/budget/check";
 import { traduzir } from "@/lib/i18n/dicionario";
 import { UsageDashboardClient } from "./_client";
 
+export const metadata = { title: "Uso e orçamento" };
+
 export const dynamic = "force-dynamic";
 
 interface PageProps {
