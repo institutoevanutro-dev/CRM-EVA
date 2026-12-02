@@ -41359,8 +41359,15 @@ begin
   or a.revision is distinct from p_expected_revision then
   return 'nao_se_aplica'; end if;
  if p_chegou then
+  -- Membro ativo, ou o suporte da plataforma com escrita liberada NESTA organização (o
+  -- acompanhamento que passa no requireRole da rota sem ser membro). Sem auth.uid() aqui:
+  -- a régua é a do callback OAuth, fn_support_callback_write_allowed, pela pessoa e pela
+  -- organização; só leitura, vencido ou revogado não passa.
   if not exists(select 1 from public.user_organizations u where u.user_id=p_user_id and u.organization_id=a.organization_id
-   and u.revoked_at is null and u.accepted_at is not null) then
+   and u.revoked_at is null and u.accepted_at is not null)
+   and not (exists(select 1 from public.platform_support_sessions s where s.actor_user_id=p_user_id
+     and s.organization_id=a.organization_id and s.ended_at is null)
+    and public.fn_support_callback_write_allowed(a.organization_id,p_user_id)) then
    raise exception 'arrival_user_not_member' using errcode='42501'; end if;
   -- "Hoje" é o dia no fuso do compromisso. Pode ser antes do horário (paciente que chega cedo).
   if (a.starts_at at time zone a.time_zone)::date <> (now() at time zone a.time_zone)::date then

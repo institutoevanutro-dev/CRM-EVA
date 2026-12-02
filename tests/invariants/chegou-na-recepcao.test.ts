@@ -224,6 +224,36 @@ describe("chegou na recepção (0447)", () => {
     expect((await marcas(id)).arrived_at).toBeNull();
   });
 
+  it("suporte com escrita liberada nesta organização marca; só leitura, outra organização e estranho não", async () => {
+    // O acompanhamento da plataforma passa no requireRole('agent') da rota sem ser membro;
+    // a função tem de aceitar o mesmo suporte, e só ele (fn_support_callback_write_allowed).
+    async function suporte(modo: "full" | "support_readonly", alvo = ORG) {
+      const pessoa = randomUUID();
+      const sessao = randomUUID();
+      await pool.query("insert into auth.users(id,email) values($1,$2)", [pessoa, `${pessoa}@invariant.test`]);
+      await pool.query("insert into auth.sessions(id,user_id,aal) values($1,$2,'aal1')", [sessao, pessoa]);
+      await pool.query(
+        "insert into platform_admins(user_id,granted_by,scope,mfa_required,reason) values($1,$1,'full',false,'Teste')",
+        [pessoa],
+      );
+      await pool.query("select fn_start_support($1,$2,$3,null,$4,3600)", [pessoa, sessao, alvo, modo]);
+      return pessoa;
+    }
+    const contato = await paciente();
+    const comEscrita = await compromisso(contato);
+    expect(await chegou(comEscrita, 1, true, await suporte("full"))).toBe("marcado");
+
+    const soLeitura = await compromisso(contato);
+    await expect(chegou(soLeitura, 1, true, await suporte("support_readonly"))).rejects.toThrow(/arrival_user_not_member/);
+    const deOutra = await compromisso(contato);
+    await expect(chegou(deOutra, 1, true, await suporte("full", OUTRA_ORG))).rejects.toThrow(/arrival_user_not_member/);
+    const estranho = randomUUID();
+    await pool.query("insert into auth.users(id,email) values($1,$2)", [estranho, `${estranho}@invariant.test`]);
+    await expect(chegou(soLeitura, 1, true, estranho)).rejects.toThrow(/arrival_user_not_member/);
+    expect((await marcas(soLeitura)).arrived_at).toBeNull();
+    expect((await marcas(deOutra)).arrived_at).toBeNull();
+  });
+
   it("Em atendimento recusa sessão de usuário", async () => {
     const id = await compromisso(await paciente());
     await chegou(id, 1);
