@@ -11,6 +11,8 @@
  *  - item 24: o problema da última preparação em frase, não em código;
  *  - item 25: rascunho sem quatro zeros, um botão cheio, cancelar com cor de
  *    perigo e a mensagem no balão com nome de exemplo.
+ *  - o que segura o envio (upstream #5445): número caído é nomeado; com o
+ *    número no ar e a janela fechada, o aviso de horário basta.
  */
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -23,12 +25,13 @@ const editar = vi.fn();
 const destinatarios = vi.fn();
 const contatos = vi.fn();
 let campanha: Record<string, unknown>;
+let sessoes: Array<{ id: string; status: string }> | undefined;
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push }) }));
 vi.mock("sonner", () => ({ toast: { success: vi.fn() } }));
 vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (s: string) => s }));
 vi.mock("@/hooks/channels/useChannelSessions", () => ({
-  useChannelSessions: () => ({ data: [] }),
+  useChannelSessions: () => ({ data: sessoes }),
   channelLabel: () => "Número da clínica",
 }));
 vi.mock("@/hooks/campanhas/useDestinoDaCampanha", () => ({
@@ -83,6 +86,7 @@ function aCampanha(extra: Record<string, unknown> = {}) {
 beforeEach(() => {
   vi.clearAllMocks();
   campanha = aCampanha();
+  sessoes = [];
 });
 
 describe("enviar teste (item 14)", () => {
@@ -222,5 +226,46 @@ describe("a tela da campanha (item 25)", () => {
     render(<DetalheDaCampanha id="c1" />);
     expect(screen.getByText(/Oi, Ana! Faz um ano/)).toBeTruthy();
     expect(screen.queryByText(/\{\{primeiro_nome\}\}/)).toBeNull();
+  });
+});
+
+describe("o que segura o envio (upstream #5445)", () => {
+  const enviando = (aberta: boolean) =>
+    aCampanha({
+      status: "running",
+      snapshot_total: 2,
+      snapshot_eligible: 2,
+      janela_de_envio: { inicio: 7, fim: 22, aberta },
+    });
+
+  it("nenhum número no ar: nomeia o número e manda reconectar", () => {
+    campanha = enviando(true);
+    sessoes = [{ id: "canal", status: "STOPPED" }];
+    render(<DetalheDaCampanha id="c1" />);
+    const aviso = screen.getByTestId("o-que-segura");
+    expect(aviso.textContent).toContain("Nenhum número desta campanha está conectado agora");
+    expect(aviso.textContent).toContain("Número da clínica");
+  });
+
+  it("número no ar e horário aberto: aponta o ritmo", () => {
+    campanha = enviando(true);
+    sessoes = [{ id: "canal", status: "WORKING" }];
+    render(<DetalheDaCampanha id="c1" />);
+    expect(screen.getByTestId("o-que-segura").textContent).toContain("Proteção de envio");
+  });
+
+  it("número no ar e janela fechada: só o aviso de horário, sem culpar o ritmo", () => {
+    campanha = enviando(false);
+    sessoes = [{ id: "canal", status: "WORKING" }];
+    render(<DetalheDaCampanha id="c1" />);
+    expect(screen.getByRole("status").textContent).toContain("Aguardando o horário de envio.");
+    expect(screen.queryByTestId("o-que-segura")).toBeNull();
+  });
+
+  it("conexões ainda carregando não viram 'nenhum número conectado'", () => {
+    campanha = enviando(true);
+    sessoes = undefined;
+    render(<DetalheDaCampanha id="c1" />);
+    expect(screen.queryByTestId("o-que-segura")).toBeNull();
   });
 });
