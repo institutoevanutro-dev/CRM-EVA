@@ -42,6 +42,7 @@ import { atendeOProcedimento, unidadesDaJornada } from "@/lib/agenda/marcacao-si
 import { diaLocalISO } from "@/lib/agenda/fuso";
 import { leadAtivoDoContato } from "@/lib/agenda/lead-ativo-do-contato";
 import { registrarPresencaConfirmada } from "@/lib/agenda/confirmacao-do-lembrete";
+import { registrarChegada } from "@/lib/agenda/chegada-na-recepcao";
 import { idsForaDaOrg } from "@/lib/tenancy/pertence-a-org";
 import {
   atividadeDaTransicao,
@@ -155,6 +156,11 @@ export interface AlterarInput {
    * `id` e `revision` (a rota recusa misturar), e não muda status nem horário.
    */
   patient_confirmed?: true;
+  /**
+   * "Chegou" (migration 0447): a recepção marca (true) ou desfaz (false) a chegada
+   * do paciente. Ação própria, como `patient_confirmed`: vem só com `id` e `revision`.
+   */
+  arrived?: boolean;
 }
 
 export interface CancelarInput {
@@ -467,6 +473,7 @@ export async function alterarAgendamentoHandler(
   input: AlterarInput,
 ): Promise<Record<string, unknown>> {
   if (input.patient_confirmed) return pacienteConfirmouPelaEquipe(supabase, ctx, input.id, input.revision);
+  if (input.arrived !== undefined) return chegadaPelaRecepcao(supabase, ctx, input.id, input.revision, input.arrived);
 
   const atual = await exigeAgendamento(supabase, ctx, input.id, [
     "id",
@@ -744,6 +751,69 @@ async function pacienteConfirmouPelaEquipe(
   }
   const salvo = await exigeAgendamento(supabase, ctx, id, CAMPOS_DA_PRESENCA);
   return desfecho === "ja_confirmado" ? { ...salvo, ja_estava: true } : salvo;
+}
+
+/** Os campos da chegada que a resposta devolve. */
+const CAMPOS_DA_CHEGADA = ["id", "revision", "arrived_at", "arrived_user_id", "attending_at"];
+
+/**
+ * "Chegou" marcado ou desfeito pela recepção (migration 0447). Mesma ordem da
+ * 0441: o compromisso é lido pela SESSÃO com a organização do contexto (outra
+ * organização é 404 e a função nem é chamada), e só então a função roda pelo
+ * client de serviço. Quem decide se dá (Agendado, hoje, revisão, sem "Em
+ * atendimento" para desfazer) é o banco.
+ */
+async function chegadaPelaRecepcao(
+  supabase: SB,
+  ctx: HandlerCtx,
+  id: string,
+  revision: number | undefined,
+  chegou: boolean,
+): Promise<Record<string, unknown>> {
+  if (ctx.actor.type !== "user") {
+    throw new ApiError(403, "forbidden", undefined, ctx.requestId, "Só alguém da equipe marca que o paciente chegou.");
+  }
+  if (revision === undefined) {
+    throw new ApiError(422, "validation_failed", undefined, ctx.requestId, "Informe a revisão do compromisso.");
+  }
+  const naoSeAplica = () =>
+    new ApiError(
+      409,
+      "appointment_arrival_not_applicable",
+      undefined,
+      ctx.requestId,
+      chegou
+        ? "Não dá para marcar a chegada: o compromisso precisa ter paciente, estar Agendado, ser de hoje e não ter mudado desde que você o abriu. Recarregue e confira."
+        : "Não dá para desfazer: o paciente já está em atendimento, ou o compromisso mudou. Recarregue e confira.",
+    );
+
+  const atual = await exigeAgendamento(supabase, ctx, id, ["id", "contact_id"]);
+  if (!atual.contact_id) throw naoSeAplica();
+
+  await guardServiceEffect();
+  const { data, error } = await createAdminClient().rpc("fn_appointment_arrival", {
+    p_appointment_id: id,
+    p_expected_revision: revision,
+    p_user_id: ctx.actor.id,
+    p_chegou: chegou,
+  });
+  if (error) throw new ApiError(500, "internal_error", undefined, ctx.requestId, error.message);
+  const desfecho = data as "marcado" | "ja_marcado" | "desfeito" | "ja_desfeito" | "nao_se_aplica";
+  if (desfecho === "nao_se_aplica") throw naoSeAplica();
+
+  // Os efeitos ANTES da releitura, como na 0441.
+  if (desfecho === "marcado" || desfecho === "desfeito") {
+    await registrarChegada(supabase, {
+      organizationId: ctx.organization_id,
+      appointmentId: id,
+      contactId: atual.contact_id as string,
+      chegou,
+      actor: ctx.actor,
+      requestId: ctx.requestId,
+    });
+  }
+  const salvo = await exigeAgendamento(supabase, ctx, id, CAMPOS_DA_CHEGADA);
+  return desfecho === "ja_marcado" || desfecho === "ja_desfeito" ? { ...salvo, ja_estava: true } : salvo;
 }
 
 /**

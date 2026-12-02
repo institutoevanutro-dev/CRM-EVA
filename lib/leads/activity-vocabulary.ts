@@ -53,6 +53,8 @@ export type ActivityType =
   | "appointment_excluded"
   /** O paciente respondeu SIM ao lembrete (migration 0441). O status não muda: é marca à parte. */
   | "appointment_patient_confirmed"
+  /** A recepção marcou que o paciente chegou (migration 0447). O status não muda: é marca à parte. */
+  | "appointment_patient_arrived"
   | "followup_cancelled"
   /**
    * As quatro formas de INTERVIR num follow-up em andamento, sem matá-lo.
@@ -301,6 +303,7 @@ export const ACTIVITY_LABELS: Record<ActivityType, string> = {
   // ninguém desmarcou nada, alguém da equipe lançou errado.
   appointment_excluded: "Agendamento excluído (lançado por engano)",
   appointment_patient_confirmed: "Paciente confirmou presença",
+  appointment_patient_arrived: "Paciente chegou à clínica",
   followup_cancelled: "Retorno cancelado",
   // PAUSAR NÃO É CANCELAR, e a diferença importa para quem pega o atendimento
   // depois: cancelado é decisão fechada, pausado é o fluxo parado esperando uma
