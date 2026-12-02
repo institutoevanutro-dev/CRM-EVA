@@ -35,6 +35,8 @@ interface AgendamentoListado {
   presencaConfirmadaOrigem?: OrigemDaConfirmacaoDoPaciente | null;
   lembreteEnviadoEm?: string | null;
   lembretePedeConfirmacao?: boolean;
+  chegouEm?: string | null;
+  emAtendimentoEm?: string | null;
 }
 
 export interface RecorteDaGrade {

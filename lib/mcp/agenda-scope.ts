@@ -49,6 +49,8 @@ export function hasMcpToolScope(
     (toolName === "crm_reschedule_appointment" && required === "mcp:write" && scopes.includes("agenda:reschedule")) ||
     // Só abre a tool; quem decide que é só "Realizado" é o handler (migration 0401).
     (toolName === "crm_set_appointment_outcome" && required === "mcp:write" && scopes.includes("agenda:outcome")) ||
+    // "Em atendimento" do Prontuário (migration 0447): a mesma chave do "Realizado".
+    (toolName === "crm_start_appointment_attendance" && required === "mcp:write" && scopes.includes("agenda:outcome")) ||
     (FUNIL_DO_PRONTUARIO[toolName] === required && scopes.includes("prontuario:funil")) ||
     (MARCAR_DO_PRONTUARIO[toolName] === required && scopes.includes("agenda:book")) ||
     (FUNIL_DO_FINANCEIRO[toolName] === required && scopes.includes("financeiro:funil"));

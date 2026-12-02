@@ -252,6 +252,20 @@ export const TOOLS_AGENDAMENTO = declararTools([
     pacotes: ["vender"],
   },
   {
+    name: "crm_start_appointment_attendance",
+    category: "write",
+    rotulo: "Marcar que o paciente entrou para o atendimento",
+    explicacao:
+      "Marca \"Em atendimento\" no horário de hoje cujo paciente a recepção já marcou como chegou. Só o prontuário usa.",
+    oQueToca: "Agenda da equipe",
+    // `atencao`: escreve, e a régua do repo reprova `seguro` em escrita. Fica
+    // fora de `vender` (o pacote com que todo agente nasce): lá ela ocuparia uma
+    // vaga do teto em todo agente novo sem nunca servir a ele, e nenhuma outra
+    // jornada caberia mais (pacote-reserva-vaga-da-critica).
+    risco: "atencao",
+    pacotes: ["atender"],
+  },
+  {
     name: "crm_cancel_appointment",
     category: "write",
     rotulo: "Desmarcar um compromisso",

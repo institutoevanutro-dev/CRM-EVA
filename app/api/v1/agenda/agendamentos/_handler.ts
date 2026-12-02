@@ -42,7 +42,7 @@ import { atendeOProcedimento, unidadesDaJornada } from "@/lib/agenda/marcacao-si
 import { diaLocalISO } from "@/lib/agenda/fuso";
 import { leadAtivoDoContato } from "@/lib/agenda/lead-ativo-do-contato";
 import { registrarPresencaConfirmada } from "@/lib/agenda/confirmacao-do-lembrete";
-import { registrarChegada } from "@/lib/agenda/chegada-na-recepcao";
+import { registrarChegada, registrarEmAtendimento } from "@/lib/agenda/chegada-na-recepcao";
 import { idsForaDaOrg } from "@/lib/tenancy/pertence-a-org";
 import {
   atividadeDaTransicao,
@@ -862,6 +862,32 @@ export async function registrarRealizadoPelaIntegracaoHandler(
     },
   });
   return salvo;
+}
+
+/**
+ * "Em atendimento" informado pela integração do Prontuário (escopo
+ * `agenda:outcome`, migration 0447): o profissional clicou "Atender". Só
+ * compromisso desta organização com "Chegou". Quem confere o escopo é a tool MCP.
+ */
+export async function emAtendimentoPelaIntegracaoHandler(
+  supabase: SB,
+  ctx: HandlerCtx,
+  input: { id: string; apiTokenId: string },
+): Promise<Record<string, unknown>> {
+  if (ctx.actor.type !== "api_token") throw new ApiError(403, "forbidden", undefined, ctx.requestId, "Só a integração do prontuário usa este caminho.");
+  await exigeAgendamento(supabase, ctx, input.id, ["id"]);
+  await guardServiceEffect();
+  const { data, error } = await supabase.rpc("fn_appointment_attending", { p_org: ctx.organization_id, p_appointment_id: input.id });
+  if (error) throw new ApiError(500, "internal_error", undefined, ctx.requestId, "Não foi possível marcar Em atendimento.");
+  const desfecho = data as "em_atendimento" | "ja_em_atendimento" | "nao_se_aplica";
+  if (desfecho === "nao_se_aplica") {
+    throw new ApiError(409, "appointment_attending_not_applicable", undefined, ctx.requestId,
+      "O paciente não está marcado como chegou neste compromisso, ou o compromisso mudou.");
+  }
+  if (desfecho === "em_atendimento") {
+    registrarEmAtendimento({ organizationId: ctx.organization_id, appointmentId: input.id, apiTokenId: input.apiTokenId, requestId: ctx.requestId });
+  }
+  return { id: input.id, em_atendimento: true, ...(desfecho === "ja_em_atendimento" ? { ja_estava: true } : {}) };
 }
 
 /**

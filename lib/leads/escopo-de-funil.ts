@@ -112,6 +112,7 @@ export const ALVO_DE_FUNIL: Record<string, AlvoDeFunil> = {
   // vem e liberaria 100% das vezes, com aparência de escopado.
   crm_confirm_appointment: "sem_funil",
   crm_set_appointment_outcome: "sem_funil",
+  crm_start_appointment_attendance: "sem_funil",
 
   // ---- não têm funil, e isso é declarado ----
   crm_send_whatsapp_message: "sem_funil",
