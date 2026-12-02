@@ -215,6 +215,17 @@ describe("Chegou pela recepção (0447)", () => {
     expect(vi.mocked(audit)).not.toHaveBeenCalled();
   });
 
+  it("marcado e a releitura falha: a auditoria e a linha do tempo saem mesmo assim", async () => {
+    // O retry cairia em `ja_marcado`, que não grava: sem isto a chegada ficava sem rastro.
+    estado.releituraQuebra = true;
+    const r = await marcar({ id: ID, revision: 4, arrived: true });
+    expect(r.status).toBe(500);
+    expect(vi.mocked(audit)).toHaveBeenCalledWith(expect.objectContaining({ action: "agenda.appointment_arrived", resourceId: ID }));
+    expect(estado.inserido.crm_lead_activities ?? []).toEqual([
+      expect.objectContaining({ type: "appointment_patient_arrived", source_id: ID }),
+    ]);
+  });
+
   it("marcar emite 'Paciente chegou' na linha do tempo do negócio aberto", async () => {
     await marcar({ id: ID, revision: 4, arrived: true });
     expect(estado.inserido.crm_lead_activities ?? []).toEqual([

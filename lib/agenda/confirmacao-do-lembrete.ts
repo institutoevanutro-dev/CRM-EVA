@@ -27,14 +27,12 @@
 import { z } from "zod";
 
 import { audit } from "@/lib/audit";
-import { emitLeadActivity } from "@/lib/leads/activity-emitter";
-import { registraFalhaDeAtividade } from "@/lib/leads/activity-write-failure";
 import type { Actor } from "@/lib/api/handlers/types";
 import { normalizarTexto } from "@/lib/opt-out/deteccao";
 import type { createAdminClient } from "@/lib/supabase/admin";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-import { leadAtivoDoContato } from "./lead-ativo-do-contato";
+import { emitirNaLinhaDoTempoDoNegocio } from "./lead-ativo-do-contato";
 import type { AtividadeDaAgenda, OrigemDaConfirmacaoDoPaciente } from "./tipos";
 
 /**
@@ -199,10 +197,8 @@ export async function lerConfirmacaoDoLembrete(e: {
 /**
  * Os efeitos da presença já gravada, pelos dois caminhos (a resposta ao lembrete
  * e o botão "Paciente confirmou" da equipe): a auditoria `agenda.paciente_confirmou`
- * e a linha na timeline do negócio ativo do contato, pela mesma régua das outras
- * atividades da agenda (`leadAtivoDoContato`). Sem negócio, ou com a escrita
- * falhando, o rastro vira `event_log` por `registraFalhaDeAtividade`, com o id
- * do negócio quando há um e o do contato quando não há.
+ * e a linha na timeline do negócio ativo do contato (`emitirNaLinhaDoTempoDoNegocio`,
+ * que também diz o que acontece sem negócio ou com a escrita falhando).
  * Nunca lança: a confirmação já está gravada.
  */
 export async function registrarPresencaConfirmada(
@@ -229,36 +225,18 @@ export async function registrarPresencaConfirmada(
     metadata: { appointment_id: e.appointmentId, source: e.source },
   });
 
-  const falha = (ancora: string, erro: string | undefined, origem = "agenda (confirmação do paciente)") =>
-    registraFalhaDeAtividade(db, {
-      organizationId: e.organizationId,
-      leadId: ancora,
-      tipo: ATIVIDADE_DA_PRESENCA_CONFIRMADA,
-      origem,
-      erro,
-      requestId: e.requestId,
-    });
-  let leadId: string | null = null;
-  try {
-    leadId = await leadAtivoDoContato(db, e.organizationId, e.contactId);
-    if (!leadId) return await falha(e.contactId, undefined, "agenda (sem negócio aberto para ancorar)");
-
-    const { ok, error } = await emitLeadActivity(db, {
-      organizationId: e.organizationId,
-      leadId,
-      contactId: e.contactId,
-      type: ATIVIDADE_DA_PRESENCA_CONFIRMADA,
-      sourceModule: "agenda",
-      sourceId: e.appointmentId,
-      actor: e.actor,
-      reason:
-        e.source === "mensagem"
-          ? "O paciente confirmou a presença respondendo ao lembrete"
-          : "A equipe registrou que o paciente confirmou a presença",
-      payload: e.messageId ? { source: e.source, message_id: e.messageId } : { source: e.source },
-    });
-    if (!ok) await falha(leadId, error);
-  } catch (err) {
-    await falha(leadId ?? e.contactId, err instanceof Error ? err.message.slice(0, 160) : "desconhecido");
-  }
+  await emitirNaLinhaDoTempoDoNegocio(db, {
+    organizationId: e.organizationId,
+    contactId: e.contactId,
+    appointmentId: e.appointmentId,
+    tipo: ATIVIDADE_DA_PRESENCA_CONFIRMADA,
+    actor: e.actor,
+    reason:
+      e.source === "mensagem"
+        ? "O paciente confirmou a presença respondendo ao lembrete"
+        : "A equipe registrou que o paciente confirmou a presença",
+    payload: e.messageId ? { source: e.source, message_id: e.messageId } : { source: e.source },
+    origem: "agenda (confirmação do paciente)",
+    requestId: e.requestId,
+  });
 }

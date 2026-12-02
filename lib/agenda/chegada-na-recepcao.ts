@@ -3,18 +3,16 @@
  *
  * A gravação é do banco (fn_appointment_arrival, fn_appointment_attending). Aqui
  * ficam a auditoria e a linha "Paciente chegou à clínica" na linha do tempo do
- * negócio ativo do contato, pela mesma régua de registrarPresencaConfirmada
- * (lib/agenda/confirmacao-do-lembrete.ts). Desfazer e "Em atendimento" só
- * auditam: a linha do tempo conta o que o paciente fez, não o vai e volta da tela.
+ * negócio ativo do contato, pela mesma âncora da presença confirmada
+ * (emitirNaLinhaDoTempoDoNegocio). Desfazer e "Em atendimento" só auditam: a
+ * linha do tempo conta o que o paciente fez, não o vai e volta da tela.
  * Nunca lança: a marca já está gravada.
  */
 import { audit } from "@/lib/audit";
 import type { Actor } from "@/lib/api/handlers/types";
-import { emitLeadActivity } from "@/lib/leads/activity-emitter";
-import { registraFalhaDeAtividade } from "@/lib/leads/activity-write-failure";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-import { leadAtivoDoContato } from "./lead-ativo-do-contato";
+import { emitirNaLinhaDoTempoDoNegocio } from "./lead-ativo-do-contato";
 import type { AtividadeDaAgenda } from "./tipos";
 
 /** A linha "Paciente chegou à clínica" na timeline do negócio. */
@@ -35,34 +33,17 @@ export async function registrarChegada(
   });
   if (!e.chegou) return;
 
-  const falha = (ancora: string, erro: string | undefined, origem = "agenda (chegada na recepção)") =>
-    registraFalhaDeAtividade(db, {
-      organizationId: e.organizationId,
-      leadId: ancora,
-      tipo: ATIVIDADE_DA_CHEGADA,
-      origem,
-      erro,
-      requestId: e.requestId,
-    });
-  let leadId: string | null = null;
-  try {
-    leadId = await leadAtivoDoContato(db, e.organizationId, e.contactId);
-    if (!leadId) return await falha(e.contactId, undefined, "agenda (sem negócio aberto para ancorar)");
-    const { ok, error } = await emitLeadActivity(db, {
-      organizationId: e.organizationId,
-      leadId,
-      contactId: e.contactId,
-      type: ATIVIDADE_DA_CHEGADA,
-      sourceModule: "agenda",
-      sourceId: e.appointmentId,
-      actor: e.actor,
-      reason: "A recepção registrou que o paciente chegou",
-      payload: {},
-    });
-    if (!ok) await falha(leadId, error);
-  } catch (err) {
-    await falha(leadId ?? e.contactId, err instanceof Error ? err.message.slice(0, 160) : "desconhecido");
-  }
+  await emitirNaLinhaDoTempoDoNegocio(db, {
+    organizationId: e.organizationId,
+    contactId: e.contactId,
+    appointmentId: e.appointmentId,
+    tipo: ATIVIDADE_DA_CHEGADA,
+    actor: e.actor,
+    reason: "A recepção registrou que o paciente chegou",
+    payload: {},
+    origem: "agenda (chegada na recepção)",
+    requestId: e.requestId,
+  });
 }
 
 /** "Em atendimento" pela integração do Prontuário: só auditoria, com o token que pediu. */
