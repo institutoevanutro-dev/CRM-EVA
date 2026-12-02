@@ -1173,8 +1173,8 @@ async function sendFixedOutbound(
   // barrando. Sai do job, não de quem chama: a reserva (job de passo de IA) e a
   // re-entrada determinística (sem inscrição) seguem como eram.
   const passoFixoDoFluxo = ehPassoFixoDoFluxo(job.kind, job.payload);
-  // Acompanhamento de consulta com `allow`: a pausa da IA também não barra o
-  // passo fixo (`fixasIgnoramAPausaDaIA`). Gatilho e política relidos do banco.
+  // Fluxo com `allow` ("Seguir mesmo com a equipe atendendo"): a pausa da IA
+  // também não barra o passo fixo (`fixasIgnoramAPausaDaIA`). Política relida do banco.
   const ignoraPausa =
     passoFixoDoFluxo &&
     (await passoFixoIgnoraPausaDaIA(pool, { organizationId: tenantId, contactId: leadId, kind: job.kind, payload: job.payload }));

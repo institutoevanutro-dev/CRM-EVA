@@ -158,12 +158,13 @@ describe('decidirEnvio — sempre valem', () => {
       expect(decidirEnvio(fatos({ conversa: { ...limpa, humano_respondeu: true } }), CONFIG_SEM_BLOQUEIOS_OPCIONAIS, QUARTA_MANHA))
         .toEqual(HUMANO);
     });
-    it('"Permitir durante handoff" (allow) ignora atribuição e resposta humana, mas não o bot silenciado', () => {
-      const allow = (conversa: typeof limpa) =>
-        decidirEnvio(fatos({ handoff_policy: 'allow', conversa }), CONFIG_SEM_BLOQUEIOS_OPCIONAIS, QUARTA_MANHA);
+    it('"Seguir mesmo com a equipe" (allow) não encerra: atribuição e resposta humana não contam, e o bot silenciado só cala a IA', () => {
+      const allow = (conversa: typeof limpa, passo?: 'fixo' | 'ia') =>
+        decidirEnvio(fatos({ handoff_policy: 'allow', conversa }), CONFIG_SEM_BLOQUEIOS_OPCIONAIS, QUARTA_MANHA, passo);
       expect(allow({ ...limpa, atribuida_a_pessoa: true })).toEqual({ envia: true });
       expect(allow({ ...limpa, humano_respondeu: true })).toEqual({ envia: true });
-      expect(allow({ ...limpa, bot_silenciado: true })).toEqual(HUMANO);
+      expect(allow({ ...limpa, bot_silenciado: true }, 'fixo')).toEqual({ envia: true });
+      expect(allow({ ...limpa, bot_silenciado: true })).toEqual({ envia: false, motivo: 'ia_pausada', pula: true });
     });
   });
 
@@ -193,7 +194,7 @@ describe('decidirEnvio — sempre valem', () => {
       }
     });
 
-    it('o que encerra continua encerrando, para os dois tipos: STOP, anonimizado, oculto, bot silenciado, pessoa atendendo sem allow', () => {
+    it('o que encerra continua encerrando, para os dois tipos: STOP, anonimizado, oculto, bot silenciado e pessoa atendendo sem allow', () => {
       for (const passo of ['fixo', 'ia'] as const) {
         const d = (p: Partial<FatosDoEnvio>) => decidirEnvio(fatos({ ...p }), CONFIG_SEM_BLOQUEIOS_OPCIONAIS, QUARTA_MANHA, passo);
         expect(d({ contato: { ...SEMPRE_HUMANO, is_blocked: true } })).toEqual({ envia: false, motivo: 'opt_out', invalida: true });
@@ -201,7 +202,9 @@ describe('decidirEnvio — sempre valem', () => {
         expect(d({ contato: { ...SEMPRE_HUMANO, oculto: true } })).toEqual({ envia: false, motivo: 'contato_oculto', invalida: true });
         expect(d({ contato: SEMPRE_HUMANO, conversa: { ...limpa, bot_silenciado: true } })).toEqual(HUMANO_ENCERRA);
         expect(d({ contato: SEMPRE_HUMANO, conversa: { ...limpa, atribuida_a_pessoa: true } })).toEqual(HUMANO_ENCERRA);
-        expect(d({ contato: SEMPRE_HUMANO, handoff_policy: 'allow', conversa: { ...limpa, bot_silenciado: true } })).toEqual(HUMANO_ENCERRA);
+        // Com allow, o bot silenciado não encerra (02/12/2026): a fixa sai, a IA é pulada.
+        expect(d({ contato: SEMPRE_HUMANO, handoff_policy: 'allow', conversa: { ...limpa, bot_silenciado: true } }))
+          .toEqual(passo === 'fixo' ? { envia: true } : { envia: false, motivo: 'atendimento_humano', pula: true });
       }
     });
 

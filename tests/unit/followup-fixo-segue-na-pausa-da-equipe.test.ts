@@ -1,18 +1,21 @@
 /**
- * Pós-consulta continua com a IA pausada — só as mensagens FIXAS (decisão do
- * dono, 21/10/2026).
+ * "Seguir mesmo com a equipe atendendo" (`handoff_policy='allow'`) segue de
+ * verdade: com a IA pausada na conversa, só as mensagens FIXAS saem.
  *
- * O defeito: o fluxo "DR. ANDRÉ | Pós-consulta" (gatilho `appointment_attended`,
- * `handoff_policy='allow'`, `cancel_on_reply=false`) acabava inteiro com
- * "uma pessoa da equipe está atendendo esta conversa" assim que a IA estava
- * pausada na conversa — o `infinity` do handoff da IA ou do "Assumir", ou a
- * pausa depois da resposta de uma pessoa. As mensagens de 7/15/30/45/75 dias
- * nunca saíam.
+ * Decisão do dono em dois tempos. 21/10/2026: o pós-consulta (gatilho
+ * `appointment_attended`, `allow`) acabava inteiro com "uma pessoa da equipe
+ * está atendendo esta conversa" assim que a IA estava pausada — o `infinity`
+ * do handoff da IA ou do "Assumir", ou a pausa depois da resposta de uma
+ * pessoa —, e as mensagens de 7/15/30/45/75 dias nunca saíam. 02/12/2026: o
+ * mesmo vale para TODO gatilho. Um antirresfriamento de silêncio com `allow`
+ * numa clínica que atende à mão morria na primeira resposta da equipe: a
+ * resposta grava `bot_silenced_until` (com `ia_volta_apos_equipe =
+ * 'fim_do_dia_seguinte'`, até a meia-noite de D+2) e a sequência encerrava com
+ * `outcome='handoff'`.
  *
- * A regra (`fixasIgnoramAPausaDaIA`): gatilho de CONSULTA + `allow`. Aí a
- * pausa cala só a IA — passo fixo sai, passo de IA é pulado e o fluxo segue.
- * Follow-up de lead (silêncio, etapa, manual…) continua acabando quando uma
- * pessoa assume, e `pause`/`cancel` continuam adiando/encerrando.
+ * A regra (`fixasIgnoramAPausaDaIA`): `allow`, e só. Aí a pausa cala só a IA —
+ * passo fixo (texto, modelo, mídia) sai, passo de IA é pulado e o fluxo segue.
+ * `pause`/`cancel` continuam adiando/encerrando.
  *
  * A pausa barrava o passo fixo em TRÊS portas; aqui se prende cada uma:
  *   1. `decidirEnvio` (matriz abaixo);
@@ -76,7 +79,6 @@ const GATILHOS = {
   case_opened: { kind: 'case_opened' },
   conversation_end: { kind: 'conversation_end', params: {} },
 } as const;
-const DE_CONSULTA = new Set(['appointment_attended', 'appointment_no_show']);
 const QUARTA_MANHA = new Date('2026-09-16T13:00:00.000Z');
 
 function fatos(p: Partial<FatosDoEnvio> = {}): FatosDoEnvio {
@@ -103,9 +105,10 @@ const ENVIA = { envia: true };
 
 describe('decidirEnvio — gatilho × passo × IA pausada × force_human × handoff_policy', () => {
   // O oráculo diz a regra do dono em palavras, célula a célula.
-  function esperado(gatilho: string, passo: 'fixo' | 'ia', silenciada: boolean, forceHuman: boolean, politica: string) {
-    const pausaSoCalaAIA = DE_CONSULTA.has(gatilho) && politica === 'allow';
-    if (silenciada && !pausaSoCalaAIA) return ENCERRA; // como sempre foi
+  // O gatilho não entra na conta (02/12/2026): a matriz roda todos para provar isso.
+  function esperado(passo: 'fixo' | 'ia', silenciada: boolean, forceHuman: boolean, politica: string) {
+    const pausaSoCalaAIA = politica === 'allow';
+    if (silenciada && !pausaSoCalaAIA) return ENCERRA; // pause/cancel, como sempre foi
     if (passo === 'ia' && forceHuman) return { envia: false, motivo: 'atendimento_humano', pula: true }; // PR 355
     if (passo === 'ia' && silenciada) return { envia: false, motivo: 'ia_pausada', pula: true }; // novo
     return ENVIA;
@@ -123,7 +126,7 @@ describe('decidirEnvio — gatilho × passo × IA pausada × force_human × hand
                 conversa: { bot_silenciado, atribuida_a_pessoa: false, humano_respondeu: false },
               });
               expect(decidirEnvio(f, CONFIG_SEM_BLOQUEIOS_OPCIONAIS, QUARTA_MANHA, passo), `${passo} silenciada=${bot_silenciado} force_human=${force_human}`)
-                .toEqual(esperado(gatilho, passo, bot_silenciado, force_human, handoff_policy));
+                .toEqual(esperado(passo, bot_silenciado, force_human, handoff_policy));
             }
           }
         }
@@ -160,14 +163,23 @@ describe('decidirEnvio — gatilho × passo × IA pausada × force_human × hand
       .toMatchObject({ envia: false, motivo: 'fora_da_janela' });
   });
 
-  it('o predicado: só gatilho de consulta com allow; lixo não liga', () => {
-    expect(fixasIgnoramAPausaDaIA(GATILHOS.appointment_attended, 'allow')).toBe(true);
-    expect(fixasIgnoramAPausaDaIA(GATILHOS.appointment_no_show, 'allow')).toBe(true);
-    expect(fixasIgnoramAPausaDaIA(GATILHOS.appointment_attended, 'pause')).toBe(false);
-    expect(fixasIgnoramAPausaDaIA(GATILHOS.appointment_attended, null)).toBe(false);
-    expect(fixasIgnoramAPausaDaIA(GATILHOS.silence, 'allow')).toBe(false);
-    expect(fixasIgnoramAPausaDaIA(null, 'allow')).toBe(false);
-    expect(fixasIgnoramAPausaDaIA('appointment_attended', 'allow')).toBe(false);
+  it('o predicado: allow, e só; pause, cancel e lixo não ligam', () => {
+    expect(fixasIgnoramAPausaDaIA('allow')).toBe(true);
+    for (const outra of ['pause', 'cancel', null, undefined, 'ALLOW', true]) expect(fixasIgnoramAPausaDaIA(outra)).toBe(false);
+  });
+
+  it('o antirresfriamento, escrito à mão: silêncio com allow, a equipe respondeu e o contato calou', () => {
+    // A resposta da equipe: IA pausada (até D+2), conversa com dono e uma fala
+    // humana depois da última do contato. Nenhum desses sinais encerra com allow.
+    const equipeRespondeu = { bot_silenciado: true, atribuida_a_pessoa: true, humano_respondeu: true };
+    const f = (handoff_policy: 'pause' | 'cancel' | 'allow') =>
+      fatos({ trigger_config: { kind: 'silence', params: { threshold_minutes: 180, segments: ['vip'] } }, handoff_policy, conversa: equipeRespondeu });
+    expect(decidirEnvio(f('allow'), CONFIG_SEM_BLOQUEIOS_OPCIONAIS, QUARTA_MANHA, 'fixo')).toEqual(ENVIA);
+    expect(decidirEnvio(f('allow'), CONFIG_SEM_BLOQUEIOS_OPCIONAIS, QUARTA_MANHA, 'ia')).toEqual({ envia: false, motivo: 'ia_pausada', pula: true });
+    // `pause` e `cancel`: encerra, como antes.
+    for (const p of ['pause', 'cancel'] as const) {
+      for (const passo of ['fixo', 'ia'] as const) expect(decidirEnvio(f(p), CONFIG_SEM_BLOQUEIOS_OPCIONAIS, QUARTA_MANHA, passo)).toEqual(ENCERRA);
+    }
   });
 
   it('o pulo tem texto próprio, que não diz "sequência encerrada"', () => {
@@ -211,9 +223,7 @@ function fakePool(e: Estado) {
     if (sql.includes('e.status, e.current_node_id, e.steps_taken, p.handoff_policy')) {
       return { rows: [{ status: 'active', current_node_id: 'node-1', steps_taken: 3, handoff_policy: e.handoff_policy, fim_do_silencio_ms: null }] };
     }
-    if (sql.includes('select p.trigger_config, p.handoff_policy')) {
-      return { rows: [{ trigger_config: e.trigger_config, handoff_policy: e.handoff_policy }] };
-    }
+    if (sql.includes('select p.handoff_policy')) return { rows: [{ handoff_policy: e.handoff_policy }] };
     if (/from conversations/.test(sql)) {
       return { rows: [{
         id: CONVERSA, channel_session_id: 'canal-1', archived_at: null, bot_silenciado: true,
@@ -291,18 +301,55 @@ describe('worker: pós-consulta com a IA pausada', () => {
     expect(resultado(d.complete)).toEqual({ kind: 'skipped', reason: TEXTO_DO_BLOQUEIO.opt_out, outcome: 'opted_out' });
   });
 
-  it('controle: follow-up de lead (silêncio) com allow continua ENCERRANDO', async () => {
-    const d = deps();
-    await criarHandler(d.deps)(job({ fixed_body: 'Oi' }), fakePool({ trigger_config: GATILHOS.silence, handoff_policy: 'allow' }), ctx);
-    expect(d.send).not.toHaveBeenCalled();
-    expect(resultado(d.complete)).toEqual({ kind: 'skipped', reason: TEXTO_DO_BLOQUEIO.atendimento_humano, outcome: 'handoff' });
-  });
 
   it('controle: pós-consulta com pause continua ADIANDO (a escolha do operador vale)', async () => {
     const d = deps();
     await criarHandler(d.deps)(job({ fixed_body: 'Oi' }), fakePool({ trigger_config: GATILHOS.appointment_attended, handoff_policy: 'pause' }), ctx);
     expect(d.send).not.toHaveBeenCalled();
     expect(resultado(d.complete)).toMatchObject({ kind: 'deferred', reason: 'pessoa_no_comando' });
+  });
+});
+
+const MIDIA = '33333333-3333-4333-8333-333333333333';
+const ANTIRRESFRIAMENTO = { trigger_config: { kind: 'silence', params: { threshold_minutes: 180, segments: ['vip'] } } } as const;
+
+describe('worker: antirresfriamento de silêncio, a equipe respondeu e a IA está pausada', () => {
+  it('allow: texto fixo SAI', async () => {
+    const d = deps();
+    await criarHandler(d.deps)(job({ fixed_body: 'Oi {{primeiro_nome}}, ainda posso ajudar?' }), fakePool({ ...ANTIRRESFRIAMENTO, handoff_policy: 'allow' }), ctx);
+    expect(d.send).toHaveBeenCalledTimes(1);
+    expect(d.send.mock.calls[0]![0]).toMatchObject({ body: 'Oi Maria, ainda posso ajudar?' });
+    expect(resultado(d.complete)).toEqual({ kind: 'sent' });
+  });
+
+  it('allow: mídia da biblioteca SAI', async () => {
+    const d = deps();
+    await criarHandler(d.deps)(job({ media_id: MIDIA, media_caption: 'Veja, {{primeiro_nome}}' }), fakePool({ ...ANTIRRESFRIAMENTO, handoff_policy: 'allow' }), ctx);
+    expect(d.send).toHaveBeenCalledTimes(1);
+    expect(d.send.mock.calls[0]![0]).toMatchObject({ body: 'Veja, Maria', mediaLibraryItemId: MIDIA });
+    expect(resultado(d.complete)).toEqual({ kind: 'sent' });
+  });
+
+  it('allow: passo de IA é PULADO, sem chamar o modelo, e o fluxo segue', async () => {
+    const d = deps();
+    await criarHandler(d.deps)(job({ prompt_hint: 'retome a conversa' }), fakePool({ ...ANTIRRESFRIAMENTO, handoff_policy: 'allow' }), ctx);
+    expect(runAgentTurn).not.toHaveBeenCalled();
+    expect(d.send).not.toHaveBeenCalled();
+    expect(resultado(d.complete)).toEqual({ kind: 'pulado', reason: TEXTO_DO_PULO.ia_pausada });
+  });
+
+  it('controle: pause ADIA o passo fixo (pessoa no comando), como antes', async () => {
+    const d = deps();
+    await criarHandler(d.deps)(job({ fixed_body: 'Oi' }), fakePool({ ...ANTIRRESFRIAMENTO, handoff_policy: 'pause' }), ctx);
+    expect(d.send).not.toHaveBeenCalled();
+    expect(resultado(d.complete)).toMatchObject({ kind: 'deferred', reason: 'pessoa_no_comando' });
+  });
+
+  it('controle: cancel ENCERRA o passo fixo com atendimento humano, como antes', async () => {
+    const d = deps();
+    await criarHandler(d.deps)(job({ fixed_body: 'Oi' }), fakePool({ ...ANTIRRESFRIAMENTO, handoff_policy: 'cancel' }), ctx);
+    expect(d.send).not.toHaveBeenCalled();
+    expect(resultado(d.complete)).toEqual({ kind: 'skipped', reason: TEXTO_DO_BLOQUEIO.atendimento_humano, outcome: 'handoff' });
   });
 });
 
@@ -316,18 +363,18 @@ describe('passoFixoIgnoraPausaDaIA: lê o job e o pointer, nunca quem chama', ()
   };
   const alvo = (payload: Record<string, unknown> | null, kind = 'followup_turn') => ({ organizationId: ORG, contactId: LEAD, kind, payload });
 
-  it('passo fixo + gatilho de consulta + allow: sim, lendo o pointer pela inscrição do job', async () => {
-    const d = db({ trigger_config: GATILHOS.appointment_attended, handoff_policy: 'allow' });
+  it('passo fixo + allow: sim, lendo o pointer pela inscrição do job', async () => {
+    const d = db({ handoff_policy: 'allow' });
     expect(await passoFixoIgnoraPausaDaIA(d.pool, alvo(FIXO))).toBe(true);
     expect(d.query.mock.calls[0]).toEqual([expect.stringContaining('followup_flow_pointers'), [ORG, ENR, LEAD]]);
   });
-  it('não: gatilho de lead, pause, inscrição de outro contato (sem linha)', async () => {
-    expect(await passoFixoIgnoraPausaDaIA(db({ trigger_config: GATILHOS.silence, handoff_policy: 'allow' }).pool, alvo(FIXO))).toBe(false);
-    expect(await passoFixoIgnoraPausaDaIA(db({ trigger_config: GATILHOS.appointment_attended, handoff_policy: 'pause' }).pool, alvo(FIXO))).toBe(false);
+  it('não: pause, cancel, inscrição de outro contato (sem linha)', async () => {
+    expect(await passoFixoIgnoraPausaDaIA(db({ handoff_policy: 'pause' }).pool, alvo(FIXO))).toBe(false);
+    expect(await passoFixoIgnoraPausaDaIA(db({ handoff_policy: 'cancel' }).pool, alvo(FIXO))).toBe(false);
     expect(await passoFixoIgnoraPausaDaIA(db(null).pool, alvo(FIXO))).toBe(false);
   });
   it('passo de IA, job que não é de fluxo e contato ausente: não, sem nem consultar', async () => {
-    const d = db({ trigger_config: GATILHOS.appointment_attended, handoff_policy: 'allow' });
+    const d = db({ handoff_policy: 'allow' });
     expect(await passoFixoIgnoraPausaDaIA(d.pool, alvo({ ...FIXO, fixed_body: undefined, prompt_hint: 'x' }))).toBe(false);
     expect(await passoFixoIgnoraPausaDaIA(d.pool, alvo(FIXO, 'agent_turn'))).toBe(false);
     expect(await passoFixoIgnoraPausaDaIA(d.pool, { ...alvo(FIXO), contactId: null })).toBe(false);
