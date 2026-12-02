@@ -8,6 +8,12 @@ Se você roda o DeskcommCRM numa VPS, **leia a seção da versão para a qual es
 
 ## [Não lançado]
 
+## [5.53.1] — 2026-12-02
+
+### Corrigido
+
+- **Radar de risco abre em cerca de um segundo e volta a enxergar os retornos agendados** Numa organização com algumas centenas de contatos no Radar, a tela levava 9 segundos para abrir e mostrava quase todo mundo como "crítico": de 499 negócios, 495. Três leituras feitas por contato (os retornos agendados, a conversa e o nome) iam num pedido só, grande demais; o pedido falhava, era repetido sozinho por 7 segundos e, no fim, o Radar seguia sem as três respostas, sem avisar. Por isso ele não enxergava o retorno que o assistente já tinha agendado, não levava até a conversa e não mostrava o nome do contato. Agora essas leituras vão em lotes. Se uma delas falhar de verdade, o Radar mostra o erro e registra o motivo no log, em vez de exibir uma lista errada. O mesmo cuidado vale para a conferência de visibilidade do atendente, que nas mesmas condições deixava o Radar dele fora do ar. Vem na atualização, sem precisar fazer nada.
+
 ## [5.53.0] — 2026-12-01
 
 ### Corrigido
@@ -10421,7 +10427,8 @@ Primeira versão marcada do DeskcommCRM. O projeto vinha sendo desenvolvido publ
 
 - **Node 22 é obrigatório para desenvolvimento.** A suíte de invariantes instancia o cliente do Supabase, que exige o `WebSocket` global — nativo apenas a partir do Node 22. Isso não afeta quem apenas hospeda: a VPS roda a imagem pronta.
 
-[Não lançado]: https://github.com/melgarafael/DeskcommCRM/compare/v5.53.0...HEAD
+[Não lançado]: https://github.com/melgarafael/DeskcommCRM/compare/v5.53.1...HEAD
+[5.53.1]: https://github.com/melgarafael/DeskcommCRM/compare/v5.53.0...v5.53.1
 [5.53.0]: https://github.com/melgarafael/DeskcommCRM/compare/v5.52.0...v5.53.0
 [5.52.0]: https://github.com/melgarafael/DeskcommCRM/compare/v5.51.0...v5.52.0
 [5.51.0]: https://github.com/melgarafael/DeskcommCRM/compare/v5.50.0...v5.51.0

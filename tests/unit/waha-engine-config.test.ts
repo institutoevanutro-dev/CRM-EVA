@@ -43,5 +43,17 @@ describe("WAHA engine config (self-host)", () => {
         /WHATSAPP_RESTART_ALL_SESSIONS:\s*"(\$\{WHATSAPP_RESTART_ALL_SESSIONS:-True\}|True)"/,
       );
     });
+
+    it(`${file}: NOWEB busca a versão atual do WhatsApp Web (auto-web)`, () => {
+      // A tag pinada embute uma versão do WhatsApp Web que o WhatsApp para de
+      // aceitar sem aviso (30/11–01/12/2026: a do 2026.7.2 virou "Connection
+      // Failure"). Sem a variável no `environment`, o `.env` não chega ao
+      // contêiner: o compose só repassa o que está listado. O `:-` trata o
+      // `.env` antigo (sem a linha) e o vazio do `.env.example` como default.
+      expect(content).toMatch(/^\s*WAHA_NOWEB_WA_VERSION:\s*\$\{WAHA_NOWEB_WA_VERSION:-auto-web\}\s*$/m);
+      expect(content).toMatch(
+        /^\s*WAHA_NOWEB_WA_VERSION_FORCE:\s*\$\{WAHA_NOWEB_WA_VERSION_FORCE:-false\}\s*$/m,
+      );
+    });
   }
 });
