@@ -170,13 +170,22 @@ describe("chegou na recepção (0447)", () => {
     expect(await marcas(id)).toMatchObject({ arrived_at: null, arrived_user_id: null, attending_at: null, revision: 2 });
   });
 
-  it("mudar o horário no mesmo dia mantém Chegou e Em atendimento", async () => {
+  it("mudar o horário no mesmo dia mantém Chegou e Em atendimento; a presença confirmada (0441) cai", async () => {
     const id = await compromisso(await paciente());
     expect(await chegou(id, 1)).toBe("marcado");
     expect(await atender(id)).toBe("em_atendimento");
+    const confirmar = "select fn_appointment_patient_confirm($1,1,'equipe',null,$2) r";
+    expect((await servico(confirmar, [id, RECEPCAO])).rows[0].r).toBe("confirmado");
+    const presenca = "select patient_confirmed_at, patient_confirmed_source, patient_confirmed_user_id from calendar_appointments where id=$1";
+    expect((await pool.query(presenca, [id])).rows[0].patient_confirmed_at).not.toBeNull();
     const antes = await marcas(id);
     await mover(id, "30 minutes");
     expect(await marcas(id)).toEqual({ ...antes, revision: 2 });
+    expect((await pool.query(presenca, [id])).rows[0]).toEqual({
+      patient_confirmed_at: null,
+      patient_confirmed_source: null,
+      patient_confirmed_user_id: null,
+    });
   });
 
   it("23h30 → 0h30 em São Paulo é outro dia, mesmo caindo na mesma data UTC: apaga", async () => {
@@ -200,6 +209,38 @@ describe("chegou na recepção (0447)", () => {
     const antes = await marcas(id);
     await mover(id, "12 hours 30 minutes");
     expect(await marcas(id)).toEqual({ ...antes, revision: 2 });
+  });
+
+  it("mudar só o fuso não apaga as marcas (a data só é comparada quando o horário muda)", async () => {
+    // 23h30 de hoje em São Paulo é amanhã em UTC: se o fuso trocado contasse, as marcas cairiam.
+    const id = await compromisso(await paciente(), hojeEmSP("23 hours 30 minutes"), "confirmed", ORG, SP);
+    expect(await chegou(id, 1)).toBe("marcado");
+    expect(await atender(id)).toBe("em_atendimento");
+    const antes = await marcas(id);
+    await pool.query("update calendar_appointments set time_zone='UTC' where id=$1", [id]);
+    expect(await marcas(id)).toEqual(antes);
+  });
+
+  it("fuso que o Postgres não conhece não derruba o UPDATE: a remarcação usa o fuso de reserva", async () => {
+    // time_zone não tem CHECK (a validação é do Intl): um nome gravado que o Postgres não
+    // reconhece não pode travar toda escrita da linha.
+    for (const fuso of ["Fuso/Inexistente", ""]) {
+      const id = await compromisso(await paciente(), hojeEmSP("9 hours"), "confirmed", ORG, SP);
+      expect(await chegou(id, 1)).toBe("marcado");
+      expect(await atender(id)).toBe("em_atendimento");
+      await pool.query("update calendar_appointments set time_zone=$2 where id=$1", [id, fuso]);
+      await pool.query("update calendar_appointments set description='Obs' where id=$1", [id]);
+      const antes = await marcas(id);
+      await mover(id, "30 minutes");
+      expect(await marcas(id), `fuso ${JSON.stringify(fuso)}: mesmo dia em São Paulo, ficam`).toEqual({ ...antes, revision: 2 });
+      await mover(id, "1 day");
+      expect(await marcas(id), `fuso ${JSON.stringify(fuso)}: outro dia, caem`).toMatchObject({
+        arrived_at: null,
+        arrived_user_id: null,
+        attending_at: null,
+        revision: 3,
+      });
+    }
   });
 
   it("a marca já gravada fica depois de Realizado (vira histórico)", async () => {

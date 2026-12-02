@@ -16,6 +16,8 @@
 --   - quando starts_at muda de DIA no fuso do compromisso (remarcação para outro dia),
 --     as 3 voltam a null. Mudar o horário no mesmo dia as mantém: o paciente já está na
 --     clínica (decisão do André em 02/12). A presença da 0441 segue zerando a cada mudança.
+--     A data só é comparada quando starts_at muda (mudar só o fuso não as apaga), e um
+--     fuso gravado que o Postgres não reconhece cai em America/Sao_Paulo.
 -- * fn_appointment_arrival: a recepção, pela rota (a rota lê o compromisso pela
 --   sessão antes). Só `confirmed`, com contato, de hoje no fuso do compromisso e
 --   na revisão esperada; desfazer só sem attending_at. Marca quem é membro ativo
@@ -34,7 +36,7 @@ alter table public.calendar_appointments
 
 create or replace function public.fn_appointment_stamp()
 returns trigger language plpgsql security definer set search_path=public as $$
-declare changed boolean; actor uuid;
+declare changed boolean; actor uuid; v_tz text;
 begin
  if new.contact_id is not null and not exists(select 1 from public.contacts where id=new.contact_id and organization_id=new.organization_id) then
   raise exception 'appointment_contact_scope' using errcode='23503'; end if;
@@ -85,12 +87,17 @@ begin
  if new.starts_at is distinct from old.starts_at then
   new.patient_confirmed_at:=null; new.patient_confirmed_source:=null;
   new.patient_confirmed_message_id:=null; new.patient_confirmed_user_id:=null;
- end if;
- -- 0447: "Chegou" e "Em atendimento" valem para o dia, não para o horário (decisão do André
- -- em 02/12): mudar a hora no mesmo dia não as apaga, porque o paciente já está na clínica.
- -- Só remarcar para outro dia, no fuso do compromisso, as zera.
- if (new.starts_at at time zone new.time_zone)::date is distinct from (old.starts_at at time zone old.time_zone)::date then
-  new.arrived_at:=null; new.arrived_user_id:=null; new.attending_at:=null;
+  -- 0447: "Chegou" e "Em atendimento" valem para o dia, não para o horário (decisão do André
+  -- em 02/12): mudar a hora no mesmo dia não as apaga, porque o paciente já está na clínica.
+  -- Só remarcar para outro dia, no fuso do compromisso, as zera. Só aqui dentro, quando o
+  -- horário muda: time_zone não tem CHECK (a validação é do Intl) e um nome que o Postgres
+  -- não conhece faria o `at time zone` lançar e derrubar a escrita; cai no fuso de reserva,
+  -- como em fn_crm_tasks_encerramento_e_prazo.
+  v_tz:=coalesce(nullif(btrim(new.time_zone),''),'America/Sao_Paulo');
+  if not exists(select 1 from pg_catalog.pg_timezone_names where name=v_tz) then v_tz:='America/Sao_Paulo'; end if;
+  if (old.starts_at at time zone v_tz)::date is distinct from (new.starts_at at time zone v_tz)::date then
+   new.arrived_at:=null; new.arrived_user_id:=null; new.attending_at:=null;
+  end if;
  end if;
  if new.status is distinct from old.status and new.status in ('completed','no_show') then
   actor:=auth.uid();
