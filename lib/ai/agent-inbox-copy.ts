@@ -86,6 +86,9 @@ export const KIND_LABEL = {
   ad_conversion_failing: "O aviso de agendamento para a plataforma de anúncio não está saindo",
   followup_notify_team: "Um fluxo de follow-up pediu a atenção da equipe",
   contact_data_divergent: "Um cliente informou um dado diferente do cadastro",
+  // Diz o que a EQUIPE não viu, não o código da Meta: do lado de lá há uma
+  // pessoa que escreveu e espera resposta sobre algo que ninguém aqui leu.
+  mensagem_indisponivel: "Uma mensagem de cliente não chegou ao CRM",
   other: "Aviso do assistente",
 } as const satisfies Record<InboxKind, string>;
 

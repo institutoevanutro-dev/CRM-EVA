@@ -10454,6 +10454,11 @@ export const DICIONARIO: Traducoes = {
   // Aviso contact_data_divergent da Central (migration 0407).
   "Abra a ficha do contato e confirme ou recuse a sugestão.": { es: "Abre la ficha del contacto y confirma o rechaza la sugerencia." },
   "Um cliente informou um dado diferente do cadastro": { es: "Un cliente informó un dato diferente al del registro" },
+  // Aviso mensagem_indisponivel da Central (migration 0450).
+  "Uma mensagem de cliente não chegou ao CRM": { es: "Un mensaje de cliente no llegó al CRM" },
+  "Leia a mensagem no WhatsApp Business do celular ou peça para a pessoa reenviar, e responda pela conversa.": {
+    es: "Lee el mensaje en el WhatsApp Business del celular o pide a la persona que lo reenvíe, y responde por la conversación.",
+  },
   "Não foi possível guardar o segredo com segurança: a chave de cifra desta instalação não está ativa. Quem administra o servidor resolve rodando o update.sh, que gera e ativa a chave.": { es: "No fue posible guardar el secreto con seguridad: la clave de cifrado de esta instalación no está activa. Quien administra el servidor lo resuelve ejecutando el update.sh, que genera y activa la clave." },
   "Não foi possível guardar o segredo com segurança: a chave de cifra desta instalação não está ativa. Quem administra o servidor resolve rodando o update.sh, que gera e ativa a chave. Enquanto isso, você pode criar a fonte sem segredo.": { es: "No fue posible guardar el secreto con seguridad: la clave de cifrado de esta instalación no está activa. Quien administra el servidor lo resuelve ejecutando el update.sh, que genera y activa la clave. Mientras tanto, puedes crear la fuente sin secreto." },
   "Não foi possível guardar o segredo do webhook com segurança: a chave de cifra desta instalação não está ativa. Quem administra o servidor resolve rodando o update.sh, que gera e ativa a chave.": { es: "No fue posible guardar el secreto del webhook con seguridad: la clave de cifrado de esta instalación no está activa. Quien administra el servidor lo resuelve ejecutando el update.sh, que genera y activa la clave." },
@@ -12431,6 +12436,19 @@ export const DICIONARIO: Traducoes = {
   "A credencial desta conexão não pôde ser lida nesta instalação. Reconecte em Conexões: a mensagem sai sozinha quando ela voltar.": {
     es: "La credencial de esta conexión no se pudo leer en esta instalación. Vuelve a conectar en Conexiones: el mensaje sale solo cuando vuelva.",
   },
+  // O marcador `[tipo]` na bolha e na lista (lib/messaging/marcador-de-tipo.ts,
+  // migration 0450): a mensagem que chegou sem conteúdo e os tipos que o CRM não mostra.
+  "Mensagem que não chegou ao CRM": { es: "Mensaje que no llegó al CRM" },
+  "Mensagem do histórico que não chegou ao CRM": { es: "Mensaje del historial que no llegó al CRM" },
+  "Mensagem editada pelo contato": { es: "Mensaje editado por el contacto" },
+  "Resposta a botão ou lista": { es: "Respuesta a botón o lista" },
+  "Resposta a botão": { es: "Respuesta a botón" },
+  "Pedido pelo catálogo": { es: "Pedido por el catálogo" },
+  "Mensagem de um tipo que o CRM não mostra": { es: "Mensaje de un tipo que el CRM no muestra" },
+  "O WhatsApp oficial não entregou o conteúdo desta mensagem ao CRM. Leia no WhatsApp Business do celular ou peça para a pessoa reenviar.": {
+    es: "El WhatsApp oficial no entregó el contenido de este mensaje al CRM. Léelo en el WhatsApp Business del celular o pide a la persona que lo reenvíe.",
+  },
+  "Recebendo a mensagem do WhatsApp…": { es: "Recibiendo el mensaje de WhatsApp…" },
   // Portes 23/10, grupo B (PR #3279): a bolha apagada diz quem apagou.
   "Esta mensagem foi apagada pelo contato": { es: "Este mensaje fue eliminado por el contacto" },
   "Esta mensagem foi apagada pelo atendente": { es: "Este mensaje fue eliminado por el agente" },

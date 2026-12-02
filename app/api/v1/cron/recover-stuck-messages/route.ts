@@ -40,6 +40,7 @@ import type { NextRequest } from "next/server";
 
 import { ok, fail } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
+import { liberarConteudosVencidos } from "@/lib/channels/conteudo-aguardado";
 import { env } from "@/lib/env";
 import { logger } from "@/lib/logger";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -215,9 +216,25 @@ async function handle(req: NextRequest): Promise<Response> {
     return fail("forbidden", "Cron secret missing or invalid.", 403, { requestId });
   }
 
-  let result: RecoverResult;
+  let result: RecoverResult & { conteudos_liberados: number };
   try {
-    result = await recoverStuckMessages(createAdminClient(), new Date(), requestId);
+    const admin = createAdminClient();
+    const agora = new Date();
+    // A outra mensagem parada é a de ENTRADA: a que chegou sem o conteúdo e
+    // ficou segurada esperando a reentrega (`lib/channels/conteudo-aguardado.ts`).
+    // Vencido o prazo, ela é solta como indisponível — sem isto, a mensagem do
+    // cliente ficaria invisível para a IA e para a Central para sempre.
+    const recuperados = await recoverStuckMessages(admin, agora, requestId);
+    // Falha aqui não apaga o que a parte de cima já fez (e precisa auditar):
+    // vai ao log, e a rodada seguinte tenta de novo.
+    const conteudosLiberados = await liberarConteudosVencidos(admin, agora).catch((err: unknown) => {
+      logger.error("[recover-stuck-messages] mensagens seguradas não liberadas", {
+        error: err instanceof Error ? err.message : String(err),
+        requestId,
+      });
+      return 0;
+    });
+    result = { ...recuperados, conteudos_liberados: conteudosLiberados };
   } catch (err) {
     const detail = err instanceof Error ? err.message : String(err);
     logger.error("[recover-stuck-messages] falhou", { error: detail, requestId });
@@ -226,7 +243,7 @@ async function handle(req: NextRequest): Promise<Response> {
 
   // Varredura que não marcou nada não é mutação e não ocupa linha de auditoria
   // (mesmo critério do snooze-watcher e do followup-flow-worker).
-  if (result.failed > 0) {
+  if (result.failed > 0 || result.conteudos_liberados > 0) {
     void audit({
       action: "message.recover_stuck_run",
       organizationId: null,

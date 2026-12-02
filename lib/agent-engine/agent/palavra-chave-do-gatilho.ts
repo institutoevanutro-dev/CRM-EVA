@@ -72,6 +72,7 @@
  * de aprovação tiraria de lá mensagens que o operador talvez quisesse
  * responder.
  */
+import { CORPO_INDISPONIVEL_NO_PROMPT } from '@/lib/messaging/marcador-de-tipo';
 
 /**
  * Extrai o filtro de `trigger_config` (jsonb livre da versão publicada).
@@ -120,6 +121,9 @@ export function corpoTemTexto(corpo: string | null): boolean {
   if (corpo === null) return false;
   const texto = corpo.trim();
   if (texto === '') return false;
+  // O conteúdo que o canal não entregou também não é texto de gente: sem saber
+  // o que a pessoa mandou, a falha é aberta, como a da mídia.
+  if (texto === CORPO_INDISPONIVEL_NO_PROMPT) return false;
   return !MARCADOR_DE_MIDIA.test(texto);
 }
 

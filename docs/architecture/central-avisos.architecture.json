@@ -147,6 +147,13 @@
       "col": 0,
       "type": "service",
       "label": "Extração silenciosa de cadastro (message.received, conversa da equipe) → aviso contact_data_divergent no contato (0407)"
+    },
+    {
+      "id": "mensagem_sem_conteudo",
+      "lane": "app",
+      "col": 0,
+      "type": "service",
+      "label": "Canal oficial: mensagem que chegou sem o conteúdo (131051, ou 131060 sem reentrega no prazo do recover-stuck-messages) → aviso mensagem_indisponivel na conversa (0450)"
     }
   ],
   "edges": [
@@ -279,6 +286,16 @@
       "from": "extracao_silenciosa",
       "to": "central",
       "label": "info: a sugestão espera na ficha do contato"
+    },
+    {
+      "from": "mensagem_sem_conteudo",
+      "to": "produtores",
+      "label": "um aberto por conversa (índice único parcial), sem o texto do cliente"
+    },
+    {
+      "from": "mensagem_sem_conteudo",
+      "to": "central",
+      "label": "warn: ler no WhatsApp Business do celular ou pedir para reenviar"
     }
   ]
 }

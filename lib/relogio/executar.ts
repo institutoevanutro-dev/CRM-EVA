@@ -1,4 +1,5 @@
 import { recoverStuckMessages } from "@/app/api/v1/cron/recover-stuck-messages/route";
+import { liberarConteudosVencidos } from "@/lib/channels/conteudo-aguardado";
 import { idsDoContatoEGemeos } from "@/lib/channels/contato-por-telefone";
 import { drainEventLog } from "@/lib/event-log/drain";
 import { ensureHandlersRegistered } from "@/lib/event-log/register-handlers";
@@ -151,9 +152,14 @@ export async function executarTickDoRelogio(): Promise<{
   });
 
   await uma("recover-stuck-messages", async () => {
-    const summary = await recoverStuckMessages(admin, new Date(), "relogio");
+    const agora = new Date();
+    const summary = await recoverStuckMessages(admin, agora, "relogio");
     if (summary.failed > 0) mexeu = true;
-    return summary;
+    // A mensagem de entrada segurada à espera do conteúdo — a mesma rodada da
+    // rota. Se falhar, a tarefa aparece como falha, com o que já foi feito acima.
+    const conteudos_liberados = await liberarConteudosVencidos(admin, agora);
+    if (conteudos_liberados > 0) mexeu = true;
+    return { ...summary, conteudos_liberados };
   });
 
   return { tarefas, mexeu };

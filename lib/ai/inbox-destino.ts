@@ -98,6 +98,11 @@ export const POLITICAS_DE_AVISO = {
   followup_notify_team: { refs: ["conversation", "contact"], orientacao: "Abra a conversa e fale com o cliente, como o fluxo pediu." },
   // A extração silenciosa (0407) achou dado diferente do cadastro: a sugestão está na ficha.
   contact_data_divergent: { refs: ["contact"], orientacao: "Abra a ficha do contato e confirme ou recuse a sugestão." },
+  // O canal não entregou o conteúdo de uma mensagem (0450): a conversa é onde se responde.
+  mensagem_indisponivel: {
+    refs: ["conversation"],
+    orientacao: "Leia a mensagem no WhatsApp Business do celular ou peça para a pessoa reenviar, e responda pela conversa.",
+  },
   // `conversation`: a resposta da IA cortada no teto de tokens (`inbound-turn.ts`).
   other: { refs: ["lead", "channel_session", "appointment", "ai_agent", "ai_provider_credential", "conversation"], orientacao: "Confira a situação descrita neste aviso com a pessoa responsável." },
 } satisfies Record<InboxKind, Politica>;

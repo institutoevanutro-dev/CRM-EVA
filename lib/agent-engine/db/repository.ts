@@ -97,6 +97,10 @@ export type InboxKind =
   // dado de cadastro diferente do que a ficha tem: a sugestão espera na ficha.
   // Um aberto por contato; o texto nunca leva o valor.
   | 'contact_data_divergent'
+  // (migration 0450) O canal não entregou o CONTEÚDO de uma mensagem do cliente
+  // (número oficial: 131051, ou 131060 sem reentrega no prazo). A conversa
+  // mostra uma mensagem que ninguém leu. Um aberto por conversa.
+  | 'mensagem_indisponivel'
   | 'other';
 
 export interface InboxItemRow {

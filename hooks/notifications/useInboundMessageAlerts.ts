@@ -8,6 +8,7 @@ import { getOpenConversationId } from "@/hooks/notifications/OpenConversationCon
 import { useRealtimeChannel } from "@/hooks/realtime/useRealtimeChannel";
 import { rotuloDoContato, SEM_NOME } from "@/lib/contacts/rotulo-do-contato";
 import { marcarReleitura } from "@/lib/audit/releitura";
+import { aguardaConteudo, rotuloDoMarcador } from "@/lib/messaging/marcador-de-tipo";
 import { avatarUrlServivel } from "@/lib/notifications/avatar_url";
 import { entregarAviso } from "@/lib/notifications/deliver";
 import { conversaNoAutomatico, shouldNotifyInbound, type ConversaDoAviso } from "@/lib/notifications/policy";
@@ -33,9 +34,17 @@ function rowFromRealtime(payload: unknown): Record<string, unknown> | null {
   return raw as Record<string, unknown>;
 }
 
-function previewFromMessage(row: { type?: unknown; body?: unknown }): string {
-  if (row.type !== "text") return "Mídia";
+function previewFromMessage(row: { type?: unknown; body?: unknown; metadata?: unknown }): string {
   const body = typeof row.body === "string" ? row.body.trim() : "";
+  if (row.type === "system") {
+    // A que chegou sem o conteúdo e espera a reentrega (migration 0450): chegou
+    // mensagem, e é só o que se sabe. A que não vai chegar e os outros `[tipo]`
+    // saem pelo rótulo, nunca como "Mídia".
+    const meta = row.metadata && typeof row.metadata === "object" ? (row.metadata as Record<string, unknown>) : null;
+    if (aguardaConteudo(meta)) return "Nova mensagem";
+    return rotuloDoMarcador(body) ?? "Mídia";
+  }
+  if (row.type !== "text") return "Mídia";
   return body || "Nova mensagem";
 }
 

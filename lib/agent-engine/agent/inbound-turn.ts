@@ -52,6 +52,7 @@ import {
 import { semACitacao } from './citacao-da-bolha';
 import { esperarMidiaDerivavel } from './espera-da-midia';
 import { TETO_ESPERA_DERIVACAO_MS } from '@/lib/messaging/media/derivable';
+import { CORPO_INDISPONIVEL_NO_PROMPT } from '@/lib/messaging/marcador-de-tipo';
 import { citationsFromHits, searchKnowledge } from './search-knowledge';
 import type { CrmEdgeConfig } from '../edge/crm/mcp-client';
 import { WahaChannelAdapter } from '../edge/channel/waha-adapter';
@@ -1765,7 +1766,19 @@ export function buildOpeningMessage(
       ? ultimaRecebida && { body: semACitacao(ultimaRecebida.body) }
       : { body: currentInboundText };
   const mensagemAtualBlock =
-    mensagemAtual !== undefined && mensagemAtual.body.trim() !== ''
+    mensagemAtual?.body === CORPO_INDISPONIVEL_NO_PROMPT
+      ? // O canal não entregou o conteúdo (`lib/messaging/marcador-de-tipo.ts`).
+        // Sem este bloco o marcador chegava como "fala do cliente" sob o "nunca
+        // diga que veio vazia", e o modelo respondia ao que inventava. Pedir de
+        // novo é o que um atendente faria; a passagem fica para quando já se
+        // pediu e não adiantou.
+        [
+          '## Mensagem atual do cliente — o conteúdo não chegou',
+          'O cliente mandou uma mensagem, mas o WhatsApp não entregou o conteúdo dela ao sistema: ninguém aqui sabe o que ela diz.',
+          'Não adivinhe e não responda como se soubesse. Peça com gentileza que a pessoa escreva de novo o que mandou.',
+          'Se você já pediu isso e o conteúdo continuou sem chegar, passe o atendimento para a equipe com request_human_handoff (se disponível).',
+        ]
+      : mensagemAtual !== undefined && mensagemAtual.body.trim() !== ''
       ? [
           '## Mensagem atual do cliente — fonte prioritária',
           'Responda a ESTA mensagem agora. O que ela pede prevalece sobre checkpoint, resumo e registros anteriores; o que ela afirma que a empresa disse, não.',
@@ -1825,6 +1838,9 @@ export function buildOpeningMessage(
  */
 export function claimsCurrentInboundIsEmpty(candidate: string, currentInbound: string): boolean {
   if (currentInbound.trim() === '') return false;
+  // O conteúdo que o canal não entregou: dizer que a mensagem não chegou é a
+  // verdade, e vetar empurraria o modelo a responder ao que ele não viu.
+  if (currentInbound === CORPO_INDISPONIVEL_NO_PROMPT) return false;
 
   const emptyClaim = '(?:em\\s+branco|vazi[ao]|sem\\s+texto)';
   // ⚠️ `ela` NÃO entra aqui, e a razão está medida. Como pronome, ela casa com

@@ -75,6 +75,16 @@ describe("webPushInboundHandler", () => {
     expect(conversa).toBe("conv-1");
   });
 
+  // Migration 0450: a mensagem cujo conteúdo o canal não entregou acorda o push
+  // quando é solta, e o corpo dizia "Mídia", que ela não é.
+  it("o `[tipo]` que o CRM não mostra sai pelo rótulo; mídia continua Mídia", async () => {
+    estado.vapidPronto = true;
+    await webPushInboundHandler.handle(inbound({ conversation_id: "conv-1", body_preview: "[unsupported]", type: "system" }));
+    await webPushInboundHandler.handle(inbound({ conversation_id: "conv-1", body_preview: "", type: "image" }));
+    const corpos = envio.aQuemVe.mock.calls.map((c) => (c[2] as { body: string }).body);
+    expect(corpos).toEqual(["Mensagem que não chegou ao CRM", "Mídia"]);
+  });
+
   it("sem conversation_id não envia a ninguém", async () => {
     estado.vapidPronto = true;
     const result = await webPushInboundHandler.handle(inbound({ body_preview: "oi", type: "text" }));

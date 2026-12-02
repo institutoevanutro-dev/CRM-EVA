@@ -37,6 +37,13 @@ import { ContactCard } from "@/components/inbox/media/ContactCard";
 import { TextoComLinks } from "@/components/inbox/TextoComLinks";
 import { resolveSharedContact } from "@/lib/messaging/contact-card";
 import {
+  AVISO_DE_CONTEUDO_A_CAMINHO,
+  AVISO_DE_CONTEUDO_INDISPONIVEL,
+  aguardaConteudo,
+  ehConteudoIndisponivel,
+  rotuloDoMarcador,
+} from "@/lib/messaging/marcador-de-tipo";
+import {
   extractCitations,
   isAiGeneratedMessage,
 } from "@/lib/ai/citations/types";
@@ -260,6 +267,28 @@ export const MessageBubble = memo(function MessageBubble({
       ? t("Mídia apagada pela política de retenção ({n} dias)").replace("{n}", String(diasDaRetencao))
       : t("Mídia apagada pela política de retenção.");
   const isContact = message.type === "contact";
+  // O `[tipo]` que a ingestão grava para o tipo que o CRM não sabe mostrar é
+  // vocabulário do banco: na bolha sai o rótulo em português. A mensagem cujo
+  // conteúdo não chegou ganha o aviso inteiro, que diz o que fazer.
+  const marcador = message.type === "system" ? rotuloDoMarcador(message.body) : null;
+  // O aviso inteiro é da RECEBIDA: o eco de um envio do celular que não veio
+  // fica com o rótulo curto ("peça para a pessoa reenviar" não cabe ali).
+  const textoDoMarcador =
+    marcador === null
+      ? null
+      : ehConteudoIndisponivel(message) && !isOutbound
+        ? aguardaConteudo(message.metadata)
+          ? AVISO_DE_CONTEUDO_A_CAMINHO
+          : AVISO_DE_CONTEUDO_INDISPONIVEL
+        : marcador;
+  // O número oficial deixa `status` em sent | failed de propósito e grava a
+  // entrega e a leitura em `delivered_at` / `read_at` (`status-update.ts` do
+  // canal): lido só pelo status, todo envio dele mostrava 1 tique, mesmo lido.
+  const statusDoTique = message.read_at
+    ? "read"
+    : message.delivered_at && message.status !== "read"
+      ? "delivered"
+      : message.status;
   // Figurinha sem caption: sem moldura de bolha (padrão WhatsApp).
   const isBareSticker = hasMedia && message.type === "sticker" && !message.body;
   // Apagada pelo autor ("apagar para todos"). A linha continua no histórico —
@@ -300,7 +329,9 @@ export const MessageBubble = memo(function MessageBubble({
   // Não se encaminha o que foi apagado (o conteúdo saiu do ar de propósito), o
   // cartão de contato (o servidor recusa, ver `motivoParaNaoEncaminhar`) nem a
   // bolha otimista, que ainda não tem linha no banco para ser lida.
-  const podeEncaminhar = Boolean(onEncaminhar) && !apagada && !isContact && !message.metadata?._optimistic;
+  // O marcador `[tipo]` também não: encaminhá-lo mandaria `[unsupported]` a outra pessoa.
+  const podeEncaminhar = Boolean(onEncaminhar) && !apagada && !isContact && marcador === null
+    && !message.metadata?._optimistic;
   // Editar e apagar: só o que já chegou ao WhatsApp (tem id do canal) e não
   // foi apagado. Editar, só texto e dentro da janela de 15 minutos.
   const alteravel = isOutbound && !apagada && Boolean(message.external_id)
@@ -607,6 +638,8 @@ export const MessageBubble = memo(function MessageBubble({
                 ? t("Esta mensagem foi apagada")
                 : citada.type === "contact"
                   ? resolveSharedContact(citada)?.name || t("Contato")
+                  : citada.type === "system" && rotuloDoMarcador(citada.body)
+                  ? t(rotuloDoMarcador(citada.body)!)
                   : citada.body?.trim()
                     ? // Link dentro do <button> da citação é controle aninhado:
                       // com botão, o endereço sai como texto; sem, continua link.
@@ -694,7 +727,13 @@ export const MessageBubble = memo(function MessageBubble({
               </div>
             )}
 
-            {message.body && !isContact && (
+            {textoDoMarcador !== null ? (
+              // Em itálico, como a apagada: não é texto de ninguém, é o CRM
+              // dizendo o que aconteceu com aquele lugar da conversa.
+              <p data-testid="marcador-do-canal" className="whitespace-pre-wrap wrap-anywhere italic leading-snug opacity-80">
+                {t(textoDoMarcador)}
+              </p>
+            ) : message.body && !isContact && (
               <p className="whitespace-pre-wrap wrap-anywhere leading-snug"><TextoComLinks texto={message.body} /></p>
             )}
           </>
@@ -723,7 +762,7 @@ export const MessageBubble = memo(function MessageBubble({
           {showCitationButton && (
             <CitationButton citations={citations} messageId={message.id} />
           )}
-          {isOutbound && !isFailed && <AckIndicator status={message.status} paradaSemConexao={paradaSemConexao}
+          {isOutbound && !isFailed && <AckIndicator status={statusDoTique} paradaSemConexao={paradaSemConexao}
             saiSozinha={message.sent_via === "ai"} corDaLida={corDaLida} t={t} />}
           {pulo && (
             <TooltipProvider delayDuration={200}>

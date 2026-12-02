@@ -131,6 +131,17 @@ export interface InboundMessageEvent {
    * leitura é de `extrairAtribuicaoMeta`. Opcional porque só a ingestão o lê.
    */
   referral?: unknown;
+  /**
+   * `messages[].errors[0]`: o motivo que a Meta dá quando entrega a mensagem
+   * SEM o conteúdo (`type: "unsupported"`). 131060 ("This message is
+   * unavailable") é o caso da coexistência, e costuma ser seguido da MESMA
+   * mensagem (mesmo `wamid`) com o conteúdo; 131051 é tipo sem suporte, que não
+   * volta. O parser jogava isto fora, e a reentrega era descartada como
+   * duplicata: o texto do cliente sumia sem rastro.
+   */
+  erro?: { code: number | null; title: string | null; details: string | null } | null;
+  /** `messages[].unsupported.type`: o que a Meta diz que veio (`unknown`, …). */
+  tipoSemSuporte?: string | null;
 }
 
 /** Status de entrega de uma mensagem que ENVIAMOS (sent/delivered/read/failed). */
@@ -226,6 +237,18 @@ function str(v: unknown): string | null {
   return typeof v === "string" && v.length > 0 ? v : null;
 }
 
+/** `errors[0]` de uma mensagem recebida, ou `null` quando ela veio inteira. */
+function erroDaMensagem(raw: Record<string, unknown>): InboundMessageEvent["erro"] {
+  const primeiro = Array.isArray(raw.errors) ? (raw.errors[0] as Record<string, unknown> | undefined) : undefined;
+  if (!primeiro || typeof primeiro !== "object") return null;
+  const code = typeof primeiro.code === "number" ? primeiro.code : Number(str(primeiro.code) ?? Number.NaN);
+  return {
+    code: Number.isInteger(code) ? code : null,
+    title: str(primeiro.title) ?? str(primeiro.message),
+    details: str((primeiro.error_data as Record<string, unknown> | undefined)?.details),
+  };
+}
+
 function midiaDe(raw: Record<string, unknown>, tipo: string) {
   const corpo = raw[tipo] as Record<string, unknown> | undefined;
   return corpo && str(corpo.id)
@@ -283,6 +306,9 @@ export function parseMetaWebhook(envelope: MetaWebhookEnvelope): MetaWebhookEven
           const tipo = str(raw.type) ?? "unknown";
           const sharedContact = tipo === "contacts" ? parseMetaInboundContact(raw) : null;
           const tipoCrm = tipo === "contacts" ? "contact" : tipo;
+          const erro = erroDaMensagem(raw);
+          const semSuporte = raw.unsupported as Record<string, unknown> | undefined;
+          const tipoSemSuporte = str(semSuporte?.type) ?? str(semSuporte?.raw_type);
 
           out.push({
             kind: "inbound_message",
@@ -301,6 +327,8 @@ export function parseMetaWebhook(envelope: MetaWebhookEnvelope): MetaWebhookEven
             ...(sharedContact ? { sharedContact } : {}),
             media: tipoCrm === "contact" ? null : midiaDe(raw, tipo),
             referral: raw.referral ?? null,
+            ...(erro ? { erro } : {}),
+            ...(tipoSemSuporte ? { tipoSemSuporte } : {}),
           });
         }
         continue;

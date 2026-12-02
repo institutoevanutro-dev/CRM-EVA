@@ -19,6 +19,11 @@
  * transporte), então o caminho é o import logo abaixo.
  */
 import { parseVcard } from "@/lib/messaging/contact-card";
+import {
+  ROTULO_DE_TIPO_DESCONHECIDO,
+  ROTULO_DO_MARCADOR,
+  tipoDoMarcador,
+} from "@/lib/messaging/marcador-de-tipo";
 
 /** Teto histórico da coluna — o valor que `previewFromMessage` já usava. */
 const LIMITE = 280;
@@ -45,14 +50,24 @@ export const ROTULO_DO_TIPO: Record<string, string> = {
   system: "Sistema",
 };
 
-const ROTULOS = new Set(Object.values(ROTULO_DO_TIPO));
+const ROTULOS = new Set([
+  ...Object.values(ROTULO_DO_TIPO),
+  ...Object.values(ROTULO_DO_MARCADOR),
+  ROTULO_DE_TIPO_DESCONHECIDO,
+]);
 
 /**
  * A prévia gravada é texto em português (a coluna é de apresentação). O rótulo
  * de tipo, e só ele, sai no idioma de quem lê; o resto é o que a pessoa escreveu.
+ *
+ * O marcador `[tipo]` gravado pelas versões anteriores (a lista mostrava
+ * `[unsupported]` cru) vira o rótulo dele. Só o marcador CONHECIDO: a coluna não
+ * diz o tipo da mensagem, e um cliente que escreveu `[ok]` escreveu `[ok]`.
  */
 export function previaNaTela(previa: string, t: (texto: string) => string): string {
-  return ROTULOS.has(previa) ? t(previa) : previa;
+  if (ROTULOS.has(previa)) return t(previa);
+  const tipo = tipoDoMarcador(previa);
+  return tipo !== null && Object.hasOwn(ROTULO_DO_MARCADOR, tipo) ? t(ROTULO_DO_MARCADOR[tipo]!) : previa;
 }
 
 /**
