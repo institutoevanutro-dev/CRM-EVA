@@ -8,6 +8,16 @@ Se você roda o DeskcommCRM numa VPS, **leia a seção da versão para a qual es
 
 ## [Não lançado]
 
+## [5.54.0] — 2026-12-02
+
+### Corrigido
+
+- **A tela da campanha diz qual campanha prende o contato e avisa quando nenhum número dela está conectado** Na lista de destinatários, o contato que fica de fora por já estar em outra campanha agora traz o nome e o estado dessa campanha, por exemplo `Já está na campanha “Promo de novembro” (pausada) — conclua ou cancele essa campanha para liberar o contato`; quando o nome não pode ser lido, a frase genérica avisa que campanha pausada também conta. No card de Progresso, a campanha enviando que ainda não mandou nada diz o que segura a fila: se nenhum número dela está conectado, a tela nomeia os números e manda reconectar em Conexões; se os números estão no ar e o horário está aberto, aponta o ritmo do número em Conexões › Proteção de envio. Fora do horário continua só o aviso «Aguardando o horário de envio». Portado do projeto original (DeskcommCRM PR #5445, de @webtecnica).
+
+- **As dependências transitivas hono e @hono/node-server sobem para versões sem avisos de segurança** O `hono` e o `@hono/node-server` não são dependências diretas do CRM: entram por transitiva, pelo SDK do MCP, e nenhum arquivo do repositório os importa. As versões que o lock resolvia (hono 4.13.13 e @hono/node-server 2.1.5) tinham avisos de segurança corrigidos em 4.13.16 e 2.1.6. O piso do `overrides` do `package.json` sobe para `^4.13.16` no hono e ganha `^2.1.6` no node-server, e o lock passa a resolver hono 4.13.23 e @hono/node-server 2.1.11. Nada muda para quem opera: sem código, sem migração, sem passo extra na atualização. Portado do projeto original (DeskcommCRM PR #5480, de @webtecnica).
+
+- **O WAHA passa a buscar sozinho a versão atual do WhatsApp Web ao ligar** O WAHA traz embutida uma versão do WhatsApp Web, e o WhatsApp para de aceitar as antigas sem aviso: foi o que derrubou as conexões por QR Code na noite de 30/11/2026. Agora o compose repassa ao WAHA a variável `WAHA_NOWEB_WA_VERSION`, que vale `auto-web` quando não está no `.env`: ao ligar, o WAHA busca a versão atual do WhatsApp Web e, se a busca falhar, segue com a embutida. Na próxima vez que o WhatsApp subir o mínimo, basta reiniciar o contêiner do WAHA, sem esperar uma versão nova do CRM. Quem precisar fixar uma versão põe `WAHA_NOWEB_WA_VERSION=2.3000.x` no `.env` (e `WAHA_NOWEB_WA_VERSION_FORCE=true` para usá-la mesmo se for mais antiga que a embutida). Um `.env` antigo, sem as duas variáveis, não precisa de edição. Portado do projeto original (DeskcommCRM PR #5549, de @Jutaosorio, que inclui o PR #5529, de @lebaneseforas-byte).
+
 ## [5.53.1] — 2026-12-02
 
 ### Corrigido
@@ -10427,7 +10437,8 @@ Primeira versão marcada do DeskcommCRM. O projeto vinha sendo desenvolvido publ
 
 - **Node 22 é obrigatório para desenvolvimento.** A suíte de invariantes instancia o cliente do Supabase, que exige o `WebSocket` global — nativo apenas a partir do Node 22. Isso não afeta quem apenas hospeda: a VPS roda a imagem pronta.
 
-[Não lançado]: https://github.com/melgarafael/DeskcommCRM/compare/v5.53.1...HEAD
+[Não lançado]: https://github.com/melgarafael/DeskcommCRM/compare/v5.54.0...HEAD
+[5.54.0]: https://github.com/melgarafael/DeskcommCRM/compare/v5.53.1...v5.54.0
 [5.53.1]: https://github.com/melgarafael/DeskcommCRM/compare/v5.53.0...v5.53.1
 [5.53.0]: https://github.com/melgarafael/DeskcommCRM/compare/v5.52.0...v5.53.0
 [5.52.0]: https://github.com/melgarafael/DeskcommCRM/compare/v5.51.0...v5.52.0
