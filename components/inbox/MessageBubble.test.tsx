@@ -226,3 +226,15 @@ describe("MessageBubble — mídia da biblioteca removida", () => {
     expect(screen.queryByText("Mídia removida da biblioteca")).not.toBeInTheDocument();
   });
 });
+
+describe("MessageBubble — mensagem que a Meta não repassa", () => {
+  it("linha antiga com [unsupported] aparece como aviso legível", () => {
+    render(<MessageBubble message={msg({ type: "system", direction: "inbound", body: "[unsupported]" })} />);
+    expect(screen.getByText(/WhatsApp oficial não repassa ao CRM/)).toBeInTheDocument();
+    expect(screen.queryByText("[unsupported]")).not.toBeInTheDocument();
+  });
+  it("outro corpo de sistema não muda", () => {
+    render(<MessageBubble message={msg({ type: "system", direction: "inbound", body: "[button]" })} />);
+    expect(screen.getByText("[button]")).toBeInTheDocument();
+  });
+});

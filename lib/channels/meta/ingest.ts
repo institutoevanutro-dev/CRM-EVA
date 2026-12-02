@@ -37,6 +37,7 @@ import { marcarConversaComMensagem } from "../marcar-conversa";
 import { canonicalPhoneBR } from "../phone-variants";
 import type { ChannelTenantScope } from "../types";
 import type { EchoMessageEvent, InboundMessageEvent } from "./webhook";
+import { AVISO_MENSAGEM_NAO_REPASSADA } from "./aviso-de-tipo";
 
 type Admin = SupabaseClient;
 
@@ -176,6 +177,7 @@ export const TIPOS_DO_CRM: ReadonlySet<string> = new Set([
 export function tipoDoCrm(tipo: string): { type: string; bodyDeSistema: string | null } {
   if (tipo === "contacts") return { type: "contact", bodyDeSistema: null };
   if (TIPOS_DO_CRM.has(tipo)) return { type: tipo, bodyDeSistema: null };
+  if (tipo === "unsupported") return { type: "system", bodyDeSistema: AVISO_MENSAGEM_NAO_REPASSADA };
   return { type: "system", bodyDeSistema: `[${tipo || "unknown"}]` };
 }
 

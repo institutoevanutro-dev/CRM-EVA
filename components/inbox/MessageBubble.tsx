@@ -35,6 +35,7 @@ import { ExameNoProntuario } from "@/components/inbox/ExameNoProntuario";
 import { MediaUnavailable } from "@/components/inbox/media/MediaUnavailable";
 import { ContactCard } from "@/components/inbox/media/ContactCard";
 import { TextoComLinks } from "@/components/inbox/TextoComLinks";
+import { ehMensagemNaoRepassada } from "@/lib/channels/meta/aviso-de-tipo";
 import { resolveSharedContact } from "@/lib/messaging/contact-card";
 import {
   extractCitations,
@@ -695,7 +696,7 @@ export const MessageBubble = memo(function MessageBubble({
             )}
 
             {message.body && !isContact && (
-              <p className="whitespace-pre-wrap wrap-anywhere leading-snug"><TextoComLinks texto={message.body} /></p>
+              <p className="whitespace-pre-wrap wrap-anywhere leading-snug"><TextoComLinks texto={message.type === "system" && ehMensagemNaoRepassada(message.body) ? t("Mensagem que o WhatsApp oficial não repassa ao CRM (costuma ser vídeo ou link de anúncio do Instagram). Peça para a pessoa escrever de novo.") : message.body} /></p>
             )}
           </>
         )}

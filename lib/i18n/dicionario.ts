@@ -12384,6 +12384,9 @@ export const DICIONARIO: Traducoes = {
     es: "Se están preparando muchos audios ahora. Inténtalo en unos segundos.",
   },
   "Formato de áudio não suportado.": { es: "Formato de audio no admitido." },
+  "Mensagem que o WhatsApp oficial não repassa ao CRM (costuma ser vídeo ou link de anúncio do Instagram). Peça para a pessoa escrever de novo.": {
+    es: "Mensaje que el WhatsApp oficial no envía al CRM (suele ser un video o enlace de anuncio de Instagram). Pide a la persona que vuelva a escribir.",
+  },
   "Não foi possível preparar o áudio para este aparelho.": {
     es: "No fue posible preparar el audio para este dispositivo.",
   },

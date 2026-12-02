@@ -3,6 +3,7 @@ import { join } from "node:path";
 
 import { describe, expect, it } from "vitest";
 
+import { AVISO_MENSAGEM_NAO_REPASSADA, ehMensagemNaoRepassada } from "./aviso-de-tipo";
 import { TIPOS_DO_CRM, tipoDoCrm } from "./ingest";
 
 /** Valores da ÚLTIMA definição de `messages_type_check` no baseline (o apêndice vence o dump). */
@@ -24,9 +25,19 @@ describe("tipoDoCrm", () => {
     expect(tipoDoCrm("contacts")).toEqual({ type: "contact", bodyDeSistema: null });
   });
   it("sem equivalente vira system com o rótulo", () => {
-    for (const t of ["interactive", "button", "order", "unsupported", "unknown", ""]) {
+    for (const t of ["interactive", "button", "order", "unknown", ""]) {
       expect(tipoDoCrm(t)).toEqual({ type: "system", bodyDeSistema: `[${t || "unknown"}]` });
     }
+  });
+  it("unsupported (vídeo/link de anúncio) vira aviso legível, não [unsupported]", () => {
+    expect(tipoDoCrm("unsupported")).toEqual({ type: "system", bodyDeSistema: AVISO_MENSAGEM_NAO_REPASSADA });
+    expect(ehMensagemNaoRepassada("[unsupported]")).toBe(true);
+    expect(ehMensagemNaoRepassada(AVISO_MENSAGEM_NAO_REPASSADA)).toBe(true);
+    expect(ehMensagemNaoRepassada("[button]")).toBe(false);
+  });
+  it("a bolha traduz exatamente o texto que o ingest grava", () => {
+    const bolha = readFileSync(join(process.cwd(), "components", "inbox", "MessageBubble.tsx"), "utf8");
+    expect(bolha).toContain(`t("${AVISO_MENSAGEM_NAO_REPASSADA}")`);
   });
   it("todo valor que tipoDoCrm devolve está no messages_type_check do baseline", () => {
     const check = valoresDoCheck();
