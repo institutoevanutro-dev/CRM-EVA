@@ -13107,6 +13107,8 @@ export const DICIONARIO: Traducoes = {
   "Em atendimento desde {hora}": { es: "En atención desde {hora}" },
   "Chegada registrada": { es: "Llegada registrada" },
   "Chegada desfeita": { es: "Llegada deshecha" },
+  // O rótulo da timeline quando a recepção desfaz (activityLabel passa por t()).
+  "Chegada desfeita (marcada por engano)": { es: "Llegada deshecha (marcada por error)" },
   // As recusas do PATCH com `arrived` (a rota as traduz com o idioma de quem chama).
   "Só alguém da equipe marca que o paciente chegou.": { es: "Solo alguien del equipo marca que el paciente llegó." },
   "Não dá para marcar a chegada: o compromisso precisa ter paciente, estar Agendado, ser de hoje e não ter mudado desde que você o abriu. Recarregue e confira.": {

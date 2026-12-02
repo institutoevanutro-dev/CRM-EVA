@@ -56,6 +56,7 @@ const { PATCH } = await import("@/app/api/v1/agenda/agendamentos/route");
 const { alterarAgendamentoHandler } = await import("@/app/api/v1/agenda/agendamentos/_handler");
 const { audit } = await import("@/lib/audit");
 const { traduzir } = await import("@/lib/i18n/dicionario");
+const { activityLabel } = await import("@/lib/leads/activity-vocabulary");
 
 /** O client da SESSÃO: lê com o filtro de organização aplicado de verdade. Não executa o RPC (como no banco). */
 function sessao() {
@@ -163,12 +164,23 @@ describe("Chegou pela recepção (0447)", () => {
     expect(vi.mocked(audit)).toHaveBeenCalledWith(expect.objectContaining({ action: "agenda.appointment_arrived", resourceId: ID }));
   });
 
-  it("desfazer manda p_chegou false e audita o desfazer, sem linha do tempo", async () => {
+  it("desfazer manda p_chegou false, audita e conta 'Chegada desfeita' na linha do tempo", async () => {
+    // A linha "Paciente chegou à clínica" não é apagada: a nova diz que ela foi engano.
     estado.desfecho = "desfeito";
     const r = await marcar({ id: ID, revision: 4, arrived: false });
     expect(r.status).toBe(200);
     expect(estado.rpcDeServico[0]?.args.p_chegou).toBe(false);
     expect(vi.mocked(audit)).toHaveBeenCalledWith(expect.objectContaining({ action: "agenda.appointment_arrival_undone" }));
+    expect(estado.inserido.crm_lead_activities ?? []).toEqual([
+      expect.objectContaining({ type: "appointment_patient_arrival_undone", source_id: ID }),
+    ]);
+    expect(activityLabel("appointment_patient_arrival_undone")).toBe("Chegada desfeita (marcada por engano)");
+    expect(traduzir("Chegada desfeita (marcada por engano)", "es")).not.toBe("Chegada desfeita (marcada por engano)");
+  });
+
+  it("ja_desfeito não conta outra vez na linha do tempo", async () => {
+    estado.desfecho = "ja_desfeito";
+    await marcar({ id: ID, revision: 4, arrived: false });
     expect(estado.inserido.crm_lead_activities ?? []).toEqual([]);
   });
 
