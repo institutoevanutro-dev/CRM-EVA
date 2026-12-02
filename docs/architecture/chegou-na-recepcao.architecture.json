@@ -1,0 +1,247 @@
+{
+  "schema_version": 1,
+  "diagram_type": "architecture",
+  "meta": {
+    "title": "Chegou na recepção e Em atendimento (0447)",
+    "pergunta": "Como a recepção avisa que o paciente chegou, e como o profissional vê no Prontuário quem dele está esperando?",
+    "resumo": "A recepção marca Chegou no painel do compromisso; o banco grava só em compromisso Agendado, de hoje e na revisão aberta. A mesma leitura da agenda serve a grade (releitura de 30 s) e crm_list_appointments, que o Prontuário usa para o aviso no topo. O Atender do Prontuário marca Em atendimento pela integração, com o token do Realizado. O status não muda: as marcas são carimbos ao lado da situação.",
+    "output": "chegou-na-recepcao.html"
+  },
+  "lanes": [
+    {
+      "id": "recepcao",
+      "label": "Recepção no CRM"
+    },
+    {
+      "id": "banco",
+      "label": "Banco (migration 0447)"
+    },
+    {
+      "id": "prontuario",
+      "label": "Prontuário pela integração (MCP)"
+    },
+    {
+      "id": "rastro",
+      "label": "Rastro"
+    }
+  ],
+  "mainPath": [
+    "botao",
+    "patch",
+    "arrival",
+    "compromisso",
+    "consulta",
+    "listar",
+    "aviso",
+    "tool",
+    "attending",
+    "grade"
+  ],
+  "nodes": [
+    {
+      "id": "botao",
+      "lane": "recepcao",
+      "col": 1,
+      "type": "service",
+      "label": "Painel do compromisso › Chegou / Desfazer (components/agenda/DetalheDoCompromisso.tsx)"
+    },
+    {
+      "id": "patch",
+      "lane": "recepcao",
+      "col": 2,
+      "type": "route",
+      "label": "PATCH /api/v1/agenda/agendamentos { arrived } (chegadaPelaRecepcao: lê pela sessão antes da função)"
+    },
+    {
+      "id": "grade",
+      "lane": "recepcao",
+      "col": 4,
+      "type": "service",
+      "label": "Agenda: porta (Chegou 14:05) e estetoscópio (Em atendimento) no bloco e na legenda; releitura de 30 s"
+    },
+    {
+      "id": "arrival",
+      "lane": "banco",
+      "col": 2,
+      "type": "service",
+      "label": "fn_appointment_arrival (só Agendado, com paciente, de hoje e na revisão; desfazer só sem attending_at)"
+    },
+    {
+      "id": "stamp",
+      "lane": "banco",
+      "col": 1,
+      "type": "service",
+      "label": "fn_appointment_stamp: só as duas funções gravam; remarcou, as 3 marcas voltam a null"
+    },
+    {
+      "id": "compromisso",
+      "lane": "banco",
+      "col": 3,
+      "type": "table",
+      "label": "calendar_appointments.arrived_at / arrived_user_id / attending_at"
+    },
+    {
+      "id": "attending",
+      "lane": "banco",
+      "col": 4,
+      "type": "service",
+      "label": "fn_appointment_attending (organização do token; exige arrived_at)"
+    },
+    {
+      "id": "consulta",
+      "lane": "banco",
+      "col": 5,
+      "type": "lib",
+      "label": "lib/agenda/consulta.ts listaAgendamentos (chegouEm, emAtendimentoEm)"
+    },
+    {
+      "id": "listar",
+      "lane": "prontuario",
+      "col": 1,
+      "type": "tool",
+      "label": "crm_list_appointments (chegou_em, em_atendimento_em)"
+    },
+    {
+      "id": "aviso",
+      "lane": "prontuario",
+      "col": 2,
+      "type": "service",
+      "label": "Prontuário (outro repositório): aviso no topo \"chegou · esperando há N min [Atender]\""
+    },
+    {
+      "id": "tool",
+      "lane": "prontuario",
+      "col": 3,
+      "type": "tool",
+      "label": "crm_start_appointment_attendance (escopo agenda:outcome; risco crítico, fora dos pacotes)"
+    },
+    {
+      "id": "auditoria",
+      "lane": "rastro",
+      "col": 1,
+      "type": "table",
+      "label": "api_audit_log (agenda.appointment_arrived / appointment_arrival_undone / appointment_attending)"
+    },
+    {
+      "id": "timeline",
+      "lane": "rastro",
+      "col": 2,
+      "type": "service",
+      "label": "Timeline do negócio: Paciente chegou à clínica (lib/agenda/chegada-na-recepcao.ts)"
+    }
+  ],
+  "edges": [
+    {
+      "id": "e0",
+      "from": "botao",
+      "to": "patch",
+      "label": "arrived true ou false, com a revisão do painel"
+    },
+    {
+      "id": "e1",
+      "from": "patch",
+      "to": "arrival",
+      "label": "client de serviço, só depois de achar o compromisso na organização da sessão"
+    },
+    {
+      "id": "e2",
+      "from": "arrival",
+      "to": "compromisso",
+      "label": "grava ou limpa arrived_*; revisão não muda"
+    },
+    {
+      "id": "e3",
+      "from": "patch",
+      "to": "auditoria",
+      "label": "marcar e desfazer"
+    },
+    {
+      "id": "e4",
+      "from": "patch",
+      "to": "timeline",
+      "label": "só marcar; o desfazer não entra"
+    },
+    {
+      "id": "e5",
+      "from": "compromisso",
+      "to": "consulta",
+      "label": "arrived_at, attending_at"
+    },
+    {
+      "id": "e6",
+      "from": "consulta",
+      "to": "grade",
+      "label": "GET da grade, a cada 30 s com a aba visível"
+    },
+    {
+      "id": "e7",
+      "from": "consulta",
+      "to": "listar",
+      "label": "a mesma leitura serve a tela e a integração"
+    },
+    {
+      "id": "e8",
+      "from": "listar",
+      "to": "aviso",
+      "label": "chegou_em sem em_atendimento_em, só do profissional dele"
+    },
+    {
+      "id": "e9",
+      "from": "aviso",
+      "to": "tool",
+      "label": "Atender, com o token do Realizado"
+    },
+    {
+      "id": "e10",
+      "from": "tool",
+      "to": "attending",
+      "label": "emAtendimentoPelaIntegracaoHandler: compromisso desta organização"
+    },
+    {
+      "id": "e11",
+      "from": "attending",
+      "to": "compromisso",
+      "label": "grava attending_at"
+    },
+    {
+      "id": "e12",
+      "from": "tool",
+      "to": "auditoria",
+      "label": "Em atendimento, com o api_token_id"
+    },
+    {
+      "id": "e13",
+      "from": "patch",
+      "to": "stamp",
+      "label": "remarcar (starts_at) pela mesma rota"
+    },
+    {
+      "id": "e14",
+      "from": "stamp",
+      "to": "compromisso",
+      "label": "remarcou: as marcas não passam para o horário novo"
+    },
+    {
+      "id": "e15",
+      "from": "grade",
+      "to": "botao",
+      "label": "marcou errado: Desfazer até o Atender"
+    },
+    {
+      "id": "e16",
+      "from": "tool",
+      "to": "aviso",
+      "label": "nao_se_aplica: a ficha abre e o aviso pede para falar com a recepção"
+    }
+  ],
+  "cards": [
+    {
+      "titulo": "O laço de retorno (invariante 7)",
+      "texto": "A recepção marcou o paciente errado: Desfazer no mesmo painel, enquanto o profissional não clicou Atender (depois disso o botão some; se o Atender chegou com o painel aberto, a função recusa com 409 e a tela diz por quê). Remarcou: as marcas voltam a null e não aparecem no horário novo. O Atender falhou no CRM: a ficha abre do mesmo jeito e o aviso do Prontuário pede para avisar a recepção; o atendimento não espera a agenda."
+    },
+    {
+      "titulo": "Não-ligações declaradas",
+      "texto": "O status do compromisso não muda (segue Agendado até Realizado ou Faltou). Em atendimento não tem desfazer. O desfazer e o Em atendimento não entram na timeline do negócio: ela conta o que o paciente fez, não o vai e volta da tela. O agente de atendimento não recebe crm_start_appointment_attendance (risco crítico, fora de pacote)."
+    }
+  ]
+}
