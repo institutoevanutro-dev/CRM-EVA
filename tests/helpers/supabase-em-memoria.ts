@@ -12,7 +12,14 @@
 import { vi } from "vitest";
 
 export type Linha = Record<string, unknown>;
-type Resposta = { data: unknown; error: { code: string; message: string } | null; count?: number };
+type Resposta = {
+  data: unknown;
+  error: { code: string; message: string; details?: string } | null;
+  count?: number;
+};
+
+/** Bytes que cada uuid ocupa na URL de um `.in()` (36 + a vírgula codificada). */
+const BYTES_POR_ID = 39;
 
 export function supabaseEmMemoria(
   tabelas: Record<string, Linha[]>,
@@ -20,7 +27,13 @@ export function supabaseEmMemoria(
    * `maxRows` imita o corte do PostgREST (1.000 no Supabase): a resposta com
    * linhas para nesse número em silêncio, e só a contagem (`head`) é exata.
    */
-  opcoes: { maxRows?: number } = {},
+  /**
+   * `tetoDoHeader` imita o que acontece com um `.in()` grande demais: o PostgREST
+   * devolve a query no header `Content-Location`, o Node recusa header acima de
+   * 16 KB e o postgrest-js entrega um erro de REDE (`code` vazio, a causa só em
+   * `details`). Ver `lib/supabase/em-lotes.ts`.
+   */
+  opcoes: { maxRows?: number; tetoDoHeader?: number } = {},
 ) {
   let seq = 0;
   /** Erro devolvido pela próxima gravação nessa tabela (simula recusa do banco). */
@@ -41,6 +54,8 @@ export function supabaseEmMemoria(
     let limite = Infinity;
     let inicio = 0;
     let soContar = false;
+    let comContagem = false;
+    let estourouOHeader = false;
     let descPor: string | null = null;
 
     function executar(): Resposta {
@@ -64,6 +79,17 @@ export function supabaseEmMemoria(
         });
         return { data: gravadas, error: null };
       }
+      if (estourouOHeader) {
+        return {
+          data: null,
+          error: {
+            code: "",
+            message: "TypeError: fetch failed",
+            details:
+              "TypeError: fetch failed\n\nCaused by: HeadersOverflowError: Headers Overflow Error (UND_ERR_HEADERS_OVERFLOW)\n    at Parser.trackHeader (node:internal/deps/undici/undici:1:1)",
+          },
+        };
+      }
       const todas = linhas.filter((l) => filtros.every((f) => f(l)));
       if (descPor) {
         const c = descPor;
@@ -76,7 +102,7 @@ export function supabaseEmMemoria(
       }
       const achadas = todas.slice(inicio, inicio + Math.min(limite, opcoes.maxRows ?? Infinity));
       if (acao.tipo === "update") for (const l of achadas) Object.assign(l, acao.patch);
-      return { data: achadas, error: null };
+      return comContagem ? { data: achadas, error: null, count: todas.length } : { data: achadas, error: null };
     }
     const uma = (obrigatoria: boolean) => async (): Promise<Resposta> => {
       const r = executar();
@@ -88,10 +114,24 @@ export function supabaseEmMemoria(
 
     const q = {
       select: (_colunas?: string, opcoes?: { count?: string; head?: boolean }) => (
-        (soContar = !!(opcoes?.count && opcoes.head)), q
+        (soContar = !!(opcoes?.count && opcoes.head)), (comContagem = !!(opcoes?.count && !opcoes.head)), q
       ),
       eq: (c: string, v: unknown) => (filtros.push((l) => l[c] === v), q),
-      in: (c: string, vs: unknown[]) => (filtros.push((l) => vs.includes(l[c])), q),
+      in: (c: string, vs: unknown[]) => {
+        if (opcoes.tetoDoHeader !== undefined && vs.length * BYTES_POR_ID > opcoes.tetoDoHeader) estourouOHeader = true;
+        filtros.push((l) => vs.includes(l[c]));
+        return q;
+      },
+      // Só `coluna.ilike.%termo%` separados por vírgula — a busca por nome ou telefone.
+      or: (filtro: string) => {
+        const termos = filtro.split(",").map((parte) => {
+          const m = /^([a-z_]+)\.ilike\.%(.*)%$/.exec(parte);
+          if (!m) throw new Error(`or() não suportado no dublê: ${parte}`);
+          return { coluna: m[1]!, termo: m[2]!.toLowerCase() };
+        });
+        filtros.push((l) => termos.some((t) => String(l[t.coluna] ?? "").toLowerCase().includes(t.termo)));
+        return q;
+      },
       gt: (c: string, v: unknown) => (filtros.push((l) => String(l[c]) > String(v)), q),
       neq: (c: string, v: unknown) => (filtros.push((l) => l[c] !== v), q),
       // Só `not(coluna, "is", null)` — "o carimbo existe".
