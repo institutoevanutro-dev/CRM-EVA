@@ -9072,6 +9072,12 @@ export const DICIONARIO: Traducoes = {
   "Esta ação não pode ser desfeita.": { es: "Esta acción no se puede deshacer." },
   "cron secret ausente ou inválido": { es: "cron secret ausente o inválido" },
   "CSV vazio ou sem linhas de dados.": { es: "CSV vacío o sin filas de datos." },
+  "Não foi possível conferir os contatos que já existem. Nada foi importado; tente de novo.": {
+    es: "No se pudo comprobar los contactos que ya existen. No se importó nada; inténtelo de nuevo.",
+  },
+  "Não foi possível conferir os produtos que já existem. Nada foi importado; tente de novo.": {
+    es: "No se pudo comprobar los productos que ya existen. No se importó nada; inténtelo de nuevo.",
+  },
   "decision é obrigatório (accept | dismiss).": { es: "decision es obligatorio (accept | dismiss)." },
   "decision e proposal_id são obrigatórios.": { es: "decision y proposal_id son obligatorios." },
   "Demanda não encontrada, ou já encerrada.": { es: "Demanda no encontrada, o ya cerrada." },

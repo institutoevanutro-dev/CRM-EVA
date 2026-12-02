@@ -22,14 +22,21 @@
  */
 export const IDS_POR_LOTE = 300;
 
+/**
+ * `porLote` existe para lista que NÃO é de uuid. O teto de 300 foi medido com
+ * uuids (39 bytes cada na URL); um e-mail ou um código de produto pode ter o
+ * dobro disso, e 300 deles estouram o mesmo header. Quem passa texto livre
+ * escolhe um lote menor.
+ */
 export async function buscaEmLotes<T>(
   ids: readonly string[],
   consulta: (lote: string[]) => PromiseLike<{ data: T[] | null; error: { message: string } | null }>,
+  porLote: number = IDS_POR_LOTE,
 ): Promise<{ data: T[]; error: { message: string } | null }> {
   if (ids.length === 0) return { data: [], error: null };
   const lotes: string[][] = [];
-  for (let i = 0; i < ids.length; i += IDS_POR_LOTE) {
-    lotes.push(ids.slice(i, i + IDS_POR_LOTE));
+  for (let i = 0; i < ids.length; i += porLote) {
+    lotes.push(ids.slice(i, i + porLote));
   }
   const respostas = await Promise.all(lotes.map((lote) => consulta(lote)));
   const data: T[] = [];

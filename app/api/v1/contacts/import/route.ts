@@ -37,6 +37,7 @@ import {
 import { contactCreateSchema, isValidCpf } from "@/lib/schemas";
 import { phoneLookupVariants } from "@/lib/channels/phone-variants";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { buscaEmLotes } from "@/lib/supabase/em-lotes";
 import { createClient } from "@/lib/supabase/server";
 
 export const dynamic = "force-dynamic";
@@ -56,6 +57,9 @@ interface ImportSummary {
   /** Linha importada, mas com algo deixado de fora (ex.: CPF sem cifra). */
   avisos: LinhaErro[];
 }
+
+/** Telefones e e-mails por consulta: são texto livre, mais longos que um uuid. */
+const VALORES_POR_CONSULTA = 100;
 
 export async function POST(req: NextRequest): Promise<Response> {
   const supportDenied = await requireSupportWrite();
@@ -184,28 +188,54 @@ export async function POST(req: NextRequest): Promise<Response> {
     .map((c) => c.contato.email as string | undefined)
     .filter((e): e is string => typeof e === "string");
 
+  //
+  // EM LOTES, e a falha PARA a importação. Uma planilha de 500 linhas leva até
+  // 1.000 telefones (duas grafias do nono dígito) e 500 e-mails: num `.in()` só
+  // o header da resposta passa de 16 KB e o pedido falha
+  // (`lib/supabase/em-lotes.ts`). O erro era descartado, a importação seguia
+  // como se ninguém existisse, e quem já estava cadastrado com a OUTRA grafia
+  // do nono dígito entrava de novo: o índice único só barra a grafia idêntica.
+  const naoConferiu = () =>
+    fail(
+      "internal_error",
+      t("Não foi possível conferir os contatos que já existem. Nada foi importado; tente de novo."),
+      500,
+      { requestId },
+    );
   const existentes = new Set<string>();
   if (phones.length > 0) {
     const lookup = [...new Set(phones.flatMap((p) => phoneLookupVariants(p)))];
-    const { data } = await supabase
-      .from("contacts")
-      .select("phone_number")
-      .eq("organization_id", orgId)
-      .not("phone_number", "is", null)
-      .in("phone_number", lookup);
-    for (const r of data ?? []) {
-      for (const v of phoneLookupVariants((r as { phone_number: string }).phone_number)) {
+    const { data, error } = await buscaEmLotes<{ phone_number: string }>(
+      lookup,
+      (lote) =>
+        supabase
+          .from("contacts")
+          .select("phone_number")
+          .eq("organization_id", orgId)
+          .not("phone_number", "is", null)
+          .in("phone_number", lote),
+      VALORES_POR_CONSULTA,
+    );
+    if (error) return naoConferiu();
+    for (const r of data) {
+      for (const v of phoneLookupVariants(r.phone_number)) {
         existentes.add(`tel:${v}`);
       }
     }
   }
   if (emails.length > 0) {
-    const { data } = await supabase
-      .from("contacts")
-      .select("email_normalized")
-      .eq("organization_id", orgId)
-      .in("email_normalized", emails.map((e) => e.toLowerCase()));
-    for (const r of data ?? []) existentes.add(`email:${(r as { email_normalized: string }).email_normalized}`);
+    const { data, error } = await buscaEmLotes<{ email_normalized: string }>(
+      [...new Set(emails.map((e) => e.toLowerCase()))],
+      (lote) =>
+        supabase
+          .from("contacts")
+          .select("email_normalized")
+          .eq("organization_id", orgId)
+          .in("email_normalized", lote),
+      VALORES_POR_CONSULTA,
+    );
+    if (error) return naoConferiu();
+    for (const r of data) existentes.add(`email:${r.email_normalized}`);
   }
 
   // ─── Insert linha a linha com desfecho individual ─────────────────────────

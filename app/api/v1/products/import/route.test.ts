@@ -31,7 +31,15 @@ let upserts: Array<Array<Record<string, unknown>>> = [];
  * Por isso o fake abaixo espera duas chamadas distintas a `.upsert()`, uma por
  * grupo, e é isso que os testes verificam.
  */
-function supabaseCom(moedaDaOrg: string, codigosExistentes: string[]) {
+function supabaseCom(
+  moedaDaOrg: string,
+  codigosExistentes: string[],
+  /**
+   * `tetoDoHeader`: um `.in()` grande demais falha como no banco de verdade
+   * (`lib/supabase/em-lotes.ts`). `conferenciaFalha`: a leitura falha sempre.
+   */
+  opcoes: { tetoDoHeader?: number; conferenciaFalha?: boolean } = {},
+) {
   return {
     from: (tabela: string) => {
       if (tabela === "organizations") {
@@ -47,10 +55,13 @@ function supabaseCom(moedaDaOrg: string, codigosExistentes: string[]) {
       return {
         select: () => ({
           eq: () => ({
-            in: async () => ({
-              data: codigosExistentes.map((codigo) => ({ codigo })),
-              error: null,
-            }),
+            in: async (_coluna: string, valores: string[]) =>
+              opcoes.conferenciaFalha || (opcoes.tetoDoHeader && valores.length * 39 > opcoes.tetoDoHeader)
+                ? { data: null, error: { code: "", message: "TypeError: fetch failed" } }
+                : {
+                    data: codigosExistentes.filter((c) => valores.includes(c)).map((codigo) => ({ codigo })),
+                    error: null,
+                  },
           }),
         }),
         upsert: (linhas: Array<Record<string, unknown>>) => {
@@ -127,6 +138,39 @@ describe("POST /api/v1/products/import — reimportar não pisa a moeda de quem 
     const existente = todas.find((l) => l.codigo === "AND-01");
     expect(novo).toMatchObject({ moeda: "USD" });
     expect(existente).not.toHaveProperty("moeda");
+  });
+});
+
+describe("POST /api/v1/products/import — conferência do que já existe em planilha grande", () => {
+  const codigo = (i: number) => `PROD-${String(i).padStart(4, "0")}`;
+  const planilha = Array.from({ length: 450 }, (_, i) => `${codigo(i)},Produto ${i},10,00`).join("\n");
+
+  /**
+   * A conferência ia num `.in()` só, com até 500 códigos. Quando o pedido
+   * falhava, o erro era descartado e TODO produto virava "novo": o resumo
+   * mentia ("450 criados") e, pior, a moeda de quem já existia era reescrita,
+   * que é exatamente o que o bloco de cima existe para impedir.
+   */
+  it("reimportar 450 produtos não toca a moeda de nenhum e diz que foram atualizados", async () => {
+    const todos = Array.from({ length: 450 }, (_, i) => codigo(i));
+    vi.mocked(createClient).mockResolvedValue(supabaseCom("MXN", todos, { tetoDoHeader: 16_000 }) as never);
+    const { POST } = await import("./route");
+
+    const resposta = await POST(pedido(csv(planilha)));
+    const { data } = (await resposta.json()) as { data: { criados: number; atualizados: number } };
+
+    expect(upserts.flat().filter((l) => "moeda" in l)).toEqual([]);
+    expect(data).toMatchObject({ criados: 0, atualizados: 450 });
+  });
+
+  it("se não der para conferir o que já existe, nada é gravado", async () => {
+    vi.mocked(createClient).mockResolvedValue(supabaseCom("MXN", [], { conferenciaFalha: true }) as never);
+    const { POST } = await import("./route");
+
+    const resposta = await POST(pedido(csv("IP15,iPhone 15,5499,00")));
+
+    expect(resposta.status).toBe(500);
+    expect(upserts).toHaveLength(0);
   });
 });
 

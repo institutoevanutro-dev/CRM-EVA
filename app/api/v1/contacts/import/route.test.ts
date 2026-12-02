@@ -31,6 +31,14 @@ interface Resumo {
 function banco(opcoes: {
   existentes?: Array<{ phone_number?: string; email_normalized?: string }>;
   falhas?: Array<{ code: string; message: string } | null>;
+  /**
+   * Como o banco de verdade: um `.in()` grande demais não volta. O PostgREST
+   * devolve a query no header da resposta, o Node recusa header acima de 16 KB
+   * e o postgrest-js entrega erro de rede (`lib/supabase/em-lotes.ts`).
+   */
+  tetoDoHeader?: number;
+  /** A conferência de duplicados falha sempre (rede fora, por exemplo). */
+  conferenciaFalha?: boolean;
 } = {}) {
   const tentativas: Record<string, unknown>[] = [];
   const rpc = vi.fn().mockResolvedValue({ error: null });
@@ -42,6 +50,9 @@ function banco(opcoes: {
       not: vi.fn().mockReturnThis(),
       in: vi.fn(async (coluna: "phone_number" | "email_normalized", valores: string[]) => {
         expect(consulta.eq).toHaveBeenCalledWith("organization_id", ORG);
+        if (opcoes.conferenciaFalha || (opcoes.tetoDoHeader && valores.length * 39 > opcoes.tetoDoHeader)) {
+          return { data: null, error: { code: "", message: "TypeError: fetch failed" } };
+        }
         return {
           data: (opcoes.existentes ?? []).filter((r) => valores.includes(r[coluna] ?? "")),
           error: null,
@@ -236,5 +247,37 @@ describe("POST /api/v1/contacts/import — CPF é par (hash + cifra) ou nada", (
     });
     // A cifra NÃO passa pelo client da sessão do usuário.
     expect(db.rpc).not.toHaveBeenCalledWith("encrypt_cpf", expect.anything());
+  });
+});
+
+describe("POST /api/v1/contacts/import — conferência de duplicados em planilha grande", () => {
+  const telefone = (i: number) => `+55119${String(10000000 + i)}`;
+  const planilha = Array.from({ length: 450 }, (_, i) => `Paciente ${i},${telefone(i)},`);
+
+  /**
+   * A conferência ia num `.in()` só, com até 1.000 telefones (500 linhas, duas
+   * grafias do nono dígito). Acima de ~400 valores o pedido falhava, o erro era
+   * descartado e a importação seguia como se ninguém existisse: quem já estava
+   * cadastrado com a outra grafia do nono dígito entrava de novo, duplicado.
+   */
+  it("não recria quem já está cadastrado, mesmo com 450 telefones na planilha", async () => {
+    const db = banco({
+      existentes: planilha.map((_, i) => ({ phone_number: telefone(i) })),
+      tetoDoHeader: 16_000,
+    });
+    const resumo = await importar(planilha);
+
+    expect(resumo).toMatchObject({ total_linhas: 450, imported: 0, skipped_duplicates: 450 });
+    expect(db.tentativas).toHaveLength(0);
+  });
+
+  it("se não der para conferir os duplicados, nada é importado", async () => {
+    const db = banco({ conferenciaFalha: true });
+    const form = new FormData();
+    form.set("file", new File([["nome,telefone,email", `Ana,${PHONE},`].join("\n")], "contatos.csv", { type: "text/csv" }));
+    const resposta = await POST(new NextRequest("http://localhost/api/v1/contacts/import", { method: "POST", body: form }));
+
+    expect(resposta.status).toBe(500);
+    expect(db.tentativas).toHaveLength(0);
   });
 });
