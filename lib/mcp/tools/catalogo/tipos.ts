@@ -22,7 +22,10 @@ export interface McpToolCatalogEntry {
   /** O recurso na linguagem do usuario. Ex: "Funil de vendas". */
   oQueToca: string;
   risco: ToolRisk;
-  /** >= 1 pacote. Uma capacidade pode servir a mais de uma jornada. */
+  /**
+   * >= 1 pacote. Uma capacidade pode servir a mais de uma jornada.
+   * Exceção: `apenasIntegracao` não tem pacote nenhum (`[]`).
+   */
   pacotes: ReadonlyArray<ToolBundle>;
   /**
    * Capacidade operada por PESSOA, nunca pelo agente.
@@ -40,6 +43,21 @@ export interface McpToolCatalogEntry {
    * usar, e ela nunca dispara.
    */
   apenasHumano?: boolean;
+  /**
+   * Ferramenta de INTEGRAÇÃO (token de API com escopo próprio), nunca do agente.
+   *
+   * Existe porque `critico` não basta: crítica fica fora do clique do pacote,
+   * mas a tela reserva a vaga dela (`vagasExigidasPeloPacote`, issue #162) —
+   * e o dono perderia uma das vagas do teto por uma ferramenta que o agente
+   * só usaria para levar recusa. Origem: `crm_start_appointment_attendance`,
+   * que só o Prontuário chama (escopo `agenda:outcome`).
+   *
+   * O efeito, em três lugares: `pacotes: []` (nenhuma jornada a conta), a tela
+   * não a recebe (`catalogo-servido.ts`) e a ponte do turno não a monta
+   * (`pickToolsFromMcp`). O servidor MCP continua servindo-a ao token — quem
+   * abre a porta é `hasMcpToolScope`.
+   */
+  apenasIntegracao?: boolean;
 }
 
 /**

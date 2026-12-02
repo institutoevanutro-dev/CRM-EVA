@@ -404,8 +404,8 @@ describe("crm_list_appointments com período (de/ate)", () => {
     };
     expect(r.compromissos.map((c) => c.id)).toEqual(["seg", "qua"]);
     expect(Object.keys(r.compromissos[0]!).sort()).toEqual([
-      "atendente_id", "atendente_nome", "atendente_trilha", "contato_id", "contato_nome", "fim", "fim_quando", "fuso", "id", "inicio",
-      "meet_state", "meeting_url", "quando", "situacao", "titulo",
+      "atendente_id", "atendente_nome", "atendente_trilha", "chegou_em", "contato_id", "contato_nome", "em_atendimento_em", "fim",
+      "fim_quando", "fuso", "id", "inicio", "meet_state", "meeting_url", "quando", "situacao", "titulo",
     ]);
   });
 

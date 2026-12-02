@@ -631,6 +631,13 @@ export interface AgendamentoListado {
    * paciente não foi convidado a responder, e "Sem confirmação" não se aplica.
    */
   lembretePedeConfirmacao?: boolean;
+  /**
+   * "Chegou" e "Em atendimento" (migration 0447): quando a recepção marcou a
+   * chegada e quando o profissional chamou o paciente no Prontuário. Nulos quando
+   * não há. Marcas separadas da situação.
+   */
+  chegouEm?: string | null;
+  emAtendimentoEm?: string | null;
 }
 
 export interface ParametrosDaLista {
@@ -818,7 +825,7 @@ export async function listaAgendamentos(
   let q = supabase
     .from("calendar_appointments")
     .select(
-      "id, title, starts_at, ends_at, time_zone, status, revision, meeting_state, meeting_url, owner_user_id, contact_id, event_type_id, patient_confirmed_at, patient_confirmed_source, reminder_confirmation_asked_at, starts_at_marked_at, calendar_event_types(name, reminder_asks_confirmation), contacts(name, display_name, is_blocked)",
+      "id, title, starts_at, ends_at, time_zone, status, revision, meeting_state, meeting_url, owner_user_id, contact_id, event_type_id, patient_confirmed_at, patient_confirmed_source, arrived_at, attending_at, reminder_confirmation_asked_at, starts_at_marked_at, calendar_event_types(name, reminder_asks_confirmation), contacts(name, display_name, is_blocked)",
     )
     .eq("organization_id", organizationId)
     // Lançado por engano ou de teste (migration 0364): não é compromisso de
@@ -903,6 +910,8 @@ export async function listaAgendamentos(
       presencaConfirmadaOrigem: (l.patient_confirmed_source as OrigemDaConfirmacaoDoPaciente | null) ?? null,
       lembreteEnviadoEm: lembreteDoHorarioAtual(l.reminder_confirmation_asked_at, l.starts_at_marked_at),
       lembretePedeConfirmacao: tipoPedeConfirmacaoNoEmbed(l.calendar_event_types),
+      chegouEm: l.arrived_at ? String(l.arrived_at) : null,
+      emAtendimentoEm: l.attending_at ? String(l.attending_at) : null,
     })),
   };
 }

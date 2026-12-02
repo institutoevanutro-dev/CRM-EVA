@@ -935,6 +935,12 @@ export const AUDIT_ACTIONS = [
   // O paciente confirmou a presença respondendo ao lembrete (migration 0441).
   // Ator sistema; metadata com appointment_id e source, nunca o texto dele.
   "agenda.paciente_confirmou",
+  // "Chegou" marcado e desfeito pela recepção, e "Em atendimento" pela integração
+  // do Prontuário (migration 0447). Metadata só com appointment_id (e o token, no
+  // "Em atendimento"), nunca dado do paciente.
+  "agenda.appointment_arrived",
+  "agenda.appointment_arrival_undone",
+  "agenda.appointment_attending",
   // "Pausar a IA" do Início: a IA da organização inteira para e volta (lib/ai/pausa-geral.ts).
   "ai.organization_paused",
   "ai.organization_resumed",

@@ -13106,6 +13106,23 @@ export const DICIONARIO: Traducoes = {
   "pelo WhatsApp em {data} às {hora}": { es: "por WhatsApp el {data} a las {hora}" },
   "pela equipe em {data} às {hora}": { es: "por el equipo el {data} a las {hora}" },
   "Paciente confirmou": { es: "El paciente confirmó" },
+  // 0447: a recepção marca "Chegou"; o Prontuário marca "Em atendimento".
+  "Chegou": { es: "Llegó" },
+  "Chegou {hora}": { es: "Llegó {hora}" },
+  "Chegou às {hora} · marcado por {quem}": { es: "Llegó a las {hora} · marcado por {quem}" },
+  "Em atendimento desde {hora}": { es: "En atención desde {hora}" },
+  "Chegada registrada": { es: "Llegada registrada" },
+  "Chegada desfeita": { es: "Llegada deshecha" },
+  // O rótulo da timeline quando a recepção desfaz (activityLabel passa por t()).
+  "Chegada desfeita (marcada por engano)": { es: "Llegada deshecha (marcada por error)" },
+  // As recusas do PATCH com `arrived` (a rota as traduz com o idioma de quem chama).
+  "Só alguém da equipe marca que o paciente chegou.": { es: "Solo alguien del equipo marca que el paciente llegó." },
+  "Não dá para marcar a chegada: o compromisso precisa ter paciente, estar Agendado, ser de hoje e não ter mudado desde que você o abriu. Recarregue e confira.": {
+    es: "No se puede marcar la llegada: la cita necesita tener paciente, estar Agendada, ser de hoy y no haber cambiado desde que la abriste. Recarga y verifica.",
+  },
+  "Não dá para desfazer: o paciente já está em atendimento, ou o compromisso mudou. Recarregue e confira.": {
+    es: "No se puede deshacer: el paciente ya está en atención, o la cita cambió. Recarga y verifica.",
+  },
 };
 
 /**

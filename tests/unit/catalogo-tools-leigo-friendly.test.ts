@@ -91,7 +91,10 @@ describe("catalogo de tools — linguagem de quem configura", () => {
       expect(tool.oQueToca.trim()).not.toBe("");
       expect(contemJargao(tool.oQueToca)).toEqual([]);
       expect(RISCOS_VALIDOS.has(tool.risco)).toBe(true);
-      expect(tool.pacotes.length).toBeGreaterThanOrEqual(1);
+      // Só da integração não é capacidade do agente: pacote NENHUM — se tivesse
+      // um, a tela reservaria vaga do teto para ela (catalogo/tipos.ts).
+      if (tool.apenasIntegracao) expect(tool.pacotes).toEqual([]);
+      else expect(tool.pacotes.length).toBeGreaterThanOrEqual(1);
       for (const p of tool.pacotes) {
         expect(PACOTES_VALIDOS.has(p)).toBe(true);
       }

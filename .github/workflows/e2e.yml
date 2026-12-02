@@ -797,6 +797,7 @@ jobs:
         agenda-nome-completo.spec.ts
         agenda-ocupacao-do-google-na-grade.spec.ts
         agenda-paciente-confirma.spec.ts
+        agenda-chegou-na-recepcao.spec.ts
         agenda-clinicorp.spec.ts
         agenda-painel-cabe-na-tela.spec.ts
         agenda-procedimento-e-unidade-do-profissional.spec.ts

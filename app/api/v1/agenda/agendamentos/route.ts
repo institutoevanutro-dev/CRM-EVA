@@ -140,6 +140,8 @@ const alterarSchema = z
      * vem SÓ com `id` e `revision` (veja o refine abaixo).
      */
     patient_confirmed: z.literal(true).optional(),
+    /** "Chegou" (migration 0447): true marca, false desfaz. Vem SÓ com `id` e `revision`. */
+    arrived: z.boolean().optional(),
   })
   .refine(
     (c) =>
@@ -150,7 +152,8 @@ const alterarSchema = z
       c.notes !== undefined ||
       c.guest_email !== undefined ||
       c.booking_channel !== undefined ||
-      c.patient_confirmed !== undefined,
+      c.patient_confirmed !== undefined ||
+      c.arrived !== undefined,
     {
       message: "Informe pelo menos um campo para alterar.",
     },
@@ -171,10 +174,31 @@ const alterarSchema = z
           c.notes,
           c.guest_email,
           c.booking_channel,
+          c.arrived,
         ].every((v) => v === undefined)),
     {
       message: "\"Paciente confirmou\" vem sozinho, com a revisão do compromisso.",
       path: ["patient_confirmed"],
+    },
+  )
+  .refine(
+    (c) =>
+      c.arrived === undefined ||
+      (c.revision !== undefined &&
+        [
+          c.outcome_message_id,
+          c.confirmation_next_at,
+          c.starts_at,
+          c.duration_minutes,
+          c.status,
+          c.notes,
+          c.guest_email,
+          c.booking_channel,
+          c.patient_confirmed,
+        ].every((v) => v === undefined)),
+    {
+      message: "\"Chegou\" vem sozinho, com a revisão do compromisso.",
+      path: ["arrived"],
     },
   );
 

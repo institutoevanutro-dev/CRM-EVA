@@ -42,6 +42,7 @@ import { atendeOProcedimento, unidadesDaJornada } from "@/lib/agenda/marcacao-si
 import { diaLocalISO } from "@/lib/agenda/fuso";
 import { leadAtivoDoContato } from "@/lib/agenda/lead-ativo-do-contato";
 import { registrarPresencaConfirmada } from "@/lib/agenda/confirmacao-do-lembrete";
+import { registrarChegada, registrarEmAtendimento } from "@/lib/agenda/chegada-na-recepcao";
 import { idsForaDaOrg } from "@/lib/tenancy/pertence-a-org";
 import {
   atividadeDaTransicao,
@@ -155,6 +156,11 @@ export interface AlterarInput {
    * `id` e `revision` (a rota recusa misturar), e não muda status nem horário.
    */
   patient_confirmed?: true;
+  /**
+   * "Chegou" (migration 0447): a recepção marca (true) ou desfaz (false) a chegada
+   * do paciente. Ação própria, como `patient_confirmed`: vem só com `id` e `revision`.
+   */
+  arrived?: boolean;
 }
 
 export interface CancelarInput {
@@ -467,6 +473,7 @@ export async function alterarAgendamentoHandler(
   input: AlterarInput,
 ): Promise<Record<string, unknown>> {
   if (input.patient_confirmed) return pacienteConfirmouPelaEquipe(supabase, ctx, input.id, input.revision);
+  if (input.arrived !== undefined) return chegadaPelaRecepcao(supabase, ctx, input.id, input.revision, input.arrived);
 
   const atual = await exigeAgendamento(supabase, ctx, input.id, [
     "id",
@@ -675,75 +682,130 @@ export async function alterarAgendamentoHandler(
   return salvo as Record<string, unknown>;
 }
 
-/** Os campos da presença confirmada que a resposta devolve (o id da pessoa fica no detalhe). */
-const CAMPOS_DA_PRESENCA = ["id", "revision", "patient_confirmed_at", "patient_confirmed_source"];
-
 /**
- * "Paciente confirmou", marcado pela equipe (migration 0441, decisão 8 da spec).
+ * Uma marca da recepção que o BANCO grava: "Paciente confirmou" (0441) e
+ * "Chegou" (0447). As duas funções NÃO recebem a organização e só
+ * `service_role` as executa; ao desfazer o "Chegou", a 0447 não confere nem
+ * organização nem pessoa. Por isso a ordem daqui É a guarda de isolamento entre
+ * organizações, e mora num lugar só: primeiro o compromisso é lido pela SESSÃO
+ * com a organização do contexto (cookie validado, nunca o corpo) — outra
+ * organização é 404 e a função nem é chamada —, e só então ela roda pelo client
+ * de serviço.
  *
- * O RPC `fn_appointment_patient_confirm` NÃO recebe a organização e só
- * `service_role` o executa. Por isso a ordem importa: primeiro o compromisso é
- * lido pela SESSÃO com a organização do contexto (cookie validado, nunca o
- * corpo) — outra organização é 404 aqui e o RPC nem é chamado —, e só então o
- * RPC roda pelo client de serviço.
- *
- * Quem decide se ainda dá para confirmar (status `confirmed`, antes do início,
- * revisão do pedido, já confirmado) é o banco. A revisão vem do pedido: se o
- * compromisso foi remarcado depois que a recepção abriu o painel, a marca não
- * cai no horário novo, que o paciente não confirmou. A chave "Pedir confirmação
- * no lembrete" do tipo não é consultada: o botão vale com ela desligada.
+ * Quem decide se a marca cabe (situação, dia, revisão) é o banco. A revisão vem
+ * do pedido: se o compromisso foi remarcado depois que a recepção abriu o
+ * painel, a marca não cai no horário novo.
  */
-async function pacienteConfirmouPelaEquipe(
+async function marcaDaRecepcaoPeloBanco(
   supabase: SB,
   ctx: HandlerCtx,
   id: string,
   revision: number | undefined,
+  m: {
+    /** Completa "Só alguém da equipe marca que …". */
+    oQue: string;
+    funcao: "fn_appointment_patient_confirm" | "fn_appointment_arrival";
+    /** Os argumentos próprios da função, além de compromisso, revisão e pessoa. */
+    args: Record<string, unknown>;
+    naoSeAplica: { codigo: string; mensagem: string };
+    /** Desfechos que gravaram agora (rodam `efeito`) e os que já estavam gravados (`ja_estava`). */
+    gravou: readonly string[];
+    jaEstava: readonly string[];
+    efeito: (contactId: string) => Promise<void>;
+    campos: string[];
+  },
 ): Promise<Record<string, unknown>> {
   if (ctx.actor.type !== "user") {
-    throw new ApiError(403, "forbidden", undefined, ctx.requestId, "Só alguém da equipe marca que o paciente confirmou.");
+    throw new ApiError(403, "forbidden", undefined, ctx.requestId, `Só alguém da equipe marca que ${m.oQue}.`);
   }
   if (revision === undefined) {
     throw new ApiError(422, "validation_failed", undefined, ctx.requestId, "Informe a revisão do compromisso.");
   }
-  const naoSeAplica = () =>
-    new ApiError(
-      409,
-      "appointment_patient_confirmation_not_applicable",
-      undefined,
-      ctx.requestId,
-      "Não dá para marcar a presença: o compromisso precisa ter paciente, estar Agendado, ainda não ter começado " +
-        "e não ter mudado desde que você o abriu. Recarregue e confira.",
-    );
+  const naoSeAplica = () => new ApiError(409, m.naoSeAplica.codigo, undefined, ctx.requestId, m.naoSeAplica.mensagem);
 
   const atual = await exigeAgendamento(supabase, ctx, id, ["id", "contact_id"]);
   if (!atual.contact_id) throw naoSeAplica();
 
   await guardServiceEffect();
-  const { data, error } = await createAdminClient().rpc("fn_appointment_patient_confirm", {
+  const { data, error } = await createAdminClient().rpc(m.funcao, {
     p_appointment_id: id,
     p_expected_revision: revision,
-    p_source: "equipe" satisfies OrigemDaConfirmacaoDoPaciente,
-    p_message_id: null,
     p_user_id: ctx.actor.id,
+    ...m.args,
   });
   if (error) throw new ApiError(500, "internal_error", undefined, ctx.requestId, error.message);
-  const desfecho = data as "confirmado" | "ja_confirmado" | "nao_se_aplica";
+  const desfecho = data as string;
   if (desfecho === "nao_se_aplica") throw naoSeAplica();
 
-  // Os efeitos ANTES da releitura: se ela falhar, a confirmação já gravada não
-  // fica sem auditoria nem timeline (o retry cairia em `ja_confirmado`, que não grava).
-  if (desfecho === "confirmado") {
-    await registrarPresencaConfirmada(supabase, {
-      organizationId: ctx.organization_id,
-      appointmentId: id,
-      contactId: atual.contact_id as string,
-      source: "equipe",
-      actor: ctx.actor,
-      requestId: ctx.requestId,
-    });
-  }
-  const salvo = await exigeAgendamento(supabase, ctx, id, CAMPOS_DA_PRESENCA);
-  return desfecho === "ja_confirmado" ? { ...salvo, ja_estava: true } : salvo;
+  // Os efeitos ANTES da releitura: se ela falhar, a marca já gravada não fica
+  // sem auditoria nem timeline (o retry cairia num `ja_*`, que não grava).
+  if (m.gravou.includes(desfecho)) await m.efeito(atual.contact_id as string);
+  const salvo = await exigeAgendamento(supabase, ctx, id, m.campos);
+  return m.jaEstava.includes(desfecho) ? { ...salvo, ja_estava: true } : salvo;
+}
+
+/**
+ * "Paciente confirmou", marcado pela equipe (migration 0441, decisão 8 da spec).
+ * O banco recusa o que não está `confirmed`, já começou ou mudou de revisão. A
+ * chave "Pedir confirmação no lembrete" do tipo não é consultada: o botão vale
+ * com ela desligada.
+ */
+function pacienteConfirmouPelaEquipe(supabase: SB, ctx: HandlerCtx, id: string, revision: number | undefined) {
+  return marcaDaRecepcaoPeloBanco(supabase, ctx, id, revision, {
+    oQue: "o paciente confirmou",
+    funcao: "fn_appointment_patient_confirm",
+    args: { p_source: "equipe" satisfies OrigemDaConfirmacaoDoPaciente, p_message_id: null },
+    naoSeAplica: {
+      codigo: "appointment_patient_confirmation_not_applicable",
+      mensagem:
+        "Não dá para marcar a presença: o compromisso precisa ter paciente, estar Agendado, ainda não ter começado " +
+        "e não ter mudado desde que você o abriu. Recarregue e confira.",
+    },
+    gravou: ["confirmado"],
+    jaEstava: ["ja_confirmado"],
+    efeito: (contactId) =>
+      registrarPresencaConfirmada(supabase, {
+        organizationId: ctx.organization_id,
+        appointmentId: id,
+        contactId,
+        source: "equipe",
+        actor: ctx.actor,
+        requestId: ctx.requestId,
+      }),
+    // O id da pessoa fica no detalhe.
+    campos: ["id", "revision", "patient_confirmed_at", "patient_confirmed_source"],
+  });
+}
+
+/**
+ * "Chegou" marcado ou desfeito pela recepção (migration 0447). O banco recusa o
+ * que não está Agendado, não é de hoje, mudou de revisão ou, ao desfazer, já
+ * está "Em atendimento".
+ */
+function chegadaPelaRecepcao(supabase: SB, ctx: HandlerCtx, id: string, revision: number | undefined, chegou: boolean) {
+  return marcaDaRecepcaoPeloBanco(supabase, ctx, id, revision, {
+    oQue: "o paciente chegou",
+    funcao: "fn_appointment_arrival",
+    args: { p_chegou: chegou },
+    naoSeAplica: {
+      codigo: "appointment_arrival_not_applicable",
+      mensagem: chegou
+        ? "Não dá para marcar a chegada: o compromisso precisa ter paciente, estar Agendado, ser de hoje e não ter mudado desde que você o abriu. Recarregue e confira."
+        : "Não dá para desfazer: o paciente já está em atendimento, ou o compromisso mudou. Recarregue e confira.",
+    },
+    gravou: ["marcado", "desfeito"],
+    jaEstava: ["ja_marcado", "ja_desfeito"],
+    efeito: (contactId) =>
+      registrarChegada(supabase, {
+        organizationId: ctx.organization_id,
+        appointmentId: id,
+        contactId,
+        chegou,
+        actor: ctx.actor,
+        requestId: ctx.requestId,
+      }),
+    campos: ["id", "revision", "arrived_at", "arrived_user_id", "attending_at"],
+  });
 }
 
 /**
@@ -800,6 +862,32 @@ export async function registrarRealizadoPelaIntegracaoHandler(
     },
   });
   return salvo;
+}
+
+/**
+ * "Em atendimento" informado pela integração do Prontuário (escopo
+ * `agenda:outcome`, migration 0447): o profissional clicou "Atender". Só
+ * compromisso desta organização com "Chegou". Quem confere o escopo é a tool MCP.
+ */
+export async function emAtendimentoPelaIntegracaoHandler(
+  supabase: SB,
+  ctx: HandlerCtx,
+  input: { id: string; apiTokenId: string },
+): Promise<Record<string, unknown>> {
+  if (ctx.actor.type !== "api_token") throw new ApiError(403, "forbidden", undefined, ctx.requestId, "Só a integração do prontuário usa este caminho.");
+  await exigeAgendamento(supabase, ctx, input.id, ["id"]);
+  await guardServiceEffect();
+  const { data, error } = await supabase.rpc("fn_appointment_attending", { p_org: ctx.organization_id, p_appointment_id: input.id });
+  if (error) throw new ApiError(500, "internal_error", undefined, ctx.requestId, "Não foi possível marcar Em atendimento.");
+  const desfecho = data as "em_atendimento" | "ja_em_atendimento" | "nao_se_aplica";
+  if (desfecho === "nao_se_aplica") {
+    throw new ApiError(409, "appointment_attending_not_applicable", undefined, ctx.requestId,
+      "O paciente não está marcado como chegou neste compromisso, ou o compromisso mudou.");
+  }
+  if (desfecho === "em_atendimento") {
+    registrarEmAtendimento({ organizationId: ctx.organization_id, appointmentId: input.id, apiTokenId: input.apiTokenId, requestId: ctx.requestId });
+  }
+  return { id: input.id, em_atendimento: true, ...(desfecho === "ja_em_atendimento" ? { ja_estava: true } : {}) };
 }
 
 /**

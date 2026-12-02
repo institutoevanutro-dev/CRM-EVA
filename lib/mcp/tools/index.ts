@@ -77,6 +77,7 @@ import {
   crmListEventTypes,
   crmRescheduleAppointment,
   crmSetAppointmentOutcome,
+  crmStartAppointmentAttendance,
 } from "./agendamento";
 import {
   crmScheduleFollowup,
@@ -139,6 +140,7 @@ export const allTools: ReadonlyArray<McpToolDefinition> = [
   crmCancelAppointment,
   crmConfirmAppointment,
   crmSetAppointmentOutcome,
+  crmStartAppointmentAttendance,
   crmCreateLead,
   crmUpdateLead,
   crmMoveLeadStage,

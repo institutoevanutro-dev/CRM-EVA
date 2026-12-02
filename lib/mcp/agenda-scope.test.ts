@@ -36,6 +36,12 @@ describe("token exclusivo da agenda", () => {
     expect(hasMcpToolScope(agenda, "crm_set_appointment_outcome", "mcp:write")).toBe(false);
   });
 
+  it("agenda:outcome abre também o Em atendimento (migration 0447)", () => {
+    const realizado = ["agenda:outcome", "role:ai_operator"];
+    expect(hasMcpToolScope(realizado, "crm_start_appointment_attendance", "mcp:write")).toBe(true);
+    expect(hasMcpToolScope(agenda, "crm_start_appointment_attendance", "mcp:write")).toBe(false);
+  });
+
   it("prontuario:funil, varrendo todas as tools do registro: abre exatamente as sete", () => {
     const abertas = allTools.filter((t) => hasMcpToolScope(["prontuario:funil"], t.name, t.requiresScope)).map((t) => t.name).sort();
     expect(abertas).toEqual([

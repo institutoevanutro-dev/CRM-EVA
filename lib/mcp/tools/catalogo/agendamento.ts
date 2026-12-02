@@ -252,6 +252,21 @@ export const TOOLS_AGENDAMENTO = declararTools([
     pacotes: ["vender"],
   },
   {
+    name: "crm_start_appointment_attendance",
+    category: "write",
+    rotulo: "Marcar que o paciente entrou para o atendimento",
+    explicacao:
+      "Marca \"Em atendimento\" no horário de hoje cujo paciente a recepção já marcou como chegou. Só o prontuário usa.",
+    oQueToca: "Agenda da equipe",
+    // `critico`: "Em atendimento" não tem desfazer (spec).
+    risco: "critico",
+    // Sem pacote: em "atender", mesmo crítica, a tela reservava uma vaga do teto
+    // para ela (Atender 18 → 19) e o agente só levaria a recusa do handler. O
+    // token do Prontuário não passa por pacote (hasMcpToolScope).
+    pacotes: [],
+    apenasIntegracao: true,
+  },
+  {
     name: "crm_cancel_appointment",
     category: "write",
     rotulo: "Desmarcar um compromisso",

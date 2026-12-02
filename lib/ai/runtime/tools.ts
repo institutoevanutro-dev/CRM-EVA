@@ -525,7 +525,10 @@ export function pickToolsFromMcp(input: PickToolsInput): Record<string, Tool> {
     //
     // A marca era declaração sem efeito no runtime: eu a criei no catálogo e
     // não a apliquei aqui. Não montar é o que faz a declaração valer.
-    if (catalogEntry(def.name)?.apenasHumano) continue;
+    // `apenasIntegracao` pelo mesmo motivo: o handler só atende o token da
+    // integração, e o agente só levaria a recusa.
+    const entrada = catalogEntry(def.name);
+    if (entrada?.apenasHumano || entrada?.apenasIntegracao) continue;
 
     result[def.name] = wrapMcpTool(def, input, executarEscrita);
   }
