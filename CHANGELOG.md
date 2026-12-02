@@ -8,6 +8,26 @@ Se você roda o DeskcommCRM numa VPS, **leia a seção da versão para a qual es
 
 ## [Não lançado]
 
+## [5.55.0] — 2026-12-02
+
+### Adicionado
+
+- **"Chegou" na Agenda: a recepção marca a chegada do paciente e o Prontuário mostra quem está esperando** No compromisso de hoje, Agendado e com paciente, a recepção clica "Chegou" (e "Desfazer", se errou). A grade mostra uma porta no canto do bloco e, depois que o profissional chama o paciente pelo Prontuário, um estetoscópio ("Em atendimento"). Mudar o horário no mesmo dia mantém as marcas (o paciente já está na clínica); remarcar para outro dia as apaga; Realizado e Faltou continuam como antes. A integração do Prontuário passa a ler a chegada em `crm_list_appointments` e marca "Em atendimento" pela ferramenta nova `crm_start_appointment_attendance`, com a mesma chave de "Realizado" (escopo `agenda:outcome`). A atualização aplica a migration 0447 pelo `update.sh` e não pede ação de quem opera a VPS.
+
+### Corrigido
+
+- **A aba do navegador mostra o nome da tela, e o filtro de funil do Painel deixa de abrir em branco** Quatro acertos pequenos que não mudam o jeito de usar. Em 35 telas (entre elas Agenda, Central de avisos, Agentes, Follow-ups, Etapas do funil e LGPD) a aba do navegador mostrava a frase genérica do sistema; agora mostra o nome da tela, o mesmo do menu, e quem trabalha com várias abas abertas volta a distingui-las. No Painel do funil, a caixa "Funil" abria sem texto mesmo com um funil em vigor; agora mostra o funil escolhido — e o mesmo conserto vale para qualquer seletor dentro de formulário cujo valor chega junto com as opções. Em Etapas do funil, os campos Lead, Deal, Won, Lost e Motivos de perda passam a responder pelo próprio rótulo (clicar no rótulo leva ao campo, e o leitor de tela diz o nome). E a lista vazia de LGPD troca o triângulo de alerta por um escudo: não ter pedido pendente não é problema. Vem na atualização, sem precisar fazer nada.
+
+- **Agenda mostra o período inteiro, mesmo em mês com mais de 200 compromissos** A grade da Agenda (semana e mês) recebia no máximo 200 compromissos por vez, do mais antigo para o mais novo. Num mês mais cheio que isso, os últimos dias apareciam vazios ou com menos gente do que tinham, sem aviso nenhum. Agora a grade recebe todos os compromissos do período que está desenhando. As outras consultas à agenda, como a lista de um contato ou a que o assistente faz antes de marcar, continuam com o limite que já tinham. Vem na atualização, sem precisar fazer nada.
+
+- **Importar planilha grande de contatos ou de produtos não cria duplicado nem troca a moeda do que já existia** Antes de gravar, a importação confere o que já existe: os telefones e e-mails, no caso dos contatos; os códigos, no caso dos produtos. Essa conferência ia num pedido só e, numa planilha com algumas centenas de linhas, falhava sem avisar. A importação seguia como se nada existisse. Nos contatos, quem já estava cadastrado com a outra grafia do nono dígito entrava de novo, duplicado. Nos produtos, o resumo dizia "criados" para o que era atualização e a moeda dos produtos já cadastrados era reescrita. Agora a conferência vai em lotes, e se ela não puder ser feita a importação para com um aviso e não grava nada, em vez de gravar errado. Vem na atualização, sem precisar fazer nada.
+
+- **Propostas e a busca da Fila de follow-ups deixam de falhar ou perder itens em organização grande** Duas telas de IA tinham limites que não apareciam em lugar nenhum. Em Propostas, com mais de mil negócios abertos, a lista "Aguardando decisão" perdia em silêncio a proposta dos negócios que ficavam além do milésimo; e com algumas centenas de propostas pendentes a tela ficava 7 segundos carregando e caía em "Não foi possível carregar as propostas". Na Fila de follow-ups, buscar um termo comum (um nome como "ana", um pedaço de telefone) que casasse com mais de 400 contatos fazia a busca esperar 7 segundos e terminar em erro. Agora as leituras de Propostas são paginadas e em lotes, e a busca da Fila filtra direto pelo contato de cada linha, sem limite de quantos contatos o termo pode casar. Vem na atualização, sem precisar fazer nada.
+
+- **Prévia e preparo de campanha deixam de falhar ou de perder gente em organização grande** Ao escolher um funil com muitos negócios como público de uma campanha, a prévia ficava 7 segundos parada e terminava em erro. Havia outros três limites escondidos no mesmo cálculo: só os primeiros mil negócios do recorte eram considerados; o público sem filtro de funil parava em mil contatos, mesmo com o limite da campanha em cinco mil; e a lista de quem "já está em outra campanha" parava em mil destinatários, de modo que alguém já comprometido com outra campanha podia entrar de novo. Agora todas essas leituras vão em páginas e em lotes, e o limite da campanha é aplicado depois de juntar tudo, do cadastro mais antigo para o mais novo, como antes. Vem na atualização, sem precisar fazer nada.
+
+- **Quadro do funil deixa de esconder cartões quando o funil passa de mil negócios** O quadro do funil lia os negócios num pedido só, e o banco entrega no máximo mil linhas por pedido, sem avisar. Num funil com mais de mil negócios no quadro (os abertos mais os fechados dos últimos 30 dias), os cartões além do milésimo simplesmente não apareciam, começando pelos últimos de cada coluna. Agora o quadro lê em páginas e mostra todos. Nada muda para funis menores. Vem na atualização, sem precisar fazer nada.
+
 ## [5.54.0] — 2026-12-02
 
 ### Corrigido
@@ -10437,7 +10457,8 @@ Primeira versão marcada do DeskcommCRM. O projeto vinha sendo desenvolvido publ
 
 - **Node 22 é obrigatório para desenvolvimento.** A suíte de invariantes instancia o cliente do Supabase, que exige o `WebSocket` global — nativo apenas a partir do Node 22. Isso não afeta quem apenas hospeda: a VPS roda a imagem pronta.
 
-[Não lançado]: https://github.com/melgarafael/DeskcommCRM/compare/v5.54.0...HEAD
+[Não lançado]: https://github.com/melgarafael/DeskcommCRM/compare/v5.55.0...HEAD
+[5.55.0]: https://github.com/melgarafael/DeskcommCRM/compare/v5.54.0...v5.55.0
 [5.54.0]: https://github.com/melgarafael/DeskcommCRM/compare/v5.53.1...v5.54.0
 [5.53.1]: https://github.com/melgarafael/DeskcommCRM/compare/v5.53.0...v5.53.1
 [5.53.0]: https://github.com/melgarafael/DeskcommCRM/compare/v5.52.0...v5.53.0
