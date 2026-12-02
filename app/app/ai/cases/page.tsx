@@ -5,6 +5,8 @@ import { ROLE_RANK } from "@/lib/auth/types";
 import { traduzir } from "@/lib/i18n/dicionario";
 import { CaseList } from "./_components/CaseList";
 
+export const metadata = { title: "Casos" };
+
 export const dynamic = "force-dynamic";
 
 export default async function CasesPage() {

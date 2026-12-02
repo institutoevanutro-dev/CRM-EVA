@@ -9,6 +9,8 @@ import { createClient } from "@/lib/supabase/server";
 import { ZonaDePerigoDaOrganizacao } from "./_danger-zone";
 import { TenantForm } from "./_form";
 
+export const metadata = { title: "Organização" };
+
 export const dynamic = "force-dynamic";
 
 interface OrgRow {

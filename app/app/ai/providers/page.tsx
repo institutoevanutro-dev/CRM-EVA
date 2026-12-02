@@ -5,6 +5,8 @@ import { ROLE_RANK } from "@/lib/auth/types";
 
 import { PainelDeProvedores } from "./_components/PainelDeProvedores";
 
+export const metadata = { title: "Provedores" };
+
 export const dynamic = "force-dynamic";
 
 /**

@@ -7,6 +7,8 @@ import { createClient } from "@/lib/supabase/server";
 import { PipelinesClient, type PipelineRow } from "./_client";
 import { traduzir } from "@/lib/i18n/dicionario";
 
+export const metadata = { title: "Etapas do funil" };
+
 export const dynamic = "force-dynamic";
 
 /**

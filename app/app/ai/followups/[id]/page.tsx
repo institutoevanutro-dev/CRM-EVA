@@ -8,6 +8,8 @@ import { createClient } from "@/lib/supabase/server";
 import type { FollowupFlowDetailRow } from "@/hooks/followup/useFollowupFlow";
 import { FlowBuilder } from "./_components/FlowBuilder";
 
+export const metadata = { title: "Follow-up" };
+
 export const dynamic = "force-dynamic";
 
 const DETAIL_COLUMNS =

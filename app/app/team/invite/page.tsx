@@ -5,6 +5,8 @@ import { ROLE_RANK } from "@/lib/auth/types";
 import { traduzir } from "@/lib/i18n/dicionario";
 import { InviteForm } from "./_components/InviteForm";
 
+export const metadata = { title: "Convidar membros" };
+
 export const dynamic = "force-dynamic";
 
 export default async function TeamInvitePage() {

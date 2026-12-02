@@ -9,6 +9,8 @@ import type { SkillsState } from "@/hooks/ai/useSkills";
 import { traduzir } from "@/lib/i18n/dicionario";
 import { SkillsClient } from "./_client";
 
+export const metadata = { title: "Habilidades" };
+
 export const dynamic = "force-dynamic";
 
 export default async function SkillsPage() {

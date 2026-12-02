@@ -5,6 +5,8 @@ import { ROLE_RANK } from "@/lib/auth/types";
 import { fusoUtilizavel } from "@/lib/tempo/fusos";
 import { LgpdRequestDetail } from "./_client";
 
+export const metadata = { title: "Solicitação LGPD" };
+
 export const dynamic = "force-dynamic";
 
 export default async function LgpdRequestDetailPage({

@@ -43,6 +43,8 @@ async function loadIntegration(orgId: string): Promise<IntegrationRow | null> {
   return (data as IntegrationRow | null) ?? null;
 }
 
+export const metadata = { title: "Nuvemshop" };
+
 export default async function NuvemshopIntegrationPage() {
   const user = await loadAuthUser();
   const activeOrg = user ? await resolveActiveOrg(user) : null;

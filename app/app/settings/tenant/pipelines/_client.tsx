@@ -1,7 +1,7 @@
 "use client";
 
 import { useT } from "@/hooks/i18n/useT";
-import { useState, useTransition } from "react";
+import { useId, useState, useTransition } from "react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
@@ -189,6 +189,8 @@ export function PipelinesClient({
 function PipelineEditor({ pipeline }: { pipeline: PipelineRow }) {
   const t = useT();
   const v = pipeline.vocabulary ?? {};
+  // Prefixo dos ids: a tela desenha um editor por funil, e id fixo se repetiria.
+  const idBase = useId();
   const [lead, setLead] = useState(v.lead ?? "Lead");
   const [deal, setDeal] = useState(v.deal ?? "Deal");
   const [won, setWon] = useState(v.won ?? "Ganho");
@@ -256,26 +258,26 @@ function PipelineEditor({ pipeline }: { pipeline: PipelineRow }) {
 
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
         <div className="space-y-1">
-          <Label className="text-xs">Lead</Label>
-          <Input value={lead} onChange={(e) => setLead(e.target.value)} />
+          <Label htmlFor={`${idBase}-lead`} className="text-xs">Lead</Label>
+          <Input id={`${idBase}-lead`} value={lead} onChange={(e) => setLead(e.target.value)} />
         </div>
         <div className="space-y-1">
-          <Label className="text-xs">Deal</Label>
-          <Input value={deal} onChange={(e) => setDeal(e.target.value)} />
+          <Label htmlFor={`${idBase}-deal`} className="text-xs">Deal</Label>
+          <Input id={`${idBase}-deal`} value={deal} onChange={(e) => setDeal(e.target.value)} />
         </div>
         <div className="space-y-1">
-          <Label className="text-xs">Won</Label>
-          <Input value={won} onChange={(e) => setWon(e.target.value)} />
+          <Label htmlFor={`${idBase}-won`} className="text-xs">Won</Label>
+          <Input id={`${idBase}-won`} value={won} onChange={(e) => setWon(e.target.value)} />
         </div>
         <div className="space-y-1">
-          <Label className="text-xs">Lost</Label>
-          <Input value={lost} onChange={(e) => setLost(e.target.value)} />
+          <Label htmlFor={`${idBase}-lost`} className="text-xs">Lost</Label>
+          <Input id={`${idBase}-lost`} value={lost} onChange={(e) => setLost(e.target.value)} />
         </div>
       </div>
 
       <div className="space-y-1">
-        <Label className="text-xs">{t("Motivos de perda (separados por vírgula)")}</Label>
-        <Input value={reasonsText} onChange={(e) => setReasonsText(e.target.value)} />
+        <Label htmlFor={`${idBase}-motivos`} className="text-xs">{t("Motivos de perda (separados por vírgula)")}</Label>
+        <Input id={`${idBase}-motivos`} value={reasonsText} onChange={(e) => setReasonsText(e.target.value)} />
         {/* A categoria de CADA motivo escrito acima: é ela que o relatório
             "Perdas" e o filtro do quadro agrupam. `__sem__` porque o Select
             recusa value="". */}

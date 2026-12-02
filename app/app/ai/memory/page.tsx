@@ -9,6 +9,8 @@ import type { OrgMemoryState } from "@/hooks/ai/useOrgMemory";
 import { traduzir } from "@/lib/i18n/dicionario";
 import { OrgMemoryClient } from "./_client";
 
+export const metadata = { title: "Memória" };
+
 export const dynamic = "force-dynamic";
 
 export default async function OrgMemoryPage() {

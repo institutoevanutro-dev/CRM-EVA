@@ -5,6 +5,8 @@ import { ROLE_RANK } from "@/lib/auth/types";
 import { traduzir } from "@/lib/i18n/dicionario";
 import { ProposalsList } from "./_components/ProposalsList";
 
+export const metadata = { title: "Propostas" };
+
 export const dynamic = "force-dynamic";
 
 /**

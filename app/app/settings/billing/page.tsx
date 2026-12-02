@@ -6,6 +6,8 @@ import { emailDeSuporte } from "@/lib/branding/saida";
 import { Card } from "@/components/ui/card";
 import { traduzir } from "@/lib/i18n/dicionario";
 
+export const metadata = { title: "Plano e cobrança" };
+
 export const dynamic = "force-dynamic";
 
 /**

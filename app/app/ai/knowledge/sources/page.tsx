@@ -15,6 +15,8 @@ import type { SourceRow } from "@/hooks/ai/useKnowledgeSources";
 import { carregarUsoDoAcervo } from "@/lib/ai/knowledge/uso-do-acervo";
 import { AcervoClient } from "./_client";
 
+export const metadata = { title: "Conhecimento" };
+
 export const dynamic = "force-dynamic";
 
 /**
