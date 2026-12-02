@@ -32,6 +32,7 @@ import {
   useMetricasDaCampanha,
   type AcaoDeCampanha,
   type CampanhaDetalhada,
+  type Metricas,
 } from "@/hooks/campanhas/useCampanhas";
 import { useAgentesPublicados, useFunis } from "@/hooks/campanhas/useDestinoDaCampanha";
 import { channelLabel, useChannelSessions } from "@/hooks/channels/useChannelSessions";
@@ -41,6 +42,7 @@ import { ArrowBendUpLeft, Clock } from "@/lib/ui/icons";
 import { rotuloDoContato } from "@/lib/contacts/rotulo-do-contato";
 import { destinosDe } from "@/lib/campanhas/maquina-de-estados";
 import { TEXTO_DA_EXCLUSAO } from "@/lib/campanhas/tipos";
+import { oQueSegura } from "@/lib/campanhas/o-que-segura";
 
 import { CamposDeRitmo, errosDoRitmo, ritmoNosCampos, ritmoParaEnviar } from "../_components/CamposDeRitmo";
 import { BalaoDaMensagem } from "../_components/MensagemDaCampanha";
@@ -272,6 +274,7 @@ export function DetalheDaCampanha({ id }: { id: string }) {
                     : `${t("Aguardando o horário de envio.")} ${t("Volta às")} ${janela.inicio}h.`}
                 </p>
               )}
+              <OQueSeguraOEnvio campanha={c} metricas={m} janelaFechada={janela !== undefined && !janela.aberta} />
             </Card>
           )}
         </>
@@ -520,6 +523,60 @@ function NumerosDaCampanha({ campanha }: { campanha: CampanhaDetalhada }) {
         ))}
       </ul>
     </Card>
+  );
+}
+
+/**
+ * O QUE SEGURA O ENVIO, no card de Progresso (upstream #5445).
+ *
+ * "Enviando 0%" por minutos não dizia se o número tinha caído. Com nenhum
+ * número `WORKING` a frase é um fato; com os números no ar e o horário aberto,
+ * ela aponta onde conferir o ritmo. Ver `lib/campanhas/o-que-segura.ts`.
+ */
+function OQueSeguraOEnvio({
+  campanha,
+  metricas,
+  janelaFechada,
+}: {
+  campanha: CampanhaDetalhada;
+  metricas: Metricas;
+  janelaFechada: boolean;
+}) {
+  const t = useT();
+  const canais = useChannelSessions();
+  // Conexões ainda carregando = lista vazia = sem diagnóstico: o status nulo de
+  // quem não carregou não pode virar "nenhum número conectado".
+  const lista = canais.data;
+  const numeros = lista
+    ? [campanha.channel_session_id, ...(campanha.channel_session_ids ?? [])]
+        .filter((id): id is string => typeof id === "string" && id.length > 0)
+        .map((id) => {
+          const canal = lista.find((x) => x.id === id);
+          return { id, rotulo: canal ? channelLabel(canal, t) : id.slice(0, 8), status: canal?.status ?? null };
+        })
+    : [];
+  const espera = oQueSegura({
+    status: campanha.status,
+    pendentes: metricas.contagem.pendentes,
+    enviados: metricas.contagem.enviados,
+    numeros,
+    janelaFechada,
+  });
+  if (!espera) return null;
+
+  return (
+    <p className="text-sm text-warning-fg" data-testid="o-que-segura">
+      {espera.tipo === "sem_numero_conectado" ? (
+        <>
+          <strong>{t("Nenhum número desta campanha está conectado agora")}</strong> ({espera.numeros.join(", ")}).{" "}
+          {t("Reconecte em Conexões: enquanto nenhum número estiver no ar, a fila não anda.")}
+        </>
+      ) : (
+        t(
+          "Os números estão conectados e o horário de envio está aberto, então o que segura é o ritmo do número: aquecimento ou teto diário. Confira em Conexões › Proteção de envio.",
+        )
+      )}
+    </p>
   );
 }
 
