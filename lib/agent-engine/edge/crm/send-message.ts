@@ -144,7 +144,7 @@ async function pessoaAssumiuAConversa(
   kind: string | undefined,
   payload: Record<string, unknown> | undefined,
 ): Promise<string | null> {
-  // Acompanhamento de consulta com `allow` (`fixasIgnoramAPausaDaIA`): o passo
+  // Fluxo com `allow` (`fixasIgnoramAPausaDaIA`), qualquer gatilho: o passo
   // fixo não para em nenhum veto de pessoa — silêncio, dono humano, force_human.
   // Lido do job e do pointer no banco; contato oculto e allowlist seguem valendo.
   if (await passoFixoIgnoraPausaDaIA(db, { organizationId: input.tenantId, contactId: input.leadId, kind, payload })) {

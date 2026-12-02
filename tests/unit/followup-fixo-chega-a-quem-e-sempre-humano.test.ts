@@ -174,11 +174,18 @@ describe("worker: passo de fluxo para quem é 'sempre atendimento humano'", () =
     expect(resultado(d.complete)).toEqual({ kind: 'skipped', reason: TEXTO_DO_BLOQUEIO.opt_out, outcome: 'opted_out' });
   });
 
-  it('controle: bot silenciado (handoff de verdade) encerra o passo fixo, mesmo com allow', async () => {
+  it('controle: bot silenciado (handoff de verdade) encerra o passo fixo com cancel', async () => {
     const d = deps();
-    await criarHandler(d.deps)(job({ fixed_body: 'Oi' }), fakePool({ force_human: true, bot_silenciado: true, handoff_policy: 'allow' }), ctx);
+    await criarHandler(d.deps)(job({ fixed_body: 'Oi' }), fakePool({ force_human: true, bot_silenciado: true, handoff_policy: 'cancel' }), ctx);
     expect(d.send).not.toHaveBeenCalled();
     expect(resultado(d.complete)).toEqual({ kind: 'skipped', reason: TEXTO_DO_BLOQUEIO.atendimento_humano, outcome: 'handoff' });
+  });
+
+  it('bot silenciado com allow: o passo fixo SAI (decisão do dono, 02/12/2026)', async () => {
+    const d = deps();
+    await criarHandler(d.deps)(job({ fixed_body: 'Oi' }), fakePool({ force_human: true, bot_silenciado: true, handoff_policy: 'allow' }), ctx);
+    expect(d.send).toHaveBeenCalledTimes(1);
+    expect(resultado(d.complete)).toEqual({ kind: 'sent' });
   });
 });
 

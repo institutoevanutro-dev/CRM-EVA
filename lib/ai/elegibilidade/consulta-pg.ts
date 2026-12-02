@@ -54,7 +54,7 @@ export async function decidirElegibilidadeDaConversa(
      */
     ignorarTravaDoContato?: boolean;
     /**
-     * Passo fixo do acompanhamento de consulta com `allow`
+     * Passo fixo de fluxo com `allow`, qualquer gatilho
      * (`fixasIgnoramAPausaDaIA`): nenhum dos três vetos de pessoa entra
      * (`force_human`, silêncio, dono humano). Oculto e allowlist entram.
      */
