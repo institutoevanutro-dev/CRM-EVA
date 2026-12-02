@@ -226,11 +226,13 @@ export async function carregaRadarDeRisco(
   ];
   const agentNameById = new Map<string, string>();
   if (agentIds.length > 0) {
-    const { data: agents } = await admin
+    const { data: agents, error: agentsErr } = await admin
       .from("ai_agents")
       .select("id, name")
       .eq("organization_id", organizationId)
       .in("id", agentIds);
+    // Sem o nome do agente, o negócio que a IA toca aparece como "Sem dono".
+    if (agentsErr) leituraFalhou("agentes", agentsErr);
     for (const a of (agents ?? []) as Array<{ id: string; name: string }>) {
       agentNameById.set(a.id, a.name);
     }
@@ -242,11 +244,14 @@ export async function carregaRadarDeRisco(
   const stageIds = [...new Set(rows.map((l) => l.stage_id).filter(Boolean))];
   const windowByStage = new Map<string, ReturnType<typeof resolveStageWindow>>();
   if (stageIds.length > 0) {
-    const { data: stages } = await admin
+    const { data: stages, error: stagesErr } = await admin
       .from("crm_stages")
       .select("id, expected_duration_hours")
       .eq("organization_id", organizationId)
       .in("id", stageIds);
+    // Sem a janela da etapa, o radar classificaria pela janela padrão e
+    // discordaria do card (o mesmo corte de `risk-seed.ts`).
+    if (stagesErr) leituraFalhou("etapas", stagesErr);
     for (const s of (stages ?? []) as Array<{
       id: string;
       expected_duration_hours: number | null;
@@ -532,16 +537,24 @@ interface LinhaDeDemanda {
 }
 
 /**
- * Leitura em lotes que falhou: vai para o log e derruba a montagem.
+ * Leitura que falhou: vai para o log e derruba a montagem.
  *
  * Só a mensagem e o código. A URL do pedido NÃO entra: ela carrega os ids, e os
  * `details` do postgrest-js trazem a pilha inteira.
+ *
+ * Em erro de REDE o postgrest-js devolve `code` vazio; o código da causa (ex.:
+ * `UND_ERR_HEADERS_OVERFLOW`) só existe em `details`, na linha
+ * "Caused by: ... (CODIGO)". Dali sai o código, e mais nada.
  */
-function leituraFalhou(etapa: string, erro: { message: string; code?: unknown }): never {
+function leituraFalhou(
+  etapa: string,
+  erro: { message: string; code?: unknown; details?: unknown },
+): never {
+  const daCausa = typeof erro.details === "string" ? /\(([A-Z][A-Z0-9_]+)\)/.exec(erro.details)?.[1] : undefined;
   logger.error("[radar] leitura falhou", {
     etapa,
     erro: erro.message,
-    codigo: erro.code ? String(erro.code) : null,
+    codigo: (erro.code ? String(erro.code) : daCausa) ?? null,
   });
   throw new Error(`radar_${etapa}_failed: ${erro.message}`);
 }

@@ -39,10 +39,24 @@ const TETO_DO_HEADER = 16_000;
 
 type Linha = Record<string, unknown>;
 
+/**
+ * Erro de rede como o postgrest-js 2.116 o entrega (`PostgrestBuilder.ts`):
+ * `code` vem VAZIO, e o código da causa só aparece em `details`, na linha
+ * "Caused by: ... (CODIGO)", seguida da pilha.
+ */
+function erroDeRede(causa: string, codigo: string, pilha: string) {
+  return {
+    message: "TypeError: fetch failed",
+    details: `TypeError: fetch failed\n\nCaused by: ${causa} (${codigo})\n    at ${pilha}`,
+    hint: "",
+    code: "",
+  };
+}
+
 function bancoFalso(tabelas: Record<string, Linha[]>, tabelaQuebrada?: string): SupabaseClient {
   const from = (tabela: string) => {
     let linhas = [...(tabelas[tabela] ?? [])];
-    let erro: { message: string; code: string } | null = null;
+    let erro: ReturnType<typeof erroDeRede> | null = null;
     const chain = {
       select: () => chain,
       eq: (col: string, val: unknown) => ((linhas = linhas.filter((l) => l[col] === val)), chain),
@@ -50,9 +64,14 @@ function bancoFalso(tabelas: Record<string, Linha[]>, tabelaQuebrada?: string): 
       in: (col: string, vals: unknown[]) => {
         // A tabela "quebrada" falha só na leitura POR CONTATO (a que usa `.in`):
         // em `contacts`, a leitura dos ocultos vem antes e já lançava erro.
-        if (tabela === tabelaQuebrada) erro = { message: "TypeError: fetch failed", code: "ECONNRESET" };
+        if (tabela === tabelaQuebrada) {
+          erro = erroDeRede("Error: read ECONNRESET", "ECONNRESET", "TLSWrap.onStreamRead (node:internal/stream_base_commons:216:20)");
+        }
         if (vals.length * BYTES_POR_ID > TETO_DO_HEADER) {
-          erro = { message: "TypeError: fetch failed", code: "UND_ERR_HEADERS_OVERFLOW" };
+          erro = erroDeRede(
+            "HeadersOverflowError: Headers Overflow Error", "UND_ERR_HEADERS_OVERFLOW",
+            "Parser.trackHeader (node:internal/deps/undici/undici:1:1)",
+          );
         }
         linhas = linhas.filter((l) => vals.includes(l[col]));
         return chain;
@@ -87,9 +106,11 @@ function clinicaCheia(tabelaQuebrada?: string): SupabaseClient {
       crm_pipelines: [{ id: "funil-ativo", organization_id: ORG, is_archived: false }],
       crm_leads: n.map((i) => ({
         id: id("lead", i), organization_id: ORG, status: "open", title: `Negócio ${i}`,
-        pipeline_id: "funil-ativo", contact_id: id("contato", i), owner_user_id: null, owner_kind: null,
-        owner_agent_id: null, stage_id: null, last_activity_at: HA_MUITO, created_at: HA_MUITO,
+        pipeline_id: "funil-ativo", contact_id: id("contato", i), owner_user_id: null, owner_kind: "ai",
+        owner_agent_id: "agente-1", stage_id: "etapa-1", last_activity_at: HA_MUITO, created_at: HA_MUITO,
       })),
+      ai_agents: [{ id: "agente-1", organization_id: ORG, name: "Assistente" }],
+      crm_stages: [{ id: "etapa-1", organization_id: ORG, expected_duration_hours: null }],
       contacts: n.map((i) => ({
         id: id("contato", i), organization_id: ORG, name: `Paciente ${i}`, display_name: null,
       })),
@@ -163,7 +184,9 @@ describe("o radar de risco numa organização com centenas de contatos", () => {
 
   // Sem a resposta, o radar não tem como saber quem está "em voo": mostrar a
   // lista assim é dar alarme falso. Falhar é o que deixa o defeito aparecer.
-  it.each(["cron_jobs", "conversations", "contacts"])(
+  // Vale também para o agente dono (sem o nome, o negócio da IA vira "Sem
+  // dono") e para a etapa (sem a janela dela, radar e card discordam).
+  it.each(["cron_jobs", "conversations", "contacts", "ai_agents", "crm_stages"])(
     "falha em vez de montar a lista quando a leitura de %s falha",
     async (tabela) => {
       const noLog = vi.spyOn(console, "error").mockImplementation(() => {});
@@ -174,6 +197,7 @@ describe("o radar de risco numa organização com centenas de contatos", () => {
       noLog.mockRestore();
       expect(linhas).toContain('"codigo":"ECONNRESET"');
       expect(linhas).not.toContain("contato-0000");
+      expect(linhas).not.toContain("onStreamRead"); // a pilha fica de fora
     },
   );
 });
