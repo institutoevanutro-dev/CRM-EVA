@@ -26,6 +26,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { ehAvisoDoProvedor } from "@/lib/agent-engine/edge/llm/aviso-do-provedor";
 import { REFERENCIAS_DE_AVISO } from "@/lib/ai/inbox-destino";
+import { ehAvisoDeAtraso } from "@/lib/channels/vigia-de-atraso";
 import { ehAvisoDoVigiaDeSurdez } from "@/lib/channels/vigia-de-surdez";
 import { traduzir } from "@/lib/i18n/dicionario";
 import { normalizarIdioma, type Idioma } from "@/lib/i18n/idiomas";
@@ -81,7 +82,9 @@ export async function pushDoAvisoDaCentral(
   // Em outubro/2026 este aviso ficou aberto ~15 h na Central sem ninguém ver.
   // Vai inteiro: título e começo do corpo falam do número da clínica e da hora,
   // nunca de cliente. Só celular, sem som na Central: o pedido foi o bolso.
-  if (item.kind === "channel_number_alert" && ehAvisoDoVigiaDeSurdez(item.title)) {
+  // O de atraso (`lib/channels/vigia-de-atraso.ts`) vai pelo mesmo caminho: é o
+  // número da clínica, e a ação (reconectar com QR) pede alguém com o celular.
+  if (item.kind === "channel_number_alert" && (ehAvisoDoVigiaDeSurdez(item.title) || ehAvisoDeAtraso(item.title))) {
     return {
       title: item.title,
       body: truncar(item.body ?? ""),

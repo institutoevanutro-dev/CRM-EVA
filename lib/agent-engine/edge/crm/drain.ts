@@ -26,6 +26,7 @@ import {
 import { avisoDeEventoMorto, IA_QUE_NAO_RESPONDEU } from '@/lib/event-log/aviso-de-evento-morto';
 import { TETO_ESPERA_DERIVACAO_MS } from '@/lib/messaging/media/derivable';
 import { midiaDerivavelPendente } from './midia-derivavel';
+import { IA_ATRASO_MAXIMO_MS, avisoDeMensagemAtrasada } from '@/lib/channels/vigia-de-atraso';
 import { estenderJanelaDaRajada, tetoDaRajada } from './debounce';
 import { decidirElegibilidadeDaConversa } from '@/lib/ai/elegibilidade/consulta-pg';
 
@@ -363,8 +364,8 @@ async function processEvent(
   // Contada aqui, ela tornava "superado" o texto que ela segue, e o turno ia
   // para a reação (a guarda de repetição a lê como despedida). Com o filtro, o
   // texto ganha o turno e o evento da própria reação sai superado.
-  const { rows: ultimaInbound } = await pool.query<{ id: string }>(
-    `select id from messages
+  const { rows: ultimaInbound } = await pool.query<{ id: string; atraso_ms?: number | string | null }>(
+    `select id, (extract(epoch from (created_at - sent_at)) * 1000)::bigint as atraso_ms from messages
      where organization_id = $1 and conversation_id = $2 and direction = 'inbound'
        and type <> 'reaction'
      order by coalesce(sent_at, created_at) desc, created_at desc, id desc
@@ -376,6 +377,32 @@ async function processEvent(
       event_id: event.id,
       inbound_message_id: p.inbound_message_id,
       ultima_inbound_id: ultimaInbound[0].id,
+    });
+    return 'processado';
+  }
+
+  // MENSAGEM VELHA (02/12/2026): o WhatsApp entregou horas depois de o cliente
+  // escrever (sessão "surda", `lib/channels/vigia-de-atraso.ts`). A IA
+  // respondeu às 08h38 uma mensagem de 16 h antes. Acima do teto ela fica
+  // calada e a equipe recebe o aviso na Central, um por conversa aberta. O
+  // aviso é best-effort: se não gravar, a IA segue calada e o log conta.
+  const atrasoMs = Number(ultimaInbound[0]?.atraso_ms ?? NaN);
+  if (Number.isFinite(atrasoMs) && atrasoMs > IA_ATRASO_MAXIMO_MS) {
+    await insertInboxItem(
+      pool,
+      event.organization_id,
+      { kind: 'handoff', severity: 'warn', ...avisoDeMensagemAtrasada(atrasoMs), refKind: 'conversation', refId: p.conversation_id },
+      'kind_e_ref',
+    ).catch((err) => {
+      log.warn('drain: aviso de mensagem atrasada não gravou', {
+        event_id: event.id,
+        error: err instanceof Error ? err.message.slice(0, 200) : 'erro desconhecido',
+      });
+    });
+    log.info('drain: mensagem chegou atrasada — IA calada, equipe avisada (sem gasto)', {
+      event_id: event.id,
+      inbound_message_id: p.inbound_message_id,
+      atraso_min: Math.round(atrasoMs / 60_000),
     });
     return 'processado';
   }

@@ -85,11 +85,20 @@ import {
   precisaPerguntarSeEntrou,
   reiniciosDaMarca,
   relogioDoVigia,
+  tempoNaJanela,
   tetoDosReinicios,
   type MarcaDoVigia,
   type RelogioDoAviso,
   type TetoDeReinicios,
 } from "@/lib/channels/vigia-de-surdez";
+import {
+  ATRASO_INTERVALO_DO_AVISO_MS,
+  ATRASO_JANELA_MS,
+  avisoDeAtraso,
+  decidirVigiaDeAtraso,
+  ehAvisoDeAtraso,
+  type EntradaAtrasada,
+} from "@/lib/channels/vigia-de-atraso";
 import { env } from "@/lib/env";
 import { logger } from "@/lib/logger";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -397,6 +406,73 @@ async function vigiarSurdez(
   }
 }
 
+/**
+ * Conectada, recebendo, mas com horas de atraso: a regra é de
+ * `decidirVigiaDeAtraso`. Só avisa (o reinício não cura este defeito), uma vez
+ * a cada 3 h por número, e fecha o aviso quando as mensagens voltam a chegar
+ * na hora.
+ *
+ * ponytail: a trava do "uma vez" é a leitura do último aviso; duas rodadas
+ * simultâneas podem abrir dois. O cron roda a cada 5 min, uma por vez, e o
+ * pior caso é um aviso em dobro.
+ */
+async function vigiarAtraso(v: VigiaDaRodada, s: LinhaDeSessao, apelido: string): Promise<void> {
+  const { admin } = v;
+  const agora = Date.now();
+  // Só dentro da janela de horário do canal, como o vigia de surdez: fora dela
+  // a rodada comum não toca nas mensagens, e ninguém reconectaria de madrugada.
+  const knobs = await knobsDoCanal(admin, s.organization_id, s.id);
+  const janela = { inicio: knobs.windowStartHour, fim: knobs.windowEndHour, fuso: fusoUtilizavel(knobs.timezone), domingo: knobs.allowSunday };
+  if (tempoNaJanela(agora - 1000, agora, janela) === 0) return;
+  const { data: entradas, error } = await admin
+    .from("messages")
+    .select("created_at, sent_at")
+    .eq("organization_id", s.organization_id)
+    .eq("channel_session_id", s.id)
+    .eq("direction", "inbound")
+    .gt("created_at", new Date(agora - ATRASO_JANELA_MS).toISOString())
+    .limit(500);
+  if (error) return;
+  const decisao = decidirVigiaDeAtraso((entradas ?? []) as EntradaAtrasada[]);
+  if (decisao.acao === "sem_dado") return;
+
+  const { data: ultimos } = await admin
+    .from("agent_inbox_items")
+    .select("id, title, status, created_at")
+    .eq("organization_id", s.organization_id)
+    .eq("kind", "channel_number_alert")
+    .eq("ref_kind", REF_KIND_SESSAO)
+    .eq("ref_id", s.id)
+    .order("created_at", { ascending: false })
+    .limit(20);
+  const avisos = ((ultimos ?? []) as { id: string; title: string | null; status: string; created_at: string }[]).filter((a) =>
+    ehAvisoDeAtraso(a.title),
+  );
+
+  if (decisao.acao === "normal") {
+    const abertos = avisos.filter((a) => a.status === "open").map((a) => a.id);
+    if (abertos.length === 0) return;
+    await admin.from("agent_inbox_items").update({ status: "resolved" }).eq("organization_id", s.organization_id).in("id", abertos);
+    v.desfechos.atraso_resolvido = (v.desfechos.atraso_resolvido ?? 0) + 1;
+    return;
+  }
+
+  if (avisos.some((a) => agora - Date.parse(a.created_at) < ATRASO_INTERVALO_DO_AVISO_MS)) return;
+  const { error: erroDoAviso } = await admin.from("agent_inbox_items").insert({
+    organization_id: s.organization_id,
+    kind: "channel_number_alert",
+    severity: "critical",
+    ...avisoDeAtraso({ apelido, atrasadas: decisao.atrasadas, maiorAtrasoMs: decisao.maiorAtrasoMs }),
+    ref_kind: REF_KIND_SESSAO,
+    ref_id: s.id,
+  });
+  if (erroDoAviso) {
+    logger.error("[channel-health] aviso de atraso não gravou", { sessionId: s.id, requestId: v.requestId });
+    return;
+  }
+  v.desfechos.atraso_avisado = (v.desfechos.atraso_avisado ?? 0) + 1;
+}
+
 async function handle(req: NextRequest): Promise<Response> {
   const requestId = randomUUID();
 
@@ -561,6 +637,9 @@ async function handle(req: NextRequest): Promise<Response> {
           apelido,
           restart: adapter.restart.bind(adapter),
         });
+        if (saude.reachable && (saude.status ?? "").toUpperCase() === STATUS_SAUDAVEL) {
+          await vigiarAtraso(vigia, s, apelido);
+        }
       }
     } catch (err) {
       // Uma sessão problemática não derruba o lote — as outras ainda precisam
