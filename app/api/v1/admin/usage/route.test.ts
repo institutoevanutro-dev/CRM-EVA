@@ -34,7 +34,11 @@ type Linha = Record<string, unknown>;
 type Predicado = (linha: Linha) => boolean;
 
 /** Dublê do client de service role: encadeia, filtra e ORDENA de verdade, e é "thenable". */
-function dubleAdmin(tabelas: Record<string, Linha[]>) {
+function dubleAdmin(
+  tabelas: Record<string, Linha[]>,
+  rpc: { data: unknown; error: { message: string } | null } = { data: { por_org: {}, dias: {} }, error: null },
+) {
+  const rpcSpy = vi.fn(async () => rpc);
   function consulta(
     tabela: string,
     predicados: Predicado[] = [],
@@ -69,7 +73,7 @@ function dubleAdmin(tabelas: Record<string, Linha[]>) {
     };
     return api;
   }
-  return { from: (tabela: string) => consulta(tabela) };
+  return { from: (tabela: string) => consulta(tabela), rpc: rpcSpy };
 }
 
 function org(id: string, nome: string): Linha {
@@ -188,5 +192,55 @@ describe("GET /api/v1/admin/usage — agente na carteira", () => {
 
     expect(corpo.data.tenants).toHaveLength(1);
     expect(corpo.data.tenants[0].agent_name).toBeNull();
+  });
+});
+
+describe("GET /api/v1/admin/usage — números somados no banco (migration 0451)", () => {
+  it("usa fn_uso_da_plataforma para a tabela e os gráficos", async () => {
+    const hoje = new Date().toISOString().slice(0, 10);
+    const duble = dubleAdmin(
+      { organizations: [org(ORG_A, "Cliente A"), org(ORG_B, "Cliente B")] },
+      {
+        data: {
+          por_org: {
+            [ORG_A]: { mensagens: 5000, conversas: 1200, chamadas: 3000, tokens: 900000, custo_cents: "1234.5" },
+          },
+          dias: { [hoje]: { mensagens: 70, tokens: 800, custo_cents: 12 } },
+        },
+        error: null,
+      },
+    );
+    vi.mocked(createAdminClient).mockReturnValue(duble as never);
+
+    const corpo = await (await chamar()).json();
+
+    expect(duble.rpc).toHaveBeenCalledWith(
+      "fn_uso_da_plataforma",
+      expect.objectContaining({ p_orgs: [ORG_A, ORG_B] }),
+    );
+    const [a, b] = corpo.data.tenants;
+    expect(a).toMatchObject({
+      organization_id: ORG_A,
+      messages_count: 5000,
+      conversations_count: 1200,
+      ai_invocations_count: 3000,
+      ai_tokens_total: 900000,
+      ai_cost_cents: 1234.5,
+    });
+    expect(b).toMatchObject({ organization_id: ORG_B, messages_count: 0, ai_cost_cents: 0 });
+    expect(corpo.data.series.messages.at(-1)).toEqual({ date: hoje, count: 70 });
+    expect(corpo.data.series.ai_cost.at(-1)).toEqual({ date: hoje, cents: 12 });
+    expect(corpo.data.series.ai_tokens.at(-1)).toEqual({ date: hoje, tokens: 800 });
+  });
+
+  it("falha da soma vira 500, não zero calado", async () => {
+    vi.mocked(createAdminClient).mockReturnValue(
+      dubleAdmin({ organizations: [org(ORG_A, "Cliente A")] }, { data: null, error: { message: "boom" } }) as never,
+    );
+
+    const res = await chamar();
+
+    expect(res.status).toBe(500);
+    expect((await res.json()).error.code).toBe("db_error");
   });
 });
