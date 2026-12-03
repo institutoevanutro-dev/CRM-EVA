@@ -213,6 +213,12 @@ import { esperarComoHumano, manterDigitando } from './atraso-humano';
 import { bolhasQueCabemNoEnvio, instrucaoDeBolhas, sendInBubbles, splitForSend } from './split-message';
 import { semConteudoVisivel } from './conteudo-visivel';
 import { formatarParaWhatsApp } from './formato-whatsapp';
+import {
+  MAX_VETOS_DE_FOTO_CITADA,
+  MENSAGEM_DE_FOTO_CITADA,
+  apontaParaFoto,
+  tirarDedo,
+} from './foto-citada';
 import type { DisclosureMode } from '../guardrails/disclosure/template';
 import { decidePromise } from '../guardrails/promise/engine';
 import { loadPromiseTable } from '../guardrails/promise/table';
@@ -3505,6 +3511,8 @@ async function executarTurnoDoAgente(
   // Uma recusa deste tipo devolve o texto confirmado ao modelo para que ele
   // reescreva antes de falar com o cliente. Não gasta envio nem toca no canal.
   let falseEmptyInboundVetoCount = 0;
+  // Bolha que aponta (👆) para foto que não saiu neste turno. Por turno (closure).
+  let fotoCitadaVetoCount = 0;
   // Teto de UMA mídia da biblioteca por turno (send_media). Reservado antes do envio; fica só se saiu ou ficou na fila.
   let midiaEnviadaNoTurno = false;
   // A pausa humana (atraso-humano.ts) já foi paga NESTE turno? Por turno
@@ -4237,6 +4245,26 @@ async function executarTurnoDoAgente(
                 'O texto da mensagem ficou vazio. Escreva a resposta de verdade e chame send_message de novo.',
             },
           };
+        }
+        // FOTO CITADA SEM FOTO: "👆" aponta para a foto que saiu antes da bolha.
+        // 1º veto ensina (mande a foto antes, ou reescreva); persistiu, a bolha
+        // sai sem o dedo — o cliente nunca fica sem resposta. Ver `foto-citada.ts`.
+        if (!midiaEnviadaNoTurno && apontaParaFoto(body)) {
+          fotoCitadaVetoCount += 1;
+          // Bolha que era só o dedo não tem o que sair sem ele: segue recusada.
+          if (
+            semConteudoVisivel(tirarDedo(body)) ||
+            (rawTools.send_media !== undefined && fotoCitadaVetoCount < MAX_VETOS_DE_FOTO_CITADA)
+          ) {
+            return {
+              ok: false,
+              error: { code: 'foto_citada_sem_foto', message: MENSAGEM_DE_FOTO_CITADA },
+            };
+          }
+          runLog.warn('foto citada sem foto: bolha enviada sem o dedo', {
+            vetos: fotoCitadaVetoCount,
+          });
+          body = tirarDedo(body);
         }
         if (claimsCurrentInboundIsEmpty(body, mensagemDoJob)) {
           falseEmptyInboundVetoCount += 1;
