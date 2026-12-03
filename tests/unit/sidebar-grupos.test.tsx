@@ -4,12 +4,14 @@
  *
  *  - a hierarquia existe (o usuário reclamou de 17 itens no mesmo peso visual): só o
  *    grupo da tela atual nasce aberto;
- *  - as cinco telas do dia (Início, Conversas, Agenda, Funis, Contatos) ficam sempre à
- *    vista e NO MESMO LUGAR com a barra recolhida ou aberta (03/12): o que está embaixo
- *    do mouse não muda quando ela abre;
+ *  - as telas do dia (Início, Conversas, Agenda, Funis, Contatos) e as Pendências ficam
+ *    sempre à vista e NO MESMO LUGAR com a barra recolhida ou aberta (03/12): o que está
+ *    embaixo do mouse não muda quando ela abre;
+ *  - telas parecidas dividem UMA entrada (Pendências, Conhecimento, Desempenho…) e viram
+ *    abas no topo da tela (`AbasDaTela`): a entrada acende em qualquer uma delas;
  *  - Clínica e Integrações saíram do menu: as telas delas abrem pela página de Configurações;
  *  - área sem tela visível para o papel não aparece;
- *  - colapsado não renderiza lista nenhuma: só as cinco telas do dia;
+ *  - colapsado não renderiza lista nenhuma: só as entradas sempre à vista;
  *  - aberto, o nome do grupo é um botão que SÓ abre e fecha (D1.10), em sanfona:
  *    um grupo aberto por vez (pedido do André, 14/11);
  *  - a barra nasce recolhida e abre ao passar o mouse (14/11).
@@ -67,18 +69,20 @@ describe("Sidebar por área", () => {
     ["Agenda", "/app/agenda"],
     ["Funis", "/app/kanban"],
     ["Contatos", "/app/contacts"],
+    ["Pendências", "/app/ai/inbox"],
   ];
 
-  it("mostra as cinco telas do dia e depois os grupos, só com o grupo da tela atual aberto", () => {
+  it("mostra as entradas sempre à vista e depois os grupos, só com o grupo da tela atual aberto", () => {
     comoPapel("admin");
-    rota.atual = "/app/radar";
+    rota.atual = "/app/ai/memory";
     render(<SidebarContent collapsed={false} />);
     expect(rotulos()).toEqual([
-      "Início", "Conversas", "Agenda", "Funis", "Contatos",
-      "Pendências", "Central de avisos", "Casos", "Radar", "Tarefas", "Propostas",
-      "Atendimento e vendas", "Assistente", "Análise",
+      "Início", "Conversas", "Agenda", "Funis", "Contatos", "Pendências",
+      "Atendimento e vendas",
+      "Assistente", "Agentes", "Roteadores", "Follow-ups", "Conhecimento",
+      "Análise",
     ]);
-    expect(screen.queryByRole("navigation", { name: "Telas de Assistente" })).toBeNull();
+    expect(screen.queryByRole("navigation", { name: "Telas de Análise" })).toBeNull();
     expect(screen.queryByRole("link", { name: "Ver tudo" })).toBeNull();
     // Configurações é porta fixa no rodapé, fora da área que rola.
     const config = screen.getByRole("link", { name: "Configurações" });
@@ -86,7 +90,7 @@ describe("Sidebar por área", () => {
     expect(nav().contains(config)).toBe(false);
   });
 
-  it("as cinco telas do dia ficam no mesmo lugar com a barra recolhida e aberta", () => {
+  it("as entradas sempre à vista ficam no mesmo lugar com a barra recolhida e aberta", () => {
     comoPapel("admin");
     const doDia = () =>
       Array.from(nav().querySelectorAll("a"))
@@ -122,12 +126,12 @@ describe("Sidebar por área", () => {
     comoPapel("admin");
     render(<SidebarContent collapsed={false} />);
     const queRola = nav().querySelector(".overflow-y-auto")!;
-    for (const tela of ["Início", "Contatos"]) {
+    for (const tela of ["Início", "Contatos", "Pendências"]) {
       const link = screen.getByRole("link", { name: tela });
       expect(nav().contains(link)).toBe(true);
       expect(queRola.contains(link)).toBe(false);
     }
-    expect(queRola.contains(screen.getByRole("button", { name: "Pendências" }))).toBe(true);
+    expect(queRola.contains(screen.getByRole("button", { name: "Assistente" }))).toBe(true);
   });
 
   it("o nome do grupo abre e fecha, sem navegar; Funis fica a um clique, fora de grupo", () => {
@@ -146,22 +150,22 @@ describe("Sidebar por área", () => {
 
   it("o grupo da tela atual se comporta igual aos outros: o nome só fecha", () => {
     comoPapel("admin");
-    rota.atual = "/app/radar";
+    rota.atual = "/app/ai/memory";
     render(<SidebarContent collapsed={false} />);
-    const pendencias = screen.getByRole("button", { name: "Pendências" });
-    expect(pendencias).toHaveAttribute("aria-expanded", "true");
-    fireEvent.click(pendencias);
-    expect(screen.queryByRole("navigation", { name: "Telas de Pendências" })).toBeNull();
+    const assistente = screen.getByRole("button", { name: "Assistente" });
+    expect(assistente).toHaveAttribute("aria-expanded", "true");
+    fireEvent.click(assistente);
+    expect(screen.queryByRole("navigation", { name: "Telas de Assistente" })).toBeNull();
   });
 
   it("sanfona: abrir um grupo fecha o que estava aberto", () => {
     comoPapel("admin");
-    rota.atual = "/app/radar";
+    rota.atual = "/app/ai/memory";
     render(<SidebarContent collapsed={false} />);
-    expect(screen.getByRole("navigation", { name: "Telas de Pendências" })).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Assistente" }));
     expect(screen.getByRole("navigation", { name: "Telas de Assistente" })).toBeInTheDocument();
-    expect(screen.queryByRole("navigation", { name: "Telas de Pendências" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Análise" }));
+    expect(screen.getByRole("navigation", { name: "Telas de Análise" })).toBeInTheDocument();
+    expect(screen.queryByRole("navigation", { name: "Telas de Assistente" })).toBeNull();
     expect(screen.getAllByRole("navigation", { name: /^Telas de / })).toHaveLength(1);
   });
 
@@ -207,7 +211,7 @@ describe("Sidebar por área", () => {
     render(<Sidebar />);
     fireEvent.mouseEnter(screen.getByTestId("barra-lateral"));
     fireEvent.click(screen.getByRole("link", { name: "Agenda" }));
-    expect(screen.queryByRole("button", { name: "Pendências" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Assistente" })).toBeNull();
   });
 
   it("a dica da busca diz Ctrl K fora do Mac", () => {
@@ -221,7 +225,8 @@ describe("Sidebar por área", () => {
     render(<SidebarContent collapsed={false} />);
     expect(screen.getByRole("link", { name: "Início" }).className).toContain("min-h-11");
     expect(screen.getByRole("link", { name: "Conversas" }).className).toContain("min-h-11");
-    expect(screen.getByRole("button", { name: "Pendências" }).className).toContain("min-h-11");
+    expect(screen.getByRole("link", { name: "Pendências" }).className).toContain("min-h-11");
+    expect(screen.getByRole("button", { name: "Assistente" }).className).toContain("min-h-11");
     expect(screen.getByRole("button", { name: "Sair" }).className).toContain("min-h-11");
     // "Buscar tela" também mora na gaveta do iPhone: 40 px ali reprovava a prova da D1.10.
     expect(screen.getByRole("button", { name: /Buscar tela/ }).className).toMatch(/(^| )h-11( |$)/);
@@ -229,10 +234,10 @@ describe("Sidebar por área", () => {
 
   it("a tela atual fica marcada: dentro do grupo, ou na própria linha quando é tela do dia", () => {
     comoPapel("admin");
-    rota.atual = "/app/radar";
+    rota.atual = "/app/ai/agents";
     render(<SidebarContent collapsed={false} />);
-    const telas = screen.getByRole("navigation", { name: "Telas de Pendências" });
-    expect(within(telas).getByRole("link", { current: "page" })).toHaveAttribute("href", "/app/radar");
+    const telas = screen.getByRole("navigation", { name: "Telas de Assistente" });
+    expect(within(telas).getByRole("link", { current: "page" })).toHaveAttribute("href", "/app/ai/agents");
     cleanup();
     rota.atual = "/app/inbox";
     render(<SidebarContent collapsed={false} />);
@@ -241,10 +246,30 @@ describe("Sidebar por área", () => {
 
   it("colapsado não mostra lista de telas nem os grupos", () => {
     comoPapel("admin");
-    rota.atual = "/app/radar";
+    rota.atual = "/app/ai/agents";
     render(<SidebarContent collapsed />);
     expect(screen.queryByRole("navigation", { name: /Telas de/ })).toBeNull();
-    expect(screen.queryByRole("button", { name: "Pendências" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Assistente" })).toBeNull();
+  });
+
+  it("qualquer aba de uma família acende a entrada da família: fixa (Pendências) ou dentro do grupo", () => {
+    comoPapel("admin");
+    for (const collapsed of [true, false]) {
+      rota.atual = "/app/radar";
+      render(<SidebarContent collapsed={collapsed} />);
+      // Recolhida ou aberta, é o mesmo link que acende, e ele abre a primeira aba.
+      const acesa = nav().querySelector('a[aria-current="page"]')!;
+      expect(acesa).toHaveAttribute("href", "/app/ai/inbox");
+      expect(screen.queryByRole("navigation", { name: /^Telas de / })).toBeNull();
+      cleanup();
+    }
+    rota.atual = "/app/ai/usage";
+    render(<SidebarContent collapsed={false} />);
+    const telas = screen.getByRole("navigation", { name: "Telas de Análise" });
+    expect(within(telas).getAllByRole("link").map((a) => a.textContent)).toEqual(["Desempenho", "Assistente em números", "Histórico"]);
+    const acesa = within(telas).getByRole("link", { current: "page" });
+    expect(acesa).toHaveTextContent("Assistente em números");
+    expect(acesa).toHaveAttribute("href", "/app/ai/evolution");
   });
 
   it("tela de detalhe de um funil acende Funis, sem abrir grupo nenhum", () => {
