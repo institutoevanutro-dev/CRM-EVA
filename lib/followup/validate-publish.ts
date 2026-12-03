@@ -2,6 +2,9 @@ import type { FlowGraph, FlowEdge, FlowNode, NodeType } from './graph-schema';
 import { actionConfigSchema, branchIdForCondition, nodeBranches } from './graph-schema';
 import { rotuloDoRamo } from './rotulo-do-ramo';
 import { CUSTO_NO_MOTOR, TETO_DE_PASSOS_DO_MOTOR } from './custo-no-motor';
+import { camposSemValor, nomesDosCampos, valoresDoModelo } from './modelo-fora-da-janela';
+import { isStatusSendable } from '@/lib/channels/meta/template-binding';
+import { deriveTemplateContract } from '@/lib/channels/meta/template-contract';
 
 /**
  * Structural publish validator for follow-up flow graphs.
@@ -30,6 +33,10 @@ export const PUBLISH_ERROR_CODES = [
   'etapa_destino_arquivada',
   'tag_ausente',
   'texto_do_aviso_ausente',
+  // O modelo aprovado de fora das 24h (passos de texto e mídia).
+  'modelo_inexistente',
+  'modelo_nao_aprovado',
+  'modelo_sem_valor',
 ] as const;
 export type PublishErrorCode = (typeof PUBLISH_ERROR_CODES)[number];
 
@@ -442,6 +449,87 @@ function cobrirRamos(
  */
 export interface ContextoDoPublish {
   etapas?: ReadonlyMap<string, { nome: string; arquivada: boolean }>;
+  /**
+   * As linhas de `meta_templates` com os nomes que os passos citam
+   * (`nomesDeModeloCitados`). Ausente = a rota não leu, e a conferência do modelo
+   * não roda (como `etapas`).
+   */
+  modelos?: ReadonlyArray<ModeloDoNumero>;
+}
+
+/** Uma definição aprovada (ou não) de um número — o que a conferência precisa saber. */
+export interface ModeloDoNumero {
+  name: string;
+  language: string;
+  status: string;
+  channel_session_id: string | null;
+  components: unknown;
+  parameter_format: string | null;
+  saved_values: unknown;
+}
+
+/** Os nomes de modelo que os passos usam fora das 24h — o que a rota precisa ler do banco. */
+export function nomesDeModeloCitados(nodes: readonly FlowNode[]): string[] {
+  const nomes = new Set<string>();
+  for (const n of nodes) {
+    if (n.type === 'action' && (n.config.mode === 'text' || n.config.mode === 'media') && n.config.modelo_fora_da_janela) {
+      nomes.add(n.config.modelo_fora_da_janela.name);
+    }
+  }
+  return [...nomes];
+}
+
+/**
+ * O modelo de fora das 24h existe, está aprovado e tem valor em todo campo?
+ * Com número fixo no passo, confere naquele número; sem, basta um número da
+ * conta (o envio confere de novo no número da conversa e, se faltar lá, a
+ * sequência para com aviso na Central).
+ */
+function conferirModeloForaDaJanela(
+  node: Extract<FlowNode, { type: 'action' }>,
+  contexto: ContextoDoPublish,
+  errors: PublishValidationError[],
+): void {
+  if (node.config.mode !== 'text' && node.config.mode !== 'media') return;
+  const modelo = node.config.modelo_fora_da_janela;
+  if (!modelo || contexto.modelos === undefined) return;
+  const numero = node.config.channel_session_id;
+  const nome = `«${modelo.name}» (${modelo.language})`;
+  const candidatos = contexto.modelos.filter(
+    (m) => m.name === modelo.name && m.language === modelo.language && (!numero || m.channel_session_id === numero),
+  );
+  if (candidatos.length === 0) {
+    errors.push({
+      node_id: node.id,
+      code: 'modelo_inexistente',
+      message: `A caixa "${node.label}" usa o modelo ${nome} fora das 24h, e ele não existe ${numero ? 'no número escolhido para o passo' : 'em nenhum número da conta'} — sincronize os modelos ou escolha outro.`,
+    });
+    return;
+  }
+  const aprovados = candidatos.filter((m) => isStatusSendable(m.status));
+  if (aprovados.length === 0) {
+    errors.push({
+      node_id: node.id,
+      code: 'modelo_nao_aprovado',
+      message: `A caixa "${node.label}" usa o modelo ${nome} fora das 24h, e ele está ${candidatos[0]!.status} — só modelo aprovado pode sair.`,
+    });
+    return;
+  }
+  const faltas = aprovados.map((m) => {
+    const contrato = deriveTemplateContract({
+      name: m.name,
+      language: m.language,
+      ...(m.parameter_format ? { parameter_format: m.parameter_format } : {}),
+      components: m.components as never,
+    });
+    return camposSemValor(contrato, valoresDoModelo(contrato, m.saved_values, modelo.values), node.config.mode === 'media');
+  });
+  if (faltas.some((f) => f.length === 0)) return;
+  errors.push({
+    node_id: node.id,
+    code: 'modelo_sem_valor',
+    message: `A caixa "${node.label}" usa o modelo ${nome} fora das 24h e falta valor em: ${nomesDosCampos(faltas[0]!)}.`,
+  });
 }
 
 /** Os `stage_id` que nós `move_lead` citam — o que a rota precisa ler do banco. */
@@ -514,6 +602,7 @@ export function validateFlowForPublish(graph: FlowGraph, contexto: ContextoDoPub
     if (node.type === 'move_lead') conferirEtapaDestino(node, contexto, errors);
     if (node.type === 'edit_lead_tag') conferirTags(node, errors);
     if (node.type === 'notify_team') conferirTextoDoAviso(node, errors);
+    if (node.type === 'action') conferirModeloForaDaJanela(node, contexto, errors);
   }
   const nodesById = new Map(nodes.map((n) => [n.id, n]));
   const outEdges = buildOutEdges(edges);

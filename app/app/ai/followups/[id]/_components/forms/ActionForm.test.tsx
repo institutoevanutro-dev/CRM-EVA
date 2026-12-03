@@ -26,6 +26,31 @@ vi.mock("@/hooks/channels/useChannelSessions", () => ({
 vi.mock("@/hooks/inbox/useMessageTemplates", () => ({
   useMessageTemplates: () => ({ isLoading: false, isError: false, data: [] }),
 }));
+// Os modelos aprovados do número (o de fora das 24h): um aprovado com foto no
+// cabeçalho e {{1}} no corpo, e um pendente, que não pode aparecer na lista.
+vi.mock("@/hooks/channels/useTemplates", () => ({
+  useTemplates: () => ({
+    isPending: false,
+    isError: false,
+    data: {
+      data: {
+        templates: [
+          {
+            name: "retomada_generica",
+            language: "pt_BR",
+            status: "APPROVED",
+            slots: [
+              { key: "1", expects: "image", onde: "cabeçalho", valueKey: "header:1" },
+              { key: "1", expects: "text", onde: "corpo", valueKey: "1" },
+            ],
+            previews: [],
+          },
+          { name: "ainda_em_analise", language: "pt_BR", status: "PENDING", slots: [], previews: [] },
+        ],
+      },
+    },
+  }),
+}));
 
 // jsdom não tem o que o Radix Select pede para abrir.
 Object.assign(Element.prototype, {
@@ -68,5 +93,44 @@ describe("ActionForm — Enviar pelo número", () => {
     await user.click(await screen.findByRole("option", { name: "Número antigo" }));
 
     expect(onChange).toHaveBeenLastCalledWith({ mode: "media", media_id: M1, channel_session_id: NUMERO });
+  });
+});
+
+describe("ActionForm — modelo aprovado de fora das 24h", () => {
+  it("passo de mídia: escolher o modelo e preencher o {{1}} entra no config; a foto do passo é o cabeçalho", async () => {
+    const onChange = vi.fn();
+    const user = userEvent.setup({ delay: null });
+    render(<ActionForm config={{ mode: "media", media_id: M1 }} onChange={onChange} />);
+
+    await user.click(screen.getByRole("combobox", { name: "Fora das 24h, enviar este modelo aprovado" }));
+    expect(screen.queryByRole("option", { name: "ainda_em_analise (pt_BR)" })).toBeNull();
+    await user.click(await screen.findByRole("option", { name: "retomada_generica (pt_BR)" }));
+
+    expect(onChange).toHaveBeenLastCalledWith({
+      mode: "media",
+      media_id: M1,
+      modelo_fora_da_janela: { name: "retomada_generica", language: "pt_BR", values: {} },
+    });
+    // O cabeçalho de imagem não pede link: vai a foto do próprio passo.
+    expect(screen.getByTestId("modelo-cabecalho-com-a-foto")).toBeTruthy();
+    expect(screen.queryByTestId("modelo-valor-header:1")).toBeNull();
+
+    await user.type(screen.getByTestId("modelo-valor-1"), "Maria");
+    expect(onChange).toHaveBeenLastCalledWith({
+      mode: "media",
+      media_id: M1,
+      modelo_fora_da_janela: { name: "retomada_generica", language: "pt_BR", values: { "1": "Maria" } },
+    });
+  });
+
+  it("passo de texto: o cabeçalho de imagem pede o link num campo próprio", async () => {
+    const user = userEvent.setup({ delay: null });
+    render(<ActionForm config={{ mode: "text", body: "Oi" }} onChange={() => {}} />);
+
+    await user.click(screen.getByRole("combobox", { name: "Fora das 24h, enviar este modelo aprovado" }));
+    await user.click(await screen.findByRole("option", { name: "retomada_generica (pt_BR)" }));
+
+    expect(screen.getByTestId("modelo-valor-header:1")).toBeTruthy();
+    expect(screen.queryByTestId("modelo-cabecalho-com-a-foto")).toBeNull();
   });
 });

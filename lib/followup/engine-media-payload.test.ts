@@ -29,3 +29,23 @@ describe("modo media", () => {
     expect(r).not.toMatch(/modelo|agente/);
   });
 });
+
+describe("modelo aprovado de fora das 24h vai no payload do turno", () => {
+  const modelo = { name: "retomada_generica", language: "pt_BR", values: { "1": "{{primeiro_nome}}" } };
+  it("passo de mídia", () => {
+    const n = no();
+    if (n.type === "action" && n.config.mode === "media") n.config.modelo_fora_da_janela = modelo;
+    expect(turnPayloadExtras(n, [], [])).toEqual({ media_id: id, modelo_fora_da_janela: modelo });
+  });
+  it("passo de texto, com e sem variantes", () => {
+    const texto = (variants?: string[]): FlowNode => ({
+      id: "a1",
+      type: "action",
+      label: "Texto",
+      position: { x: 0, y: 0 },
+      config: { mode: "text", body: "Oi", ...(variants ? { variants } : {}), modelo_fora_da_janela: modelo },
+    });
+    expect(turnPayloadExtras(texto(), [], [])).toMatchObject({ fixed_body: "Oi", modelo_fora_da_janela: modelo });
+    expect(turnPayloadExtras(texto(["Olá"]), [], [], "contato-1")).toMatchObject({ modelo_fora_da_janela: modelo });
+  });
+});
