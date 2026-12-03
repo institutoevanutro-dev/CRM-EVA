@@ -20,7 +20,7 @@ import { randomInt, randomUUID } from "node:crypto";
 import { test, type Page } from "@playwright/test";
 
 import { admin, captura, creds, expect, insere, login, type Creds } from "./qa-l12-comum";
-import { abrirMenuLateral } from "./utils/menu-lateral";
+import { abasDaTela, abrirMenuLateral } from "./utils/menu-lateral";
 
 const SUFIXO = `${Date.now()}`.slice(-7);
 const ORCAMENTO = `orcamento-e2e-${SUFIXO}`;
@@ -112,13 +112,14 @@ test.describe("Relatório por etiqueta — pela tela", () => {
 
     // A PORTA: pelo menu, nunca pela URL.
     const sidebar = page.getByRole("navigation", { name: "Navegação principal" });
-    // Menu por área (07/10/2026): Análise → aba Por etiqueta.
+    // Grupo Análise › Desempenho › aba Por etiqueta (03/12/2026).
     await abrirMenuLateral(page);
     await sidebar.getByRole("button", { name: "Análise" }).click();
     await page
       .getByRole("navigation", { name: "Telas de Análise" })
-      .getByRole("link", { name: "Por etiqueta" })
+      .getByRole("link", { name: "Desempenho", exact: true })
       .click();
+    await abasDaTela(page, "Desempenho").getByRole("link", { name: "Por etiqueta", exact: true }).click();
     await page.waitForURL(/\/app\/tag-report/, { timeout: 30_000 });
     await expect(page.getByRole("heading", { name: "Por etiqueta", level: 1 })).toBeVisible();
 

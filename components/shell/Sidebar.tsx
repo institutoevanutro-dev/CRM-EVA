@@ -33,7 +33,8 @@ interface SidebarContentProps {
  * Navegação principal no desenho do PrecificaEva e do Eva Financeiro (pedido do dono,
  * 10/10/2026): cada grupo abre e fecha mostrando as suas telas, a busca de telas e a pessoa
  * logada moram aqui. Recolher não tem botão: a barra abre ao passar o mouse. Desde 03/12 as
- * telas do dia ficam em cima, fora dos grupos, iguais com a barra recolhida ou aberta.
+ * telas do dia ficam em cima, fora dos grupos, iguais com a barra recolhida ou aberta, e telas
+ * parecidas dividem uma linha só (as irmãs aparecem como abas no topo: `AbasDaTela`).
  *
  * Não decide nada: `lib/navigation/menu.ts` resolve o que este papel vê, e este componente desenha.
  */
@@ -70,7 +71,8 @@ export function SidebarContent({
   const conexaoNoMenu = avisaConexao(...quem);
   const onde = ondeNoMenu(pathname);
   const atual = onde.grupo;
-  const abaAtual = onde.href;
+  // A linha acesa: a tela, ou a família quando a tela é uma das abas dela.
+  const abaAtual = onde.entrada;
   // Sanfona (pedido do André, 14/11): um grupo aberto por vez. Ao chegar numa
   // tela, abre o grupo dela; abrir outro fecha o que estava aberto.
   const [aberto, setAberto] = useState<string | null>(atual);
@@ -105,10 +107,10 @@ export function SidebarContent({
 
   const fixo = (d: (typeof fixos)[number]) => {
     const Icone = d.icon;
-    const ligada = d.href === abaAtual;
+    const ligada = d.id === abaAtual;
     return (
       <Link
-        key={d.href}
+        key={d.id}
         href={d.href}
         {...intencao(d.href)}
         title={collapsed ? t(d.label) : undefined}
@@ -153,9 +155,9 @@ export function SidebarContent({
           <nav aria-label={`${t("Telas de")} ${t(item.label)}`} className="mt-0.5 mb-2 space-y-0.5">
             {item.itens.map((d) => {
               const Ic = d.icon;
-              const ligada = d.href === abaAtual;
+              const ligada = d.id === abaAtual;
               return (
-                <Link key={d.href} href={d.href} {...intencao(d.href)} aria-current={ligada ? "page" : undefined} onClick={onNavigate} className={estiloDoItem(ligada)}>
+                <Link key={d.id} href={d.href} {...intencao(d.href)} aria-current={ligada ? "page" : undefined} onClick={onNavigate} className={estiloDoItem(ligada)}>
                   <Ic size={18} weight={ligada ? "fill" : "light"} aria-hidden />
                   <span className="truncate">{t(d.label)}</span>
                 </Link>

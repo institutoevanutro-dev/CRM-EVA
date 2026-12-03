@@ -176,10 +176,11 @@ test("interface por membro atualiza ao vivo, preserva formulário e convite apli
     await abrirMenuLateral(guest);
     await expect(nav(guest).getByRole("link", { name: "Conversas", exact: true })).toHaveCount(0);
     await abrirMenuLateral(guest);
-    await expect(nav(guest).getByRole("button", { name: "Pendências", exact: true })).toBeVisible();
-    await expect(
-      guest.getByRole("navigation", { name: "Telas de Pendências" }).getByRole("link", { name: "Tarefas", exact: true }),
-    ).toBeVisible();
+    // Tarefas é a única pendência desta interface: a entrada leva direto a ela, sem faixa de abas.
+    const pendencias = nav(guest).getByRole("link", { name: "Pendências", exact: true });
+    await expect(pendencias).toHaveAttribute("href", "/app/tasks");
+    await expect(pendencias).toHaveAttribute("aria-current", "page");
+    await expect(guest.getByRole("navigation", { name: /^Abas de / })).toHaveCount(0);
     await expect(guest.getByRole("heading", { name: "Tarefas", exact: true })).toBeVisible();
     await expect(guest.getByText("Nenhuma tarefa por aqui", { exact: true })).toBeVisible();
     await expect(guest.locator("[aria-busy=true]")).toHaveCount(0);

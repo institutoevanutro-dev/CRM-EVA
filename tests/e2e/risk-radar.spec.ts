@@ -13,7 +13,7 @@ import * as fs from "node:fs";
 import * as path from "node:path";
 
 import { test, expect, type Page } from "@playwright/test";
-import { abrirMenuLateral } from "./utils/menu-lateral";
+import { abasDaTela, abrirMenuLateral } from "./utils/menu-lateral";
 
 const CREDS_PATH = path.join(process.cwd(), ".e2e-creds.json");
 
@@ -48,11 +48,10 @@ async function login(page: Page, email: string): Promise<void> {
 }
 
 async function gotoRadar(page: Page): Promise<void> {
-  // O Radar mora no grupo Pendências (03/12/2026).
+  // O Radar é uma aba de Pendências, que fica sempre à vista no menu (03/12/2026).
   await abrirMenuLateral(page);
-  await page.getByRole("navigation", { name: "Navegação principal" }).getByRole("button", { name: "Pendências" }).click();
-  await abrirMenuLateral(page);
-  await page.getByRole("navigation", { name: "Telas de Pendências" }).getByRole("link", { name: "Radar" }).click();
+  await page.getByRole("navigation", { name: "Navegação principal" }).getByRole("link", { name: "Pendências", exact: true }).click();
+  await abasDaTela(page, "Pendências").getByRole("link", { name: "Radar", exact: true }).click();
   await page.waitForURL(/\/app\/radar/);
   await expect(page.getByRole("heading", { name: "Radar de risco" })).toBeVisible();
 }

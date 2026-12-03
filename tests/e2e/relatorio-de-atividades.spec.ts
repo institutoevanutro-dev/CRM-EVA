@@ -48,7 +48,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { createClient } from "@supabase/supabase-js";
 
 import { carregarEnvLocal } from "../../scripts/lib/env-de-teste";
-import { abrirMenuLateral } from "./utils/menu-lateral";
+import { abasDaTela, abrirMenuLateral } from "./utils/menu-lateral";
 
 const CREDS_PATH = path.join(process.cwd(), ".e2e-creds.json");
 const EVIDENCIA =
@@ -290,14 +290,14 @@ test.describe("Relatório de atividades — o período, pela tela", () => {
 
     await login(page, creds.users.manager!.email, creds.password);
 
-    // Menu por área (07/10/2026): a porta é a área Análise → aba Atividades. Estar na
-    // aba de Análise (e não de Atendimento) é o "grupo certo" que este teste prendia.
+    // A porta é o grupo Análise › Histórico, que abre em Atividades (03/12/2026). Estar em
+    // Análise (e não em Atendimento) é o "grupo certo" que este teste prendia.
     const sidebar = page.getByRole("navigation", { name: "Navegação principal" });
     await abrirMenuLateral(page);
     await sidebar.getByRole("button", { name: "Análise" }).click();
     const item = page
       .getByRole("navigation", { name: "Telas de Análise" })
-      .getByRole("link", { name: "Atividades", exact: true });
+      .getByRole("link", { name: "Histórico", exact: true });
     await expect(item, "tela sem porta é tela que só existe para quem digita a URL").toBeVisible({
       timeout: 30_000,
     });
@@ -306,6 +306,9 @@ test.describe("Relatório de atividades — o período, pela tela", () => {
     await item.click();
     await page.waitForURL(/\/app\/activities/, { timeout: 30_000 });
     await expect(page.getByRole("heading", { name: "Atividades", level: 1 })).toBeVisible();
+    // A tela irmã fica a um clique, na faixa do topo.
+    await expect(abasDaTela(page, "Histórico").getByRole("link")).toHaveText(["Atividades", "Histórico de alterações"]);
+    await expect(abasDaTela(page, "Histórico").getByRole("link", { name: "Atividades", exact: true })).toHaveAttribute("aria-current", "page");
     await captura(page, "01-tela-de-atividades");
 
     // Sem transbordo horizontal, sem erro de console novo.
@@ -438,9 +441,10 @@ test.describe("Relatório de atividades — o período, pela tela", () => {
     const sidebar = page.getByRole("navigation", { name: "Navegação principal" });
     await abrirMenuLateral(page);
     await sidebar.getByRole("button", { name: "Análise" }).click();
+    // Quem só lê não vê o Histórico de alterações: a entrada leva direto a Atividades.
     await expect(
-      page.getByRole("navigation", { name: "Telas de Análise" }).getByRole("link", { name: "Atividades", exact: true }),
-    ).toBeVisible({ timeout: 30_000 });
+      page.getByRole("navigation", { name: "Telas de Análise" }).getByRole("link", { name: "Histórico", exact: true }),
+    ).toHaveAttribute("href", "/app/activities", { timeout: 30_000 });
 
     await page.goto("/app/activities");
     await expect(page.getByRole("heading", { name: "Atividades", level: 1 })).toBeVisible({

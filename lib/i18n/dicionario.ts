@@ -1105,6 +1105,10 @@ export const DICIONARIO: Traducoes = {
   "Cadastrar ou trocar credencial": { es: "Registrar o cambiar credencial" },
   "Gerenciar números em Conexões": { es: "Gestionar números en Conexiones" },
   "Telas de": { es: "Pantallas de" },
+  // Abas no topo das telas que dividem uma entrada do menu (lib/navigation/menu.ts, FAMILIAS).
+  "Abas de": { es: "Pestañas de" },
+  "Assistente em números": { es: "Asistente en números" },
+  "Mídias": { es: "Multimedia" },
   "Ver tudo em CRM": { es: "Ver todo en CRM" },
   "Ver tudo em Análise": { es: "Ver todo en Análisis" },
   Conexões: { es: "Conexiones" },

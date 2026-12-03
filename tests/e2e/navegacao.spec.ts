@@ -15,7 +15,7 @@ import { test, expect, type Page } from "@playwright/test";
 
 import { lerCreds, loginComoAdmin } from "./helpers/login-admin";
 import { afirmarAdminDeTenantPuro } from "./utils/precondicao";
-import { abrirMenuLateral, abrirPorConfiguracoes } from "./utils/menu-lateral";
+import { abasDaTela, abrirMenuLateral, abrirPorConfiguracoes } from "./utils/menu-lateral";
 import { mostrarBarraDeCima } from "./helpers/barra-de-cima";
 
 let creds = lerCreds();
@@ -92,12 +92,12 @@ test.describe("navegação por área (spec 2026-10-07-cores-e-menu)", () => {
 
   test("o menu lateral mostra as telas do dia e depois os grupos, na ordem de uso", async ({ page }) => {
     await loginAdmin(page);
-    // As cinco telas do dia são links soltos, sempre à vista (03/12/2026); o resto vem em grupos pelo
-    // que a pessoa veio fazer (11/10/2026). Na tela Início nenhum grupo está aberto, e desde a D1.10 o
-    // nome do grupo é um botão que só abre e fecha.
+    // As telas do dia e as Pendências são links soltos, sempre à vista (03/12/2026); o resto vem em
+    // grupos pelo que a pessoa veio fazer (11/10/2026). Na tela Início nenhum grupo está aberto, e desde
+    // a D1.10 o nome do grupo é um botão que só abre e fecha.
     await abrirMenuLateral(page);
-    await expect(sidebar(page).getByRole("link")).toHaveText(["Início", "Conversas", "Agenda", "Funis", "Contatos"]);
-    await expect(sidebar(page).getByRole("button")).toHaveText(["Pendências", "Atendimento e vendas", "Assistente", "Análise"]);
+    await expect(sidebar(page).getByRole("link")).toHaveText(["Início", "Conversas", "Agenda", "Funis", "Contatos", "Pendências"]);
+    await expect(sidebar(page).getByRole("button")).toHaveText(["Atendimento e vendas", "Assistente", "Análise"]);
     await page.screenshot({ path: path.join(EVIDENCE, "nav-sidebar-areas.png"), fullPage: true });
   });
 
@@ -135,6 +135,12 @@ test.describe("navegação por área (spec 2026-10-07-cores-e-menu)", () => {
     await sidebar(page).getByRole("button", { name: "Assistente", exact: true }).click();
     await abas(page, "Assistente").getByRole("link", { name: "Conhecimento" }).click();
     await page.waitForURL(/knowledge\/sources/);
+    // As telas irmãs viraram abas no topo; a do menu continua acesa em qualquer uma delas.
+    await expect(abasDaTela(page, "Conhecimento").getByRole("link")).toHaveText(["Materiais", "Perguntas frequentes", "Mídias", "Memória", "Habilidades"]);
+    await abasDaTela(page, "Conhecimento").getByRole("link", { name: "Memória", exact: true }).click();
+    await page.waitForURL(/\/app\/ai\/memory/);
+    await abrirMenuLateral(page);
+    await expect(abas(page, "Assistente").getByRole("link", { name: "Conhecimento" })).toHaveAttribute("aria-current", "page");
     await page.screenshot({ path: path.join(EVIDENCE, "nav-abas-ia.png"), fullPage: true });
   });
 
@@ -254,7 +260,7 @@ test.describe("navegação por área (spec 2026-10-07-cores-e-menu)", () => {
     // Assistente inteiro é manager+: o grupo não aparece para o agent.
     await abrirMenuLateral(page);
     await expect(sidebar(page).getByRole("button", { name: "Assistente", exact: true })).toHaveCount(0);
-    await expect(sidebar(page).getByRole("button", { name: "Pendências", exact: true })).toBeVisible();
+    await expect(sidebar(page).getByRole("link", { name: "Pendências", exact: true })).toBeVisible();
     // Conexões é admin: a página de Configurações também não a oferece ao agent.
     await page.goto("/app/settings");
     await expect(page.getByRole("heading", { level: 3, name: "Equipe", exact: true })).toBeVisible();
