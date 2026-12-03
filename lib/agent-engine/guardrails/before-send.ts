@@ -283,7 +283,10 @@ export interface GateContext {
    * NÚMERO de um banimento. Um default desarmado desligaria a proteção
    * anti-ban em todo chamador que não conhece este campo.
    *
-   * O único que o desarma é o AVISO DE ESCALAÇÃO
+   * Armado aqui é condição necessária, não suficiente: canal sem `banRisk` (o
+   * oficial) desarma o gate por conta própria — ver `spinningArmado`.
+   *
+   * Um dos que o desarmam é o AVISO DE ESCALAÇÃO
    * (`lib/agent-engine/agent/aviso-de-escalacao.ts`), e a razão é aritmética,
    * não preferência. `decideSpinning` conta as candidatas idênticas ou
    * quase-idênticas (Jaccard ≥ 0,8) nas últimas `windowSize` (20) mensagens do
@@ -1065,13 +1068,28 @@ export const messagingWindowGate: Gate = {
   },
 };
 
+/**
+ * O `spinningGate` julga ESTE envio? Um predicado só, lido pelo gate e pelo
+ * `recordCopy` — quem não é julgado pela janela não entra nela.
+ *
+ * Cópia idêntica é anti-ban (auto-restrição), então só arma onde o canal declara
+ * `banRisk` — invariante 3 de `docs/doctrine/restricao-de-canal.md`, a mesma régua
+ * do throttle/warm-up/cap no `pacingGate`. No canal oficial a mensagem idêntica é
+ * o normal (o modelo aprovado é idêntico por definição) e o risco de qualidade vem
+ * de bloqueio e denúncia, não de texto repetido: armado lá, o gate só vetava o
+ * passo fixo do fluxo (3 adiamentos e cancelamento) sem proteger número nenhum.
+ */
+function spinningArmado(ctx: Pick<GateContext, 'provider' | 'spinningEnforced'>): boolean {
+  return ctx.spinningEnforced !== false && capabilitiesOf(ctx.provider).banRisk;
+}
+
 const spinningGate: Gate = {
   name: 'spinning',
   evaluate: (ctx) => {
-    // Desarmado explicitamente: `skipped`, nunca `pass` silencioso — a diferença
-    // entre "não vetou" e "nem chegou a olhar" é esta linha no trace (a mesma
-    // disciplina do `messagingWindowGate` com canal sem janela).
-    if (ctx.spinningEnforced === false) return { pass: true, skipped: 'not_applicable' };
+    // Desarmado (pelo chamador ou pelo canal): `skipped`, nunca `pass` silencioso —
+    // a diferença entre "não vetou" e "nem chegou a olhar" é esta linha no trace (a
+    // mesma disciplina do `messagingWindowGate` com canal sem janela).
+    if (!spinningArmado(ctx)) return { pass: true, skipped: 'not_applicable' };
     const decision = decideSpinning({
       candidate: ctx.body,
       window: ctx.spinning.window,
@@ -1663,8 +1681,9 @@ export async function runBeforeSend(args: RunBeforeSendArgs): Promise<BeforeSend
         resposta: args.resposta === true,
       });
       // Simetria com o gate desarmado: quem não é julgado pela janela não entra
-      // nela. Ver `GateContext.spinningEnforced`.
-      if (args.enforceSpinning !== false) {
+      // nela. Ver `GateContext.spinningEnforced`. No canal sem `banRisk` nada lê
+      // a janela, e guardar o texto do envio ali seria dado de paciente sem uso.
+      if (spinningArmado(ctx)) {
         await recordCopy(client, args.tenantId, args.channelSessionId, ctx.body, args.now);
       }
     }
