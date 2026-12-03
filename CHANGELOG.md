@@ -8,6 +8,12 @@ Se você roda o DeskcommCRM numa VPS, **leia a seção da versão para a qual es
 
 ## [Não lançado]
 
+## [5.57.4] — 2026-12-03
+
+### Alterado
+
+- **Telas parecidas passam a dividir uma entrada do menu e aparecem como abas no topo** Os grupos Assistente e Análise do menu lateral tinham 8 e 9 telas e precisavam de rolagem quando abertos. Agora as telas parecidas dividem uma entrada só, e dentro de cada uma há uma faixa de abas no topo para ir de uma à outra. Pendências deixa de ser um grupo e vira a sexta entrada sempre à vista, com as abas Central de avisos, Casos, Radar, Tarefas e Propostas. Em Assistente ficam Agentes, Roteadores, Follow-ups e Conhecimento (abas Materiais, Perguntas frequentes, Mídias, Memória e Habilidades). Em Análise ficam Desempenho (abas Desempenho, Painel do funil, Meta Ads e Por etiqueta), Assistente em números (Evolução da IA, Execuções e Uso e orçamento) e Histórico (Atividades e Histórico de alterações). Cada pessoa só vê as abas que o papel dela permite, e a entrada do menu abre a primeira delas. Nenhuma tela mudou por dentro nem de endereço, e a busca de telas continua achando cada uma pelo nome. Vem na atualização, sem precisar fazer nada.
+
 ## [5.57.3] — 2026-12-03
 
 ### Corrigido
@@ -10503,7 +10509,8 @@ Primeira versão marcada do DeskcommCRM. O projeto vinha sendo desenvolvido publ
 
 - **Node 22 é obrigatório para desenvolvimento.** A suíte de invariantes instancia o cliente do Supabase, que exige o `WebSocket` global — nativo apenas a partir do Node 22. Isso não afeta quem apenas hospeda: a VPS roda a imagem pronta.
 
-[Não lançado]: https://github.com/melgarafael/DeskcommCRM/compare/v5.57.3...HEAD
+[Não lançado]: https://github.com/melgarafael/DeskcommCRM/compare/v5.57.4...HEAD
+[5.57.4]: https://github.com/melgarafael/DeskcommCRM/compare/v5.57.3...v5.57.4
 [5.57.3]: https://github.com/melgarafael/DeskcommCRM/compare/v5.57.2...v5.57.3
 [5.57.2]: https://github.com/melgarafael/DeskcommCRM/compare/v5.57.1...v5.57.2
 [5.57.1]: https://github.com/melgarafael/DeskcommCRM/compare/v5.57.0...v5.57.1
