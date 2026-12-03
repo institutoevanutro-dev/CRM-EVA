@@ -64,6 +64,11 @@ import {
 import { ERRO_FORA_DAS_24H, ERRO_NUMERO_SEM_WHATSAPP, PULO_NUMERO_SEM_WHATSAPP } from '../edge/crm/send-ledger';
 import { fusoDaOrganizacao } from './fuso-da-org';
 import { interpolateTemplate, variaveisDesconhecidas, type TemplateContact } from '@/lib/inbox/template-vars';
+import { soModeloAprovadoSaiAgora } from '@/lib/channels/janela';
+import { isStatusSendable } from '@/lib/channels/meta/template-binding';
+import { deriveTemplateContract } from '@/lib/channels/meta/template-contract';
+import { renderTemplateBody } from '@/lib/channels/meta/render-template';
+import { camposSemValor, nomesDosCampos, valoresDoModelo } from '@/lib/followup/modelo-fora-da-janela';
 import { trocarSaudacao, usaSaudacao } from '@/lib/campanhas/renderizador';
 import { normalizarIdioma } from '@/lib/i18n/idiomas';
 import { fusoUtilizavel } from '@/lib/tempo/fusos';
@@ -123,6 +128,14 @@ export const followupTurnPayloadSchema = z
     media_id: z.string().uuid().optional(),
     /** Legenda da mídia, já com {{volta}} interpolado pelo engine. */
     media_caption: z.string().max(1024).optional(),
+    /**
+     * Passos `text`/`media`: o modelo aprovado que sai no lugar do passo quando a
+     * janela de 24h fechou num número que só aceita modelo. Valores crus — as
+     * variáveis do contato são resolvidas no envio (`prepararModeloDoPasso`).
+     */
+    modelo_fora_da_janela: z
+      .object({ name: z.string().min(1), language: z.string().min(2), values: z.record(z.string(), z.string()) })
+      .optional(),
     volta_index: z.number().int().optional(),
     volta_total: z.number().int().optional(),
     classes: z.array(z.string()).optional(),
@@ -148,7 +161,8 @@ export type FollowupFlowTurnResult =
   /** `via`: o passo saiu pelo modelo de reserva porque a IA não conseguiu enviar. */
   | { kind: 'sent'; via?: 'modelo_de_reserva'; variante?: number }
   /** `midiaRecusada`: a mídia do passo não pôde sair; a sequência para e a ponte abre o aviso na Central. */
-  | { kind: 'skipped'; reason: string; outcome?: 'converted' | 'replied' | 'exhausted' | 'opted_out' | 'handoff'; midiaRecusada?: true }
+  /** `modeloRecusado`: fora das 24h, o modelo aprovado do passo não pôde sair — idem. */
+  | { kind: 'skipped'; reason: string; outcome?: 'converted' | 'replied' | 'exhausted' | 'opted_out' | 'handoff'; midiaRecusada?: true; modeloRecusado?: true }
   | { kind: 'pulado'; reason: string }
   | { kind: 'classified'; class: string }
   /** Classificar sem resposta ao envio do fluxo: nada a concluir, só o rastro da espera. */
@@ -479,6 +493,7 @@ export function createFollowupTurnHandler(deps: FollowupTurnDeps) {
         fallbackTemplateId: payload.fallback_template_id,
         mediaId: payload.media_id,
         mediaCaption: payload.media_caption,
+        modeloForaDaJanela: payload.modelo_fora_da_janela,
         voltaIndex: payload.volta_index,
         voltaTotal: payload.volta_total,
         classes: payload.classes,
@@ -686,6 +701,7 @@ async function runFlowDrivenTurn(
     fallbackTemplateId: string | undefined;
     mediaId: string | undefined;
     mediaCaption: string | undefined;
+    modeloForaDaJanela: ModeloDoEnvio | undefined;
     voltaIndex: number | undefined;
     voltaTotal: number | undefined;
     classes: string[] | undefined;
@@ -815,11 +831,29 @@ async function runFlowDrivenTurn(
       }
     }
 
+    // FORA DAS 24h NUM NÚMERO QUE SÓ ACEITA MODELO, o passo fixo com modelo
+    // configurado sai pelo modelo (com a foto do passo no cabeçalho). Dentro da
+    // janela, ou sem modelo no passo, nada muda: sai o texto/mídia de sempre e a
+    // cadeia decide como decidia. O modelo que não pode sair (não aprovado,
+    // campo sem valor) NÃO vira texto livre: a sequência para e a Central avisa.
+    let modelo: { corpo: string; template: ModeloDoEnvio } | undefined;
+    if (input.modeloForaDaJanela !== undefined && (await soModeloSaiAgora(pool, target, clock()))) {
+      const pronto = await prepararModeloDoPasso(pool, target, input.modeloForaDaJanela, input, runLog, clock());
+      if ('recusa' in pronto) {
+        runLog.info('modelo do passo recusado fora das 24h — sequência encerrada', { node_id: nodeId });
+        await complete(pool, { jobId: job.id, jobClaim: claimOfJob(job), organizationId: target.tenantId, enrollmentId, nodeId, result: { kind: 'skipped', reason: pronto.recusa, modeloRecusado: true } });
+        return;
+      }
+      modelo = pronto;
+    }
+
     // Passo de mídia: a legenda é o corpo (pode ficar vazia — a mídia sai sozinha).
     const body =
-      input.mediaId !== undefined
-        ? await interpolarVariaveisDoContato(pool, target.tenantId, target.leadId, input.mediaCaption ?? '', runLog, clock())
-        : await resolveFlowSendBody(pool, target.tenantId, target.leadId, input, runLog, clock());
+      modelo !== undefined
+        ? modelo.corpo
+        : input.mediaId !== undefined
+          ? await interpolarVariaveisDoContato(pool, target.tenantId, target.leadId, input.mediaCaption ?? '', runLog, clock())
+          : await resolveFlowSendBody(pool, target.tenantId, target.leadId, input, runLog, clock());
     if (body === '' && input.mediaId === undefined) {
       await complete(pool, { jobId: job.id, jobClaim: claimOfJob(job), organizationId: target.tenantId, enrollmentId, nodeId, result: { kind: 'pulado', reason: MOTIVO_TEXTO_VAZIO_SEM_VALOR } });
       return;
@@ -828,7 +862,7 @@ async function runFlowDrivenTurn(
       // Texto do operador: sem camada semântica (ver o cabeçalho de sendFixedOutbound).
       let sent: Awaited<ReturnType<typeof sendFixedOutbound>>;
       try {
-        sent = await sendFixedOutbound(deps, job, pool, ctx, clock, target, body, false, 1, input.mediaId);
+        sent = await sendFixedOutbound(deps, job, pool, ctx, clock, target, body, false, 1, input.mediaId, modelo?.template);
       } catch (err) {
         // #3813 — CORRIDA: o compromisso nasceu entre a leitura acima e o envio,
         // e a guarda do envio pulou por `nao_enviar`. O desfecho continua sendo
@@ -1114,6 +1148,83 @@ async function resolveFlowSendBody(
   return interpolarVariaveisDoContato(pool, tenantId, contactId, interpolarVoltaDoPayload(body, input.voltaIndex, input.voltaTotal), log, agora);
 }
 
+/** O modelo aprovado de um envio — a forma que o sink e o handler de mensagens já recebem. */
+type ModeloDoEnvio = { name: string; language: string; values: Record<string, string> };
+
+/**
+ * Neste número, para este contato, AGORA só modelo aprovado sai? Lê a janela
+ * como o gate `messaging_window` da cadeia lê (`readLastInboundAt` em
+ * `before-send.ts`): mesma conversa, mesmo carimbo. Decidir por outra leitura
+ * mandaria texto que a cadeia veta, ou modelo onde o texto ainda saía.
+ */
+async function soModeloSaiAgora(pool: pg.Pool, target: ReentrySendTarget, agora: Date): Promise<boolean> {
+  const { rows } = await pool.query<{ provider: string | null; last_inbound_at: Date | string | null }>(
+    `select cs.provider,
+            (select c.last_inbound_at from conversations c
+              where c.organization_id = $1 and c.contact_id = $2 and c.channel_session_id = $3
+              order by c.last_inbound_at desc nulls last limit 1) as last_inbound_at
+       from channel_sessions cs
+      where cs.organization_id = $1 and cs.id = $3`,
+    [target.tenantId, target.leadId, target.channelSessionId],
+  );
+  const linha = rows[0];
+  const ultima = linha?.last_inbound_at == null ? null : new Date(linha.last_inbound_at).toISOString();
+  return soModeloAprovadoSaiAgora(linha?.provider, ultima, agora);
+}
+
+/**
+ * O modelo do passo pronto para sair, ou a recusa com a frase que a Central
+ * mostra. Confere o que a plataforma conferiria, ANTES de gastar: existe neste
+ * número, está aprovado, todo campo tem valor (variáveis do contato resolvidas
+ * agora — a mesma regra do texto fixo, `interpolarVariaveisDoContato`).
+ */
+async function prepararModeloDoPasso(
+  pool: pg.Pool,
+  target: ReentrySendTarget,
+  modelo: ModeloDoEnvio,
+  input: { mediaId: string | undefined; voltaIndex: number | undefined; voltaTotal: number | undefined },
+  log: Logger,
+  agora: Date,
+): Promise<{ corpo: string; template: ModeloDoEnvio } | { recusa: string }> {
+  const nome = `«${modelo.name}» (${modelo.language})`;
+  const { rows } = await pool.query<{ status: string; components: unknown; parameter_format: string | null; saved_values: unknown }>(
+    `select status, components, parameter_format, saved_values from meta_templates
+      where organization_id = $1 and channel_session_id = $2 and name = $3 and language = $4
+      limit 1`,
+    [target.tenantId, target.channelSessionId, modelo.name, modelo.language],
+  );
+  const linha = rows[0];
+  if (linha === undefined) {
+    return { recusa: `Fora das 24h, o passo usaria o modelo ${nome}, que não existe no número desta conversa. Sincronize os modelos ou escolha outro no passo.` };
+  }
+  if (!isStatusSendable(linha.status)) {
+    return { recusa: `Fora das 24h, o passo usaria o modelo ${nome}, que está ${linha.status}: só modelo aprovado pode sair.` };
+  }
+  const contrato = deriveTemplateContract({
+    name: modelo.name,
+    language: modelo.language,
+    ...(linha.parameter_format ? { parameter_format: linha.parameter_format } : {}),
+    components: linha.components as never,
+  });
+  const doPasso: Record<string, string> = {};
+  for (const [chave, valor] of Object.entries(modelo.values)) {
+    doPasso[chave] = await interpolarVariaveisDoContato(
+      pool, target.tenantId, target.leadId, interpolarVoltaDoPayload(valor, input.voltaIndex, input.voltaTotal), log, agora,
+    );
+  }
+  const values = valoresDoModelo(contrato, linha.saved_values, doPasso);
+  const faltando = camposSemValor(contrato, values, input.mediaId !== undefined);
+  if (faltando.length > 0) {
+    return { recusa: `Fora das 24h, o modelo ${nome} ficou sem valor em: ${nomesDosCampos(faltando)}. Preencha no passo (ou dê ao contato o dado que a variável usa).` };
+  }
+  const corpo = renderTemplateBody(linha.components, values, {
+    name: modelo.name,
+    language: modelo.language,
+    ...(linha.parameter_format ? { parameterFormat: linha.parameter_format } : {}),
+  });
+  return { corpo, template: { name: modelo.name, language: modelo.language, values } };
+}
+
 /**
  * Envia `body` pela cadeia de guardrails, sem LLM. Distingue aceito, adiado e veto terminal.
  *
@@ -1155,6 +1266,8 @@ async function sendFixedOutbound(
   seq = 1,
   /** Passo de mídia: o item da biblioteca; `body` vira a legenda. */
   mediaLibraryItemId?: string,
+  /** Modelo aprovado no lugar do texto (fora das 24h); `body` é o texto renderizado dele. */
+  modelo?: ModeloDoEnvio,
 ): Promise<
   | "sent"
   | "skipped"
@@ -1225,6 +1338,8 @@ async function sendFixedOutbound(
       ...(mediaLibraryItemId !== undefined && body.trim() === '' ? { enforceSpinning: false } : {}),
       optedOutThisTurn,
       ...(passoFixoDoFluxo ? { passoFixoDoFluxo: true } : {}),
+      // Só o gate da janela muda com o modelo; STOP, LGPD e horário seguem valendo.
+      ...(modelo !== undefined ? { isTemplate: true } : {}),
       crmDailyLimit: null,
       now: clock(),
       sleep: deps.sleep,
@@ -1244,7 +1359,7 @@ async function sendFixedOutbound(
         : {}),
       // A marca diz "texto que ninguém escreveu na conversa" e vence o `ai_actor_id`
       // que este caminho grava (ver `resposta-a-automacao.ts`).
-      send: (finalBody) => channel.send({ tenantId, leadId, jobId: job.id, jobClaim:claimOfJob(job), seq, conversationId, body: finalBody, ...(mediaLibraryItemId !== undefined ? { mediaLibraryItemId } : {}), origemDoEnvio: 'followup', metadata: { [MARCA_DO_TEXTO_FIXO_DO_FLUXO]: 'true' } }),
+      send: (finalBody) => channel.send({ tenantId, leadId, jobId: job.id, jobClaim:claimOfJob(job), seq, conversationId, body: finalBody, ...(mediaLibraryItemId !== undefined ? { mediaLibraryItemId } : {}), ...(modelo !== undefined ? { template: modelo } : {}), origemDoEnvio: 'followup', metadata: { [MARCA_DO_TEXTO_FIXO_DO_FLUXO]: 'true' } }),
     });
   } catch (err) {
     // Mídia sumiu ou deixou de estar pronta: encerra a sequência (decisão do dono) e avisa.

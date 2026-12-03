@@ -70,7 +70,7 @@ interface Slot {
  * é "Campo 1 do texto" — o mesmo nome que a prévia mostra no lugar dele (item 42
  * da auditoria de 17/11: "corpo — {{1}}" era o nome técnico da plataforma).
  */
-function rotuloDoSlot(slot: Slot, t: (s: string) => string): string {
+export function rotuloDoSlot(slot: Slot, t: (s: string) => string): string {
   if (slot.expects === "text" && slot.onde === "corpo") {
     return t("Campo {n} do texto").replace("{n}", slot.key);
   }

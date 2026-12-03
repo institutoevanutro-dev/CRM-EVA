@@ -18,7 +18,7 @@ import { ok, fail } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
 import { requireRole } from "@/lib/auth/require-role";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { idsDeEtapaCitados, validateFlowForPublish } from "@/lib/followup/validate-publish";
+import { idsDeEtapaCitados, nomesDeModeloCitados, validateFlowForPublish, type ModeloDoNumero } from "@/lib/followup/validate-publish";
 import { conferirCanal, conferirCanalDoGatilho, leitorDeCanal } from "@/lib/followup/canal-do-gatilho";
 import { publishFollowupFlowVersion } from "@/lib/followup/publish";
 import type { FlowGraph } from "@/lib/followup/graph-schema";
@@ -175,7 +175,19 @@ export async function POST(_req: NextRequest, ctx: RouteCtx): Promise<Response> 
     if (etapasErr) return fail("internal_error", etapasErr.message, 500, { requestId });
     for (const l of linhas ?? []) etapasCitadas.set(l.id, { nome: l.name, arquivada: l.is_archived === true });
   }
-  const validation = validateFlowForPublish(graph, { etapas: etapasCitadas });
+  // Os modelos que passos de texto/mídia usam fora das 24h — da organização.
+  const nomesDeModelo = nomesDeModeloCitados(graph.nodes ?? []);
+  let modelosCitados: ModeloDoNumero[] = [];
+  if (nomesDeModelo.length > 0) {
+    const { data: linhas, error: modelosErr } = await admin
+      .from("meta_templates")
+      .select("name, language, status, channel_session_id, components, parameter_format, saved_values")
+      .eq("organization_id", activeOrg.orgId)
+      .in("name", nomesDeModelo);
+    if (modelosErr) return fail("internal_error", modelosErr.message, 500, { requestId });
+    modelosCitados = (linhas ?? []) as ModeloDoNumero[];
+  }
+  const validation = validateFlowForPublish(graph, { etapas: etapasCitadas, modelos: modelosCitados });
   if (!validation.ok) {
     return fail("validation_failed", t("Fluxo reprovado na validação de publish."), 422, {
       requestId,

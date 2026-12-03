@@ -248,6 +248,24 @@ export const aiClassifyConfigSchema = z
  */
 const numeroDoPasso = { channel_session_id: z.string().uuid().optional() };
 
+/**
+ * `modelo_fora_da_janela` (passos `text` e `media`, opcional): o modelo APROVADO
+ * que sai no lugar do texto quando a janela de 24h já fechou num número que só
+ * aceita modelo fora dela. Dentro da janela — e em número sem essa regra — nada
+ * muda: sai o texto/mídia fixo do passo. Ausente = o passo é recusado fora da
+ * janela, como sempre foi.
+ *
+ * `values` usa a chave de cada campo do modelo (`"1"` no corpo, `"header:1"`
+ * no cabeçalho — `slotKey`) e aceita as variáveis do contato (`{{primeiro_nome}}`),
+ * resolvidas no envio. No passo de mídia, a foto do passo vai no cabeçalho.
+ */
+export const modeloForaDaJanelaSchema = z.strictObject({
+  name: z.string().min(1).max(512),
+  language: z.string().min(2).max(20),
+  values: z.record(z.string(), z.string().max(1024)).default({}),
+});
+export type ModeloForaDaJanela = z.infer<typeof modeloForaDaJanelaSchema>;
+
 export const actionConfigSchema = z.discriminatedUnion('mode', [
   z.strictObject({
     ...numeroDoPasso,
@@ -263,6 +281,7 @@ export const actionConfigSchema = z.discriminatedUnion('mode', [
       .min(1, 'Variante vazia: escreva o texto ou remova-a.')
       .max(4, 'No máximo 5 redações: o texto principal e mais 4 variantes.')
       .optional(),
+    modelo_fora_da_janela: modeloForaDaJanelaSchema.optional(),
   }),
   z.strictObject({
     ...numeroDoPasso,
@@ -280,6 +299,7 @@ export const actionConfigSchema = z.discriminatedUnion('mode', [
     mode: z.literal('media'),
     media_id: z.string().uuid(),
     caption: z.string().max(1024).optional(),
+    modelo_fora_da_janela: modeloForaDaJanelaSchema.optional(),
   }),
 ]);
 

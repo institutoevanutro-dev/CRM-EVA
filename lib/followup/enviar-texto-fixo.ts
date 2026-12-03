@@ -101,6 +101,10 @@ export async function enviarTextoFixoPendente(
     // fica com o agent-worker, presente em toda instalação self-host. Drenar mídia aqui
     // exige o envio com `media_library_item_id` e o tratamento da 422 de mídia recusada.
     if (typeof body !== "string" || !body || !enrollmentId || !nodeId || !contactId) continue;
+    // Passo com modelo para fora das 24h também fica com o worker: só ele decide
+    // entre o texto e o modelo pela janela do número (`followup-turn.ts`). Aqui o
+    // texto sairia livre e a plataforma recusaria a entrega depois.
+    if (payload.modelo_fora_da_janela) continue;
     if (somenteContactIds && !somenteContactIds.includes(contactId)) continue;
 
     const { data: claimed, error: claimErr } = await admin

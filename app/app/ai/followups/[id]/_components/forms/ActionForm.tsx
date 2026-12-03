@@ -12,7 +12,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
-import { actionConfigSchema } from "@/lib/followup/graph-schema";
+import { actionConfigSchema, type ModeloForaDaJanela as Modelo } from "@/lib/followup/graph-schema";
 import { MODOS_DA_ACAO, opcoes, type ModoDaAcao } from "@/lib/followup/vocabulario";
 import { useMessageTemplates } from "@/hooks/inbox/useMessageTemplates";
 import { useT } from "@/hooks/i18n/useT";
@@ -21,6 +21,7 @@ import { canaisQueEnviam, channelLabel, useChannelSessions } from "@/hooks/chann
 import { SITUACAO_LEGIVEL } from "@/lib/midias/termo";
 import { VARIAVEIS_DO_TEMPLATE, variaveisDesconhecidas } from "@/lib/inbox/template-vars";
 
+import { ModeloForaDaJanela } from "./ModeloForaDaJanela";
 import type { ConfigOf } from "./shared";
 
 /** O teto do schema (`actionConfigSchema`, modo `text`): até 5 variantes além do texto principal. */
@@ -207,6 +208,9 @@ export function ActionForm({
   const [mediaId, setMediaId] = useState(config.mode === "media" ? config.media_id : "");
   const [caption, setCaption] = useState(config.mode === "media" ? (config.caption ?? "") : "");
   const [channelSessionId, setChannelSessionId] = useState(config.channel_session_id ?? "");
+  const [modelo, setModelo] = useState<Modelo | undefined>(
+    config.mode === "text" || config.mode === "media" ? config.modelo_fora_da_janela : undefined,
+  );
   const [error, setError] = useState<string | null>(null);
 
   const commit = (next: {
@@ -219,11 +223,13 @@ export function ActionForm({
     mediaId: string;
     caption: string;
     channelSessionId: string;
+    modelo: Modelo | undefined;
   }) => {
     const numero = next.channelSessionId ? { channel_session_id: next.channelSessionId } : {};
+    const doModelo = next.modelo ? { modelo_fora_da_janela: next.modelo } : {};
     const porModo =
       next.mode === "text"
-        ? { mode: "text" as const, body: next.body, ...(next.variants.length ? { variants: next.variants } : {}) }
+        ? { mode: "text" as const, body: next.body, ...(next.variants.length ? { variants: next.variants } : {}), ...doModelo }
         : next.mode === "ai_message"
           ? {
               mode: "ai_message" as const,
@@ -235,6 +241,7 @@ export function ActionForm({
                 mode: "media" as const,
                 media_id: next.mediaId,
                 ...(next.caption.trim() ? { caption: next.caption } : {}),
+                ...doModelo,
               }
             : { mode: "template" as const, template_id: next.templateId };
     const parsed = actionConfigSchema.safeParse({ ...porModo, ...numero });
@@ -246,7 +253,7 @@ export function ActionForm({
     onChange(parsed.data);
   };
 
-  const fields = { body, variants, promptHint, fallbackTemplateId, templateId, mediaId, caption, channelSessionId };
+  const fields = { body, variants, promptHint, fallbackTemplateId, templateId, mediaId, caption, channelSessionId, modelo };
 
   return (
     <div className="space-y-3">
@@ -409,6 +416,16 @@ export function ActionForm({
           />
         </div>
       )}
+      {mode === "text" || mode === "media" ? (
+        <ModeloForaDaJanela
+          valor={modelo}
+          passoDeMidia={mode === "media"}
+          onChange={(m) => {
+            setModelo(m);
+            commit({ mode, ...fields, modelo: m });
+          }}
+        />
+      ) : null}
       <SeletorDeNumero
         valor={channelSessionId}
         onChange={(v) => {

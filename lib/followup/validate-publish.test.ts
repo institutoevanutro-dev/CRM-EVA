@@ -1,5 +1,11 @@
 import { describe, it, expect } from 'vitest';
-import { CONTA_NO_TETO, custoNoMotorDoFluxo, validateFlowForPublish } from './validate-publish';
+import {
+  CONTA_NO_TETO,
+  custoNoMotorDoFluxo,
+  nomesDeModeloCitados,
+  validateFlowForPublish,
+  type ModeloDoNumero,
+} from './validate-publish';
 import { CUSTO_NO_MOTOR, TETO_DE_PASSOS_DO_MOTOR } from './custo-no-motor';
 import { NODE_TYPES, type FlowGraph, type FlowNode, type FlowEdge } from './graph-schema';
 
@@ -878,5 +884,94 @@ describe('validateFlowForPublish — cobertura por ramo num repeat', () => {
     expect(result.ok).toBe(false);
     if (result.ok) return;
     expect(result.errors.some((e) => e.branch_id === 'body')).toBe(true);
+  });
+});
+
+describe('validateFlowForPublish — modelo aprovado de fora das 24h (passo de texto/mídia)', () => {
+  const NUMERO_A = '11111111-1111-4111-8111-111111111111';
+  const NUMERO_B = '22222222-2222-4222-8222-222222222222';
+  const MIDIA = '33333333-3333-4333-8333-333333333333';
+  const COM_FOTO = [
+    { type: 'HEADER', format: 'IMAGE' },
+    { type: 'BODY', text: 'Oi {{1}}, tudo bem?' },
+  ];
+  const modelo = (o: Partial<ModeloDoNumero> = {}): ModeloDoNumero => ({
+    name: 'retomada_generica',
+    language: 'pt_BR',
+    status: 'APPROVED',
+    channel_session_id: NUMERO_A,
+    components: COM_FOTO,
+    parameter_format: 'POSITIONAL',
+    saved_values: {},
+    ...o,
+  });
+  const usa = { name: 'retomada_generica', language: 'pt_BR', values: { '1': '{{primeiro_nome}}' } };
+  function fluxo(config: Extract<FlowNode, { type: 'action' }>['config']): FlowGraph {
+    return graph(
+      [trigger('t1'), { id: 'a1', type: 'action', label: 'Passo', position: pos, config }, end('e1')],
+      [edge('t1', 'a1', always()), edge('a1', 'e1', always())],
+    );
+  }
+  const midia = (extra: object = {}) => fluxo({ mode: 'media', media_id: MIDIA, modelo_fora_da_janela: usa, ...extra });
+  const codigos = (r: ReturnType<typeof validateFlowForPublish>) => (r.ok ? [] : r.errors.map((e) => e.code));
+
+  it('passo de mídia com modelo aprovado: a foto do passo preenche o cabeçalho, publica', () => {
+    expect(codigos(validateFlowForPublish(midia(), { modelos: [modelo()] }))).toEqual([]);
+  });
+
+  it('modelo que não existe na conta: modelo_inexistente', () => {
+    expect(codigos(validateFlowForPublish(midia(), { modelos: [] }))).toEqual(['modelo_inexistente']);
+  });
+
+  it('modelo pendente: modelo_nao_aprovado', () => {
+    expect(codigos(validateFlowForPublish(midia(), { modelos: [modelo({ status: 'PENDING' })] }))).toEqual([
+      'modelo_nao_aprovado',
+    ]);
+  });
+
+  it('campo do corpo em branco: modelo_sem_valor, nomeando o campo', () => {
+    const r = validateFlowForPublish(
+      fluxo({ mode: 'media', media_id: MIDIA, modelo_fora_da_janela: { ...usa, values: { '1': '  ' } } }),
+      { modelos: [modelo()] },
+    );
+    expect(codigos(r)).toEqual(['modelo_sem_valor']);
+    if (!r.ok) expect(r.errors[0]!.message).toContain('corpo {{1}}');
+  });
+
+  it('passo de TEXTO com modelo de cabeçalho de imagem e sem link: modelo_sem_valor no cabeçalho', () => {
+    const r = validateFlowForPublish(fluxo({ mode: 'text', body: 'Oi', modelo_fora_da_janela: usa }), {
+      modelos: [modelo()],
+    });
+    expect(codigos(r)).toEqual(['modelo_sem_valor']);
+    if (!r.ok) expect(r.errors[0]!.message).toContain('cabeçalho {{1}}');
+  });
+
+  it('passo de texto: o link salvo no modelo preenche o cabeçalho, publica', () => {
+    const r = validateFlowForPublish(fluxo({ mode: 'text', body: 'Oi', modelo_fora_da_janela: usa }), {
+      modelos: [modelo({ saved_values: { 'header:1': 'https://exemplo.test/foto.jpg' } })],
+    });
+    expect(codigos(r)).toEqual([]);
+  });
+
+  it('número fixo no passo: o modelo tem de existir NAQUELE número', () => {
+    expect(
+      codigos(validateFlowForPublish(midia({ channel_session_id: NUMERO_B }), { modelos: [modelo()] })),
+    ).toEqual(['modelo_inexistente']);
+    expect(
+      codigos(
+        validateFlowForPublish(midia({ channel_session_id: NUMERO_B }), {
+          modelos: [modelo(), modelo({ channel_session_id: NUMERO_B })],
+        }),
+      ),
+    ).toEqual([]);
+  });
+
+  it('sem o que a rota lê do banco, a conferência não roda (recusa o visível, não o incerto)', () => {
+    expect(codigos(validateFlowForPublish(midia()))).toEqual([]);
+  });
+
+  it('nomesDeModeloCitados devolve só os modelos dos passos de texto/mídia', () => {
+    expect(nomesDeModeloCitados(midia().nodes)).toEqual(['retomada_generica']);
+    expect(nomesDeModeloCitados(fluxo({ mode: 'text', body: 'Oi' }).nodes)).toEqual([]);
   });
 });

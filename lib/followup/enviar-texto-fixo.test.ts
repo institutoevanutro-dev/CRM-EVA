@@ -401,3 +401,15 @@ describe("enviarTextoFixoPendente · {{saudacao}} e variante", () => {
     expect(completeTurnForEnrollment.mock.calls.at(-1)?.[4]).toEqual({ kind: "sent" });
   });
 });
+
+it("passo com modelo para fora das 24h fica com o worker: o atalho não reivindica nem envia", async () => {
+  const payload = JOB.payload as Record<string, unknown>;
+  payload.modelo_fora_da_janela = { name: "retomada_generica", language: "pt_BR", values: {} };
+  try {
+    expect(await enviarTextoFixoPendente(admin())).toBe(0);
+    expect(sendMessageHandler).not.toHaveBeenCalled();
+    expect(statusUpdates).toEqual([]);
+  } finally {
+    delete payload.modelo_fora_da_janela;
+  }
+});

@@ -41,6 +41,7 @@ import { ARCHIVED_AT, queryTolerantToMissingArchived } from "@/lib/channels/arch
 import { CHANNEL_PROVIDER_INSTAGRAM, canalMarcaLidasPorMensagem } from "@/lib/channels/capabilities";
 import { automaticoPodeEnviar, estadoDaJanela } from "@/lib/channels/janela";
 import { conferirDefinicao } from "@/lib/channels/conferir-definicao";
+import { slotKey } from "@/lib/channels/meta/build-components";
 import { nomeDeArquivoLimpo, nomeDoAnexoParaEnviar } from "@/lib/messaging/media/nome-de-arquivo";
 import { isMediaPathOwnedBy } from "@/lib/messaging/media/upload-validation";
 import { escolherVariante, tipoDaMidia } from "@/lib/midias/envio";
@@ -654,7 +655,9 @@ export async function sendMessageHandler(
       throw err;
     }
     // O tipo é o do arquivo: o do chamador é ignorado em todo o resto do envio.
-    input = { ...input, type: midiaDaBiblioteca.type };
+    // Exceção: o MODELO aprovado com a mídia no cabeçalho (passo de mídia do
+    // follow-up fora das 24h) continua modelo — a mídia vai como link do cabeçalho.
+    if (input.type !== "template") input = { ...input, type: midiaDaBiblioteca.type };
   }
 
   let outboundBody = input.body ?? null;
@@ -1106,6 +1109,20 @@ export async function sendMessageHandler(
         // característica do transporte. O caminho de baixo já conferia; o
         // adapter postava direto, e um parâmetro a mais virava `400` cru em vez
         // de "falta o valor {{2}}".
+        // Mídia da biblioteca num modelo: vai como o link do CABEÇALHO, assinado
+        // agora e curto como o da mídia avulsa (a biblioteca é privada; a
+        // plataforma baixa o arquivo deste link no envio). Vence o valor que o
+        // chamador mandou para o cabeçalho: a mídia escolhida é a do envio.
+        let valoresDoModelo = input.template_values ?? {};
+        if (midiaDaBiblioteca) {
+          const { data: assinada, error: assinaturaErr } = await createAdminClient()
+            .storage.from(BUCKET_DA_BIBLIOTECA)
+            .createSignedUrl(midiaDaBiblioteca.variante.storage_path, 600);
+          if (assinaturaErr || !assinada?.signedUrl) {
+            throw new Error(`storage_sign_failed: ${assinaturaErr?.message ?? "no_url"}`);
+          }
+          valoresDoModelo = { ...valoresDoModelo, [slotKey({ kind: "header" }, "1")]: assinada.signedUrl };
+        }
         await conferirDefinicao(supabase, {
           organizationId: ctx.organization_id,
           // A conexão dona da definição: dois números têm modelos diferentes, e
@@ -1114,7 +1131,7 @@ export async function sendMessageHandler(
           channelSessionId: c.channel_session_id ?? null,
           name: input.template_name ?? "",
           language: input.template_language ?? "",
-          values: input.template_values ?? {},
+          values: valoresDoModelo,
         });
 
         await checkBoundary();
@@ -1128,7 +1145,7 @@ export async function sendMessageHandler(
                 providerConversationId: c.provider_conversation_id,
                 name: input.template_name ?? "",
                 language: input.template_language ?? "",
-                values: input.template_values ?? {},
+                values: valoresDoModelo,
               })
             ).externalId
           : await sendTemplateForSession(supabase, {
@@ -1141,7 +1158,7 @@ export async function sendMessageHandler(
               to: chatId,
               name: input.template_name ?? "",
               language: input.template_language ?? "",
-              values: input.template_values ?? {},
+              values: valoresDoModelo,
             });
       } else if (input.media_storage_path) {
         // Storage-first: signed URL curta só pro canal baixar (nunca base64).

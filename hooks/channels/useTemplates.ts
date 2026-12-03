@@ -9,6 +9,8 @@ export interface TemplateSlotView {
   expects: string;
   /** Rótulo humano do endereço: "corpo", "cabeçalho", "card 2 › cabeçalho". */
   onde: string;
+  /** A chave do valor em `template_values` (`slotKey`, calculada pela API). */
+  valueKey: string;
 }
 
 /** Texto de um componente, inteiro e uma vez só — a UI marca os `{{n}}`. */
@@ -30,6 +32,8 @@ export interface TemplateView {
   /** DERIVADOS do template pela API — nunca digitados, nunca contados à mão. */
   slots: TemplateSlotView[];
   previews: TemplatePreview[];
+  /** Links de mídia salvos no modelo, na chave de `template_values`. */
+  savedValues?: Record<string, string>;
 }
 
 export interface TemplatesPayload {
