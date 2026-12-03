@@ -8,6 +8,12 @@ Se você roda o DeskcommCRM numa VPS, **leia a seção da versão para a qual es
 
 ## [Não lançado]
 
+## [5.57.5] — 2026-12-03
+
+### Alterado
+
+- **Todas as telas abrem com o mesmo cabeçalho e nenhuma fica mais numa coluna no centro** O topo das telas tinha três versões e a largura tinha três. Agora toda tela de lista, relatório e configuração abre igual: o título, o traço dourado, uma frase dizendo para que a tela serve e o botão principal à direita, na linha do título. Na prática, umas 40 telas ganham o traço; Vendas passa a ter o título do tamanho das outras; em Funis, Roteadores e Follow-ups o botão de criar sobe para a linha do título (em Follow-ups ele deixa de se repetir dentro da lista vazia); a frase de abertura quebra na mesma largura em todas. Produtos, Execuções e Provedores deixam de ficar numa coluna no centro e passam a começar da esquerda, como as outras listas. Os formulários de Perfil, Organização e Plano ficam com a mesma largura dos outros. Conversas, Agenda e o quadro do funil continuam como estavam, porque usam a tela toda. Nenhuma tela mudou por dentro nem de endereço. Vem na atualização, sem precisar fazer nada.
+
 ## [5.57.4] — 2026-12-03
 
 ### Alterado
@@ -10509,7 +10515,8 @@ Primeira versão marcada do DeskcommCRM. O projeto vinha sendo desenvolvido publ
 
 - **Node 22 é obrigatório para desenvolvimento.** A suíte de invariantes instancia o cliente do Supabase, que exige o `WebSocket` global — nativo apenas a partir do Node 22. Isso não afeta quem apenas hospeda: a VPS roda a imagem pronta.
 
-[Não lançado]: https://github.com/melgarafael/DeskcommCRM/compare/v5.57.4...HEAD
+[Não lançado]: https://github.com/melgarafael/DeskcommCRM/compare/v5.57.5...HEAD
+[5.57.5]: https://github.com/melgarafael/DeskcommCRM/compare/v5.57.4...v5.57.5
 [5.57.4]: https://github.com/melgarafael/DeskcommCRM/compare/v5.57.3...v5.57.4
 [5.57.3]: https://github.com/melgarafael/DeskcommCRM/compare/v5.57.2...v5.57.3
 [5.57.2]: https://github.com/melgarafael/DeskcommCRM/compare/v5.57.1...v5.57.2
