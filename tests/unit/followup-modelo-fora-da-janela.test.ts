@@ -31,6 +31,7 @@ import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type * as BloqueiosModule from "@/lib/followup/bloqueios-obrigatorios";
 import { CHANNEL_PROVIDER_META, CHANNEL_PROVIDER_WAHA } from "@/lib/channels/capabilities";
 import type { JobRow } from "@/lib/agent-engine/queue/queue";
+import type * as FollowupTurn from "@/lib/agent-engine/agent/followup-turn";
 
 const ORG = "org-1";
 const LEAD = "lead-1";
@@ -144,7 +145,7 @@ const PASSO_DE_MIDIA = {
   modelo_fora_da_janela: MODELO,
 };
 
-let criarHandler: typeof import("@/lib/agent-engine/agent/followup-turn").createFollowupTurnHandler;
+let criarHandler: typeof FollowupTurn.createFollowupTurnHandler;
 beforeAll(async () => {
   ({ createFollowupTurnHandler: criarHandler } = await import("@/lib/agent-engine/agent/followup-turn"));
 }, 60_000);
