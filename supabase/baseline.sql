@@ -41589,6 +41589,84 @@ create unique index if not exists agent_inbox_mensagem_indisponivel_aberta
   where kind = 'mensagem_indisponivel' and status = 'open';
 -- ---- fim: a reentrega da Meta preenche a mensagem sem conteúdo (migration 0450) ----
 
+-- ---- a tela Uso & Custo agrega no banco (migration 0451) ----
+-- begin 0451
+-- A rota /api/v1/admin/usage somava em JS e parava nas 1.000 linhas do PostgREST.
+-- Cabeçalho completo na migration.
+create or replace function public.fn_uso_da_plataforma(
+  p_orgs uuid[],
+  p_desde timestamptz,
+  p_ate timestamptz
+)
+returns jsonb
+  language sql
+  stable
+  security invoker
+  set search_path to 'public', 'pg_temp'
+as $$
+  with msgs as (
+    select m.organization_id as org, (m.created_at at time zone 'UTC')::date as dia, count(*) as n
+      from public.messages m
+     where m.organization_id = any(p_orgs)
+       and m.created_at >= p_desde and m.created_at <= p_ate
+     group by 1, 2
+  ),
+  convs as (
+    select c.organization_id as org, count(*) as n
+      from public.conversations c
+     where c.organization_id = any(p_orgs)
+       and c.created_at >= p_desde and c.created_at <= p_ate
+     group by 1
+  ),
+  ia as (
+    select l.organization_id as org, (l.created_at at time zone 'UTC')::date as dia,
+           count(*) as chamadas,
+           coalesce(sum(coalesce(l.input_tokens, 0) + coalesce(l.output_tokens, 0)), 0) as tokens,
+           coalesce(sum(l.cost_cents), 0) as custo_cents
+      from public.llm_calls l
+     where l.organization_id = any(p_orgs)
+       and l.created_at >= p_desde and l.created_at <= p_ate
+     group by 1, 2
+  ),
+  orgs as (select distinct unnest(p_orgs) as org),
+  por_org as (
+    select o.org,
+           coalesce((select sum(n) from msgs where msgs.org = o.org), 0) as mensagens,
+           coalesce((select n from convs where convs.org = o.org), 0) as conversas,
+           coalesce((select sum(chamadas) from ia where ia.org = o.org), 0) as chamadas,
+           coalesce((select sum(tokens) from ia where ia.org = o.org), 0) as tokens,
+           coalesce((select sum(custo_cents) from ia where ia.org = o.org), 0) as custo_cents
+      from orgs o
+  ),
+  dias as (
+    select dia,
+           coalesce(sum(mensagens), 0) as mensagens,
+           coalesce(sum(tokens), 0) as tokens,
+           coalesce(sum(custo_cents), 0) as custo_cents
+      from (
+        select dia, n as mensagens, 0::bigint as tokens, 0::numeric as custo_cents from msgs
+        union all
+        select dia, 0, tokens, custo_cents from ia
+      ) u
+     group by dia
+  )
+  select jsonb_build_object(
+    'por_org', coalesce((select jsonb_object_agg(p.org::text, to_jsonb(p) - 'org') from por_org p), '{}'::jsonb),
+    'dias', coalesce((select jsonb_object_agg(d.dia::text, to_jsonb(d) - 'dia') from dias d), '{}'::jsonb)
+  );
+$$;
+
+comment on function public.fn_uso_da_plataforma(uuid[], timestamptz, timestamptz) is
+  'Uso & Custo da plataforma (/api/v1/admin/usage), agregado no banco: por organização (mensagens, conversas, chamadas de IA, tokens, custo) e por dia em UTC (mensagens, tokens, custo). Devolve jsonb para não passar pelo max_rows do PostgREST (a rota somava em JS e parava em 1.000 linhas). Só service_role: a rota é de administrador da plataforma e cruza organizações. Migration 0451.';
+
+revoke execute on function public.fn_uso_da_plataforma(uuid[], timestamptz, timestamptz)
+  from public, anon, authenticated;
+grant  execute on function public.fn_uso_da_plataforma(uuid[], timestamptz, timestamptz)
+  to service_role;
+
+notify pgrst, 'reload schema';
+-- end 0451
+
 -- ---- VARREDURA anon: função nova nasce exposta em quem ATUALIZA (migration 0116) ----
 --
 -- ⚠️ ESTE BLOCO É, DE PROPÓSITO, O ÚLTIMO DO ARQUIVO. Apêndice novo entra ANTES
@@ -42226,81 +42304,3 @@ comment on column public.calendar_appointments.converted_by_kind is
 comment on column public.calendar_appointments.converted_by_user_id is
   'A pessoa que converteu o lead, quando converted_by_kind = user. Migration 0422.';
 -- ---- fim: quem converteu o lead no agendamento (migration 0422) ----
-
--- ---- a tela Uso & Custo agrega no banco (migration 0451) ----
--- begin 0451
--- A rota /api/v1/admin/usage somava em JS e parava nas 1.000 linhas do PostgREST.
--- Cabeçalho completo na migration.
-create or replace function public.fn_uso_da_plataforma(
-  p_orgs uuid[],
-  p_desde timestamptz,
-  p_ate timestamptz
-)
-returns jsonb
-  language sql
-  stable
-  security invoker
-  set search_path to 'public', 'pg_temp'
-as $$
-  with msgs as (
-    select m.organization_id as org, (m.created_at at time zone 'UTC')::date as dia, count(*) as n
-      from public.messages m
-     where m.organization_id = any(p_orgs)
-       and m.created_at >= p_desde and m.created_at <= p_ate
-     group by 1, 2
-  ),
-  convs as (
-    select c.organization_id as org, count(*) as n
-      from public.conversations c
-     where c.organization_id = any(p_orgs)
-       and c.created_at >= p_desde and c.created_at <= p_ate
-     group by 1
-  ),
-  ia as (
-    select l.organization_id as org, (l.created_at at time zone 'UTC')::date as dia,
-           count(*) as chamadas,
-           coalesce(sum(coalesce(l.input_tokens, 0) + coalesce(l.output_tokens, 0)), 0) as tokens,
-           coalesce(sum(l.cost_cents), 0) as custo_cents
-      from public.llm_calls l
-     where l.organization_id = any(p_orgs)
-       and l.created_at >= p_desde and l.created_at <= p_ate
-     group by 1, 2
-  ),
-  orgs as (select distinct unnest(p_orgs) as org),
-  por_org as (
-    select o.org,
-           coalesce((select sum(n) from msgs where msgs.org = o.org), 0) as mensagens,
-           coalesce((select n from convs where convs.org = o.org), 0) as conversas,
-           coalesce((select sum(chamadas) from ia where ia.org = o.org), 0) as chamadas,
-           coalesce((select sum(tokens) from ia where ia.org = o.org), 0) as tokens,
-           coalesce((select sum(custo_cents) from ia where ia.org = o.org), 0) as custo_cents
-      from orgs o
-  ),
-  dias as (
-    select dia,
-           coalesce(sum(mensagens), 0) as mensagens,
-           coalesce(sum(tokens), 0) as tokens,
-           coalesce(sum(custo_cents), 0) as custo_cents
-      from (
-        select dia, n as mensagens, 0::bigint as tokens, 0::numeric as custo_cents from msgs
-        union all
-        select dia, 0, tokens, custo_cents from ia
-      ) u
-     group by dia
-  )
-  select jsonb_build_object(
-    'por_org', coalesce((select jsonb_object_agg(p.org::text, to_jsonb(p) - 'org') from por_org p), '{}'::jsonb),
-    'dias', coalesce((select jsonb_object_agg(d.dia::text, to_jsonb(d) - 'dia') from dias d), '{}'::jsonb)
-  );
-$$;
-
-comment on function public.fn_uso_da_plataforma(uuid[], timestamptz, timestamptz) is
-  'Uso & Custo da plataforma (/api/v1/admin/usage), agregado no banco: por organização (mensagens, conversas, chamadas de IA, tokens, custo) e por dia em UTC (mensagens, tokens, custo). Devolve jsonb para não passar pelo max_rows do PostgREST (a rota somava em JS e parava em 1.000 linhas). Só service_role: a rota é de administrador da plataforma e cruza organizações. Migration 0451.';
-
-revoke execute on function public.fn_uso_da_plataforma(uuid[], timestamptz, timestamptz)
-  from public, anon, authenticated;
-grant  execute on function public.fn_uso_da_plataforma(uuid[], timestamptz, timestamptz)
-  to service_role;
-
-notify pgrst, 'reload schema';
--- end 0451
