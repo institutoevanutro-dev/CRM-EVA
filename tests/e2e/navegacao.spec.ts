@@ -15,7 +15,7 @@ import { test, expect, type Page } from "@playwright/test";
 
 import { lerCreds, loginComoAdmin } from "./helpers/login-admin";
 import { afirmarAdminDeTenantPuro } from "./utils/precondicao";
-import { abrirMenuLateral } from "./utils/menu-lateral";
+import { abrirMenuLateral, abrirPorConfiguracoes } from "./utils/menu-lateral";
 import { mostrarBarraDeCima } from "./helpers/barra-de-cima";
 
 let creds = lerCreds();
@@ -52,6 +52,7 @@ async function loginAdmin(page: Page): Promise<void> {
 }
 
 const sidebar = (page: Page) => page.getByRole("navigation", { name: "Navegação principal" });
+const configuracoes = (page: Page) => page.getByTestId("barra-lateral").getByRole("link", { name: "Configurações", exact: true });
 
 async function expectSemOverflowHorizontal(page: Page, contexto: string): Promise<void> {
   const m = await page.evaluate(() => ({
@@ -89,45 +90,42 @@ test.describe("navegação por área (spec 2026-10-07-cores-e-menu)", () => {
   // O menu lateral lista ÁREAS; as telas de cada área abrem dentro do próprio menu.
   const abas = (page: Page, area: string) => page.getByRole("navigation", { name: `Telas de ${area}` });
 
-  test("o menu lateral mostra as áreas na ordem de uso", async ({ page }) => {
+  test("o menu lateral mostra as telas do dia e depois os grupos, na ordem de uso", async ({ page }) => {
     await loginAdmin(page);
-    // Grupos pelo que a pessoa veio fazer (11/10/2026); na tela Início nenhum está aberto.
-    // Desde a D1.10 o nome do grupo é um botão que só abre e fecha; o Início é o único link.
+    // As cinco telas do dia são links soltos, sempre à vista (03/12/2026); o resto vem em grupos pelo
+    // que a pessoa veio fazer (11/10/2026). Na tela Início nenhum grupo está aberto, e desde a D1.10 o
+    // nome do grupo é um botão que só abre e fecha.
     await abrirMenuLateral(page);
-    await expect(sidebar(page).getByRole("link")).toHaveText(["Início"]);
-    await expect(sidebar(page).getByRole("button")).toHaveText(["Atendimento", "Vendas", "Assistente", "Análise", "Clínica", "Integrações"]);
+    await expect(sidebar(page).getByRole("link")).toHaveText(["Início", "Conversas", "Agenda", "Funis", "Contatos"]);
+    await expect(sidebar(page).getByRole("button")).toHaveText(["Pendências", "Atendimento e vendas", "Assistente", "Análise"]);
     await page.screenshot({ path: path.join(EVIDENCE, "nav-sidebar-areas.png"), fullPage: true });
   });
 
-  test("chega nas Etapas do funil por Clínica, com um clique no grupo e outro na tela", async ({ page }) => {
+  test("chega nas Etapas do funil pela página de Configurações", async ({ page }) => {
     await loginAdmin(page);
-    await abrirMenuLateral(page);
-    await sidebar(page).getByRole("button", { name: "Clínica", exact: true }).click();
-    await abas(page, "Clínica").getByRole("link", { name: "Etapas do funil" }).click();
+    await abrirPorConfiguracoes(page, "Etapas do funil");
     await page.waitForURL(/settings\/tenant\/pipelines/);
     await expect(page.getByRole("heading", { name: "Etapas do funil", level: 1 })).toBeVisible();
   });
 
-  test("Produtos é tela de Clínica (o preço vem do PrecificaEva, não se vende por ela)", async ({ page }) => {
+  test("Produtos abre por Configurações (o preço vem do PrecificaEva, não se vende por ela)", async ({ page }) => {
     await loginAdmin(page);
-    await abrirMenuLateral(page);
-    await sidebar(page).getByRole("button", { name: "Clínica", exact: true }).click();
-    await abas(page, "Clínica").getByRole("link", { name: "Produtos" }).click();
+    await abrirPorConfiguracoes(page, "Produtos");
     await page.waitForURL(/\/app\/products/);
+    // Nenhum grupo abre: quem fica aceso é a porta de Configurações.
     await abrirMenuLateral(page);
-    await expect(abas(page, "Vendas")).toHaveCount(0);
+    await expect(page.getByRole("navigation", { name: /^Telas de / })).toHaveCount(0);
+    await expect(configuracoes(page)).toHaveAttribute("aria-current", "page");
   });
 
-  test("a lista de funis é a primeira aba de Vendas", async ({ page }) => {
+  test("Funis fica a um clique, fora de grupo", async ({ page }) => {
     await loginAdmin(page);
     await abrirMenuLateral(page);
-    await sidebar(page).getByRole("button", { name: "Vendas" }).click();
-    await expect(abas(page, "Vendas").getByRole("link").first()).toHaveText("Funis");
-    await abas(page, "Vendas").getByRole("link", { name: "Funis" }).click();
+    await sidebar(page).getByRole("link", { name: "Funis", exact: true }).click();
     await page.waitForURL(/\/app\/kanban/);
     // Escolher a tela recolhe o menu; para ver a marcação, abre de novo.
     await abrirMenuLateral(page);
-    await expect(abas(page, "Vendas").getByRole("link", { name: "Funis" })).toHaveAttribute("aria-current", "page");
+    await expect(sidebar(page).getByRole("link", { name: "Funis", exact: true })).toHaveAttribute("aria-current", "page");
     await expect(page.getByRole("heading", { name: "Funis", level: 1 })).toBeVisible();
   });
 
@@ -140,17 +138,14 @@ test.describe("navegação por área (spec 2026-10-07-cores-e-menu)", () => {
     await page.screenshot({ path: path.join(EVIDENCE, "nav-abas-ia.png"), fullPage: true });
   });
 
-  /** Conexões abre o grupo Integrações (11/10/2026). */
-  test("chega ao canal oficial por Integrações → Conexões", async ({ page }) => {
+  /** Conexões abre pela página de Configurações (03/12/2026). */
+  test("chega ao canal oficial por Configurações → Conexões", async ({ page }) => {
     await loginAdmin(page);
-    // Desde a D1.10 o nome do grupo só abre e fecha; a navegação é pela tela dentro dele.
-    await abrirMenuLateral(page);
-    await sidebar(page).getByRole("button", { name: /^Integrações/ }).click();
-    await abas(page, "Integrações").getByRole("link", { name: "Conexões" }).click();
+    await abrirPorConfiguracoes(page, "Conexões");
     await page.waitForURL(/\/app\/connections/);
     // Escolher a tela recolhe o menu; para ver a marcação, abre de novo.
     await abrirMenuLateral(page);
-    await expect(abas(page, "Integrações").getByRole("link", { name: "Conexões" })).toHaveAttribute("aria-current", "page");
+    await expect(configuracoes(page)).toHaveAttribute("aria-current", "page");
     await expect(page.getByRole("tab", { name: /oficial/i })).toBeVisible();
   });
 
@@ -227,8 +222,7 @@ test.describe("navegação por área (spec 2026-10-07-cores-e-menu)", () => {
         fullPage: true,
       });
 
-      await sidebar(page).getByRole("button", { name: "Vendas" }).click();
-      await abas(page, "Vendas").getByRole("link", { name: "Funis" }).click();
+      await sidebar(page).getByRole("link", { name: "Funis", exact: true }).click();
       await page.waitForURL(/\/app\/kanban/);
       await expect(page.getByRole("dialog")).toHaveCount(0);
       await expectSemOverflowHorizontal(page, "shell mobile após navegar pelo drawer");
@@ -257,11 +251,13 @@ test.describe("navegação por área (spec 2026-10-07-cores-e-menu)", () => {
 
   test("um agent não vê grupo nem tela que a permissão fecha", async ({ page }) => {
     await login(page, creds.users.agent!.email);
-    // Integrações inteiro é manager+ (Conexões é admin): o grupo não aparece para o agent.
+    // Assistente inteiro é manager+: o grupo não aparece para o agent.
     await abrirMenuLateral(page);
-    await expect(sidebar(page).getByRole("button", { name: /^Integrações/ })).toHaveCount(0);
-    await expect(page.getByRole("link", { name: "Conexões" })).toHaveCount(0);
-    await abrirMenuLateral(page);
-    await expect(sidebar(page).getByRole("button", { name: "Atendimento" })).toBeVisible();
+    await expect(sidebar(page).getByRole("button", { name: "Assistente", exact: true })).toHaveCount(0);
+    await expect(sidebar(page).getByRole("button", { name: "Pendências", exact: true })).toBeVisible();
+    // Conexões é admin: a página de Configurações também não a oferece ao agent.
+    await page.goto("/app/settings");
+    await expect(page.getByRole("heading", { level: 3, name: "Equipe", exact: true })).toBeVisible();
+    await expect(page.getByRole("heading", { level: 3, name: "Conexões", exact: true })).toHaveCount(0);
   });
 });

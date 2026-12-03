@@ -130,18 +130,18 @@ test("interface por membro atualiza ao vivo, preserva formulário e convite apli
     await member.goto("/app/settings/profile");
     await customize(page, emails[1]!, "Produtos");
     await abrirMenuLateral(member);
-    await expect(nav(member).getByRole("button", { name: "Atendimento", exact: true })).toHaveCount(0);
+    await expect(nav(member).getByRole("link", { name: "Conversas", exact: true })).toHaveCount(0);
     await member.goto("/app");
     await member.waitForURL("**/app/products");
-    // Menu por tarefa (11/10/2026): o único grupo com tela visível é Clínica, onde Produtos mora. O grupo da tela
-    // atual já nasce aberto; clicar no nome do grupo em que se está FECHA o grupo, então não se clica.
+    // Produtos não tem linha no menu (03/12/2026): a porta é a página de Configurações, que fica acesa.
+    // Com só Produtos liberado, o menu não mostra tela do dia nem grupo nenhum.
     await abrirMenuLateral(member);
-    await expect(nav(member).getByRole("button", { name: "Clínica", exact: true })).toHaveAttribute("aria-expanded", "true");
-    await abrirMenuLateral(member);
-    await expect(nav(member).getByRole("button", { name: "Vendas", exact: true })).toHaveCount(0);
-    const abasDeVendas = member.getByRole("navigation", { name: "Telas de Clínica" });
-    await expect(abasDeVendas.getByRole("link", { name: "Produtos" })).toBeVisible();
-    await expect(abasDeVendas.getByRole("link", { name: "Contatos" })).toHaveCount(0);
+    await expect(member.getByTestId("barra-lateral").getByRole("link", { name: "Configurações", exact: true })).toHaveAttribute("aria-current", "page");
+    await expect(nav(member).getByRole("link")).toHaveCount(0);
+    await expect(nav(member).getByRole("button")).toHaveCount(0);
+    await member.goto("/app/settings");
+    await expect(member.getByRole("heading", { level: 3, name: "Produtos", exact: true })).toBeVisible();
+    await expect(member.getByRole("heading", { level: 3, name: "Conexões", exact: true })).toHaveCount(0);
     await member.keyboard.press("ControlOrMeta+k");
     await expect(member.getByRole("option").filter({ hasText: "Produtos" })).toBeVisible();
     await expect(member.getByRole("option").filter({ hasText: /^Conversas/ })).toHaveCount(0);
@@ -151,7 +151,7 @@ test("interface por membro atualiza ao vivo, preserva formulário e convite apli
     await member.setViewportSize({ width: 390, height: 844 });
     await mostrarBarraDeCima(member);
     await member.getByRole("button", { name: "Abrir navegação" }).click();
-    await expect(member.getByRole("button", { name: "Clínica", exact: true }).last()).toBeVisible();
+    await expect(member.getByRole("link", { name: "Configurações", exact: true }).last()).toBeVisible();
     expect(
       await member.evaluate(
         () => document.body.scrollWidth <= document.documentElement.clientWidth + 1,
@@ -174,11 +174,11 @@ test("interface por membro atualiza ao vivo, preserva formulário e convite apli
     await guest.getByRole("button", { name: /aceitar/i }).click();
     await guest.waitForURL("**/app/tasks");
     await abrirMenuLateral(guest);
-    await expect(nav(guest).getByRole("button", { name: "Atendimento", exact: true })).toHaveCount(0);
+    await expect(nav(guest).getByRole("link", { name: "Conversas", exact: true })).toHaveCount(0);
     await abrirMenuLateral(guest);
-    await expect(nav(guest).getByRole("button", { name: "Vendas", exact: true })).toBeVisible();
+    await expect(nav(guest).getByRole("button", { name: "Pendências", exact: true })).toBeVisible();
     await expect(
-      guest.getByRole("navigation", { name: "Telas de Vendas" }).getByRole("link", { name: "Tarefas", exact: true }),
+      guest.getByRole("navigation", { name: "Telas de Pendências" }).getByRole("link", { name: "Tarefas", exact: true }),
     ).toBeVisible();
     await expect(guest.getByRole("heading", { name: "Tarefas", exact: true })).toBeVisible();
     await expect(guest.getByText("Nenhuma tarefa por aqui", { exact: true })).toBeVisible();

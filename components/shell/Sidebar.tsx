@@ -3,7 +3,7 @@ import Link from "next/link";
 import { useT } from "@/hooks/i18n/useT";
 import { usePathname } from "next/navigation";
 import { useRef, useState, useTransition } from "react";
-import { CaretDown, Gear, House, SignOut } from "@/lib/ui/icons";
+import { CaretDown, Gear, SignOut } from "@/lib/ui/icons";
 import { cn } from "@/lib/utils";
 import { ROTULO_DO_PAPEL } from "@/lib/auth/types";
 import { useAuth } from "@/hooks/auth/AuthProvider";
@@ -13,7 +13,7 @@ import { VersionFooter } from "@/components/shell/VersionFooter";
 import { LogotipoDoProduto, SimboloDoProduto } from "@/components/branding/MarcaDoProduto";
 import { marcaEhADoProduto } from "@/lib/branding";
 import { useMarcaDaInstalacao } from "@/lib/branding/contexto";
-import { CONFIGURACOES, atalhosDoMenu, gruposDoMenu, ondeNoMenu, telasDaConta, veInicio } from "@/lib/navigation/menu";
+import { CONFIGURACOES, avisaConexao, fixosDoMenu, gruposDoMenu, ondeNoMenu, telasDaConta } from "@/lib/navigation/menu";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -31,11 +31,11 @@ interface SidebarContentProps {
 
 /**
  * Navegação principal no desenho do PrecificaEva e do Eva Financeiro (pedido do dono,
- * 10/10/2026): cada área é um grupo que abre e fecha mostrando as suas telas, a busca de
- * telas e a pessoa logada moram aqui. Recolher não tem botão: a barra abre ao passar o mouse.
+ * 10/10/2026): cada grupo abre e fecha mostrando as suas telas, a busca de telas e a pessoa
+ * logada moram aqui. Recolher não tem botão: a barra abre ao passar o mouse. Desde 03/12 as
+ * telas do dia ficam em cima, fora dos grupos, iguais com a barra recolhida ou aberta.
  *
- * Não decide nada: `areasDoMenu()` e `abasDaArea()` (lib/navigation/registry.ts) resolvem
- * o que este papel vê, e este componente desenha.
+ * Não decide nada: `lib/navigation/menu.ts` resolve o que este papel vê, e este componente desenha.
  */
 
 function iniciais(nome: string | null | undefined, email: string | undefined): string {
@@ -64,10 +64,10 @@ export function SidebarContent({
   // Grupos pelo que a pessoa veio fazer (lib/navigation/menu.ts); cada um mostra todas as suas telas.
   const grupos = gruposDoMenu(...quem);
   const conta = telasDaConta(...quem);
-  // Recolhido, a faixa mostra direto os destinos do dia (item 228), não um ícone por grupo.
-  const atalhos = atalhosDoMenu(...quem);
-  // O aviso de conexão caída só para quem pode abrir Conexões e agir; recolhido, ele vai no ícone das Conversas.
-  const conexaoNoMenu = grupos.some((g) => g.itens.some((d) => d.healthDot));
+  // As telas do dia: as mesmas linhas, no mesmo lugar, com a barra recolhida (só o ícone) ou aberta.
+  const fixos = fixosDoMenu(...quem);
+  // O aviso de conexão caída só para quem pode abrir Conexões e agir; ele vai na linha das Conversas.
+  const conexaoNoMenu = avisaConexao(...quem);
   const onde = ondeNoMenu(pathname);
   const atual = onde.grupo;
   const abaAtual = onde.href;
@@ -77,8 +77,8 @@ export function SidebarContent({
   const [visita, setVisita] = useState(atual);
   if (visita !== atual) {
     setVisita(atual);
-    // Só um grupo de verdade toma o lugar: chegar no Início (ou terminar de
-    // carregar nele) não fecha o grupo que a pessoa acabou de abrir.
+    // Só um grupo de verdade toma o lugar: chegar numa tela do dia (ou terminar de
+    // carregar nela) não fecha o grupo que a pessoa acabou de abrir.
     if (grupos.some((g) => g.id === atual)) setAberto(atual);
   }
   const alternar = (id: string) => setAberto((a) => (a === id ? null : id));
@@ -103,21 +103,7 @@ export function SidebarContent({
         : "text-sidebar-fg hover:bg-sidebar-active",
     );
 
-  const inicio = (
-    <Link
-      href="/app/inicio"
-      {...intencao("/app/inicio")}
-      title={collapsed ? t("Início") : undefined}
-      aria-current={atual === "inicio" ? "page" : undefined}
-      onClick={onNavigate}
-      className={cn(estiloDoItem(atual === "inicio"), "py-2.5", collapsed && "justify-center px-2")}
-    >
-      <House size={20} weight={atual === "inicio" ? "fill" : "light"} aria-hidden />
-      {!collapsed && <span className="truncate">{t("Início")}</span>}
-    </Link>
-  );
-
-  const atalho = (d: (typeof atalhos)[number]) => {
+  const fixo = (d: (typeof fixos)[number]) => {
     const Icone = d.icon;
     const ligada = d.href === abaAtual;
     return (
@@ -125,31 +111,29 @@ export function SidebarContent({
         key={d.href}
         href={d.href}
         {...intencao(d.href)}
-        title={t(d.label)}
-        aria-label={t(d.label)}
+        title={collapsed ? t(d.label) : undefined}
+        aria-label={collapsed ? t(d.label) : undefined}
         aria-current={ligada ? "page" : undefined}
         onClick={onNavigate}
-        className={cn(
-          "relative flex min-h-11 items-center justify-center rounded-lg px-2 transition-colors hover:bg-sidebar-active lg:min-h-10",
-          ligada ? "bg-sidebar-active text-gold" : "text-sidebar-fg",
-        )}
+        className={cn(estiloDoItem(ligada), collapsed && "justify-center px-2")}
       >
-        <Icone size={20} weight={ligada ? "fill" : "light"} aria-hidden />
-        {conexaoNoMenu && d.href === "/app/inbox" && <ConnectionHealthDot className="absolute top-1.5 right-1.5" />}
+        <Icone size={20} weight={ligada ? "fill" : "light"} aria-hidden className="shrink-0" />
+        {!collapsed && <span className="truncate">{t(d.label)}</span>}
+        {conexaoNoMenu && d.href === "/app/inbox" && (
+          <ConnectionHealthDot className={collapsed ? "absolute top-1.5 right-1.5" : "ml-auto"} />
+        )}
       </Link>
     );
   };
 
   const grupo = (item: (typeof grupos)[number]) => {
-    // O aviso de conexão caída só para quem pode abrir Conexões e agir.
-    const temSaude = item.itens.some((d) => d.healthDot);
-    const expandido = !collapsed && aberto === item.id;
+    const expandido = aberto === item.id;
     return (
       <div key={item.id}>
         {/* O nome do grupo SÓ abre e fecha (D1.10): antes ele às vezes levava à
             primeira tela e às vezes só abria, conforme a tela em que se estava. Abre na
             hora; só a seta gira — animar a altura falha calado no Safari (ver a coluna
-            de horários no globals.css). Recolhido, os grupos dão lugar aos atalhos. */}
+            de horários no globals.css). Recolhido, só as telas do dia aparecem. */}
         <button
           type="button"
           onClick={() => alternar(item.id)}
@@ -157,7 +141,6 @@ export function SidebarContent({
           className="rotulo-secao flex min-h-11 w-full items-center gap-3 rounded-lg px-3 py-2 text-left text-gold transition-colors hover:bg-sidebar-active lg:min-h-10"
         >
           <span className="min-w-0 flex-1 truncate">{t(item.label)}</span>
-          {temSaude && <ConnectionHealthDot />}
           <CaretDown
             size={14}
             aria-hidden
@@ -239,15 +222,15 @@ export function SidebarContent({
         {/* Escolheu na busca: a gaveta do celular fecha, como ao escolher no menu (item 234). */}
         <SearchTrigger naLateral recolhida={collapsed} atalho={showCollapseControl} aoNavegar={onNavigate} />
       </div>
-      {/* Só os grupos rolam. O Início fica parado acima deles: com um grupo grande aberto numa
-          janela baixa, a lista rolava e ele aparecia cortado embaixo da busca (print de 10/10/2026). */}
+      {/* Só os grupos rolam. As telas do dia ficam paradas acima deles: com um grupo grande aberto
+          numa janela baixa, a lista rolava e o Início aparecia cortado embaixo da busca (print de 10/10/2026). */}
       <nav className="flex min-h-0 flex-1 flex-col p-2" aria-label={t("Navegação principal")}>
-        {veInicio(...quem) && <div className="shrink-0 pb-1">{inicio}</div>}
-        <div className="min-h-0 flex-1 space-y-1 overflow-y-auto">{collapsed ? atalhos.map(atalho) : grupos.map(grupo)}</div>
+        <div className="shrink-0 space-y-0.5 pb-1">{fixos.map(fixo)}</div>
+        {!collapsed && <div className="min-h-0 flex-1 space-y-1 overflow-y-auto">{grupos.map(grupo)}</div>}
       </nav>
       <div className="border-t border-white/10 p-2">
-        {/* A página de Configurações lista também o que não tem tela no menu (atualização, canal oficial, modelos,
-            voz). Fica fixa aqui, fora da área que rola: é o que se procura quando não se acha algo. */}
+        {/* A página de Configurações é a porta do que não tem linha no menu: equipe, conexões, etiquetas e o resto
+            do que se ajusta de vez em quando. Fica fixa aqui, fora da área que rola, e acende em qualquer tela dela. */}
         <Link
           href={CONFIGURACOES}
           {...intencao(CONFIGURACOES)}

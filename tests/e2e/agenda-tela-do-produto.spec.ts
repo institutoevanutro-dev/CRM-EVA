@@ -43,12 +43,10 @@ test.describe("a Agenda como o dono do produto a usa", () => {
 
   test("chego na Agenda CLICANDO no menu, não digitando a URL", async () => {
     await page.goto("/app");
-    // O item vive no grupo "Atendimento", junto do Inbox — decisão registrada
-    // no `registry.ts`: a Agenda é onde o dia acontece, não onde se configura.
-    // Menu por área (07/10/2026): Atendimento → aba Agenda.
+    // A Agenda é uma das telas do dia: fica sempre à vista no menu, fora de grupo
+    // (03/12/2026). É onde o dia acontece, não onde se configura.
     await abrirMenuLateral(page);
-    await page.getByRole("navigation", { name: "Navegação principal" }).getByRole("button", { name: "Atendimento" }).click();
-    const item = page.getByRole("navigation", { name: "Telas de Atendimento" }).getByRole("link", { name: "Agenda", exact: true });
+    const item = page.getByRole("navigation", { name: "Navegação principal" }).getByRole("link", { name: "Agenda", exact: true });
     await expect(item).toBeVisible({ timeout: ESPERA });
     await item.click();
 

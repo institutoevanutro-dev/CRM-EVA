@@ -1523,6 +1523,8 @@ export const DICIONARIO: Traducoes = {
   "Pular para o conteúdo": { es: "Saltar al contenido" },
   // Grupos do menu por tarefa (lib/navigation/menu.ts) e o cartão de quem está logado.
   "Assistente": { es: "Asistente" },
+  "Pendências": { es: "Pendientes" },
+  "Atendimento e vendas": { es: "Atención y ventas" },
   "Clínica": { es: "Clínica" },
   "Minha conta": { es: "Mi cuenta" },
   "Leitura": { es: "Lectura" },

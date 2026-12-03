@@ -48,11 +48,11 @@ async function login(page: Page, email: string): Promise<void> {
 }
 
 async function gotoRadar(page: Page): Promise<void> {
-  // Menu por área (07/10/2026): Atendimento → aba Radar.
+  // O Radar mora no grupo Pendências (03/12/2026).
   await abrirMenuLateral(page);
-  await page.getByRole("navigation", { name: "Navegação principal" }).getByRole("button", { name: "Atendimento" }).click();
+  await page.getByRole("navigation", { name: "Navegação principal" }).getByRole("button", { name: "Pendências" }).click();
   await abrirMenuLateral(page);
-  await page.getByRole("navigation", { name: "Telas de Atendimento" }).getByRole("link", { name: "Radar" }).click();
+  await page.getByRole("navigation", { name: "Telas de Pendências" }).getByRole("link", { name: "Radar" }).click();
   await page.waitForURL(/\/app\/radar/);
   await expect(page.getByRole("heading", { name: "Radar de risco" })).toBeVisible();
 }

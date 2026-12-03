@@ -111,11 +111,9 @@ const sidebar = (page: Page) => page.getByRole("navigation", { name: "Navegaçã
  * mesmo gesto, e não só por quem já sabe o endereço.
  */
 async function irParaFunis(page: Page): Promise<void> {
-  // Menu por área (07/10/2026): Vendas abre na aba Funis.
+  // Funis é uma das telas do dia: fica sempre à vista no menu, fora de grupo (03/12/2026).
   await abrirMenuLateral(page);
-  await sidebar(page).getByRole("button", { name: "Vendas" }).click();
-  await abrirMenuLateral(page);
-  await page.getByRole("navigation", { name: "Telas de Vendas" }).getByRole("link", { name: "Funis" }).click();
+  await sidebar(page).getByRole("link", { name: "Funis", exact: true }).click();
   await page.waitForURL(/\/app\/kanban/);
   await expect(page.getByRole("heading", { name: "Funis", level: 1 })).toBeVisible();
 }
