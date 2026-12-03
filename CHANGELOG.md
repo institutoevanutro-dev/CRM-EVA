@@ -8,6 +8,12 @@ Se você roda o DeskcommCRM numa VPS, **leia a seção da versão para a qual es
 
 ## [Não lançado]
 
+## [5.56.0] — 2026-12-02
+
+### Adicionado
+
+- **O CRM avisa quando o WhatsApp recebe com atraso, e a IA não responde mensagem velha** Quando o número fica conectado mas recebe as mensagens em lotes, com mais de 15 minutos de atraso em duas levas seguidas, o vigia de conexão abre um aviso urgente na Central e no celular pedindo para reconectar com QR. O reinício automático não resolve esse defeito e não é tentado. O aviso fecha sozinho quando as mensagens voltam a chegar na hora. Mensagem que chega ao CRM mais de 2 horas depois de o cliente enviar não recebe resposta da IA: a conversa aparece na Central para a equipe responder.
+
 ## [5.55.1] — 2026-12-02
 
 ### Alterado
@@ -10467,7 +10473,8 @@ Primeira versão marcada do DeskcommCRM. O projeto vinha sendo desenvolvido publ
 
 - **Node 22 é obrigatório para desenvolvimento.** A suíte de invariantes instancia o cliente do Supabase, que exige o `WebSocket` global — nativo apenas a partir do Node 22. Isso não afeta quem apenas hospeda: a VPS roda a imagem pronta.
 
-[Não lançado]: https://github.com/melgarafael/DeskcommCRM/compare/v5.55.1...HEAD
+[Não lançado]: https://github.com/melgarafael/DeskcommCRM/compare/v5.56.0...HEAD
+[5.56.0]: https://github.com/melgarafael/DeskcommCRM/compare/v5.55.1...v5.56.0
 [5.55.1]: https://github.com/melgarafael/DeskcommCRM/compare/v5.55.0...v5.55.1
 [5.55.0]: https://github.com/melgarafael/DeskcommCRM/compare/v5.54.0...v5.55.0
 [5.54.0]: https://github.com/melgarafael/DeskcommCRM/compare/v5.53.1...v5.54.0
