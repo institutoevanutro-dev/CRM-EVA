@@ -8,6 +8,12 @@ Se você roda o DeskcommCRM numa VPS, **leia a seção da versão para a qual es
 
 ## [Não lançado]
 
+## [5.57.1] — 2026-12-03
+
+### Alterado
+
+- **O menu lateral deixa as telas do dia sempre à vista e leva as configurações para um lugar só** O menu tinha 46 telas em seis grupos, e para chegar em Conversas, Agenda, Funis ou Contatos era preciso abrir um grupo. Agora Início, Conversas, Agenda, Funis e Contatos ficam sempre à vista no alto do menu, na mesma posição com a barra recolhida (só o ícone) ou aberta, então o que está embaixo do mouse não muda quando ela abre. O que espera decisão de alguém (Central de avisos, Casos, Radar, Tarefas e Propostas) fica junto no grupo Pendências; Respostas rápidas, Campanhas, Vendas e Bônus ficam em Atendimento e vendas; Assistente e Análise continuam como estavam. Os grupos Clínica e Integrações saem do menu: as telas deles (Equipe, Etiquetas, Conexões, Etapas do funil, Produtos e as demais) abrem pela página de Configurações, no rodapé do menu, que passa a listar todas e fica acesa quando se está em qualquer uma. A busca de telas continua achando tudo. Nenhuma tela mudou de endereço. Vem na atualização, sem precisar fazer nada.
+
 ## [5.57.0] — 2026-12-03
 
 ### Adicionado
@@ -10485,7 +10491,8 @@ Primeira versão marcada do DeskcommCRM. O projeto vinha sendo desenvolvido publ
 
 - **Node 22 é obrigatório para desenvolvimento.** A suíte de invariantes instancia o cliente do Supabase, que exige o `WebSocket` global — nativo apenas a partir do Node 22. Isso não afeta quem apenas hospeda: a VPS roda a imagem pronta.
 
-[Não lançado]: https://github.com/melgarafael/DeskcommCRM/compare/v5.57.0...HEAD
+[Não lançado]: https://github.com/melgarafael/DeskcommCRM/compare/v5.57.1...HEAD
+[5.57.1]: https://github.com/melgarafael/DeskcommCRM/compare/v5.57.0...v5.57.1
 [5.57.0]: https://github.com/melgarafael/DeskcommCRM/compare/v5.56.1...v5.57.0
 [5.56.1]: https://github.com/melgarafael/DeskcommCRM/compare/v5.56.0...v5.56.1
 [5.56.0]: https://github.com/melgarafael/DeskcommCRM/compare/v5.55.1...v5.56.0
