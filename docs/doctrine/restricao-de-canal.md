@@ -69,13 +69,18 @@ Uma capability nunca é um booleano solto. Ela diz de que família é, porque is
 
 Restrição que existe **para não incomodar o cliente** (horário comercial, evitar domingo,
 fuso do tenant) vale em **todos** os canais e nunca é desarmada junto com o anti-ban.
-Restrição que existe **para não ser banido** (throttle, jitter, warm-up, cap diário) só
-arma onde há risco de ban.
+Restrição que existe **para não ser banido** (throttle, jitter, warm-up, cap diário, trava
+de cópia idêntica) só arma onde há risco de ban.
 
 - **Anti-exemplo real:** `PACING_DEFAULTS` fundia as duas. Ligar a API oficial desarmando o
   "pacing" levaria o horário comercial junto — e a IA passaria a acordar cliente às 3h da manhã.
+- **Anti-exemplo real nº 2:** a trava de cópia idêntica (`spinning`) armava em todo canal. No
+  oficial, o passo fixo de um fluxo (a mesma foto com a mesma legenda para todo lead novo) era
+  vetado a partir da 3ª cópia, adiado 3 vezes e cancelado — sem proteger número nenhum, porque
+  lá mensagem idêntica é o normal (modelo aprovado é idêntico por definição).
 - **Verificação:** um teste prova que, com `banRisk: false`, throttle/warm-up/cap **desarmam**
-  e horário/domingo/fuso **continuam armados**. Como separar (tipos distintos, flag na decisão)
+  e horário/domingo/fuso **continuam armados**; outro (`tests/unit/spinning-so-com-risco-de-ban.test.ts`)
+  prova o mesmo para a cópia idêntica. Como separar (tipos distintos, flag na decisão)
   é escolha de implementação; o invariante é o teste.
 
 ### 4. Restrição não aplicável é registrada, não omitida

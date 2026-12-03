@@ -100,7 +100,7 @@
       "col": 4,
       "type": "service",
       "label": "runBeforeSend + channel.send",
-      "sublabel": "seq -1 no send_ledger; spinning ARMADO (vetada → IA)"
+      "sublabel": "seq -1 no send_ledger; spinning ARMADO onde há risco de ban (vetada → IA)"
     },
     {
       "id": "perguntas",
