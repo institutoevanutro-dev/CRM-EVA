@@ -4,6 +4,7 @@ import { requireAuth, resolveActiveOrg } from "@/lib/auth/server";
 import { ROLE_RANK } from "@/lib/auth/types";
 import { traduzir } from "@/lib/i18n/dicionario";
 import { ProposalsList } from "./_components/ProposalsList";
+import { CabecalhoDaPagina } from "@/components/shell/CabecalhoDaPagina";
 
 export const metadata = { title: "Propostas" };
 
@@ -30,15 +31,13 @@ export default async function ProposalsPage() {
 
   return (
     <div className="flex h-full flex-col gap-6">
-      <header>
-        <h1 className="titulo-tela">{traduzir("Propostas", idioma)}</h1>
-        <p className="text-sm text-muted-foreground">
-          {traduzir(
+      <CabecalhoDaPagina
+        titulo={traduzir("Propostas", idioma)}
+        descricao={traduzir(
             "Próximos passos que o assistente sugeriu e esperam sua decisão. Aprovar e ignorar são registrados — ignorar é uma decisão, não a falta dela.",
             idioma,
           )}
-        </p>
-      </header>
+      />
       <ProposalsList canDecide={canDecide} />
     </div>
   );

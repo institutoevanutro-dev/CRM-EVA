@@ -5,6 +5,7 @@ import { ROLE_RANK } from "@/lib/auth/types";
 import { emailDeSuporte } from "@/lib/branding/saida";
 import { Card } from "@/components/ui/card";
 import { traduzir } from "@/lib/i18n/dicionario";
+import { CabecalhoDaPagina } from "@/components/shell/CabecalhoDaPagina";
 
 export const metadata = { title: "Plano e cobrança" };
 
@@ -27,13 +28,11 @@ export default async function BillingPage() {
   const idioma = user.idioma;
   return (
     <div className="flex h-full flex-col gap-6">
-      <header>
-        <h1 className="titulo-tela">{traduzir("Plano e cobrança", idioma)}</h1>
-        <p className="text-sm text-muted-foreground">
-          {traduzir("Planos, faturas e cobrança.", idioma)}
-        </p>
-      </header>
-      <Card className="max-w-xl p-6">
+      <CabecalhoDaPagina
+        titulo={traduzir("Plano e cobrança", idioma)}
+        descricao={traduzir("Planos, faturas e cobrança.", idioma)}
+      />
+      <Card className="max-w-3xl p-6">
         <h2 className="text-sm font-semibold">{traduzir("Em breve", idioma)}</h2>
         <p className="mt-2 text-sm text-muted-foreground">
           {traduzir("A cobrança pelo sistema chega em breve.", idioma)}{" "}

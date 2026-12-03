@@ -5,6 +5,7 @@ import { ROLE_RANK } from "@/lib/auth/types";
 import { traduzir } from "@/lib/i18n/dicionario";
 
 import { BibliotecaDeMidias } from "./_client";
+import { CabecalhoDaPagina } from "@/components/shell/CabecalhoDaPagina";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Biblioteca de mídias" };
@@ -20,15 +21,13 @@ export default async function BibliotecaDeMidiasPage() {
 
   return (
     <div className="flex h-full flex-col gap-6">
-      <header>
-        <h1 className="titulo-tela">{traduzir("Biblioteca de mídias", idioma)}</h1>
-        <p className="text-sm text-muted-foreground">
-          {traduzir(
+      <CabecalhoDaPagina
+        titulo={traduzir("Biblioteca de mídias", idioma)}
+        descricao={traduzir(
             "Suba uma vez e o agente e os follow-ups reutilizam. Trocar o arquivo não mexe em nenhuma automação.",
             idioma,
           )}
-        </p>
-      </header>
+      />
       <BibliotecaDeMidias />
     </div>
   );

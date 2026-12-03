@@ -43,6 +43,7 @@ import { TelefoneDeFichaVazia } from "./_telefoneDeFichaVazia";
 import { LembreteDeCasoParado } from "./_lembrete-caso-parado";
 import { traduzir } from "@/lib/i18n/dicionario";
 import { Sanfona } from "@/components/ui/sanfona";
+import { CabecalhoDaPagina } from "@/components/shell/CabecalhoDaPagina";
 
 export const metadata = { title: "Distribuição de atendimento" };
 
@@ -84,17 +85,13 @@ export default async function AtendimentoSettingsPage() {
 
   return (
     <div className="flex h-full flex-col gap-6 overflow-y-auto">
-      <header>
-        <h1 className="titulo-tela">
-          {traduzir("Distribuição de atendimento", idioma)}
-        </h1>
-        <p className="max-w-2xl text-sm text-muted-foreground">
-          {traduzir(
+      <CabecalhoDaPagina
+        titulo={traduzir("Distribuição de atendimento", idioma)}
+        descricao={traduzir(
             "Quem recebe cada cliente novo, e o que cada atendente enxerga. As duas decisões andam juntas: distribuir sem restringir deixa todo mundo vendo a carteira do colega; restringir sem distribuir deixa o funil de cada um vazio.",
             idioma,
           )}
-        </p>
-      </header>
+      />
 
       {error ? (
         // Falha de leitura NÃO pode virar o formulário com o padrão: "Salvar"

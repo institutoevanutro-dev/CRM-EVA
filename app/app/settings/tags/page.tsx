@@ -36,6 +36,7 @@ import { createClient } from "@/lib/supabase/server";
 
 import { PainelDeTags } from "./_painel";
 import { TagsInternasForm } from "./_tags-internas-form";
+import { CabecalhoDaPagina } from "@/components/shell/CabecalhoDaPagina";
 
 export const metadata = { title: "Etiquetas" };
 export const dynamic = "force-dynamic";
@@ -81,14 +82,12 @@ export default async function TagsPage() {
 
   return (
     <div className="flex h-full flex-col gap-6 overflow-y-auto">
-      <header>
-        <h1 className="titulo-tela">{t("Etiquetas")}</h1>
-        <p className="max-w-2xl text-sm text-muted-foreground">
-          {t(
+      <CabecalhoDaPagina
+        titulo={t("Etiquetas")}
+        descricao={t(
             "As etiquetas que os agentes, o Inbox e o funil usam nesta organização. Renomear ou juntar corrige também as regras de agente que escrevem a etiqueta, na mesma operação.",
           )}
-        </p>
-      </header>
+      />
 
       {error ? (
         // A falha NÃO vira lista vazia: "nenhuma etiqueta" e "não consegui ler"

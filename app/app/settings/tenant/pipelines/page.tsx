@@ -6,6 +6,7 @@ import { ROLE_RANK } from "@/lib/auth/types";
 import { createClient } from "@/lib/supabase/server";
 import { PipelinesClient, type PipelineRow } from "./_client";
 import { traduzir } from "@/lib/i18n/dicionario";
+import { CabecalhoDaPagina } from "@/components/shell/CabecalhoDaPagina";
 
 export const metadata = { title: "Etapas do funil" };
 
@@ -47,18 +48,14 @@ export default async function PipelinesSettingsPage() {
 
   return (
     <div className="flex h-full flex-col gap-6">
-      <header>
-        <h1 className="titulo-tela">
-          {traduzir("Etapas do funil", idioma)}
-        </h1>
-        <p className="text-sm text-muted-foreground">
-          {traduzir("Para onde o agente leva o card em cada passo do atendimento", idioma)}
+      <CabecalhoDaPagina
+        titulo={traduzir("Etapas do funil", idioma)}
+        descricao={<>{traduzir("Para onde o agente leva o card em cada passo do atendimento", idioma)}
           {podeEditarConfig
             ? traduzir(", nomes, campos extras e motivos de perda", idioma)
             : ""}
-          .
-        </p>
-      </header>
+          .</>}
+      />
       {error ? (
         <ErroDeLeitura texto={traduzir("Não foi possível carregar os funis. Recarregue a página.", idioma)} />
       ) : (

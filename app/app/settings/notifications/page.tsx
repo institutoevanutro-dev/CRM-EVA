@@ -4,6 +4,7 @@ import { Card } from "@/components/ui/card";
 import { vapidPronto } from "@/lib/notifications/vapid";
 import { NotificationPrefsClient } from "./_client";
 import { SonsDosAvisos } from "./_sons";
+import { CabecalhoDaPagina } from "@/components/shell/CabecalhoDaPagina";
 
 export const metadata = { title: "Notificações" };
 
@@ -54,12 +55,10 @@ export default async function NotificationsPage() {
 
   return (
     <div className="flex h-full flex-col gap-6">
-      <header>
-        <h1 className="titulo-tela">{t("Notificações")}</h1>
-        <p className="text-sm text-muted-foreground">
-          {t("Escolha como ser avisado. As escolhas valem só neste aparelho e neste navegador.")}
-        </p>
-      </header>
+      <CabecalhoDaPagina
+        titulo={t("Notificações")}
+        descricao={t("Escolha como ser avisado. As escolhas valem só neste aparelho e neste navegador.")}
+      />
 
       {pushPronto ? (
         <Card data-testid="push-status-pronto" className="p-4 text-sm">

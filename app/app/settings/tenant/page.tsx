@@ -8,6 +8,7 @@ import { moedaServidaOu } from "@/lib/money";
 import { createClient } from "@/lib/supabase/server";
 import { ZonaDePerigoDaOrganizacao } from "./_danger-zone";
 import { TenantForm } from "./_form";
+import { CabecalhoDaPagina } from "@/components/shell/CabecalhoDaPagina";
 
 export const metadata = { title: "Organização" };
 
@@ -53,12 +54,10 @@ export default async function TenantSettingsPage() {
 
   return (
     <div className="flex h-full flex-col gap-6">
-      <header>
-        <h1 className="titulo-tela">{traduzir("Organização", idioma)}</h1>
-        <p className="text-sm text-muted-foreground">
-          {traduzir("Dados da clínica, por quanto tempo guardamos arquivos e o responsável pela privacidade (LGPD). Só administradores.", idioma)}
-        </p>
-      </header>
+      <CabecalhoDaPagina
+        titulo={traduzir("Organização", idioma)}
+        descricao={traduzir("Dados da clínica, por quanto tempo guardamos arquivos e o responsável pela privacidade (LGPD). Só administradores.", idioma)}
+      />
       {error ? (
         <ErroDeLeitura texto={traduzir("Não foi possível carregar os dados da organização. Recarregue a página.", idioma)} />
       ) : null}

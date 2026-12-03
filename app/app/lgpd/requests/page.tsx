@@ -5,6 +5,7 @@ import { ROLE_RANK } from "@/lib/auth/types";
 import { traduzir } from "@/lib/i18n/dicionario";
 import { RegistrarPedidoDialog } from "./RegistrarPedidoDialog";
 import { RequestsTable } from "./RequestsTable";
+import { CabecalhoDaPagina } from "@/components/shell/CabecalhoDaPagina";
 
 export const metadata = { title: "LGPD" };
 
@@ -26,15 +27,11 @@ export default async function LgpdRequestsPage() {
 
   return (
     <div className="flex h-full flex-col gap-6">
-      <header className="flex flex-wrap items-start justify-between gap-4">
-        <div>
-          <h1 className="titulo-tela">{t("Solicitações LGPD")}</h1>
-          <p className="text-sm text-muted-foreground">
-            {t("Pedidos de pacientes sobre os próprios dados (LGPD): cópia, correção ou apagamento. Só administradores.")}
-          </p>
-        </div>
-        <RegistrarPedidoDialog />
-      </header>
+      <CabecalhoDaPagina
+        titulo={t("Solicitações LGPD")}
+        descricao={t("Pedidos de pacientes sobre os próprios dados (LGPD): cópia, correção ou apagamento. Só administradores.")}
+        acoes={<RegistrarPedidoDialog />}
+      />
       <RequestsTable />
     </div>
   );

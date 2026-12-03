@@ -8,6 +8,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 
 import { AssumirAprovacao } from "./_components/AssumirAprovacao";
 import { BonusClient } from "./_components/BonusClient";
+import { CabecalhoDaPagina } from "@/components/shell/CabecalhoDaPagina";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Bônus" };
@@ -44,12 +45,10 @@ export default async function BonusPage() {
 
   return (
     <div className="flex h-full flex-col gap-6">
-      <header>
-        <h1 className="titulo-tela">{t("Bônus")}</h1>
-        <p className="text-sm text-muted-foreground">
-          {t("O placar do mês, a fila de hoje e, para quem aprova, a equipe inteira.")}
-        </p>
-      </header>
+      <CabecalhoDaPagina
+        titulo={t("Bônus")}
+        descricao={t("O placar do mês, a fila de hoje e, para quem aprova, a equipe inteira.")}
+      />
       {aprovadorSaiu ? (
         <div className="rounded-md border border-border p-3 text-sm" data-testid="aprovador-fora-da-equipe">
           <p>

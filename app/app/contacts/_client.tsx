@@ -30,6 +30,7 @@ import { useActiveOrg } from "@/hooks/auth/AuthProvider";
 import { MergeDialog } from "@/components/contacts/MergeDialog";
 import { EmptyContacts, EmptyFilterResults } from "@/components/empty";
 import type { ContactOrderBy } from "@/lib/schemas/contacts";
+import { CabecalhoDaPagina } from "@/components/shell/CabecalhoDaPagina";
 
 const SOURCE_OPTIONS = [
   { value: undefined, label: "Todas as origens" },
@@ -123,21 +124,16 @@ export function ContactsListClient() {
 
   return (
     <div className="space-y-4">
-      <header className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
-        <div className="min-w-0">
-          <h1 className="titulo-tela">{t("Contatos")}</h1>
-          <p className="text-sm text-muted-foreground">
-            {t("Todos os pacientes e contatos da clínica, num lugar só.")}
-          </p>
-        </div>
-        {/*
-          A estrutura é a da main (o "Importar CSV" do PR #313); o `shrink-0`
-          vem do PR #267, e vale para os DOIS botões agora: numa tela de 390px
-          uma linha de dois botões sem isso comprime os rótulos. No celular os
-          dois secundários ficam só no ícone (o rótulo segue para o leitor de
-          tela): com os três rótulos, "Novo contato", o principal, saía da tela.
-        */}
-        <div className="flex shrink-0 items-center gap-2">
+      <CabecalhoDaPagina
+        titulo={t("Contatos")}
+        descricao={t("Todos os pacientes e contatos da clínica, num lugar só.")}
+        acoes={
+          <>
+          {/*
+            No celular os dois secundários ficam só no ícone (o rótulo segue para
+            o leitor de tela): com os três rótulos, "Novo contato", o principal,
+            saía da tela de 390px. O `shrink-0` que isso pede é do cabeçalho comum.
+          */}
           {/*
             A porta do recurso de duplicados fica AQUI, na tela que já existe, e
             não num item de menu novo: quem descobre que tem contato repetido
@@ -156,8 +152,9 @@ export function ContactsListClient() {
             <Plus size={16} weight="bold" aria-hidden />
             <span>{t("Novo contato")}</span>
           </Button>
-        </div>
-      </header>
+          </>
+        }
+      />
 
       <div className="flex flex-wrap items-center gap-2 rounded-lg border border-border bg-surface p-2">
         <div className="relative w-full sm:w-72">

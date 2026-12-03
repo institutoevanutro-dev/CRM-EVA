@@ -5,6 +5,7 @@ import { requireAuth, resolveActiveOrg } from "@/lib/auth/server";
 import { traduzir } from "@/lib/i18n/dicionario";
 import { ROLE_RANK } from "@/lib/auth/types";
 import { AuditClient } from "./_client";
+import { CabecalhoDaPagina } from "@/components/shell/CabecalhoDaPagina";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Histórico de alterações" };
@@ -21,12 +22,10 @@ export default async function AuditPage() {
 
   return (
     <div className="flex h-full flex-col gap-6">
-      <header>
-        <h1 className="titulo-tela">{t("Histórico de alterações")}</h1>
-        <p className="text-sm text-muted-foreground">
-          {traduzir("Tudo o que foi criado, alterado ou apagado na clínica, e por quem. Visível para gestores e administradores.", idioma)}
-        </p>
-      </header>
+      <CabecalhoDaPagina
+        titulo={t("Histórico de alterações")}
+        descricao={traduzir("Tudo o que foi criado, alterado ou apagado na clínica, e por quem. Visível para gestores e administradores.", idioma)}
+      />
       <AuditClient />
     </div>
   );

@@ -14,6 +14,7 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Plus } from "@/lib/ui/icons";
 import { useCreateFollowupFlow } from "@/hooks/followup/useFollowupFlows";
 
 interface Props {
@@ -103,5 +104,18 @@ export function NewFlowDialog({ open, onOpenChange }: Props) {
         </form>
       </DialogContent>
     </Dialog>
+  );
+}
+
+/** O botão "Novo fluxo" com o diálogo dele, para o cabeçalho da tela. */
+export function NovoFluxo() {
+  const [aberto, setAberto] = useState(false);
+  return (
+    <>
+      <Button onClick={() => setAberto(true)}>
+        <Plus size={14} aria-hidden className="mr-2" /> Novo fluxo
+      </Button>
+      <NewFlowDialog open={aberto} onOpenChange={setAberto} />
+    </>
   );
 }

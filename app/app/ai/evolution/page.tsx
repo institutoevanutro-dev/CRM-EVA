@@ -4,6 +4,7 @@ import { requireAuth, resolveActiveOrg } from "@/lib/auth/server";
 import { ROLE_RANK } from "@/lib/auth/types";
 import { traduzir } from "@/lib/i18n/dicionario";
 import { EvolutionClient } from "./_client";
+import { CabecalhoDaPagina } from "@/components/shell/CabecalhoDaPagina";
 
 export const metadata = { title: "Evolução da IA" };
 
@@ -34,15 +35,13 @@ export default async function EvolutionPage() {
 
   return (
     <div className="flex h-full flex-col gap-6">
-      <header>
-        <h1 className="titulo-tela">{traduzir("Evolução da IA", idioma)}</h1>
-        <p className="text-sm text-text-muted">
-          {traduzir(
+      <CabecalhoDaPagina
+        titulo={traduzir("Evolução da IA", idioma)}
+        descricao={traduzir(
             "O que seu agente aprendeu no período, o que ele fez com isso, o que mudou no seu resultado — e o que ainda está travando.",
             idioma,
           )}
-        </p>
-      </header>
+      />
       <EvolutionClient defaultRange={ultimosTrintaDiasUtc()} />
     </div>
   );

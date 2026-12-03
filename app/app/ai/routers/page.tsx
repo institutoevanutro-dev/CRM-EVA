@@ -46,19 +46,23 @@ export default async function RoutersPage() {
     member_count: counts.get(r.id) ?? 0,
   }));
 
+  // Com a lista no ar, quem desenha o cabeçalho é o `RoutersClient`: o botão "Novo roteador" mora
+  // na linha do título.
+  const titulo = traduzir("Roteadores", idioma);
+  const descricao = traduzir(
+    "Um roteador entende o que o cliente quer e entrega a conversa para o agente certo — plugado em um número de WhatsApp.",
+    idioma,
+  );
+
   return (
     <div className="flex h-full flex-col gap-6">
-      <CabecalhoDaPagina
-        titulo={traduzir("Roteadores", idioma)}
-        descricao={traduzir(
-            "Um roteador entende o que o cliente quer e entrega a conversa para o agente certo — plugado em um número de WhatsApp.",
-            idioma,
-          )}
-      />
       {error ? (
-        <ErroDeLeitura texto={traduzir("Não foi possível carregar os roteadores. Recarregue a página.", idioma)} />
+        <>
+          <CabecalhoDaPagina titulo={titulo} descricao={descricao} />
+          <ErroDeLeitura texto={traduzir("Não foi possível carregar os roteadores. Recarregue a página.", idioma)} />
+        </>
       ) : (
-        <RoutersClient initialState={{ routers }} channelSessions={channelSessions} />
+        <RoutersClient titulo={titulo} descricao={descricao} initialState={{ routers }} channelSessions={channelSessions} />
       )}
     </div>
   );

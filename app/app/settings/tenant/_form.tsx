@@ -99,7 +99,7 @@ export function TenantForm({ initial }: Props) {
     reasonsText !== (salvo.lost_reasons_extra ?? []).join(", ");
 
   return (
-    <form onSubmit={handleSubmit} className="max-w-2xl">
+    <form onSubmit={handleSubmit} className="max-w-3xl">
       <Card className="space-y-4 p-6">
         <div className="grid gap-4 sm:grid-cols-2">
           <div className="space-y-2">

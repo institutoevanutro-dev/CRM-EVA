@@ -12,11 +12,14 @@ import { cn } from "@/lib/utils";
  */
 export function CabecalhoDaPagina({
   titulo,
+  sobre,
   descricao,
   acoes,
   className,
 }: {
   titulo: ReactNode;
+  /** Linha pequena acima do título (a data, no Início). */
+  sobre?: ReactNode;
   descricao?: ReactNode;
   acoes?: ReactNode;
   className?: string;
@@ -24,6 +27,7 @@ export function CabecalhoDaPagina({
   return (
     <header className={cn("flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between", className)}>
       <div className="min-w-0">
+        {sobre ? <p className="rotulo-secao mb-1 text-text-muted">{sobre}</p> : null}
         <h1 className="titulo-tela">{titulo}</h1>
         {/* Traço do contrato visual comum, como nos módulos de finanças e de preços. */}
         <span aria-hidden className="mt-2 block h-[3px] w-12 rounded-full bg-gradient-to-r from-gold to-gold/30" />

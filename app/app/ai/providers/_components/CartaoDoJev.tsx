@@ -121,7 +121,7 @@ export function CartaoDoJev() {
   const precisaAceite = dados.aceite === null;
 
   return (
-    <Card className="mx-auto mt-6 max-w-5xl space-y-4 p-6" data-testid="cartao-do-jev">
+    <Card className="mt-6 space-y-4 p-6" data-testid="cartao-do-jev">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
           <h2 className="text-lg font-medium">{t("Jev — decisões rápidas")}</h2>
