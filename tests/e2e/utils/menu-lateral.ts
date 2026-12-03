@@ -16,3 +16,14 @@ export async function abrirMenuLateral(page: Page): Promise<void> {
     .poll(() => page.getByTestId("barra-lateral").locator(":scope > div").evaluate((el) => el.getBoundingClientRect().width))
     .toBe(256);
 }
+
+/**
+ * Equipe, Conexões, Etiquetas, Produtos e o resto do que se ajusta de vez em quando não têm
+ * linha no menu (03/12/2026): a porta é a página de Configurações, no rodapé do menu.
+ */
+export async function abrirPorConfiguracoes(page: Page, tela: string): Promise<void> {
+  await abrirMenuLateral(page);
+  await page.getByTestId("barra-lateral").getByRole("link", { name: "Configurações", exact: true }).click();
+  await page.waitForURL(/\/app\/settings$/);
+  await page.getByRole("heading", { level: 3, name: tela, exact: true }).click();
+}

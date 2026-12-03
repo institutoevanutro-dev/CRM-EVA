@@ -148,6 +148,23 @@ export function sidebarGroups(
  */
 export const FORA_DO_MENU: readonly string[] = ["/app/integrations/nuvemshop", "/app/settings/billing"];
 
+/**
+ * Telas de OUTRA área do catálogo (Vendas e IA) que a página de Configurações também lista. Desde
+ * 03/12/2026 elas não têm linha no menu lateral (lib/navigation/menu.ts), e a página é a porta.
+ * Continuam também na página da área delas.
+ */
+const TAMBEM_EM_CONFIGURACOES: readonly string[] = [
+  "/app/products",
+  "/app/settings/tenant/pipelines",
+  "/app/ai/credentials",
+  "/app/ai/providers",
+];
+
+/** A página de Configurações lista o grupo dela e os extras acima. */
+export function estaNaPaginaDeConfiguracoes(d: Pick<NavDestination, "href" | "group">): boolean {
+  return d.group === GRUPO_NO_RODAPE || TAMBEM_EM_CONFIGURACOES.includes(d.href);
+}
+
 export function hubSections(
   group: NavGroupId,
   isPlatformAdmin: boolean,
@@ -158,8 +175,11 @@ export function hubSections(
   const visible = new Set<string>(
     destinosDaInterface(settings, isPlatformAdmin, role).map((d) => d.href),
   );
-  for (const d of NAV_DESTINATIONS) {
-    if (d.group !== group || !visible.has(d.href) || FORA_DO_MENU.includes(d.href)) continue;
+  // As telas do próprio grupo primeiro; em Configurações, os extras vêm depois, nas seções deles.
+  const doGrupo = NAV_DESTINATIONS.filter((d) => d.group === group);
+  const extras = group === GRUPO_NO_RODAPE ? NAV_DESTINATIONS.filter((d) => d.group !== group && estaNaPaginaDeConfiguracoes(d)) : [];
+  for (const d of [...doGrupo, ...extras]) {
+    if (!visible.has(d.href) || FORA_DO_MENU.includes(d.href)) continue;
     const secao = d.section ?? "";
     const atual = porSecao.get(secao);
     if (atual) atual.push(d);
