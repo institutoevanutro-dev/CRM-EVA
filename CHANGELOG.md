@@ -8,6 +8,12 @@ Se você roda o DeskcommCRM numa VPS, **leia a seção da versão para a qual es
 
 ## [Não lançado]
 
+## [5.56.1] — 2026-12-03
+
+### Corrigido
+
+- **A tela Uso & Custo do administrador soma tudo, não só as primeiras 1.000 linhas** A tela Uso & Custo (/admin/usage) somava mensagens, conversas e custo de IA de no máximo 1.000 linhas por consulta. Por isso os totais e os gráficos por dia ficavam menores que o real, e um erro de leitura aparecia como zero. Agora a soma é feita no banco (migration 0451), e uma falha aparece como erro.
+
 ## [5.56.0] — 2026-12-02
 
 ### Adicionado
@@ -10473,7 +10479,8 @@ Primeira versão marcada do DeskcommCRM. O projeto vinha sendo desenvolvido publ
 
 - **Node 22 é obrigatório para desenvolvimento.** A suíte de invariantes instancia o cliente do Supabase, que exige o `WebSocket` global — nativo apenas a partir do Node 22. Isso não afeta quem apenas hospeda: a VPS roda a imagem pronta.
 
-[Não lançado]: https://github.com/melgarafael/DeskcommCRM/compare/v5.56.0...HEAD
+[Não lançado]: https://github.com/melgarafael/DeskcommCRM/compare/v5.56.1...HEAD
+[5.56.1]: https://github.com/melgarafael/DeskcommCRM/compare/v5.56.0...v5.56.1
 [5.56.0]: https://github.com/melgarafael/DeskcommCRM/compare/v5.55.1...v5.56.0
 [5.55.1]: https://github.com/melgarafael/DeskcommCRM/compare/v5.55.0...v5.55.1
 [5.55.0]: https://github.com/melgarafael/DeskcommCRM/compare/v5.54.0...v5.55.0
