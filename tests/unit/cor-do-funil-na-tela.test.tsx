@@ -62,7 +62,7 @@ beforeEach(() => vi.clearAllMocks());
 
 describe("a lista de Funis", () => {
   it("funil com cor: barra, fundo tingido e ponto; sem cor, nada muda", () => {
-    render(comQuery(<FunisClient funis={[AZUL, SEM_COR]} arquivados={[]} podeGerenciar podeImportar={false} />));
+    render(comQuery(<FunisClient titulo="Funis" funis={[AZUL, SEM_COR]} arquivados={[]} podeGerenciar podeImportar={false} />));
 
     const colorido = screen.getByTestId("funil-f-azul");
     expect(colorido.style.boxShadow).toBe("inset 3px 0 0 #378ADD");
@@ -76,7 +76,7 @@ describe("a lista de Funis", () => {
 
   it("o item 'Cor do funil' do menu abre o seletor da linha, e escolher grava pelo PATCH", async () => {
     const user = userEvent.setup();
-    render(comQuery(<FunisClient funis={[AZUL, SEM_COR]} arquivados={[]} podeGerenciar podeImportar={false} />));
+    render(comQuery(<FunisClient titulo="Funis" funis={[AZUL, SEM_COR]} arquivados={[]} podeGerenciar podeImportar={false} />));
 
     await user.click(screen.getByTestId("acoes-f-sem"));
     await user.click(await screen.findByTestId("cor-f-sem"));
@@ -93,14 +93,14 @@ describe("a lista de Funis", () => {
 
   it("'Sem cor' tira a cor", async () => {
     const user = userEvent.setup();
-    render(comQuery(<FunisClient funis={[AZUL]} arquivados={[]} podeGerenciar podeImportar={false} />));
+    render(comQuery(<FunisClient titulo="Funis" funis={[AZUL]} arquivados={[]} podeGerenciar podeImportar={false} />));
     await user.click(screen.getByRole("button", { name: "Cor do funil" }));
     await user.click(await screen.findByRole("button", { name: "Sem cor" }));
     expect(mocks.editar).toHaveBeenCalledWith({ id: "f-azul", patch: { color: null } }, expect.anything());
   });
 
   it("quem não gerencia vê a cor, mas não tem como mudá-la", () => {
-    render(comQuery(<FunisClient funis={[AZUL]} arquivados={[]} podeGerenciar={false} podeImportar={false} />));
+    render(comQuery(<FunisClient titulo="Funis" funis={[AZUL]} arquivados={[]} podeGerenciar={false} podeImportar={false} />));
     expect(screen.getByTestId("ponto-do-funil-f-azul")).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Cor do funil" })).toBeNull();
     expect(screen.queryByTestId("acoes-f-azul")).toBeNull();

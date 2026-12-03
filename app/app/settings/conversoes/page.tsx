@@ -41,6 +41,7 @@ import {
   IdentidadeDaMeta,
   PreferenciaDeOrigem,
 } from "./_form";
+import { CabecalhoDaPagina } from "@/components/shell/CabecalhoDaPagina";
 
 export const metadata = { title: "Conversões" };
 export const dynamic = "force-dynamic";
@@ -78,14 +79,12 @@ export default async function ConversoesPage() {
 
   return (
     <div className="flex h-full flex-col gap-6 overflow-y-auto">
-      <header className="flex flex-col gap-2">
-        <h1 className="titulo-tela">{t("Conversões")}</h1>
-        <p className="max-w-2xl text-sm text-muted-foreground">
-          {t(
+      <CabecalhoDaPagina
+        titulo={t("Conversões")}
+        descricao={t(
             "Quando um paciente agenda, e quando ele paga o sinal, o sistema pode avisar a Meta e o Google Ads. É esse retorno que ensina o anúncio a procurar mais gente parecida com quem agendou e fechou. Cada aviso vem desligado: só sai depois que você ligar abaixo.",
           )}
-        </p>
-      </header>
+      />
 
       <Sanfona titulo={t("O que sai e o que nunca sai")}>
       <section className="grid gap-3 p-2 text-sm sm:grid-cols-2">

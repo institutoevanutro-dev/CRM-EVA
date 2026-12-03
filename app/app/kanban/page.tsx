@@ -65,22 +65,25 @@ export default async function KanbanPickerPage() {
   const podeImportar = ROLE_RANK[activeOrg.role] >= ROLE_RANK.agent;
   const idioma = user.idioma;
   const t = (texto: string) => traduzir(texto, idioma);
+  // "Funis" é o nome de quem vende; o nome antigo era o de quem construiu o sistema. Com a lista no
+  // ar, quem desenha o cabeçalho é o `FunisClient`: o botão "Novo funil" mora na linha do título.
+  const titulo = t("Funis");
+  const descricao = t("As etapas por onde cada paciente passa até fechar. Abra um funil para ver o quadro.");
 
   return (
     <div className="flex h-full flex-col gap-4">
-      {/* Era "Pipelines" — nome de quem construiu o sistema, não de quem vende. */}
-      <CabecalhoDaPagina
-        titulo={t("Funis")}
-        descricao={t("As etapas por onde cada paciente passa até fechar. Abra um funil para ver o quadro.")}
-      />
-
       {error ? (
         // Falha de leitura não pode cair no "Criar meu primeiro funil": a
         // equipe concluiria que os funis sumiram.
-        <ErroDeLeitura testId="funis-erro" texto={t("Não foi possível carregar os funis. Recarregue a página.")} />
+        <>
+          <CabecalhoDaPagina titulo={titulo} descricao={descricao} />
+          <ErroDeLeitura testId="funis-erro" texto={t("Não foi possível carregar os funis. Recarregue a página.")} />
+        </>
       ) : (
 
       <FunisClient
+        titulo={titulo}
+        descricao={descricao}
         funis={funis}
         arquivados={arquivados}
         podeGerenciar={podeGerenciar}

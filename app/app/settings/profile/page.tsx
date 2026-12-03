@@ -3,6 +3,7 @@ import { traduzir } from "@/lib/i18n/dicionario";
 import { normalizarIdioma } from "@/lib/i18n/idiomas";
 import { SEM_PREFERENCIA_DE_IDIOMA } from "@/lib/schemas/settings";
 import { ProfileForm } from "./_form";
+import { CabecalhoDaPagina } from "@/components/shell/CabecalhoDaPagina";
 
 export const metadata = { title: "Perfil" };
 
@@ -30,12 +31,10 @@ export default async function ProfilePage() {
   const idioma = user.idioma;
   return (
     <div className="flex h-full flex-col gap-6">
-      <header>
-        <h1 className="titulo-tela">{traduzir("Perfil", idioma)}</h1>
-        <p className="text-sm text-muted-foreground">
-          {traduzir("Seus dados pessoais. Em breve você poderá trocar o e-mail.", idioma)}
-        </p>
-      </header>
+      <CabecalhoDaPagina
+        titulo={traduzir("Perfil", idioma)}
+        descricao={traduzir("Seus dados pessoais. Em breve você poderá trocar o e-mail.", idioma)}
+      />
       <ProfileForm
         email={user.email}
         initialFullName={meta.full_name}

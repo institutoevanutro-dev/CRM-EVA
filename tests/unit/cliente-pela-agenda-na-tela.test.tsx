@@ -176,7 +176,7 @@ describe("funil de clientes na tela de Funis", () => {
 
   it("desligada: sem opção no menu, sem selo 'Clientes', e o rodapé aponta onde ligar", async () => {
     const user = userEvent.setup();
-    render(comQuery(<FunisClient funis={FUNIS} arquivados={[]} podeGerenciar podeImportar />));
+    render(comQuery(<FunisClient titulo="Funis" funis={FUNIS} arquivados={[]} podeGerenciar podeImportar />));
     // Abre o menu "⋯" antes: com ele fechado, a ausência não provaria nada.
     await user.click(screen.getByTestId("acoes-f1"));
     expect(await screen.findByTestId("renomear-f1")).toBeInTheDocument();
@@ -193,7 +193,7 @@ describe("funil de clientes na tela de Funis", () => {
   it("ligada: opção no menu de cada funil, selo no marcado, e o rodapé do roteamento", async () => {
     ligada = true;
     const user = userEvent.setup();
-    render(comQuery(<FunisClient funis={FUNIS} arquivados={[]} podeGerenciar podeImportar />));
+    render(comQuery(<FunisClient titulo="Funis" funis={FUNIS} arquivados={[]} podeGerenciar podeImportar />));
     await user.click(screen.getByTestId("acoes-f1"));
     expect(await screen.findByTestId("clientes-f1")).toHaveTextContent("Funil de clientes");
     await user.keyboard("{Escape}");
@@ -284,7 +284,7 @@ describe("paciente pelo cadastro nas telas", () => {
   it("Funis: só com esta regra ligada, dá para marcar o funil de clientes, e o rodapé fala do cadastro", async () => {
     cadastroLigado = true;
     const user = userEvent.setup();
-    render(comQuery(<FunisClient funis={FUNIS} arquivados={[]} podeGerenciar podeImportar />));
+    render(comQuery(<FunisClient titulo="Funis" funis={FUNIS} arquivados={[]} podeGerenciar podeImportar />));
     await user.click(screen.getByTestId("acoes-f1"));
     expect(await screen.findByTestId("clientes-f1")).toHaveTextContent("Funil de clientes");
     await user.keyboard("{Escape}");
@@ -297,7 +297,7 @@ describe("paciente pelo cadastro nas telas", () => {
   it("Funis: com as duas ligadas, o rodapé fala das duas", () => {
     ligada = true;
     cadastroLigado = true;
-    render(comQuery(<FunisClient funis={FUNIS} arquivados={[]} podeGerenciar podeImportar />));
+    render(comQuery(<FunisClient titulo="Funis" funis={FUNIS} arquivados={[]} podeGerenciar podeImportar />));
     expect(screen.getByTestId("funis-rodape-clientes")).toHaveTextContent(
       "Quem já tem atendimento marcado ou cadastro de paciente entra pelo funil de clientes.",
     );

@@ -9,6 +9,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { TeamMembersClient } from "./_components/TeamMembersClient";
 import { TeamInvitesClient } from "./_components/TeamInvitesClient";
 import { AttendantsClient } from "./_components/AttendantsClient";
+import { CabecalhoDaPagina } from "@/components/shell/CabecalhoDaPagina";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Equipe" };
@@ -47,19 +48,17 @@ export default async function TeamPage({
 
   return (
     <div className="flex h-full flex-col gap-6">
-      <header className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div className="min-w-0">
-          <h1 className="titulo-tela">{t("Equipe")}</h1>
-          <p className="text-sm text-muted-foreground">
-            {t("Quem trabalha no sistema, o papel de cada um e como os atendimentos são divididos.")}
-          </p>
-        </div>
-        {isAdmin ? (
-          <Button asChild className="shrink-0">
-            <Link href="/app/team/invite">{t("Convidar membros")}</Link>
-          </Button>
-        ) : null}
-      </header>
+      <CabecalhoDaPagina
+        titulo={t("Equipe")}
+        descricao={t("Quem trabalha no sistema, o papel de cada um e como os atendimentos são divididos.")}
+        acoes={
+          isAdmin ? (
+            <Button asChild>
+              <Link href="/app/team/invite">{t("Convidar membros")}</Link>
+            </Button>
+          ) : null
+        }
+      />
 
       <Tabs defaultValue={abaInicial} className="flex flex-1 flex-col">
         <TabsList>

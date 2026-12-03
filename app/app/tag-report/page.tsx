@@ -3,6 +3,7 @@ import { requireAuth } from "@/lib/auth/server";
 import { traduzir } from "@/lib/i18n/dicionario";
 
 import { TagReportClient } from "./_components/TagReportClient";
+import { CabecalhoDaPagina } from "@/components/shell/CabecalhoDaPagina";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Por etiqueta" };
@@ -13,12 +14,10 @@ export default async function TagReportPage() {
 
   return (
     <div className="flex h-full flex-col gap-6">
-      <header>
-        <h1 className="titulo-tela">{t("Por etiqueta")}</h1>
-        <p className="text-sm text-muted-foreground">
-          {t("Qual assunto ocupou a operação no período — e quanto tempo ele esperou.")}
-        </p>
-      </header>
+      <CabecalhoDaPagina
+        titulo={t("Por etiqueta")}
+        descricao={t("Qual assunto ocupou a operação no período — e quanto tempo ele esperou.")}
+      />
 
       <TagReportClient />
     </div>

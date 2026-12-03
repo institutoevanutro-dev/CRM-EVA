@@ -73,7 +73,7 @@ describe("a confirmação da exclusão da gaveta", () => {
   it("é um `alertdialog` que prende o foco, e não um aviso solto na página", async () => {
     const user = userEvent.setup();
     render(
-      comQuery(<FunisClient funis={[]} arquivados={[ARQUIVADO]} podeGerenciar podeImportar />),
+      comQuery(<FunisClient titulo="Funis" funis={[]} arquivados={[ARQUIVADO]} podeGerenciar podeImportar />),
     );
 
     await user.click(screen.getByTestId("arquivados-abrir"));
@@ -105,7 +105,7 @@ describe("a confirmação da exclusão da gaveta", () => {
     );
 
     render(
-      comQuery(<FunisClient funis={[]} arquivados={[ARQUIVADO]} podeGerenciar podeImportar />),
+      comQuery(<FunisClient titulo="Funis" funis={[]} arquivados={[ARQUIVADO]} podeGerenciar podeImportar />),
     );
 
     await user.click(screen.getByTestId("arquivados-abrir"));
@@ -124,7 +124,7 @@ describe("o botão da gaveta", () => {
   it("diz QUAL lista ele controla, com `aria-controls` apontando para o `ul`", async () => {
     const user = userEvent.setup();
     render(
-      comQuery(<FunisClient funis={[]} arquivados={[ARQUIVADO]} podeGerenciar podeImportar />),
+      comQuery(<FunisClient titulo="Funis" funis={[]} arquivados={[ARQUIVADO]} podeGerenciar podeImportar />),
     );
 
     const botao = screen.getByTestId("arquivados-abrir");
@@ -157,7 +157,7 @@ describe("o erro da linha", () => {
     */
     render(
       comQuery(
-        <FunisClient funis={[ARQUIVADO]} arquivados={[ARQUIVADO]} podeGerenciar podeImportar />,
+        <FunisClient titulo="Funis" funis={[ARQUIVADO]} arquivados={[ARQUIVADO]} podeGerenciar podeImportar />,
       ),
     );
 
@@ -178,7 +178,7 @@ describe("o erro da linha", () => {
 describe("o «Excluir de vez» da lista viva (item 104)", () => {
   it("pede a mesma confirmação da gaveta antes de ir ao servidor", async () => {
     const user = userEvent.setup();
-    render(comQuery(<FunisClient funis={[ARQUIVADO]} arquivados={[]} podeGerenciar podeImportar />));
+    render(comQuery(<FunisClient titulo="Funis" funis={[ARQUIVADO]} arquivados={[]} podeGerenciar podeImportar />));
 
     await user.click(screen.getByTestId(`acoes-${ARQUIVADO.id}`));
     await user.click(await screen.findByTestId(`arquivar-${ARQUIVADO.id}`));

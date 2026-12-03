@@ -4,6 +4,7 @@ import { traduzir } from "@/lib/i18n/dicionario";
 import { ROLE_RANK } from "@/lib/auth/types";
 
 import { MetricsClient } from "./_components/MetricsClient";
+import { CabecalhoDaPagina } from "@/components/shell/CabecalhoDaPagina";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Desempenho" };
@@ -21,14 +22,12 @@ export default async function MetricsPage() {
 
   return (
     <div className="flex h-full flex-col gap-6">
-      <header>
-        <h1 className="titulo-tela">{t("Desempenho")}</h1>
-        <p className="text-sm text-muted-foreground">
-          {canCompare
+      <CabecalhoDaPagina
+        titulo={t("Desempenho")}
+        descricao={canCompare
             ? t("Custo do atendimento e desempenho de cada atendente nos últimos 30 dias. O funil mostra os cartões abertos agora.")
             : t("Custo do atendimento e seu desempenho nos últimos 30 dias. O funil mostra os seus cartões abertos agora.")}
-        </p>
-      </header>
+      />
 
       <MetricsClient canCompare={canCompare} currentUserId={user.id} />
     </div>

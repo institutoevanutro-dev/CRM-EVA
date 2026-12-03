@@ -13,6 +13,7 @@ import { Sanfona, TiposDeAgendamentoClient, type TipoRow } from "./_client";
 import { CanalDoLembrete } from "./_canal-do-lembrete";
 import { AgendaDaClinicorp } from "./_clinicorp";
 import { RecursosDaAgenda, type SalaRow, type UnidadeRow } from "./_resources";
+import { CabecalhoDaPagina } from "@/components/shell/CabecalhoDaPagina";
 
 export const metadata = { title: "Tipos de agendamento" };
 
@@ -108,12 +109,10 @@ export default async function TiposDeAgendamentoPage() {
 
   return (
     <div className="flex h-full flex-col gap-6">
-      <header>
-        <h1 className="titulo-tela">{t("Tipos de agendamento")}</h1>
-        <p className="mt-1 text-sm text-text-muted">
-          {t("O que se pode marcar, quanto dura e quem atende. É isto que a tela de marcar e o agente de IA oferecem ao cliente.")}
-        </p>
-      </header>
+      <CabecalhoDaPagina
+        titulo={t("Tipos de agendamento")}
+        descricao={t("O que se pode marcar, quanto dura e quem atende. É isto que a tela de marcar e o agente de IA oferecem ao cliente.")}
+      />
       <TiposDeAgendamentoClient
         tiposIniciais={(tipos ?? []) as TipoRow[]}
         erroDeLeitura={erroTipos ? erroTipos.message : null}
