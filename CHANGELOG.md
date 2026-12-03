@@ -8,6 +8,12 @@ Se você roda o DeskcommCRM numa VPS, **leia a seção da versão para a qual es
 
 ## [Não lançado]
 
+## [5.57.0] — 2026-12-03
+
+### Adicionado
+
+- **Passo de texto ou mídia do follow-up sai como modelo aprovado depois das 24h no número oficial** No editor de follow-up, o passo de texto e o de mídia ganharam o campo "Fora das 24h, enviar este modelo aprovado". Dentro das 24h desde a última mensagem do contato nada muda: sai o texto ou a foto do passo, sem IA. Depois delas, num número oficial (que só aceita modelo aprovado fora da janela), sai o modelo escolhido, com os campos preenchidos no passo — que aceitam `{{primeiro_nome}}` e as outras variáveis do contato. No passo de mídia, a foto do passo vai no cabeçalho do modelo; no de texto, o cabeçalho de mídia usa o link salvo no modelo. A publicação recusa modelo que não existe, que não está aprovado ou que ficou com campo sem valor. Se, na hora do envio, o modelo não puder sair (foi pausado, sumiu do número, o contato não tem o dado da variável), a sequência daquele contato para e abre um aviso na Central — nunca sai texto livre no lugar. Sem modelo no passo, tudo segue como antes, e números não oficiais não mudam.
+
 ## [5.56.1] — 2026-12-03
 
 ### Corrigido
@@ -10479,7 +10485,8 @@ Primeira versão marcada do DeskcommCRM. O projeto vinha sendo desenvolvido publ
 
 - **Node 22 é obrigatório para desenvolvimento.** A suíte de invariantes instancia o cliente do Supabase, que exige o `WebSocket` global — nativo apenas a partir do Node 22. Isso não afeta quem apenas hospeda: a VPS roda a imagem pronta.
 
-[Não lançado]: https://github.com/melgarafael/DeskcommCRM/compare/v5.56.1...HEAD
+[Não lançado]: https://github.com/melgarafael/DeskcommCRM/compare/v5.57.0...HEAD
+[5.57.0]: https://github.com/melgarafael/DeskcommCRM/compare/v5.56.1...v5.57.0
 [5.56.1]: https://github.com/melgarafael/DeskcommCRM/compare/v5.56.0...v5.56.1
 [5.56.0]: https://github.com/melgarafael/DeskcommCRM/compare/v5.55.1...v5.56.0
 [5.55.1]: https://github.com/melgarafael/DeskcommCRM/compare/v5.55.0...v5.55.1

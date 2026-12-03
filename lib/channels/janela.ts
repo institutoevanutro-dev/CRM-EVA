@@ -109,6 +109,28 @@ export function fimDaJanelaAutomatica(provider: string | null | undefined, lastI
   return new Date(new Date(lastInboundAt).getTime() + ms);
 }
 
+/**
+ * Agora, neste canal, só MODELO APROVADO sai: a janela de 24h fechou num canal
+ * que exige modelo fora dela. É a mesma régua da recusa `janela_fechada` do
+ * envio por token e do gate `messaging_window` da cadeia — o passo fixo do
+ * follow-up a usa para trocar o texto pelo modelo configurado nele.
+ *
+ * Provider desconhecido responde `false` (nunca lança): sem modelo, o envio
+ * segue o caminho de antes, e a cadeia decide como sempre decidiu.
+ */
+export function soModeloAprovadoSaiAgora(
+  provider: string | null | undefined,
+  lastInboundAt: string | null,
+  agora: Date,
+): boolean {
+  try {
+    const estado = estadoDaJanela(provider, lastInboundAt, agora);
+    return estado.tipo === "fechada" && estado.regra === "modelo";
+  } catch {
+    return false;
+  }
+}
+
 /** `true` quando o canal não tem a regra ou `agora` ainda está antes do fim. */
 export function automaticoPodeEnviar(provider: string | null | undefined, lastInboundAt: string | null, agora: Date): boolean {
   const fim = fimDaJanelaAutomatica(provider, lastInboundAt);

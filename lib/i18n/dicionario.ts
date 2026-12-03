@@ -13143,6 +13143,13 @@ export const DICIONARIO: Traducoes = {
   "Não dá para desfazer: o paciente já está em atendimento, ou o compromisso mudou. Recarregue e confira.": {
     es: "No se puede deshacer: el paciente ya está en atención, o la cita cambió. Recarga y verifica.",
   },
+  // O modelo aprovado de fora das 24h no passo de texto e de mídia do follow-up.
+  "Fora das 24h, enviar este modelo aprovado": { es: "Fuera de las 24h, enviar esta plantilla aprobada" },
+  "não está aprovado": { es: "no está aprobada" },
+  "Dentro das 24h sai o passo como está, sem modelo. Fora delas, o número oficial só aceita modelo aprovado: sem modelo aqui, o passo não sai.": {
+    es: "Dentro de las 24h el paso sale tal cual, sin plantilla. Fuera de ellas, el número oficial solo acepta plantilla aprobada: sin plantilla aquí, el paso no sale.",
+  },
+  "A imagem ou vídeo do passo vai no cabeçalho do modelo.": { es: "La imagen o el video del paso va en el encabezado de la plantilla." },
 };
 
 /**

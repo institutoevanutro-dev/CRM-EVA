@@ -126,6 +126,13 @@ export interface FollowupJobRequest {
     media_caption?: string;
     /** action (mode 'template') — id em `message_templates`; o turno carrega o corpo e envia sem modelo. */
     template_id?: string;
+    /**
+     * action (modes 'text'/'media') — o modelo aprovado que sai no lugar do passo
+     * quando a janela de 24h fechou num número que só aceita modelo
+     * (`modelo_fora_da_janela` do schema). Os valores vão crus: o turno resolve
+     * as variáveis do contato na hora do envio.
+     */
+    modelo_fora_da_janela?: { name: string; language: string; values: Record<string, string> };
     volta_index?: number;
     volta_total?: number;
     /** ai_classify — Task 5.1: classes possíveis + dica opcional pro classificador. */
@@ -357,18 +364,20 @@ export function turnPayloadExtras(
   }
   if (node.type === "action" && node.config.mode === "text") {
     const { body, variants } = node.config;
-    if (!variants?.length || !contactId) return { fixed_body: interpolarVolta(body, events) };
+    const modelo = node.config.modelo_fora_da_janela ? { modelo_fora_da_janela: node.config.modelo_fora_da_janela } : {};
+    if (!variants?.length || !contactId) return { fixed_body: interpolarVolta(body, events), ...modelo };
     // `body` é a variante 0. Mesma regra de hash da re-entrada, com a chave
     // (contato, nó): o mesmo paciente recebe sempre a mesma redação deste passo.
     const opcoes = [body, ...variants];
     const variante = indiceDaVariante(`${contactId}:${node.id}`, opcoes.length);
     const variantes = opcoes.map((o) => interpolarVolta(o, events));
-    return { fixed_body: variantes[variante]!, variante, variantes };
+    return { fixed_body: variantes[variante]!, variante, variantes, ...modelo };
   }
   if (node.type === "action" && node.config.mode === "media") {
     return {
       media_id: node.config.media_id,
       ...(node.config.caption ? { media_caption: interpolarVolta(node.config.caption, events) } : {}),
+      ...(node.config.modelo_fora_da_janela ? { modelo_fora_da_janela: node.config.modelo_fora_da_janela } : {}),
     };
   }
   if (node.type === "action" && node.config.mode === "template") {
