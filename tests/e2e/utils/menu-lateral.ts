@@ -18,6 +18,14 @@ export async function abrirMenuLateral(page: Page): Promise<void> {
 }
 
 /**
+ * Telas parecidas dividem uma entrada do menu e aparecem como abas no topo de cada uma
+ * (03/12/2026): a entrada abre a primeira, e as irmãs ficam a um clique na faixa.
+ */
+export function abasDaTela(page: Page, familia: string) {
+  return page.getByRole("navigation", { name: `Abas de ${familia}`, exact: true });
+}
+
+/**
  * Equipe, Conexões, Etiquetas, Produtos e o resto do que se ajusta de vez em quando não têm
  * linha no menu (03/12/2026): a porta é a página de Configurações, no rodapé do menu.
  */

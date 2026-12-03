@@ -1,5 +1,6 @@
 "use client";
 import { type ReactNode } from "react";
+import { AbasDaTela } from "@/components/shell/AbasDaTela";
 import { Sidebar } from "@/components/shell/Sidebar";
 import { TopBar } from "@/components/shell/TopBar";
 import { BarraDeProgressoNavegacao } from "@/components/shell/BarraDeProgressoNavegacao";
@@ -63,7 +64,12 @@ export function AppShell({ children }: AppShellProps) {
       */}
       <div className="flex min-h-[calc(100dvh-var(--faixas-de-cima,0px))] min-w-0 flex-1 flex-col">
         <TopBar />
-        <main id="conteudo" tabIndex={-1} className="flex-1 overflow-auto p-(--margem-do-conteudo) focus:outline-hidden">
+        <main id="conteudo" tabIndex={-1} className="flex-1 overflow-auto p-(--margem-do-conteudo) focus:outline-hidden has-[[data-abas-da-tela]]:[--altura-das-abas:calc(2.75rem+1px+var(--margem-do-conteudo))]">
+          {/* Dentro do <main>: rola junto com a tela. Quando a faixa existe, o <main> publica quanto
+              ela ocupa (abas de 44 px, a linha e a margem de baixo) em `--altura-das-abas`; as telas
+              que sangram até as bordas e ocupam a altura toda (Painel do funil, Meta Ads) descontam,
+              senão rolam a altura da faixa mesmo vazias. */}
+          <AbasDaTela />
           {children}
         </main>
       </div>
