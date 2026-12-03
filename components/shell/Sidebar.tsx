@@ -138,7 +138,9 @@ export function SidebarContent({
           type="button"
           onClick={() => alternar(item.id)}
           aria-expanded={expandido}
-          className="rotulo-secao flex min-h-11 w-full items-center gap-3 rounded-lg px-3 py-2 text-left text-gold transition-colors hover:bg-sidebar-active lg:min-h-10"
+          // `gap-1`: com 12 px de vão, "Atendimento e vendas" cortava a última letra (medido: faltavam 2 px).
+          // Com 4 px sobram 6, folga para a letra sair um pouco mais larga em outro navegador.
+          className="rotulo-secao flex min-h-11 w-full items-center gap-1 rounded-lg px-3 py-2 text-left text-gold transition-colors hover:bg-sidebar-active lg:min-h-10"
         >
           <span className="min-w-0 flex-1 truncate">{t(item.label)}</span>
           <CaretDown
