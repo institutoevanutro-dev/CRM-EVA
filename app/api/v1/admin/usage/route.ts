@@ -4,6 +4,7 @@ import { requirePlatformAdmin } from "@/lib/auth/requirePlatformAdmin";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { ok, fail } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
+import { logger } from "@/lib/logger";
 import { randomUUID } from "node:crypto";
 
 // ---------------------------------------------------------------------------
@@ -13,6 +14,16 @@ import { randomUUID } from "node:crypto";
 const querySchema = z.object({
   range: z.enum(["7d", "30d", "90d"]).default("30d"),
   tenant_id: z.string().uuid().optional(),
+});
+
+const numero = z.coerce.number();
+/** O jsonb de `fn_uso_da_plataforma` (migration 0451). Dia em UTC. */
+const usoSchema = z.object({
+  por_org: z.record(
+    z.string(),
+    z.object({ mensagens: numero, conversas: numero, chamadas: numero, tokens: numero, custo_cents: numero }),
+  ),
+  dias: z.record(z.string(), z.object({ mensagens: numero, tokens: numero, custo_cents: numero })),
 });
 
 // ---------------------------------------------------------------------------
@@ -119,69 +130,27 @@ export async function GET(req: NextRequest) {
   startDate.setDate(startDate.getDate() - days);
   const startIso = startDate.toISOString();
 
-  // ---- messages count per org ----
-  const messagesCountMap = new Map<string, number>();
-  if (orgIds.length > 0) {
-    const { data: msgRows, error: msgErr } = await admin
-      .from("messages")
-      .select("organization_id")
-      .in("organization_id", orgIds)
-      .gte("created_at", startIso);
-    if (!msgErr && msgRows) {
-      for (const row of msgRows) {
-        const oid = row.organization_id as string;
-        messagesCountMap.set(oid, (messagesCountMap.get(oid) ?? 0) + 1);
-      }
-    }
-  }
-
-  // ---- conversations count per org ----
-  const convsCountMap = new Map<string, number>();
-  if (orgIds.length > 0) {
-    const { data: convRows, error: convErr } = await admin
-      .from("conversations")
-      .select("organization_id")
-      .in("organization_id", orgIds)
-      .gte("created_at", startIso);
-    if (!convErr && convRows) {
-      for (const row of convRows) {
-        const oid = row.organization_id as string;
-        convsCountMap.set(oid, (convsCountMap.get(oid) ?? 0) + 1);
-      }
-    }
-  }
-
-  // ---- consumo de IA por org: `llm_calls`, a tabela única (migration 0130) ----
+  // ---- mensagens, conversas e IA, somadas no banco (migration 0451) ----
   //
-  // Lia `ai_invocations`, e a 0130 deixou essa tabela SEM NENHUM ESCRITOR:
-  // `lib/ai/log-invocation.ts` passou a gravar em `llm_calls`. O painel de
-  // plataforma continuaria somando o histórico congelado e, passados os 30 dias
-  // da janela, mostraria ZERO consumo para todo tenant com o dinheiro saindo —
-  // exatamente o sintoma que a 0130 existe para matar, reintroduzido na tela do
-  // outro lado. `tests/unit/telemetria-tem-um-leitor-so.test.ts` guarda isto.
-  const aiInvCountMap = new Map<string, number>();
-  const aiTokensMap = new Map<string, number>();
-  const aiCostMap = new Map<string, number>();
-
+  // Antes a rota baixava uma linha por mensagem, conversa e chamada de IA e
+  // somava aqui: o PostgREST corta em 1.000 linhas sem ordem, e os totais, o
+  // custo e os gráficos saíam menores que o real, em silêncio. A função devolve
+  // um jsonb só. A IA vem de `llm_calls`, a tabela única (migration 0130):
+  // `tests/unit/telemetria-tem-um-leitor-so.test.ts` guarda isto.
+  const nowIso = new Date().toISOString();
+  let uso: z.infer<typeof usoSchema> = { por_org: {}, dias: {} };
   if (orgIds.length > 0) {
-    const { data: aiRows, error: aiErr } = await admin
-      .from("llm_calls")
-      .select("organization_id, input_tokens, output_tokens, cost_cents")
-      .in("organization_id", orgIds)
-      .gte("created_at", startIso);
-    if (!aiErr && aiRows) {
-      for (const row of aiRows) {
-        const oid = row.organization_id as string;
-        aiInvCountMap.set(oid, (aiInvCountMap.get(oid) ?? 0) + 1);
-        aiTokensMap.set(
-          oid,
-          (aiTokensMap.get(oid) ?? 0) +
-            ((row.input_tokens as number) ?? 0) +
-            ((row.output_tokens as number) ?? 0),
-        );
-        aiCostMap.set(oid, (aiCostMap.get(oid) ?? 0) + ((row.cost_cents as number) ?? 0));
-      }
+    const { data, error } = await admin.rpc("fn_uso_da_plataforma", {
+      p_orgs: orgIds,
+      p_desde: startIso,
+      p_ate: nowIso,
+    });
+    const lido = usoSchema.safeParse(data);
+    if (error || !lido.success) {
+      logger.warn("admin/usage: fn_uso_da_plataforma falhou", { requestId, error: error?.message });
+      return fail("db_error", "Failed to aggregate usage", 500, { requestId });
     }
+    uso = lido.data;
   }
 
   // ---- agente publicado por organização ----
@@ -214,11 +183,11 @@ export async function GET(req: NextRequest) {
         organization_id: org.id,
         tenant_name: meta.display_name,
         tenant_slug: meta.slug,
-        messages_count: messagesCountMap.get(org.id) ?? 0,
-        ai_invocations_count: aiInvCountMap.get(org.id) ?? 0,
-        ai_tokens_total: aiTokensMap.get(org.id) ?? 0,
-        ai_cost_cents: aiCostMap.get(org.id) ?? 0,
-        conversations_count: convsCountMap.get(org.id) ?? 0,
+        messages_count: uso.por_org[org.id]?.mensagens ?? 0,
+        ai_invocations_count: uso.por_org[org.id]?.chamadas ?? 0,
+        ai_tokens_total: uso.por_org[org.id]?.tokens ?? 0,
+        ai_cost_cents: uso.por_org[org.id]?.custo_cents ?? 0,
+        conversations_count: uso.por_org[org.id]?.conversas ?? 0,
         agent_name: agentNamePorOrg[org.id] ?? null,
       };
     })
@@ -239,60 +208,18 @@ export async function GET(req: NextRequest) {
     dateLabels.push(d.toISOString().slice(0, 10));
   }
 
-  // messages per day
-  const msgDayMap = new Map<string, number>();
-  if (orgIds.length > 0) {
-    const filterOrgIds = tenant_id ? [tenant_id] : orgIds;
-    const { data: msgDays, error: msgDayErr } = await admin
-      .from("messages")
-      .select("created_at")
-      .in("organization_id", filterOrgIds)
-      .gte("created_at", startIso);
-    if (!msgDayErr && msgDays) {
-      for (const row of msgDays) {
-        const day = (row.created_at as string).slice(0, 10);
-        msgDayMap.set(day, (msgDayMap.get(day) ?? 0) + 1);
-      }
-    }
-  }
-
-  // ai cost + tokens per day
-  const aiCostDayMap = new Map<string, number>();
-  const aiTokensDayMap = new Map<string, number>();
-  if (orgIds.length > 0) {
-    const filterOrgIds = tenant_id ? [tenant_id] : orgIds;
-    // `llm_calls`, pelo mesmo motivo do bloco acima (migration 0130).
-    const { data: aiDays, error: aiDayErr } = await admin
-      .from("llm_calls")
-      .select("created_at, input_tokens, output_tokens, cost_cents")
-      .in("organization_id", filterOrgIds)
-      .gte("created_at", startIso);
-    if (!aiDayErr && aiDays) {
-      for (const row of aiDays) {
-        const day = (row.created_at as string).slice(0, 10);
-        aiCostDayMap.set(day, (aiCostDayMap.get(day) ?? 0) + ((row.cost_cents as number) ?? 0));
-        aiTokensDayMap.set(
-          day,
-          (aiTokensDayMap.get(day) ?? 0) +
-            ((row.input_tokens as number) ?? 0) +
-            ((row.output_tokens as number) ?? 0),
-        );
-      }
-    }
-  }
-
   const series: UsageSeries = {
     messages: dateLabels.map((date) => ({
       date,
-      count: msgDayMap.get(date) ?? 0,
+      count: uso.dias[date]?.mensagens ?? 0,
     })),
     ai_cost: dateLabels.map((date) => ({
       date,
-      cents: aiCostDayMap.get(date) ?? 0,
+      cents: uso.dias[date]?.custo_cents ?? 0,
     })),
     ai_tokens: dateLabels.map((date) => ({
       date,
-      tokens: aiTokensDayMap.get(date) ?? 0,
+      tokens: uso.dias[date]?.tokens ?? 0,
     })),
   };
 
