@@ -242,6 +242,23 @@ describe("recorte por campo do card", () => {
       consultas().filter((f) => f.dimensao === "etiqueta" && f.prefixo !== "criativo-"),
     ).toEqual([]);
   });
+
+  it("voltar a não separar depois de um prefixo é a consulta sem separação, sem o prefixo", async () => {
+    const user = userEvent.setup();
+    render(<PainelDoFunilClient podeConectar />);
+    await escolher(user, "Separar por", "Etiqueta com prefixo");
+    await user.type(screen.getByPlaceholderText("criativo-"), "criativo-");
+    await waitFor(
+      () => expect(consultas().at(-1)).toMatchObject({ dimensao: "etiqueta", prefixo: "criativo-" }),
+      COM_FOLGA,
+    );
+
+    await escolher(user, "Separar por", "Não separar");
+    await waitFor(() => expect(consultas().at(-1)?.dimensao).toBeUndefined(), COM_FOLGA);
+    // Prefixo esquecido muda a chave da leitura: três chamadas na plataforma
+    // de anúncios para os mesmos números que já estão guardados.
+    expect(consultas().at(-1)?.prefixo).toBeUndefined();
+  });
 });
 
 // Sem o botão "Aplicar", nada na tela avisa que um filtro ainda não valeu. Então

@@ -191,7 +191,9 @@ export function PainelDoFunilClient({ podeConectar }: { podeConectar: boolean })
       <FiltroDeEscolha
         rotulo={t("Separar por")}
         valor={rascunho.dimensao ?? ""}
-        aoMudar={(v) => mudar({ dimensao: v || undefined, campo: undefined })}
+        // Campo e prefixo são da separação que saiu: esquecidos no rascunho,
+        // mudariam a chave da leitura sem mudar os números.
+        aoMudar={(v) => mudar({ dimensao: v || undefined, campo: undefined, prefixo: undefined })}
         todos={t("Não separar")}
         opcoes={[
           { valor: "campo_contato", rotulo: t("Campo da ficha do contato") },
