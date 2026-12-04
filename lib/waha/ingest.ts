@@ -1256,7 +1256,15 @@ async function handleOutboundFromUserPhone(
     }
   }
 
-  await markConversation(admin, session.organization_id, conversationId, "outbound", previewFromMessage(p), now);
+  // A prova do eco (ver abaixo) vem ANTES do carimbo: o carimbo de saída ZERA as
+  // não lidas, e o eco de uma resposta da IA que venceu a corrida com o envio
+  // apagaria a "não lida" que o envio da IA deixa de propósito. O eco NOSSO não
+  // carimba — é o desfecho de quando ele não vence a corrida (`jaRegistrada`
+  // devolve acima): quem carimba a conversa é o próprio envio.
+  const ecoNosso = await ehEcoDeEnvioNosso(admin, session.organization_id, conversationId, p, idCandidates);
+  if (!ecoNosso) {
+    await markConversation(admin, session.organization_id, conversationId, "outbound", previewFromMessage(p), now);
+  }
 
   // Uma PESSOA respondeu este cliente pelo celular, fora do composer/IA — a IA
   // para NESTA conversa para não responder junto, por uma janela que expira
@@ -1293,7 +1301,7 @@ async function handleOutboundFromUserPhone(
   // qualquer outra fala pelo celular pausa durável. Desligado (padrão), nada
   // muda: `#on`/`#off` são texto comum e a pausa tem prazo.
   let comandoAplicado: ReturnType<typeof lerComandoDeControle> = null;
-  if (!(await ehEcoDeEnvioNosso(admin, session.organization_id, conversationId, p, idCandidates))) {
+  if (!ecoNosso) {
     const aceita = await agenteAceitaComandoDeCelular(admin, session.organization_id, conversationId);
     comandoAplicado = aceita ? lerComandoDeControle(bodyOf(p)) : null;
     let revogar = true;

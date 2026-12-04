@@ -104,7 +104,10 @@ describe("fiação — resposta manual pelo WhatsApp silencia o bot temporariame
     // Desde o porte do #on/#off (DeskcommCRM #1631) a guarda tem três desfechos
     // (`#off` durável / `#on` devolve / mensagem comum pausa). TODA ação sobre o
     // automático — e a leitura do interruptor do agente — fica DENTRO dela.
-    const guarda = /if \(!\(await ehEcoDeEnvioNosso\([^)]*\)\)\) \{/;
+    // A prova do eco é lida uma vez, antes do carimbo da conversa (o eco da IA não
+    // zera as não lidas), e a guarda usa esse resultado.
+    expect(corpo).toMatch(/const ecoNosso = await ehEcoDeEnvioNosso\(/);
+    const guarda = /if \(!ecoNosso\) \{/;
     expect(corpo).toMatch(new RegExp(guarda.source + /[\s\S]{0,300}?agenteAceitaComandoDeCelular\(/.source));
     expect(corpo).toMatch(new RegExp(guarda.source + /[\s\S]{0,700}?pausarIaDuravelmente\(/.source));
     expect(corpo).toMatch(new RegExp(guarda.source + /[\s\S]{0,1200}?devolverAtendimentoAoAgente\(/.source));
