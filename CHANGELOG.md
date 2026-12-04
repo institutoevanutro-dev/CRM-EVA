@@ -8,6 +8,16 @@ Se você roda o DeskcommCRM numa VPS, **leia a seção da versão para a qual es
 
 ## [Não lançado]
 
+## [5.59.1] — 2026-12-04
+
+### Alterado
+
+- **As cores de etapa, funil e etiqueta ficam mais fechadas** As oito cores que o sistema oferece para etapas, funis e etiquetas continuam as mesmas oito, com os mesmos nomes e na mesma ordem, mas em tons mais fechados, que combinam com o resto da tela. As etapas, os funis e as etiquetas que já tinham cor passam a aparecer no tom novo sozinhos: ninguém precisa escolher a cor de novo. Os gráficos de Uso de IA, da Evolução da IA e do Uso no painel de administração passam a usar as cores do tema (as da marca da instalação), e não mais o verde-vivo e o roxo; a caixinha que aparece ao passar o mouse neles acompanha o tema, em vez de sair sempre branca. Os tons foram escolhidos por medição, para continuarem distinguíveis entre si também por quem tem daltonismo. Vem na atualização, sem precisar fazer nada.
+
+### Corrigido
+
+- **Na barra de filtros, o teclado segue a ordem que se vê** Em Histórico de alterações, quem anda pela tela com a tecla Tab passa por "Limpar filtros" antes de "Exportar CSV", na mesma ordem em que os dois aparecem. Na Fila de follow-ups, o filtro "Situação" passa a ser anunciado pelos leitores de tela como "Filtrar por situação" (era "Filtrar por status"). O desenho das telas e os números não mudam. Vem na atualização, sem precisar fazer nada.
+
 ## [5.59.0] — 2026-12-04
 
 ### Adicionado
@@ -10560,7 +10570,8 @@ Primeira versão marcada do DeskcommCRM. O projeto vinha sendo desenvolvido publ
 
 - **Node 22 é obrigatório para desenvolvimento.** A suíte de invariantes instancia o cliente do Supabase, que exige o `WebSocket` global — nativo apenas a partir do Node 22. Isso não afeta quem apenas hospeda: a VPS roda a imagem pronta.
 
-[Não lançado]: https://github.com/melgarafael/DeskcommCRM/compare/v5.59.0...HEAD
+[Não lançado]: https://github.com/melgarafael/DeskcommCRM/compare/v5.59.1...HEAD
+[5.59.1]: https://github.com/melgarafael/DeskcommCRM/compare/v5.59.0...v5.59.1
 [5.59.0]: https://github.com/melgarafael/DeskcommCRM/compare/v5.58.2...v5.59.0
 [5.58.2]: https://github.com/melgarafael/DeskcommCRM/compare/v5.58.1...v5.58.2
 [5.58.1]: https://github.com/melgarafael/DeskcommCRM/compare/v5.58.0...v5.58.1
