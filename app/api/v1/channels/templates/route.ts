@@ -39,6 +39,12 @@ export interface TemplateView {
   parameterFormat: string;
   contractHash: string;
   syncedAt: string;
+  /**
+   * O número dono desta definição. Dois números têm modelos diferentes: a
+   * campanha só oferece os do número por onde ela sai. `null` só em base
+   * anterior à 0144.
+   */
+  channelSessionId: string | null;
   slots: Array<{
     key: string;
     expects: string;
@@ -122,7 +128,7 @@ export async function GET(): Promise<NextResponse> {
   const { data, error } = await admin
     .from("meta_templates")
     .select(
-      "name, language, status, category, rejected_reason, quality_score, parameter_format, contract_hash, components, synced_at, saved_values",
+      "name, language, status, category, rejected_reason, quality_score, parameter_format, contract_hash, components, synced_at, saved_values, channel_session_id",
     )
     .eq("organization_id", r.orgId)
     .order("status")
@@ -149,6 +155,7 @@ export async function GET(): Promise<NextResponse> {
       parameterFormat: contrato.parameterFormat,
       contractHash: row.contract_hash,
       syncedAt: row.synced_at,
+      channelSessionId: row.channel_session_id ?? null,
       slots: contrato.slots.map((s) => ({
         key: s.key,
         expects: s.expects,

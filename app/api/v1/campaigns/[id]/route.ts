@@ -18,9 +18,16 @@ import { carregarCampanha } from "@/lib/campanhas/acoes";
 import { mesclarFiltroDeAudiencia } from "@/lib/campanhas/audiencia";
 import { contatosQueReceberam } from "@/lib/campanhas/consulta-de-audiencia";
 import { ehEditavel, ehTerminal } from "@/lib/campanhas/maquina-de-estados";
+import { resolverModeloDaCampanha, valoresGravados } from "@/lib/campanhas/modelo";
 import { gravarPool, lerPoolExtra } from "@/lib/campanhas/pool-de-numeros";
 import { janelaDeEnvio } from "@/lib/campanhas/ritmo";
-import { editarCampanhaSchema, erroDaJanela, mensagemDaRecusa } from "@/lib/campanhas/schemas";
+import {
+  MODELO_INCOMPLETO,
+  MODELO_SEM_RODIZIO,
+  editarCampanhaSchema,
+  erroDaJanela,
+  mensagemDaRecusa,
+} from "@/lib/campanhas/schemas";
 import { knobsDoCanal } from "@/lib/automation/janela-do-canal";
 import { traduzir } from "@/lib/i18n/dicionario";
 import { requireSupportWrite } from "@/lib/impersonate/support";
@@ -34,7 +41,8 @@ const COLUNAS =
   "audience_filter, audience_version, content_version, snapshot_total, snapshot_eligible, " +
   "snapshot_excluded, scheduled_at, prepared_at, started_at, paused_at, completed_at, " +
   "cancelled_at, failure_code, intervalo_segundos, janela_inicio_hora, janela_fim_hora, " +
-  "teto_diario, teto_horario, pipeline_id, stage_id, agent_id, created_at, created_by";
+  "teto_diario, teto_horario, pipeline_id, stage_id, agent_id, created_at, created_by, " +
+  "template_name, template_language, template_values";
 
 export async function GET(
   _req: NextRequest,
@@ -199,7 +207,6 @@ export async function PATCH(
   for (const campo of [
     "name",
     "description",
-    "message_body",
     "intervalo_segundos",
     "janela_inicio_hora",
     "janela_fim_hora",
@@ -214,9 +221,57 @@ export async function PATCH(
   }
   if (entrada.base_legal !== undefined) mudanca.base_legal = entrada.base_legal;
   if (entrada.lia_ref !== undefined) mudanca.lia_ref = entrada.lia_ref;
-  // Mexer no TEXTO sobe a versão do conteúdo: é ela que o destinatário carrega,
-  // e é por ela que se sabe se a mensagem preparada é a mensagem de hoje.
-  if (entrada.message_body !== undefined && entrada.message_body !== campanha.message_body) {
+
+  // ═══ O modelo aprovado (migration 0454) ═══
+  // O que vale é o MESCLADO, como na janela. Com modelo, o texto é derivado no
+  // servidor contra o espelho do número da campanha; o `message_body` do corpo
+  // é ignorado. Sem modelo, o texto é o digitado, como sempre.
+  const nomeDoModelo = entrada.template_name === undefined ? campanha.template_name : entrada.template_name;
+  const idiomaDoModelo =
+    entrada.template_language === undefined ? campanha.template_language : entrada.template_language;
+  if ((nomeDoModelo == null) !== (idiomaDoModelo == null)) {
+    return fail("validation_failed", t(MODELO_INCOMPLETO), 422, { requestId });
+  }
+  if (nomeDoModelo && idiomaDoModelo) {
+    const extras = entrada.channel_session_ids ?? (await lerPoolExtra(supabase, authz.org.orgId, id));
+    if (extras.length > 0) return fail("validation_failed", t(MODELO_SEM_RODIZIO), 422, { requestId });
+    const mexeNoConteudo = (
+      ["template_name", "template_language", "template_values", "channel_session_id", "message_body"] as const
+    ).some((campo) => entrada[campo] !== undefined);
+    if (mexeNoConteudo) {
+      const modelo = await resolverModeloDaCampanha(supabase, {
+        organizationId: authz.org.orgId,
+        channelSessionId: entrada.channel_session_id ?? campanha.channel_session_id,
+        modelo: {
+          name: nomeDoModelo,
+          language: idiomaDoModelo,
+          values:
+            entrada.template_values === undefined
+              ? valoresGravados(campanha.template_values)
+              : (entrada.template_values ?? {}),
+        },
+      });
+      if (!modelo.ok) return fail("campanha_conteudo_invalido", t(modelo.mensagem), 422, { requestId });
+      mudanca.message_body = modelo.corpo;
+      mudanca.template_name = nomeDoModelo;
+      mudanca.template_language = idiomaDoModelo;
+      mudanca.template_values = modelo.valores;
+    }
+  } else {
+    if (campanha.template_name) {
+      mudanca.template_name = null;
+      mudanca.template_language = null;
+      mudanca.template_values = null;
+    }
+    if (entrada.message_body !== undefined) mudanca.message_body = entrada.message_body;
+  }
+
+  // Mexer no TEXTO (ou no modelo) sobe a versão do conteúdo: é ela que o
+  // destinatário carrega, e é por ela que se sabe se a mensagem preparada é a
+  // mensagem de hoje.
+  const mudou = (campo: "message_body" | "template_name" | "template_language" | "template_values") =>
+    mudanca[campo] !== undefined && JSON.stringify(mudanca[campo]) !== JSON.stringify(campanha[campo] ?? null);
+  if (mudou("message_body") || mudou("template_name") || mudou("template_language") || mudou("template_values")) {
     mudanca.content_version = campanha.content_version + 1;
   }
 

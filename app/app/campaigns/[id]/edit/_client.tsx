@@ -39,7 +39,7 @@ import { useT } from "@/hooks/i18n/useT";
 import { useAgentesPublicados, useEtapas, useFunis } from "@/hooks/campanhas/useDestinoDaCampanha";
 import { destinosDe } from "@/lib/campanhas/maquina-de-estados";
 
-import { MensagemDaCampanha } from "../../_components/MensagemDaCampanha";
+import { ConteudoDaCampanhaSecao, useConteudoDaCampanha } from "../../_components/ModeloDaCampanha";
 import {
   PUBLICO_EM_BRANCO,
   PublicoDaCampanha,
@@ -61,7 +61,8 @@ export function EditarCampanha({ id }: { id: string }) {
   const [baseLegal, setBaseLegal] = useState<"consent" | "legitimate_interest">("consent");
   const [liaRef, setLiaRef] = useState("");
   const [publico, setPublico] = useState(PUBLICO_EM_BRANCO);
-  const [texto, setTexto] = useState("");
+  const conteudo = useConteudoDaCampanha(canal);
+  const { carregar } = conteudo;
   const [funil, setFunil] = useState("");
   const [etapa, setEtapa] = useState("");
   const [agente, setAgente] = useState("");
@@ -81,12 +82,12 @@ export function EditarCampanha({ id }: { id: string }) {
     setBaseLegal(c.base_legal === "legitimate_interest" ? "legitimate_interest" : "consent");
     setLiaRef(c.lia_ref ?? "");
     setPublico(publicoDoFiltro(c.audience_filter));
-    setTexto(c.message_body ?? "");
+    carregar(c);
     setFunil(c.pipeline_id ?? "");
     setEtapa(c.stage_id ?? "");
     setAgente(c.agent_id ?? "");
     setCarregado(true);
-  }, [campanha.data, carregado]);
+  }, [campanha.data, carregado, carregar]);
 
   // Falha ANTES de "carregando": sem isto, um erro deixava a tela no cinza para
   // sempre, sem "Tentar novamente" (auditoria de 17/11/2026, item 27).
@@ -148,7 +149,7 @@ export function EditarCampanha({ id }: { id: string }) {
   const podeSalvar =
     nome.trim() !== "" &&
     canal !== "" &&
-    texto.trim() !== "" &&
+    conteudo.pronto &&
     conferirPublico(filtro).valido &&
     (baseLegal !== "legitimate_interest" || liaRef.trim() !== "");
 
@@ -213,11 +214,11 @@ export function EditarCampanha({ id }: { id: string }) {
 
       <Card className="space-y-4 p-4">
         <h2 className="font-medium">{t("Público")}</h2>
-        <PublicoDaCampanha campos={publico} onChange={setPublico} gravado={gravado} texto={texto} campanhaId={id} />
+        <PublicoDaCampanha campos={publico} onChange={setPublico} gravado={gravado} texto={conteudo.corpo} campanhaId={id} />
       </Card>
 
       <Card className="p-4">
-        <MensagemDaCampanha texto={texto} onChange={setTexto} />
+        <ConteudoDaCampanhaSecao conteudo={conteudo} />
       </Card>
 
       <Card className="space-y-4 p-4">
@@ -295,7 +296,9 @@ export function EditarCampanha({ id }: { id: string }) {
               {
                 name: nome.trim(),
                 channel_session_id: canal,
-                message_body: texto.trim(),
+                ...conteudo.paraEnviar,
+                // Com modelo a campanha sai só pelo principal: o rodízio é limpo.
+                ...(conteudo.comModelo ? { channel_session_ids: [] } : {}),
                 base_legal: baseLegal,
                 lia_ref: liaRef.trim() || null,
                 audience_filter: filtro,

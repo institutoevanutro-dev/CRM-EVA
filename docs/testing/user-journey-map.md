@@ -3030,3 +3030,19 @@ Lote 2 da auditoria de 17/11/2026 (itens 13 a 27). A gerente cria, edita, prepar
 | J44.14 `[P1]` | Duplica uma campanha que já enviou (envio simulado no banco fictício) | A cópia diz "2 pessoas que já receberam a original ficam de fora"; a contagem mostra "Já recebeu a campanha original" | PROVADO NA TELA (Chromium 1440 e WebKit 390) |
 
 **O que esta jornada NÃO tem:** envio real (sem WAHA), lista de destinatários andando durante um envio de verdade (o recarregar e o filtro por carimbo têm teste) e Safari de verdade (só o WebKit do Playwright).
+
+## J45 — Campanha pelo número oficial com modelo aprovado `[P1]` (2026-12-03)
+
+Pedido da Ilha Odonto: no número oficial, texto livre só chega a quem escreveu nas últimas 24 horas, e a campanha de texto não chegava a ninguém. Migration 0454. **Ainda não provado na tela** (a máquina estava com carga acima de 120 e outras sessões usando o Supabase local); a cobertura abaixo é de teste de tela (Testing Library) e de rota/rodada.
+
+| Caso | O que a pessoa faz | Resultado esperado | Situação |
+|---|---|---|---|
+| J45.1 `[P1]` | Escolhe o número oficial em "Nova campanha" | Aparece "Como a mensagem sai", já em "Modelo aprovado", com a lista dos modelos aprovados do número | TESTE DE TELA |
+| J45.2 `[P1]` | Escolhe o modelo e deixa o campo `nome` como vem | Campo com "Primeiro nome do contato" e reserva "cliente"; balão com o texto do modelo e "Ana" | TESTE DE TELA |
+| J45.3 `[P1]` | Apaga a reserva | Frase "quem não tiver nome no cadastro fica de fora da campanha, com o motivo na lista" | TESTE DE TELA |
+| J45.4 `[P2]` | Abre um modelo com imagem | Opção desligada com "ainda não suportado na campanha" | TESTE DE TELA + UNIT |
+| J45.5 `[P1]` | Escolhe o número por QR | Só texto livre, como antes | TESTE DE TELA |
+| J45.6 `[P0]` | Inicia a campanha com modelo | Cada pessoa recebe `type: template` com o seu nome; quem não tem nome recebe "cliente"; o mesmo ator da campanha de texto (gate pré-go-live igual) | UNIT (rodada) |
+| J45.7 `[P1]` | O modelo é pausado pela Meta depois de salvo | "Preparar" recusa com a frase e a campanha fica em rascunho | UNIT |
+
+**O que esta jornada NÃO tem:** prova pela tela num build local, envio real à Meta e modelo com imagem.

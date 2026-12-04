@@ -65,4 +65,19 @@ describe("renderTemplateBody — o texto que o LEAD vai ler", () => {
     );
     expect(texto).toBe("Oi Ana");
   });
+
+  it("{{1}} do cabeçalho, {{1}} do corpo e o cupom do botão não colidem", () => {
+    // Pela chave crua os três eram "1" e o botão vencia: o texto gravado saía
+    // "Promo de EVA10 / Olá EVA10" enquanto para a Meta ia o certo.
+    const texto = renderTemplateBody(
+      [
+        { type: "HEADER", format: "TEXT", text: "Promo de {{1}}" },
+        { type: "BODY", text: "Olá {{1}}, sua avaliação em {{2}}." },
+        { type: "BUTTONS", buttons: [{ type: "COPY_CODE", example: "EVA10" }] },
+      ],
+      { "header:1": "Dezembro", "1": "Ana", "2": "05/12", "button0:1": "EVA10" },
+      { name: "x", language: "pt_BR" },
+    );
+    expect(texto).toBe("Promo de Dezembro\n\nOlá Ana, sua avaliação em 05/12.");
+  });
 });

@@ -54,6 +54,7 @@ import {
 
 import { motivoParaExcluir, recusouMarketing } from "./elegibilidade";
 import { hashDoEndereco } from "./exclusoes";
+import { conteudoDoEnvio } from "./modelo";
 import { renderizar } from "./renderizador";
 import { escolherNumero, poolDaCampanha, type NumeroDisponivel } from "./rodizio";
 import { numeroLivreParaCampanha, podeMandarAgora, proximaTentativa, type RitmoDaCampanha } from "./ritmo";
@@ -99,11 +100,16 @@ interface CampanhaRow {
   janela_fim_hora: number | null;
   teto_diario: number | null;
   teto_horario: number | null;
+  /** O modelo aprovado (migration 0454). `null` = texto livre. */
+  template_name: string | null;
+  template_language: string | null;
+  template_values: unknown;
 }
 
 const COLUNAS_DA_CAMPANHA =
   "id, organization_id, channel_session_id, name, message_body, content_version, " +
-  "intervalo_segundos, janela_inicio_hora, janela_fim_hora, teto_diario, teto_horario";
+  "intervalo_segundos, janela_inicio_hora, janela_fim_hora, teto_diario, teto_horario, " +
+  "template_name, template_language, template_values";
 
 /**
  * O status da organização embutido com `!inner` no `select`, e filtrado na
@@ -237,6 +243,8 @@ interface DestinatarioRow {
   contact_id: string;
   recipient_address: string | null;
   rendered_body: string | null;
+  /** O que a preparação congelou da pessoa (`{ nome }`). */
+  variables?: unknown;
   contacts: {
     id: string;
     name: string | null;
@@ -278,7 +286,7 @@ async function rodarUmaCampanha(
   const { data: fila } = await admin
     .from("campaign_recipients")
     .select(
-      "id, contact_id, recipient_address, rendered_body, " +
+      "id, contact_id, recipient_address, rendered_body, variables, " +
         "contacts(id, name, display_name, phone_number, is_blocked, is_anonymized, inbox_hidden_at, consent)",
     )
     .eq("campaign_id", campanha.id)
@@ -378,7 +386,9 @@ async function rodarUmaCampanha(
     tetoDiario: campanha.teto_diario,
     tetoHorario: campanha.teto_horario,
   };
-  const numeros = await numerosDaCampanha(admin, campanha);
+  // Modelo aprovado é por NÚMERO: a campanha com modelo fala só pelo principal
+  // (a API já recusa o rodízio nela; isto segura o dia em que alguém o gravar).
+  const numeros = campanha.template_name ? [campanha.channel_session_id] : await numerosDaCampanha(admin, campanha);
   // O fuso da janela da campanha é o do número PRINCIPAL: ela é uma decisão da
   // campanha, e precisa de um relógio só — três números em fusos diferentes
   // fariam a mesma campanha abrir e fechar a janela três vezes.
@@ -546,6 +556,15 @@ async function enviarSobOLock(
     { nome: nomeDoContato(contato) },
     { agora, fuso },
   ).texto;
+  // Os valores do MODELO saem do nome CONGELADO na preparação — o mesmo que já
+  // está no `rendered_body` —, para a conversa mostrar o que a Meta entrega.
+  const congeladoDaPessoa = (alvo.variables ?? {}) as { nome?: string | null };
+  const conteudo = conteudoDoEnvio(
+    campanha,
+    corpo,
+    { nome: congeladoDaPessoa.nome !== undefined ? congeladoDaPessoa.nome : nomeDoContato(contato) },
+    { agora, fuso },
+  );
 
   try {
     const boundary = await beginServiceAtOrigin(
@@ -578,8 +597,9 @@ async function enviarSobOLock(
       } as Parameters<typeof sendMessageHandler>[1],
       {
         conversation_id: boundary.conversation_id,
-        type: "text",
-        body: corpo,
+        // Texto livre, ou o modelo aprovado com os valores desta pessoa. O
+        // `actor` acima não muda: o gate pré-go-live do número vale igual.
+        ...conteudo,
         metadata: {
           source: "campaign",
           campaign_id: campanha.id,
