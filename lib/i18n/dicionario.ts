@@ -12025,6 +12025,7 @@ export const DICIONARIO: Traducoes = {
   "(sem campanha)": { es: "(sin campaña)" },
   "(sem valor)": { es: "(sin valor)" },
   "O período tem dados demais para ler de uma vez: alguns números cobrem só parte dele. Diminua o período.": { es: "El período tiene demasiados datos para leerlos de una vez: algunos números cubren solo una parte. Reduzca el período." },
+  "Este período tem compromissos demais para mostrar de uma vez: os últimos dias podem aparecer incompletos. Use a visão Semana ou Dia para ver todos.": { es: "Este período tiene demasiadas citas para mostrarlas de una vez: los últimos días pueden aparecer incompletos. Use la vista Semana o Día para verlas todas." },
   "Números do período": { es: "Números del período" },
   "Como é contado": { es: "Cómo se cuenta" },
   "Investimento": { es: "Inversión" },

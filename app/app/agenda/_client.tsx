@@ -401,7 +401,11 @@ export function AgendaClient({
   const naJanelaDoServidor =
     recorteDaGrade.de === recorteDoServidor.de && recorteDaGrade.ate === recorteDoServidor.ate;
 
-  const { data: agendamentosVivos, isError: agendamentosFalharam } = useAgendamentos(recorteDaGrade);
+  const {
+    data: agendamentosVivos,
+    isError: agendamentosFalharam,
+    cortado: periodoCortado,
+  } = useAgendamentos(recorteDaGrade);
   // Marcado pela IA ou por um colega aparece sem recarregar (achado 2, 16/11).
   useAgendaAoVivo(recorteDaGrade);
   const todos: Agendamento[] = React.useMemo(
@@ -980,6 +984,20 @@ export function AgendaClient({
                 dados de execuções anteriores) e reprovou no CI, onde o banco nasce
                 limpo. O mesmo formato do defeito que `agenda-tela-do-produto` já
                 tinha pago: verde por banco sujo. */}
+            {/* O período passou do teto da leitura (5.000) e o fim dele não
+                chegou: sem este aviso, os últimos dias pareceriam livres. A
+                visão menor lê um recorte menor. */}
+            {periodoCortado ? (
+              <p
+                role="status"
+                data-testid="aviso-agenda-cortada"
+                className="rounded-lg border border-border bg-surface p-3 text-sm text-muted-foreground"
+              >
+                {t(
+                  "Este período tem compromissos demais para mostrar de uma vez: os últimos dias podem aparecer incompletos. Use a visão Semana ou Dia para ver todos.",
+                )}
+              </p>
+            ) : null}
             {/* Só com o período CHEGADO: enquanto carrega, a lista é vazia por
                 falta de resposta, não por falta de agendamento. */}
             {!carregandoPeriodo && agendamentos.length === 0 ? (

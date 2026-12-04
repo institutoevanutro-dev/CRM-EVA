@@ -412,7 +412,13 @@ export async function GET(req: NextRequest): Promise<Response> {
     }
   }
 
-  return ok([...resultado.agendamentos, ...externos], { requestId });
+  // `has_more` quando o período passou do teto da leitura: a grade desenha o
+  // que chegou e AVISA que o fim do recorte ficou de fora, em vez de mostrar
+  // dias vazios como se estivessem livres.
+  return ok([...resultado.agendamentos, ...externos], {
+    requestId,
+    ...(resultado.truncado ? { meta: { has_more: true } } : {}),
+  });
 }
 
 export async function POST(req: NextRequest): Promise<Response> {
