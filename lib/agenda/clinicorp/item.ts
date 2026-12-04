@@ -86,8 +86,9 @@ const itemSchema = z.object({
 /** Texto do campo, aparado e cortado; ausente ou de outro tipo = `null` (não veio). */
 const texto = (v: unknown, max: number): string | null =>
   // Por ponto de código, não por unidade UTF-16: cortar um emoji ao meio deixa
-  // surrogate solto, o Postgres recusa o jsonb e o lote inteiro falha.
-  typeof v === "string" ? Array.from(v.trim()).slice(0, max).join("").trim() : null;
+  // surrogate solto, o Postgres recusa o jsonb e o lote inteiro falha. O \u0000
+  // também (o jsonb não o aceita), então sai antes do corte.
+  typeof v === "string" ? Array.from(v.split("\u0000").join("").trim()).slice(0, max).join("").trim() : null;
 
 /** Cor só em hex ("#fff9c4"); vazio apaga; outro formato conta como não veio. */
 const cor = (v: unknown): string | null => {

@@ -223,6 +223,11 @@ describe("lerEventoDoWebhook", () => {
     expect(/[\uD800-\uDBFF](?![\uDC00-\uDFFF])/.test(d)).toBe(false);
   });
 
+  it("\\u0000 no nome ou na descrição sai (o jsonb o recusaria e o lote inteiro cairia)", () => {
+    const o = lerEventoDoWebhook({ Payload: { ...documento, PatientName: "Paciente\u0000 Ficticia", CategoryDescription: "Rev\u0000isão" } }, FUSO);
+    expect(o).toMatchObject({ patient_name: "Paciente Ficticia", category_description: "Revisão" });
+  });
+
   it("sem Payload, Payload que não é objeto ou documento ilegível: nada", () => {
     expect(lerEventoDoWebhook(null, FUSO)).toBeNull();
     expect(lerEventoDoWebhook({ Event: "x" }, FUSO)).toBeNull();

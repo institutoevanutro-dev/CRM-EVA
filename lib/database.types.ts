@@ -2677,6 +2677,12 @@ export type Database = {
           },
         ]
       }
+      calendar_clinicorp_crm_ids: {
+        Row: { created_at: string; external_id: string; organization_id: string }
+        Insert: { created_at?: string; external_id: string; organization_id: string }
+        Update: { created_at?: string; external_id?: string; organization_id?: string }
+        Relationships: []
+      }
       calendar_clinicorp_imported_events: {
         Row: {
           created_at: string
@@ -9028,6 +9034,10 @@ export type Database = {
       }
       fn_expurgar_nonces_de_oauth: {
         Args: { p_dias: number; p_lote?: number }
+        Returns: number
+      }
+      fn_expurgar_ocupacao_da_clinicorp: {
+        Args: { p_limite?: number; p_retencao_dias?: number }
         Returns: number
       }
       fn_gasto_de_ia_do_mes: { Args: { p_org: string }; Returns: number }

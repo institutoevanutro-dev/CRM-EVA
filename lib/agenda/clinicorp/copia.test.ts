@@ -6,7 +6,7 @@ vi.mock("@/lib/webhooks/secrets", () => ({
   decryptWebhookSecret: vi.fn(async () => "token-ficticio"),
 }));
 
-const { apagarPassadoDaClinicorp, copiarDaClinicorp, MOTIVOS, DIAS_COPIADOS } = await import("./copia");
+const { copiarDaClinicorp, MOTIVOS, DIAS_COPIADOS } = await import("./copia");
 
 /**
  * A cópia contra um receptor HTTP falso (nenhum dado real). Mede: o pedido
@@ -105,8 +105,9 @@ describe("copiarDaClinicorp", () => {
     const integracao = db.tabelas.calendar_clinicorp_integrations![0]!;
     expect(integracao.last_sync_at).toBe(AGORA.toISOString());
     expect(integracao.last_sync_error).toBeNull();
-    // A cópia do passado distante some.
-    expect(db.tabelas.calendar_clinicorp_events).toEqual([]);
+    // O passado não é apagado aqui: é a poda diária (data-retention) que alcança
+    // também a clínica só de webhook.
+    expect(db.tabelas.calendar_clinicorp_events).toHaveLength(1);
   });
 
   it("0455: o \"Nome na Agenda\" que o gestor deu não é desfeito pela cópia; nome vazio é preenchido", async () => {
@@ -127,16 +128,6 @@ describe("copiarDaClinicorp", () => {
       { organization_id: ORG, professional_id: "9001", name: "Dra. Fictícia · Serra" },
       { organization_id: ORG, professional_id: "9002", name: "Outra de Lá" },
     ]);
-  });
-
-  it("0455: a varredura apaga o passado de TODA organização, inclusive a só de webhook", async () => {
-    const OUTRA = "bbbbbbbb-0000-4000-8000-000000000002";
-    db.tabelas.calendar_clinicorp_events!.push(
-      { organization_id: OUTRA, id: "velho-webhook", ends_at: "2026-09-01T00:00:00.000Z", patient_name: "Paciente Fictícia" },
-      { organization_id: OUTRA, id: "recente", ends_at: "2026-11-20T00:00:00.000Z" },
-    );
-    expect(await apagarPassadoDaClinicorp(db.cliente as never, AGORA)).toBe(2);
-    expect(db.tabelas.calendar_clinicorp_events!.map((l) => l.id)).toEqual(["recente"]);
   });
 
   it("com assinante (conta de grupo), manda `subscriber_id`", async () => {

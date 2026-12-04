@@ -28,8 +28,7 @@ import { lerAgendaDaClinicorp, lerProfissionaisDaClinicorp } from "./item";
 export const DIAS_COPIADOS = 90;
 /** O tamanho de cada pedido à Clinicorp. A API não documenta limite de período. */
 const DIAS_POR_PEDIDO = 30;
-/** A cópia do passado não serve ao motor; some depois disto. */
-const GUARDA_DO_PASSADO_DIAS = 30;
+/* O passado some pela poda diária (`fn_expurgar_ocupacao_da_clinicorp`, cron data-retention). */
 
 export const MOTIVOS = {
   credencial: "A Clinicorp recusou o Usuário API ou o Token API. Confira e salve de novo.",
@@ -65,26 +64,6 @@ const somarDias = (dia: string, dias: number): string => {
   d.setUTCDate(d.getUTCDate() + dias);
   return d.toISOString().slice(0, 10);
 };
-
-/**
- * Apaga o horário que terminou há mais de GUARDA_DO_PASSADO_DIAS — e com ele o
- * nome do paciente (0455). Sem `organizationId` é a varredura do cron, que
- * alcança também a clínica só de webhook (sem credencial, ela nunca passa pela
- * cópia). Devolve quantas linhas saíram.
- */
-export async function apagarPassadoDaClinicorp(
-  admin: SupabaseClient,
-  agora: Date,
-  organizationId?: string,
-): Promise<number> {
-  let q = admin
-    .from("calendar_clinicorp_events")
-    .delete({ count: "exact" })
-    .lt("ends_at", new Date(agora.getTime() - GUARDA_DO_PASSADO_DIAS * 86_400_000).toISOString());
-  if (organizationId) q = q.eq("organization_id", organizationId);
-  const { count } = await q;
-  return count ?? 0;
-}
 
 export async function copiarDaClinicorp(
   admin: SupabaseClient,
@@ -184,7 +163,6 @@ export async function copiarDaClinicorp(
       }
     }
 
-    await apagarPassadoDaClinicorp(admin, agora, organizationId);
     await admin
       .from("calendar_clinicorp_integrations")
       .update({ last_sync_at: agora.toISOString(), last_sync_error: null, updated_at: agora.toISOString() })

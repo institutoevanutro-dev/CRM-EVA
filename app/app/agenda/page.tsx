@@ -357,8 +357,9 @@ export default async function AgendaPage() {
          * Google" no rótulo acessível. O que faltava era alguém entregar os
          * dados: o tratamento existia e nunca recebia uma linha.
          *
-         * `titulo: "Ocupado"` é o rótulo, não o nome do evento — ver o
-         * comentário da consulta acima sobre por que o `title` não é lido.
+         * O título vem de `tituloDoBlocoExterno`: "Ocupado" no Google (nunca o
+         * `title` do evento — ver o comentário da consulta acima); na Clinicorp,
+         * categoria e agenda, ou "Clinicorp" / "Ocupado (Clinicorp)".
          * `quemSeraAtendido` só existe no bloco da Clinicorp com paciente
          * (0455); no do Google fica ausente, como o tipo documenta.
          */

@@ -66,6 +66,7 @@ import {
   RETENCAO_AUDITORIA_DIAS_PADRAO,
   RETENCAO_AUDITORIA_DIAS_PISO,
   RETENCAO_CHECKPOINTS_DIAS_PADRAO,
+  RETENCAO_OCUPACAO_CLINICORP_DIAS_PADRAO,
   RETENCAO_CHECKPOINTS_DIAS_PISO,
   RETENCAO_COPIAS_ENVIADAS_DIAS_PADRAO,
   RETENCAO_COPIAS_ENVIADAS_DIAS_PISO,
@@ -138,6 +139,11 @@ export interface ResultadoDaRetencao {
   lotes_copias_enviadas: number;
   copias_enviadas_tem_resto: boolean;
   retencao_copias_enviadas_dias: number;
+  /** A cópia da Clinicorp vencida, com o nome do paciente (0455). */
+  ocupacao_clinicorp_apagada: number;
+  lotes_ocupacao_clinicorp: number;
+  ocupacao_clinicorp_tem_resto: boolean;
+  retencao_ocupacao_clinicorp_dias: number;
   /** Os checkpoints superados: nunca o último da fronteira nem o de job vivo (0354). */
   checkpoints_apagados: number;
   lotes_checkpoints: number;
@@ -163,7 +169,8 @@ type Poda =
   | "fn_expurgar_ritmo_de_envio_vencido"
   | "fn_expurgar_copias_enviadas_vencidas"
   | "fn_expurgar_checkpoints_superados"
-  | "fn_expurgar_nonces_de_oauth";
+  | "fn_expurgar_nonces_de_oauth"
+  | "fn_expurgar_ocupacao_da_clinicorp";
 
 type ArgsDaPoda = { p_retencao_dias: number; p_limite: number } | { p_dias: number; p_lote: number };
 
@@ -295,6 +302,9 @@ export async function podarHistorico(
   const ritmoDrenado = await drenar(db, "fn_expurgar_ritmo_de_envio_vencido", ritmoDeEnvio.dias);
   const copiasDrenadas = await drenar(db, "fn_expurgar_copias_enviadas_vencidas", copiasEnviadas.dias);
   const checkpointsDrenados = await drenar(db, "fn_expurgar_checkpoints_superados", checkpoints.dias);
+  // A cópia da Clinicorp (0455): sem knob, o prazo é o da política e o piso
+  // mora no corpo da função.
+  const clinicorpDrenada = await drenar(db, "fn_expurgar_ocupacao_da_clinicorp", RETENCAO_OCUPACAO_CLINICORP_DIAS_PADRAO);
 
   return {
     jobs_apagados: jobs.apagadas,
@@ -319,6 +329,10 @@ export async function podarHistorico(
     lotes_checkpoints: checkpointsDrenados.lotes,
     checkpoints_tem_resto: checkpointsDrenados.temResto,
     retencao_checkpoints_dias: checkpoints.dias,
+    ocupacao_clinicorp_apagada: clinicorpDrenada.apagadas,
+    lotes_ocupacao_clinicorp: clinicorpDrenada.lotes,
+    ocupacao_clinicorp_tem_resto: clinicorpDrenada.temResto,
+    retencao_ocupacao_clinicorp_dias: RETENCAO_OCUPACAO_CLINICORP_DIAS_PADRAO,
     lotes_fila: jobs.lotes,
     lotes_auditoria: linhas.lotes,
     lotes_espelho: eventos.lotes,
@@ -348,6 +362,7 @@ export async function podarHistorico(
       ritmoDrenado.falha,
       copiasDrenadas.falha,
       checkpointsDrenados.falha,
+      clinicorpDrenada.falha,
     ].filter((f): f is string => f !== undefined),
   };
 }
@@ -375,6 +390,7 @@ export function houveEfeito(resultado: ResultadoDaRetencao): boolean {
     resultado.ritmo_de_envio_apagado > 0 ||
     resultado.copias_enviadas_apagadas > 0 ||
     resultado.checkpoints_apagados > 0 ||
+    resultado.ocupacao_clinicorp_apagada > 0 ||
     (resultado.payloads_limpos ?? 0) > 0
   );
 }

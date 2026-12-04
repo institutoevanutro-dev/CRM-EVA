@@ -205,3 +205,13 @@ export function interpretarRetencao(
 
   return { dias: numero, aviso: null };
 }
+
+/**
+ * A cópia da agenda da Clinicorp (migration 0455), que guarda o nome do
+ * paciente para a grade. 30 dias de passado: é o que a recepção consulta, e a
+ * Clinicorp repõe o resto. Poda em `fn_expurgar_ocupacao_da_clinicorp`.
+ */
+export const RETENCAO_OCUPACAO_CLINICORP_DIAS_PADRAO = 30;
+
+/** Piso baixo pela mesma razão do espelho do Google: é cópia, não rastro. */
+export const RETENCAO_OCUPACAO_CLINICORP_DIAS_PISO = 7;

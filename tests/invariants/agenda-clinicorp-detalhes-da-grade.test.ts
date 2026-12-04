@@ -179,8 +179,18 @@ describe("0455: o detalhe da Clinicorp na grade", () => {
   it("a Prestadora não lê o paciente da agenda da colega (régua de calendar_appointments_select)", async () => {
     const r = await como(usuario(PRESTADORA), DETALHES, [ORG, DONO, ...JANELA]);
     expect(r.rows).toEqual([]);
-    // Da própria agenda ela pode ler (aqui vazia, mas sem recusa).
-    await expect(como(usuario(PRESTADORA), DETALHES, [ORG, PRESTADORA, ...JANELA])).resolves.toBeTruthy();
+    // Da PRÓPRIA agenda ela lê: com uma linha nela, um bloqueio indevido apareceria.
+    await como(servico, GRAVAR, [ORG, JSON.stringify([item({ external_id: "6100", professional_id: "9102" })])]);
+    await pool.query(
+      "update calendar_clinicorp_professionals set user_id = $2 where organization_id = $1 and professional_id = '9102'",
+      [ORG, PRESTADORA],
+    );
+    try {
+      const propria = await como(usuario(PRESTADORA), DETALHES, [ORG, PRESTADORA, ...JANELA]);
+      expect(propria.rows.map((l) => l.patient_name)).toEqual([PACIENTE]);
+    } finally {
+      await pool.query("delete from calendar_clinicorp_events where organization_id = $1 and external_id = '6100'", [ORG]);
+    }
   });
 
   it("horário que o CRM marcou lá não guarda o nome, nem quando o aviso chega antes do vínculo", async () => {
@@ -204,12 +214,82 @@ describe("0455: o detalhe da Clinicorp na grade", () => {
       [ORG, DONO, OUTRO_INICIO, OUTRO_FIM],
     );
     await como(servico, "update calendar_appointments set clinicorp_appointment_id = '6002' where id = $1", [ag.rows[0].id]);
-    // ...e o aviso seguinte (mesmo trazendo o nome de novo) o tira.
+    // ...e o vínculo o tira na hora; o aviso seguinte (mesmo trazendo o nome de novo) não o põe de volta.
+    expect(await lido()).toBeNull();
     await como(servico, GRAVAR, [ORG, JSON.stringify([{ ...nosso, ends_at: "2030-04-10T17:15:00.000Z" }])]);
     expect(await lido()).toBeNull();
     // A grade não casa esse horário com detalhe: ele já é agendamento daqui (0446).
     const r = await como(usuario(RECEPCAO), DETALHES, [ORG, DONO, ...JANELA]);
     expect(r.rows.map((l) => new Date(l.starts_at).toISOString())).toEqual([INICIO]);
+  });
+
+  it("desmarcar e remarcar pelo CRM apagam o vínculo, e o nome NÃO volta", async () => {
+    const INI = "2030-04-11T13:00:00.000Z";
+    const FIM2 = "2030-04-11T14:00:00.000Z";
+    const doc = (id: string, over: Record<string, unknown> = {}) => ({
+      ...item(),
+      external_id: id,
+      starts_at: INI,
+      ends_at: FIM2,
+      patient_name: "Contato Ficticio",
+      ...over,
+    });
+    const nome = async (id: string) =>
+      (
+        await pool.query("select patient_name from calendar_clinicorp_events where organization_id = $1 and external_id = $2", [
+          ORG,
+          id,
+        ])
+      ).rows[0]?.patient_name;
+    const ag = await pool.query(
+      `insert into calendar_appointments(organization_id, owner_user_id, title, starts_at, ends_at, status, source)
+       values ($1, $2, 'Avaliação', $3, $4, 'confirmed', 'mcp') returning id`,
+      [ORG, DONO, INI, FIM2],
+    );
+    const id = ag.rows[0].id as string;
+    await como(servico, "update calendar_appointments set clinicorp_appointment_id = '6201' where id = $1", [id]);
+    await como(servico, GRAVAR, [ORG, JSON.stringify([doc("6201")])]);
+    expect(await nome("6201")).toBeNull();
+
+    // REMARCAR: o vínculo passa ao id novo (sincronia.handler apaga o antigo).
+    await como(servico, "update calendar_appointments set clinicorp_appointment_id = '6202' where id = $1", [id]);
+    await como(servico, GRAVAR, [ORG, JSON.stringify([doc("6201", { status: "cancelled" }), doc("6202")])]);
+    expect(await nome("6201")).toBeNull();
+    expect(await nome("6202")).toBeNull();
+
+    // DESMARCAR: o vínculo vira null; a cópia segue trazendo o documento desmarcado com o nome.
+    await pool.query("update calendar_appointments set status = 'cancelled', cancelled_at = now() where id = $1", [id]);
+    await como(servico, "update calendar_appointments set clinicorp_appointment_id = null where id = $1", [id]);
+    await como(servico, GRAVAR, [ORG, JSON.stringify([doc("6202", { status: "cancelled" })])]);
+    expect(await nome("6202")).toBeNull();
+
+    // Controle: id que o CRM nunca criou guarda o nome normalmente.
+    await como(servico, GRAVAR, [ORG, JSON.stringify([doc("6299")])]);
+    expect(await nome("6299")).toBe("Contato Ficticio");
+    await pool.query("delete from calendar_clinicorp_events where organization_id = $1 and external_id = '6299'", [ORG]);
+  });
+
+  it("a poda diária apaga o horário vencido (com o nome) e não o recente; só o service_role a chama", async () => {
+    const PODA = "select public.fn_expurgar_ocupacao_da_clinicorp(30, 1000) as n";
+    await pool.query(
+      `insert into calendar_clinicorp_events(organization_id, external_id, professional_id, clinic_id, starts_at, ends_at, patient_name)
+       values ($1, '6301', '9101', '7101', now() - interval '41 days', now() - interval '40 days', 'Paciente Velha'),
+              ($1, '6302', '9101', '7101', now() - interval '6 days', now() - interval '5 days', 'Paciente Recente')`,
+      [ORG],
+    );
+    const r = await como(servico, PODA, []);
+    expect(Number(r.rows[0]?.n)).toBeGreaterThanOrEqual(1);
+    const sobrou = await pool.query(
+      "select external_id from calendar_clinicorp_events where organization_id = $1 and external_id in ('6301','6302') order by 1",
+      [ORG],
+    );
+    expect(sobrou.rows.map((l) => l.external_id)).toEqual(["6302"]);
+    // Piso no corpo: pedir 1 dia não apaga o de 5 dias atrás.
+    await como(servico, "select public.fn_expurgar_ocupacao_da_clinicorp(1, 1000)", []);
+    expect((await pool.query("select 1 from calendar_clinicorp_events where organization_id = $1 and external_id = '6302'", [ORG])).rowCount).toBe(1);
+    await expect(como(usuario(RECEPCAO), PODA, [])).rejects.toThrow(/permission denied/);
+    await expect(como({ tipo: "anon" }, PODA, [])).rejects.toThrow(/permission denied/);
+    await pool.query("delete from calendar_clinicorp_events where organization_id = $1 and external_id = '6302'", [ORG]);
   });
 
   it("desmarcado some do detalhe", async () => {
