@@ -171,17 +171,17 @@ test.describe("followup queue — fila unificada (Task 7.1)", () => {
     await page.screenshot({ path: path.join(ARTIFACTS_DIR, "followup-7.1-01-queue-populated.png"), fullPage: true });
 
     // --- 2. filtro por status e por fluxo estreitam a lista ---
-    await selectFilterOption(page, "Filtrar por status", "Ativo");
+    await selectFilterOption(page, "Filtrar por situação", "Ativo");
     await expect(row).toBeVisible();
 
-    await selectFilterOption(page, "Filtrar por status", "Concluído");
+    await selectFilterOption(page, "Filtrar por situação", "Concluído");
     await expect(row).toHaveCount(0);
     await page.screenshot({
       path: path.join(ARTIFACTS_DIR, "followup-7.1-02-filtered-status-empty.png"),
       fullPage: true,
     });
 
-    await selectFilterOption(page, "Filtrar por status", "Todas");
+    await selectFilterOption(page, "Filtrar por situação", "Todas");
     await expect(row).toBeVisible();
 
     await selectFilterOption(page, "Filtrar por fluxo", live.flowName);
@@ -208,7 +208,7 @@ test.describe("followup queue — fila unificada (Task 7.1)", () => {
     await expect(page.getByText("Follow-up cancelado.")).toBeVisible();
 
     // sai do filtro "ativos" (aqui, o fluxo específico + status Ativo).
-    await selectFilterOption(page, "Filtrar por status", "Ativo");
+    await selectFilterOption(page, "Filtrar por situação", "Ativo");
     await expect(row).toHaveCount(0);
     await page.screenshot({
       path: path.join(ARTIFACTS_DIR, "followup-7.1-05-cancelled-left-active.png"),
@@ -230,7 +230,7 @@ test.describe("followup queue — fila unificada (Task 7.1)", () => {
     const promiseInfo = creds.followup_promise;
     if (!promiseInfo) throw new Error("followup_promise ausente em .e2e-creds.json — seed falhou");
 
-    await selectFilterOption(page, "Filtrar por status", "Todas");
+    await selectFilterOption(page, "Filtrar por situação", "Todas");
     await selectFilterOption(page, "Filtrar por fluxo", "Todos");
     await page.getByLabel("Buscar contato").fill(promiseInfo.contact_name);
 

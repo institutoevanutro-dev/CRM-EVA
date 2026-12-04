@@ -18,7 +18,7 @@
 import { readFileSync } from "node:fs";
 import { useState } from "react";
 
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import {
@@ -63,6 +63,9 @@ describe("a cerca: as telas com filtro usam a barra comum", () => {
     expect(fonte, "lista do navegador escrita à mão").not.toMatch(/<select\b/);
     expect(fonte, "campo de data escrito à mão").not.toMatch(/type="(date|datetime-local)"/);
     expect(fonte, "filtro aplica sozinho: sem botão Aplicar").not.toContain('t("Aplicar")');
+    // `order-*` muda a ordem só no desenho: o Tab passa a discordar do que se vê.
+    // O que vai no fim da caixa entra por `noFim`.
+    expect(fonte, "ordem trocada só no desenho").not.toMatch(/\border-(first|last|\d+)\b/);
   });
 
   it("só o Meta Ads tem Atualizar: lá cada leitura gasta a cota da plataforma", () => {
@@ -88,6 +91,16 @@ describe("BarraDeFiltros", () => {
     rerender(<BarraDeFiltros aoLimpar={aoLimpar}>conteúdo</BarraDeFiltros>);
     fireEvent.click(screen.getByRole("button", { name: "Limpar filtros" }));
     expect(aoLimpar).toHaveBeenCalledTimes(1);
+  });
+
+  it("o que fica no fim da caixa vem depois de Limpar filtros, na tela e na ordem do Tab", () => {
+    render(
+      <BarraDeFiltros aoLimpar={() => {}} noFim={<button>Exportar</button>}>
+        <button>Filtro</button>
+      </BarraDeFiltros>,
+    );
+    const botoes = within(screen.getByRole("group", { name: "Filtros" })).getAllByRole("button");
+    expect(botoes.map((b) => b.textContent)).toEqual(["Filtro", "Limpar filtros", "Exportar"]);
   });
 
   it("depois de limpar, o foco fica na barra: o botão some e o teclado não pode cair no vazio", () => {

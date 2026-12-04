@@ -122,6 +122,18 @@ export function AuditClient() {
               }
             : undefined
         }
+        // Exporta o que os filtros mostram.
+        noFim={
+          <Button
+            variant="outline"
+            size="sm"
+            className="ml-auto"
+            onClick={handleExport}
+            disabled={exportando}
+          >
+            {exportando ? t("Exportando…") : t("Exportar CSV")}
+          </Button>
+        }
       >
         <FiltroDeEscolha
           rotulo={t("Quem")}
@@ -144,17 +156,6 @@ export function AuditClient() {
           }))}
         />
         <FiltroDePeriodo {...periodo.filtro} />
-
-        {/* No fim da caixa, depois de "Limpar filtros": exporta o que os filtros mostram. */}
-        <Button
-          variant="outline"
-          size="sm"
-          className="order-last ml-auto"
-          onClick={handleExport}
-          disabled={exportando}
-        >
-          {exportando ? t("Exportando…") : t("Exportar CSV")}
-        </Button>
       </BarraDeFiltros>
 
       <Card>

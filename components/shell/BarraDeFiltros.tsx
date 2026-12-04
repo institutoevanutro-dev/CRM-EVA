@@ -26,11 +26,18 @@ import { cn } from "@/lib/utils";
 export function BarraDeFiltros({
   children,
   aoLimpar,
+  noFim,
   className,
 }: {
   children: ReactNode;
   /** Passe só quando há filtro ligado: é o que faz o botão aparecer. */
   aoLimpar?: () => void;
+  /**
+   * O que fica no fim da caixa, depois de "Limpar filtros" (um total, um
+   * "Exportar"); leva `ml-auto`. Entra por aqui, e não como filho com
+   * `order-last`, para a ordem do Tab ser a que se vê.
+   */
+  noFim?: ReactNode;
   className?: string;
 }) {
   const t = useT();
@@ -61,6 +68,7 @@ export function BarraDeFiltros({
           {t("Limpar filtros")}
         </Button>
       ) : null}
+      {noFim}
     </div>
   );
 }
