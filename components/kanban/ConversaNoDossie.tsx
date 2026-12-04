@@ -52,14 +52,14 @@ export function ConversaNoDossie({
           // A última mensagem responde "vale a pena entrar agora?" sem entrar —
           // sem ela o botão é uma aposta, e o dossiê já existe para não obrigar
           // a abrir outra tela para saber.
-          <span className="block truncate text-[11px] text-text-muted">{preview}</span>
+          <span className="block truncate text-xs text-text-muted">{preview}</span>
         )}
       </span>
       {conversa.unread > 0 && (
         // O número, não um ponto: "3 sem ler" e "12 sem ler" pedem urgências
         // diferentes, e um ponto colapsa as duas.
         <span
-          className="shrink-0 rounded-full bg-primary px-1.5 py-0.5 text-[10px] font-medium text-primary-foreground tabular-nums"
+          className="shrink-0 rounded-full bg-primary px-1.5 py-0.5 text-xs font-medium text-primary-foreground tabular-nums"
           aria-label={`${conversa.unread} ${t("sem ler")}`}
         >
           {conversa.unread}

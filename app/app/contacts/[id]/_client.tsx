@@ -208,7 +208,7 @@ export function ContactDetailClient({ contactId }: Props) {
                   <span>{t("Conversar")}</span>
                   {contact.conversa.unread > 0 && (
                     <span
-                      className="rounded-full bg-primary px-1.5 py-0.5 text-[10px] font-medium text-primary-foreground tabular-nums"
+                      className="rounded-full bg-primary px-1.5 py-0.5 text-xs font-medium text-primary-foreground tabular-nums"
                       aria-label={`${contact.conversa.unread} ${t("sem ler")}`}
                     >
                       {contact.conversa.unread}

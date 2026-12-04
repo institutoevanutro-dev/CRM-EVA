@@ -69,7 +69,7 @@ export function SearchTrigger({
       >
         <MagnifyingGlass size={16} aria-hidden />
         {!recolhida && <span className="flex-1 text-left">{t("Buscar tela")}</span>}
-        {!recolhida && <kbd className="rounded-md border border-white/15 px-1.5 py-0.5 text-[10px]">{tecla}</kbd>}
+        {!recolhida && <kbd className="rounded-md border border-white/15 px-1.5 py-0.5 text-xs">{tecla}</kbd>}
       </button>
       {/* Só monta aberta: a busca carrega dados e não precisa existir antes do primeiro uso. */}
       {open && <CommandPalette open={open} onOpenChange={setOpen} aoNavegar={aoNavegar} />}

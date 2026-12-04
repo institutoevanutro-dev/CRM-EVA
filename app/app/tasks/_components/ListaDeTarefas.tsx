@@ -150,7 +150,7 @@ function Linha({
           </p>
         ) : null}
 
-        <div className="mt-1.5 flex flex-wrap items-center gap-2 text-[11px]">
+        <div className="mt-1.5 flex flex-wrap items-center gap-2 text-xs">
           <span
             className={cn(
               "rounded-full px-2 py-0.5 font-medium",
@@ -235,7 +235,7 @@ function Linha({
             <Button
               variant="destructive"
               size="sm"
-              className="px-2 text-[11px] md:h-7"
+              className="px-2 text-xs md:h-7"
               disabled={ocupada}
               autoFocus
               onClick={() => comBloqueio(() => aoApagar(tarefa))}

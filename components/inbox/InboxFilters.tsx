@@ -60,7 +60,7 @@ const CLASSE_DA_ABA =
 /** A contagem da aba em pílula: número solto ao lado do rótulo parecia parte dele ("Todas6"). */
 function Contagem({ n }: { n: number }) {
   return (
-    <span className="rounded-full bg-surface px-1.5 text-[11px] leading-4 font-medium tabular-nums text-text-muted">
+    <span className="rounded-full bg-surface px-1.5 text-xs leading-4 font-medium tabular-nums text-text-muted">
       {n}
     </span>
   );

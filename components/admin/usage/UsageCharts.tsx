@@ -82,13 +82,13 @@ export function UsageCharts({ series }: UsageChartsProps) {
               <XAxis
                 dataKey="date"
                 tickFormatter={(v) => formatDateTick(v, tagDoIdioma)}
-                tick={{ fontSize: 11 }}
+                tick={{ fontSize: 12 }}
                 tickLine={false}
                 axisLine={false}
                 interval="preserveStartEnd"
               />
               <YAxis
-                tick={{ fontSize: 11 }}
+                tick={{ fontSize: 12 }}
                 tickLine={false}
                 axisLine={false}
                 tickFormatter={formatNumber}
@@ -136,13 +136,13 @@ export function UsageCharts({ series }: UsageChartsProps) {
               <XAxis
                 dataKey="date"
                 tickFormatter={(v) => formatDateTick(v, tagDoIdioma)}
-                tick={{ fontSize: 11 }}
+                tick={{ fontSize: 12 }}
                 tickLine={false}
                 axisLine={false}
                 interval="preserveStartEnd"
               />
               <YAxis
-                tick={{ fontSize: 11 }}
+                tick={{ fontSize: 12 }}
                 tickLine={false}
                 axisLine={false}
                 tickFormatter={(v: number) =>
@@ -193,13 +193,13 @@ export function UsageCharts({ series }: UsageChartsProps) {
                 <XAxis
                   dataKey="date"
                   tickFormatter={(v) => formatDateTick(v, tagDoIdioma)}
-                  tick={{ fontSize: 11 }}
+                  tick={{ fontSize: 12 }}
                   tickLine={false}
                   axisLine={false}
                   interval="preserveStartEnd"
                 />
                 <YAxis
-                  tick={{ fontSize: 11 }}
+                  tick={{ fontSize: 12 }}
                   tickLine={false}
                   axisLine={false}
                   tickFormatter={(v: number) => {

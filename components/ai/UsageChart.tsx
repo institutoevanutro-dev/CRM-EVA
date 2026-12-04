@@ -104,13 +104,13 @@ export function UsageChart({ payload }: Props) {
               <XAxis
                 dataKey="day"
                 tickFormatter={(v) => formatDateTick(v, tagDoIdioma)}
-                tick={{ fontSize: 11 }}
+                tick={{ fontSize: 12 }}
                 tickLine={false}
                 axisLine={false}
                 interval="preserveStartEnd"
               />
               <YAxis
-                tick={{ fontSize: 11 }}
+                tick={{ fontSize: 12 }}
                 tickLine={false}
                 axisLine={false}
                 tickFormatter={(v: number) => formatCentsUSD(v)}
@@ -146,13 +146,13 @@ export function UsageChart({ payload }: Props) {
               <XAxis
                 dataKey="day"
                 tickFormatter={(v) => formatDateTick(v, tagDoIdioma)}
-                tick={{ fontSize: 11 }}
+                tick={{ fontSize: 12 }}
                 tickLine={false}
                 axisLine={false}
                 interval="preserveStartEnd"
               />
               <YAxis
-                tick={{ fontSize: 11 }}
+                tick={{ fontSize: 12 }}
                 tickLine={false}
                 axisLine={false}
                 tickFormatter={formatTokens}
@@ -188,13 +188,13 @@ export function UsageChart({ payload }: Props) {
               <XAxis
                 dataKey="day"
                 tickFormatter={(v) => formatDateTick(v, tagDoIdioma)}
-                tick={{ fontSize: 11 }}
+                tick={{ fontSize: 12 }}
                 tickLine={false}
                 axisLine={false}
                 interval="preserveStartEnd"
               />
               <YAxis
-                tick={{ fontSize: 11 }}
+                tick={{ fontSize: 12 }}
                 tickLine={false}
                 axisLine={false}
                 // O eixo TAMBÉM em segundos. Traduzir só o título e o tooltip
@@ -215,7 +215,7 @@ export function UsageChart({ payload }: Props) {
                 labelFormatter={(label) => formatDateTick(String(label), tagDoIdioma)}
                 contentStyle={tooltipStyle}
               />
-              <Legend wrapperStyle={{ fontSize: 11 }} />
+              <Legend wrapperStyle={{ fontSize: 12 }} />
               <Line
                 type="monotone"
                 dataKey="p50"
@@ -250,13 +250,13 @@ export function UsageChart({ payload }: Props) {
               <XAxis
                 dataKey="day"
                 tickFormatter={(v) => formatDateTick(v, tagDoIdioma)}
-                tick={{ fontSize: 11 }}
+                tick={{ fontSize: 12 }}
                 tickLine={false}
                 axisLine={false}
                 interval="preserveStartEnd"
               />
               <YAxis
-                tick={{ fontSize: 11 }}
+                tick={{ fontSize: 12 }}
                 tickLine={false}
                 axisLine={false}
                 tickFormatter={(v: number) => `${v.toFixed(0)}%`}

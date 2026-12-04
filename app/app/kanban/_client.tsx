@@ -614,12 +614,12 @@ export function FunisClient({
                         ) : null}
                         <span className="text-sm font-medium group-hover:underline">{funil.name}</span>
                         {funil.is_default && (
-                          <Badge variant="secondary" className="text-[10px]">
+                          <Badge variant="secondary">
                             {t("Padrão")}
                           </Badge>
                         )}
                         {clientesLigado && funil.is_client_pipeline && (
-                          <Badge variant="secondary" className="text-[10px]">
+                          <Badge variant="secondary">
                             {t("Clientes")}
                           </Badge>
                         )}

@@ -257,14 +257,14 @@ export function PainelDeVendas({ periodoInicial, tz }: { periodoInicial: Periodo
                       <XAxis
                         dataKey="chave"
                         tickFormatter={rotuloDoPonto}
-                        tick={{ fontSize: 11 }}
+                        tick={{ fontSize: 12 }}
                         tickLine={false}
                         axisLine={false}
                         interval="preserveStartEnd"
                         minTickGap={16}
                       />
                       <YAxis
-                        tick={{ fontSize: 11 }}
+                        tick={{ fontSize: 12 }}
                         tickLine={false}
                         axisLine={false}
                         allowDecimals={false}

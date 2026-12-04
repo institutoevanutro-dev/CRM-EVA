@@ -205,13 +205,13 @@ export function AuditClient() {
                         investiga com o suporte, não à leitura do dia a dia. */}
                     <details>
                       <summary className="cursor-pointer">{t("Ver")}</summary>
-                      <p className="mt-1 font-mono text-[11px] break-all">
+                      <p className="mt-1 font-mono text-xs break-all">
                         {r.action}
                         {r.resource_type ? ` · ${r.resource_type}` : ""}
                         {r.resource_id ? `:${r.resource_id.slice(0, 8)}` : ""}
                         {r.request_id ? ` · ${t("Código")} ${r.request_id.slice(0, 8)}` : ""}
                       </p>
-                      <p className="font-mono text-[11px] break-all">{truncJson(r.metadata, 400)}</p>
+                      <p className="font-mono text-xs break-all">{truncJson(r.metadata, 400)}</p>
                     </details>
                   </TableCell>
                 </TableRow>

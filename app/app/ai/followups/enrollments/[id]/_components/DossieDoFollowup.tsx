@@ -77,7 +77,7 @@ function paraCampoLocal(d: Date): string {
 function Campo({ rotulo, children }: { rotulo: string; children: React.ReactNode }) {
   return (
     <div className="flex flex-col gap-0.5">
-      <span className="text-[11px] uppercase tracking-wide text-text-muted">{rotulo}</span>
+      <span className="text-xs uppercase tracking-wide text-text-muted">{rotulo}</span>
       <span className="text-sm text-text">{children}</span>
     </div>
   );
@@ -143,7 +143,7 @@ function LinhaDoTempo({
               <div className="min-w-0 flex-1">
                 <p className="text-sm text-text">{t(lido.titulo)}</p>
                 {lido.detalhe && <p className="mt-0.5 text-xs text-text-muted">{t(lido.detalhe)}</p>}
-                <p className="mt-0.5 text-[11px] text-text-muted">
+                <p className="mt-0.5 text-xs text-text-muted">
                   {lido.onde}
                   {nome ? ` · ${nome}` : ""} · {absoluta(evento.created_at, localeDaData)}
                 </p>

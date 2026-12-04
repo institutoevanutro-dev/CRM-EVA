@@ -207,7 +207,7 @@ export function OrgMemoryClient({ initialState }: Props) {
                       <span className="font-mono text-xs">v{v.version_number}</span>
                       <span className="text-xs text-muted-foreground">{formatDate(v.created_at, tagDoIdioma)}</span>
                       {document?.version_id === v.id && (
-                        <Badge variant="success" className="text-[10px]">
+                        <Badge variant="success">
                           {t("ativa")}
                         </Badge>
                       )}
@@ -302,7 +302,7 @@ export function OrgMemoryClient({ initialState }: Props) {
                 >
                   <div className="flex flex-wrap items-center gap-2">
                     <span className="font-medium">{entry.title}</span>
-                    <Badge variant={entry.source === "flywheel" ? "info" : "neutral"} className="text-[10px]">
+                    <Badge variant={entry.source === "flywheel" ? "info" : "neutral"}>
                       {entry.source === "flywheel" ? t("aprendido automaticamente") : t("manual")}
                     </Badge>
                     <span className="ml-auto text-xs text-muted-foreground">{formatDate(entry.created_at, tagDoIdioma)}</span>
