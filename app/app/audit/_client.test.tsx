@@ -5,11 +5,10 @@
  *
  * Roda com: npx vitest run app/app/audit/_client.test.tsx
  */
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { AuditFilters } from "@/hooks/audit/useAuditQuery";
-import { instantesDoPeriodo, ultimosDiasLocais } from "@/lib/periodo/dias-locais";
 
 import { AuditClient } from "./_client";
 
@@ -33,10 +32,22 @@ window.HTMLElement.prototype.hasPointerCapture = vi.fn(() => false);
 window.HTMLElement.prototype.setPointerCapture = vi.fn();
 window.HTMLElement.prototype.releasePointerCapture = vi.fn();
 
+// O CI roda em UTC, onde o dia de quem olha e o de UTC são o mesmo: sem fixar o
+// fuso, as datas daqui passavam com a tela contando o dia em UTC.
+const FUSO_DO_PROCESSO = process.env.TZ;
+process.env.TZ = "America/Sao_Paulo";
+afterAll(() => {
+  if (FUSO_DO_PROCESSO === undefined) delete process.env.TZ;
+  else process.env.TZ = FUSO_DO_PROCESSO;
+});
+
 beforeEach(() => {
   leituras.length = 0;
 });
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+});
 
 function escolher(filtro: string, opcao: string) {
   fireEvent.click(screen.getByRole("combobox", { name: filtro }));
@@ -68,11 +79,16 @@ describe("Histórico de alterações: os filtros", () => {
   });
 
   it("Hoje lê do primeiro ao último instante do dia de quem olha", () => {
+    // 22h30 do dia 4 em Brasília: em UTC já é o dia 5.
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-12-05T01:30:00.000Z"));
     render(<AuditClient />);
 
     escolher("Período", "Hoje");
-    const hoje = ultimosDiasLocais(1);
-    expect(ultima()).toMatchObject(instantesDoPeriodo(hoje.de, hoje.ate));
+    expect(ultima()).toMatchObject({
+      from: "2026-12-04T03:00:00.000Z",
+      to: "2026-12-05T02:59:59.999Z",
+    });
   });
 
   it("Outro período abre as duas datas, e a data escolhida vale o dia inteiro", () => {
@@ -81,7 +97,18 @@ describe("Histórico de alterações: os filtros", () => {
     escolher("Período", "Outro período");
     fireEvent.change(screen.getByLabelText("Data inicial"), { target: { value: "2026-11-01" } });
     fireEvent.change(screen.getByLabelText("Data final"), { target: { value: "2026-11-10" } });
-    expect(ultima()).toMatchObject(instantesDoPeriodo("2026-11-01", "2026-11-10"));
+    expect(ultima()).toMatchObject({
+      from: "2026-11-01T03:00:00.000Z",
+      to: "2026-11-11T02:59:59.999Z",
+    });
+  });
+
+  it("Exportar CSV vem depois de Limpar filtros, na tela e na ordem do Tab", () => {
+    render(<AuditClient />);
+
+    escolher("Quem", "Pessoa de Teste");
+    const botoes = within(screen.getByRole("group", { name: "Filtros" })).getAllByRole("button");
+    expect(botoes.map((b) => b.textContent)).toEqual(["Limpar filtros", "Exportar CSV"]);
   });
 
   it("Limpar filtros aparece com filtro ligado e volta a tela à abertura", () => {

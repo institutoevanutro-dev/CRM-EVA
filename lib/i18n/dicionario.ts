@@ -2191,6 +2191,7 @@ export const DICIONARIO: Traducoes = {
   "Buscar contato": { es: "Buscar contacto" },
   "Todos os status": { es: "Todos los estados" },
   "Filtrar por fluxo": { es: "Filtrar por flujo" },
+  "Filtrar por situação": { es: "Filtrar por situación" },
   "Nenhum item na fila": { es: "Ningún elemento en la cola" },
   "Pacientes em fluxos ativos e promessas de retorno agendadas pela IA aparecem aqui.": {
     es: "Los pacientes en flujos activos y las promesas de retorno agendadas por la IA aparecen aquí.",

@@ -127,6 +127,13 @@ export function RequestsTable() {
               }
             : undefined
         }
+        noFim={
+          meta && (
+            <span className="ml-auto pr-1 text-xs text-muted-foreground">
+              {meta.total} {t(meta.total === 1 ? "solicitação" : "solicitações")}
+            </span>
+          )
+        }
       >
         <FiltroDeEscolha
           rotulo={t("Situação")}
@@ -167,13 +174,6 @@ export function RequestsTable() {
             rotulo: t(SLA_LABELS[b]),
           }))}
         />
-
-        {/* O total fica no fim da caixa, depois de "Limpar filtros". */}
-        {meta && (
-          <span className="order-last ml-auto pr-1 text-xs text-muted-foreground">
-            {meta.total} {t(meta.total === 1 ? "solicitação" : "solicitações")}
-          </span>
-        )}
       </BarraDeFiltros>
 
       {q.isLoading ? (

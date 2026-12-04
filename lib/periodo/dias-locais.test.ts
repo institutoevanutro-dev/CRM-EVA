@@ -5,38 +5,47 @@
  *
  * Roda com: npx vitest run lib/periodo/dias-locais.test.ts
  */
-import { describe, expect, it } from "vitest";
+import { afterAll, describe, expect, it } from "vitest";
 
 import { instantesDoPeriodo, ultimosDiasLocais } from "./dias-locais";
 
-// Construído em hora local, como o relógio de quem usa a tela.
-const AGORA = new Date(2026, 11, 4, 10, 30);
+// O CI roda em UTC, onde o dia de quem olha e o dia de UTC são o mesmo: sem
+// fixar o fuso, este arquivo passava com o código contando o dia em UTC.
+const FUSO_DO_PROCESSO = process.env.TZ;
+process.env.TZ = "America/Sao_Paulo";
+afterAll(() => {
+  if (FUSO_DO_PROCESSO === undefined) delete process.env.TZ;
+  else process.env.TZ = FUSO_DO_PROCESSO;
+});
 
 describe("ultimosDiasLocais", () => {
   it("são N dias contando hoje, no dia de quem olha", () => {
-    expect(ultimosDiasLocais(1, AGORA)).toEqual({ de: "2026-12-04", ate: "2026-12-04" });
-    expect(ultimosDiasLocais(7, AGORA)).toEqual({ de: "2026-11-28", ate: "2026-12-04" });
-    expect(ultimosDiasLocais(30, AGORA)).toEqual({ de: "2026-11-05", ate: "2026-12-04" });
+    const dezEMeiaEmBrasilia = new Date("2026-12-04T13:30:00.000Z");
+    expect(ultimosDiasLocais(1, dezEMeiaEmBrasilia)).toEqual({ de: "2026-12-04", ate: "2026-12-04" });
+    expect(ultimosDiasLocais(7, dezEMeiaEmBrasilia)).toEqual({ de: "2026-11-28", ate: "2026-12-04" });
+    expect(ultimosDiasLocais(30, dezEMeiaEmBrasilia)).toEqual({ de: "2026-11-05", ate: "2026-12-04" });
   });
 
-  it("perto da meia-noite continua no dia local, não no de UTC", () => {
-    expect(ultimosDiasLocais(1, new Date(2026, 11, 4, 23, 50)).ate).toBe("2026-12-04");
-    expect(ultimosDiasLocais(1, new Date(2026, 11, 4, 0, 10)).ate).toBe("2026-12-04");
+  it("às 22h30 de Brasília ainda é o dia 4, embora em UTC já seja o dia 5", () => {
+    expect(ultimosDiasLocais(1, new Date("2026-12-05T01:30:00.000Z"))).toEqual({
+      de: "2026-12-04",
+      ate: "2026-12-04",
+    });
   });
 });
 
 describe("instantesDoPeriodo", () => {
-  it("vai do primeiro instante do dia inicial ao último do dia final, em hora local", () => {
+  it("vai do primeiro instante do dia inicial ao último do dia final, na hora de quem olha", () => {
     expect(instantesDoPeriodo("2026-12-01", "2026-12-04")).toEqual({
-      from: new Date(2026, 11, 1, 0, 0, 0, 0).toISOString(),
-      to: new Date(2026, 11, 4, 23, 59, 59, 999).toISOString(),
+      from: "2026-12-01T03:00:00.000Z",
+      to: "2026-12-05T02:59:59.999Z",
     });
   });
 
   it("ano de 5 dígitos, que o campo de data deixa digitar, fica sem instante em vez de derrubar a tela", () => {
     expect(instantesDoPeriodo("20261-12-01", "2026-12-04")).toEqual({
       from: undefined,
-      to: new Date(2026, 11, 4, 23, 59, 59, 999).toISOString(),
+      to: "2026-12-05T02:59:59.999Z",
     });
   });
 });
