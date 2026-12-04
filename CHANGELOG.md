@@ -8,6 +8,12 @@ Se você roda o DeskcommCRM numa VPS, **leia a seção da versão para a qual es
 
 ## [Não lançado]
 
+## [5.57.7] — 2026-12-04
+
+### Alterado
+
+- **Os filtros têm o mesmo desenho em todas as telas** Vendas, Painel do funil, Meta Ads, Desempenho, Campanhas e Tarefas tinham cada uma o seu jeito de filtrar. Agora é um só, o que Contatos e o quadro do funil já usavam: uma caixa logo abaixo do título, cada filtro é um botão com o nome e o valor (por exemplo "Situação: Em aberto"), e a tela se atualiza assim que o filtro muda. "Limpar filtros" só aparece quando há filtro ligado. O período virou um botão: os atalhos ficam dentro dele, e "Outro período" abre as duas datas ao lado. No Painel do funil o botão "Aplicar" saiu e o período ganhou atalhos (últimos 7, 14, 30 e 90 dias). Em Vendas os atalhos de período, que ficavam lado a lado, passam para dentro do botão "Período". Em Tarefas os filtros descem da linha do título para a caixa, e "Nova tarefa" fica sozinho na linha do título. O Meta Ads é a única tela que mantém o botão "Atualizar", porque lá cada leitura gasta a cota da plataforma de anúncios. Nenhum número mudou. Vem na atualização, sem precisar fazer nada.
+
 ## [5.57.6] — 2026-12-04
 
 ### Alterado
@@ -10528,7 +10534,8 @@ Primeira versão marcada do DeskcommCRM. O projeto vinha sendo desenvolvido publ
 
 - **Node 22 é obrigatório para desenvolvimento.** A suíte de invariantes instancia o cliente do Supabase, que exige o `WebSocket` global — nativo apenas a partir do Node 22. Isso não afeta quem apenas hospeda: a VPS roda a imagem pronta.
 
-[Não lançado]: https://github.com/melgarafael/DeskcommCRM/compare/v5.57.6...HEAD
+[Não lançado]: https://github.com/melgarafael/DeskcommCRM/compare/v5.57.7...HEAD
+[5.57.7]: https://github.com/melgarafael/DeskcommCRM/compare/v5.57.6...v5.57.7
 [5.57.6]: https://github.com/melgarafael/DeskcommCRM/compare/v5.57.5...v5.57.6
 [5.57.5]: https://github.com/melgarafael/DeskcommCRM/compare/v5.57.4...v5.57.5
 [5.57.4]: https://github.com/melgarafael/DeskcommCRM/compare/v5.57.3...v5.57.4

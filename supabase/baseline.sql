@@ -41660,6 +41660,33 @@ grant  execute on function public.fn_uso_da_plataforma(uuid[], timestamptz, time
 notify pgrst, 'reload schema';
 -- end 0451
 
+-- ---- a campanha pode sair como modelo aprovado (migration 0454) ----
+-- Derivado de supabase/migrations/20261203230000_0454_campanha_com_modelo_aprovado.sql
+-- (cabeçalho completo lá). Três colunas nulas = texto livre, como antes; nada a curar.
+alter table public.campaigns add column if not exists template_name text;
+alter table public.campaigns add column if not exists template_language text;
+alter table public.campaigns add column if not exists template_values jsonb;
+
+do $c$ begin
+  if not exists (
+    select 1 from pg_constraint
+     where conname = 'campaigns_modelo_coerente'
+       and conrelid = 'public.campaigns'::regclass
+  ) then
+    alter table public.campaigns
+      add constraint campaigns_modelo_coerente
+      check ((template_name is null) = (template_language is null));
+  end if;
+end $c$;
+
+comment on column public.campaigns.template_name is
+  'Migration 0454: o modelo aprovado da Meta com que a campanha sai (com template_language). null = texto livre.';
+comment on column public.campaigns.template_language is
+  'Migration 0454: idioma do modelo aprovado (pt_BR e pt são modelos distintos). null = texto livre.';
+comment on column public.campaigns.template_values is
+  'Migration 0454: campo do modelo (slotKey) → texto no vocabulário da campanha ({{primeiro_nome|"cliente"}} ou fixo), resolvido por contato no envio.';
+-- ---- fim: a campanha pode sair como modelo aprovado (migration 0454) ----
+
 -- ---- VARREDURA anon: função nova nasce exposta em quem ATUALIZA (migration 0116) ----
 --
 -- ⚠️ ESTE BLOCO É, DE PROPÓSITO, O ÚLTIMO DO ARQUIVO. Apêndice novo entra ANTES
