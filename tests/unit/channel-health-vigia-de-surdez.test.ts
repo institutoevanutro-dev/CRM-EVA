@@ -187,7 +187,15 @@ describe("cron channel-health × vigia de surdez", () => {
     expect(audit).toHaveBeenCalledTimes(1);
   });
 
-  it("rodada seguinte: abre UM aviso na Central, com o nome da conexão e a hora", async () => {
+  // Relógio fixo: o texto do aviso depende de o evento ser do mesmo dia (SP) que "agora".
+  // Na virada (00:02 BRT, reinício às 23:57 de ontem) "às HH:MM" vira "em DD/MM às HH:MM".
+  it.each([
+    ["meio da tarde", "2026-11-11T18:00:00.000Z", /^O CRM reiniciou a conexão sozinho às \d\d:\d\d/],
+    ["logo depois da meia-noite", "2026-11-11T03:02:00.000Z", /^O CRM reiniciou a conexão sozinho em \d\d\/\d\d às \d\d:\d\d/],
+  ])("rodada seguinte (%s): abre UM aviso na Central, com o nome da conexão e a hora", async (_nome, agora, texto) => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    try {
+    vi.setSystemTime(new Date(agora));
     db.sessao.last_status_change_at = ha(5 * MIN - 10_000);
     db.sessao.metadata = {
       ai_gate: { ligado: true },
@@ -202,7 +210,7 @@ describe("cron channel-health × vigia de surdez", () => {
       ref_kind: "channel_session", ref_id: "s1",
     });
     expect(db.avisos[0]?.title).toBe('WhatsApp "Recepção" ficou sem receber mensagens depois de uma queda');
-    expect(db.avisos[0]?.body).toMatch(/^O CRM reiniciou a conexão sozinho às \d\d:\d\d/);
+    expect(db.avisos[0]?.body).toMatch(texto);
     expect(vigia()?.avisado_em).toBeTruthy();
 
     await rodar();
@@ -210,6 +218,9 @@ describe("cron channel-health × vigia de surdez", () => {
     expect(restart).not.toHaveBeenCalled();
     expect(audit).not.toHaveBeenCalled();
     expect((db.sessao.metadata as Record<string, unknown>).ai_gate).toEqual({ ligado: true });
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("não resolveu: tenta de novo 45 min depois; no teto desiste e chama gente, uma vez", async () => {
