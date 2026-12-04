@@ -92,6 +92,14 @@ describe("a lista de Funis", () => {
     );
   });
 
+  it("escolher o tom que já está em uso não manda PATCH", async () => {
+    const user = userEvent.setup();
+    render(comQuery(<FunisClient titulo="Funis" funis={[AZUL]} arquivados={[]} podeGerenciar podeImportar={false} />));
+    await user.click(screen.getByRole("button", { name: "Cor do funil" }));
+    await user.click(await screen.findByRole("button", { name: "Azul" }));
+    expect(mocks.editar).not.toHaveBeenCalled();
+  });
+
   it("'Sem cor' tira a cor", async () => {
     const user = userEvent.setup();
     render(comQuery(<FunisClient titulo="Funis" funis={[AZUL]} arquivados={[]} podeGerenciar podeImportar={false} />));

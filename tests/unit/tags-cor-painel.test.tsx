@@ -88,7 +88,7 @@ describe("painel de Tags — a cor (issue #1271)", () => {
       acao: "definir_cor",
       tag: "vip",
       destino: null,
-      cor: "#c38c41",
+      cor: "#9f6700",
     });
   });
 

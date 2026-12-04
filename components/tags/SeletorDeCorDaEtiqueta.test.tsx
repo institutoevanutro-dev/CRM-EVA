@@ -66,6 +66,24 @@ describe("SeletorDeCorDaEtiqueta (#2718)", () => {
     );
   });
 
+  it("escolher o que já está escolhido fecha e não devolve nada (não é mudança)", async () => {
+    const user = userEvent.setup();
+    const onChange = vi.fn();
+    // O tom vivo gravado antes conta como o tom de agora.
+    const { unmount } = render(
+      <SeletorDeCorDaEtiqueta cor="#378ADD" onChange={onChange} paleta={PALETA_DE_ETAPAS} rotulo="Cor da etapa" />,
+    );
+    await user.click(screen.getByRole("button", { name: "Cor da etapa" }));
+    await user.click(screen.getByRole("button", { name: "Azul (entrada)" }));
+    expect(screen.queryByRole("button", { name: "Azul (entrada)" })).not.toBeInTheDocument();
+    unmount();
+
+    render(<SeletorDeCorDaEtiqueta cor={null} onChange={onChange} />);
+    await user.click(screen.getByRole("button", { name: "Cor da etiqueta" }));
+    await user.click(screen.getByRole("button", { name: "Sem cor" }));
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
   it("opção “Sem cor” devolve null", async () => {
     const user = userEvent.setup();
     const onChange = vi.fn();

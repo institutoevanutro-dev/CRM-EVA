@@ -74,6 +74,13 @@ export function SeletorDeCorDaEtiqueta({
     setAbertoAqui(v);
     onAbertoChange?.(v);
   };
+  // Escolher o que já está escolhido não é mudança: fecha e não avisa ninguém.
+  // Quem grava a cor numa rota não manda PATCH (nem audita) por um clique que
+  // não mudou nada — e o tom vivo gravado antes conta como o tom de agora.
+  const escolher = (nova: string | null) => {
+    if (nova === null ? cor !== null : !mesmaCor(cor, nova)) onChange(nova);
+    setAberto(false);
+  };
 
   const podeDefinir =
     !!activeOrg && ROLE_RANK[activeOrg.role] >= ROLE_RANK.manager;
@@ -115,10 +122,7 @@ export function SeletorDeCorDaEtiqueta({
             <button
               key={tom}
               type="button"
-              onClick={() => {
-                onChange(tom);
-                setAberto(false);
-              }}
+              onClick={() => escolher(tom)}
               aria-pressed={mesmaCor(cor, tom)}
               // O nome do tom é o rótulo acessível; a cor é reforço — a mesma
               // redundância não-cromática do painel de Settings.
@@ -138,10 +142,7 @@ export function SeletorDeCorDaEtiqueta({
             size="sm"
             variant={cor === null ? "default" : "outline"}
             aria-pressed={cor === null}
-            onClick={() => {
-              onChange(null);
-              setAberto(false);
-            }}
+            onClick={() => escolher(null)}
           >
             {t("Sem cor")}
           </Button>
@@ -157,7 +158,7 @@ export function SeletorDeCorDaEtiqueta({
   );
 }
 
-/** Hex não diferencia caixa: `#378add` gravado pela API é o tom `#378ADD`. */
+/** Hex não diferencia caixa: `#4C809C` gravado pela API é o tom `#4c809c`. */
 function mesmaCor(a: string | null, b: string): boolean {
   return a !== null && a.toLowerCase() === b.toLowerCase();
 }

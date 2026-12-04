@@ -54,7 +54,7 @@ afterEach(() => {
 
 describe("ChipDeEtiqueta", () => {
   it("pinta a etiqueta quando o vocabulário tem cor para ela (caixa indiferente)", async () => {
-    get.mockResolvedValue({ data: [{ tag: "vip", cor: "#c38c41" }] });
+    get.mockResolvedValue({ data: [{ tag: "vip", cor: "#d9b24c" }] });
     montar(<ChipDeEtiqueta tag="VIP" />);
 
     // A rota é a da COR, não a do vocabulário pesado: trocar por
@@ -64,8 +64,8 @@ describe("ChipDeEtiqueta", () => {
 
     const chip = screen.getByText("VIP");
     await waitFor(() => expect(pintado(chip)).toContain("background-color"));
-    // O texto sai da régua, não do gosto de quem escolheu: sobre o âmbar
-    // (#c38c41) o preto ganha (7,2 contra 2,9 do branco) — medido.
+    // O texto sai da régua, não do gosto de quem escolheu: sobre o amarelo
+    // (#d9b24c) o preto ganha (10,4 contra 2,0 do branco) — medido.
     expect(pintado(chip)).toContain("color:rgb(0,0,0)");
   });
 

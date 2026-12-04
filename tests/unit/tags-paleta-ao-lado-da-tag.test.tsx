@@ -109,7 +109,7 @@ describe("paleta ao lado da tag presente (#2771)", () => {
         acao: "definir_cor",
         tag: "vip",
         destino: null,
-        cor: "#c38c41",
+        cor: "#9f6700",
       }),
     );
 
@@ -117,7 +117,7 @@ describe("paleta ao lado da tag presente (#2771)", () => {
     // o `staleTime` de 5 min — o "escolhi e não repintou".
     await waitFor(() => expect(leiturasDeCores()).toBeGreaterThan(1), { timeout: 4000 });
     await waitFor(
-      () => expect(screen.getAllByText("vip").some((el) => pintado(el).match(/rgb\(195,\s*140,\s*65\)|#c38c41/i))).toBe(true),
+      () => expect(screen.getAllByText("vip").some((el) => pintado(el).match(/rgb\(159,\s*103,\s*0\)|#9f6700/i))).toBe(true),
       { timeout: 4000 },
     );
   });

@@ -54,10 +54,10 @@ const TETO_DE_CROMA = 0.135;
 /** Os tons que a paleta já ofereceu, de → para (os dois primeiros são os da #2373). */
 const TONS_DE_ANTES: readonly (readonly [string, string])[] = [
   ["#12a594", "#2b5e50"],
-  ["#e54d2e", "#a84c2f"],
+  ["#e54d2e", "#9b3f2a"],
   ["#ffe629", "#d9b24c"],
-  ["#ffb224", "#c38c41"],
-  ["#cf3716", "#a84c2f"],
+  ["#ffb224", "#9f6700"],
+  ["#cf3716", "#9b3f2a"],
   ["#00655a", "#2b5e50"],
   ["#0091ff", "#3676a6"],
   ["#3e63dd", "#384876"],
@@ -197,9 +197,10 @@ describe("estiloDoChip", () => {
       borderColor: "#d9b24c",
       color: melhorFrenteSobre("#d9b24c"),
     });
-    // Âmbar claro pede texto preto; índigo, branco — o par vem da régua, não do
-    // gosto de quem escolheu a etiqueta.
-    expect(estiloDoChip("#c38c41")?.color).toBe("#000000");
+    // Amarelo pede texto preto; âmbar e índigo, branco — o par vem da régua, não
+    // do gosto de quem escolheu a etiqueta.
+    expect(estiloDoChip("#d9b24c")?.color).toBe("#000000");
+    expect(estiloDoChip("#9f6700")?.color).toBe("#ffffff");
     expect(estiloDoChip("#384876")?.color).toBe("#ffffff");
   });
 
