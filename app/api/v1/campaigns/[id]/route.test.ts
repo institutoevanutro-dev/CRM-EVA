@@ -174,3 +174,63 @@ describe("GET — a janela que vale agora (item 23)", () => {
     expect((await res.json()).data.janela_de_envio).toMatchObject({ inicio: 9, fim: 22 });
   });
 });
+
+describe("PATCH — modelo aprovado (migration 0454)", () => {
+  const definicao = {
+    organization_id: ORG,
+    channel_session_id: CANAL,
+    name: "promo_dezembro",
+    language: "pt_BR",
+    status: "APPROVED",
+    parameter_format: "NAMED",
+    components: [{ type: "BODY", text: "Olá {{nome}}! Avaliação gratuita." }],
+  };
+  const MODELO = {
+    template_name: "promo_dezembro",
+    template_language: "pt_BR",
+    template_values: { nome: '{{primeiro_nome|"cliente"}}' },
+  };
+
+  it("trocar para modelo grava o texto aprovado (o corpo do cliente é ignorado) e sobe a versão", async () => {
+    banco.tabelas.meta_templates = [definicao];
+
+    const res = await patch({ ...MODELO, message_body: "texto que a tela mandou" });
+
+    expect(res.status).toBe(200);
+    expect(gravada()).toMatchObject({
+      ...MODELO,
+      message_body: 'Olá {{primeiro_nome|"cliente"}}! Avaliação gratuita.',
+      content_version: 2,
+    });
+  });
+
+  it("modelo com número vinculado é recusado com a frase — nada é gravado", async () => {
+    banco.tabelas.meta_templates = [definicao];
+
+    const res = await patch({ ...MODELO, channel_session_ids: ["dddddddd-0000-4000-8000-000000000002"] });
+
+    expect(res.status).toBe(422);
+    expect((await res.json()).error.message).toBe(
+      "Campanha com modelo aprovado sai só pelo número principal: o modelo é aprovado por número.",
+    );
+    expect(gravada().template_name).toBeUndefined();
+  });
+
+  it("modelo que não é deste número é recusado", async () => {
+    banco.tabelas.meta_templates = [{ ...definicao, channel_session_id: "outro-numero" }];
+
+    const res = await patch(MODELO);
+
+    expect(res.status).toBe(422);
+    expect(gravada().template_name).toBeUndefined();
+  });
+
+  it("voltar a texto livre limpa o modelo", async () => {
+    banco.tabelas.campaigns![0] = campanha({ ...MODELO, message_body: "Olá {{primeiro_nome}}!" });
+
+    const res = await patch({ template_name: null, template_language: null, template_values: null, message_body: "Oi!" });
+
+    expect(res.status).toBe(200);
+    expect(gravada()).toMatchObject({ template_name: null, template_language: null, template_values: null, message_body: "Oi!" });
+  });
+});

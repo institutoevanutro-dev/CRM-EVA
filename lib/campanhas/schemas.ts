@@ -98,7 +98,11 @@ const CAMPOS_DO_RITMO = new Set(Object.keys(ritmoSchema.shape));
  * "Dados inválidos." para um intervalo 0 mandava a pessoa adivinhar o campo.
  */
 export function mensagemDaRecusa(erro: z.ZodError): string {
-  return erro.issues.find((i) => CAMPOS_DO_RITMO.has(String(i.path[0])))?.message ?? "Dados inválidos.";
+  const frasesDoModelo = [MODELO_INCOMPLETO, MODELO_SEM_RODIZIO];
+  return (
+    erro.issues.find((i) => CAMPOS_DO_RITMO.has(String(i.path[0])) || frasesDoModelo.includes(i.message))?.message ??
+    "Dados inválidos."
+  );
 }
 
 const baseDaCampanha = {
@@ -122,7 +126,26 @@ const baseDaCampanha = {
   pipeline_id: z.string().uuid().nullable().optional(),
   stage_id: z.string().uuid().nullable().optional(),
   agent_id: z.string().uuid().nullable().optional(),
+  /**
+   * O MODELO APROVADO com que a campanha sai (migration 0454). `null` = texto
+   * livre. Os valores ficam no vocabulário da campanha e o `message_body` é
+   * derivado no servidor (`lib/campanhas/modelo.ts`) — o que vier no corpo é
+   * ignorado quando há modelo.
+   */
+  template_name: z.string().trim().min(1).max(512).nullable().optional(),
+  template_language: z.string().trim().min(2).max(16).nullable().optional(),
+  template_values: z.record(z.string().max(80), z.string().max(1024)).nullable().optional(),
 };
+
+/** Nome e idioma do modelo andam juntos — é o CHECK `campaigns_modelo_coerente`. */
+export const MODELO_INCOMPLETO = "Escolha o modelo inteiro: nome e idioma.";
+
+/**
+ * Modelo aprovado é por NÚMERO: o rodízio mandaria por um número em que ele
+ * pode não existir. Campanha com modelo sai só pelo principal.
+ */
+export const MODELO_SEM_RODIZIO =
+  "Campanha com modelo aprovado sai só pelo número principal: o modelo é aprovado por número.";
 
 export const criarCampanhaSchema = z
   .object({ ...baseDaCampanha })
@@ -139,6 +162,14 @@ export const criarCampanhaSchema = z
   .refine((c) => c.stage_id == null || c.pipeline_id != null, {
     message: "Escolha o funil antes da etapa — etapa sem funil seria um card sem coluna.",
     path: ["stage_id"],
+  })
+  .refine((c) => (c.template_name == null) === (c.template_language == null), {
+    message: MODELO_INCOMPLETO,
+    path: ["template_name"],
+  })
+  .refine((c) => c.template_name == null || (c.channel_session_ids ?? []).length === 0, {
+    message: MODELO_SEM_RODIZIO,
+    path: ["channel_session_ids"],
   })
   .superRefine(conferirJanela);
 
@@ -164,6 +195,9 @@ export const editarCampanhaSchema = z
     pipeline_id: baseDaCampanha.pipeline_id,
     stage_id: baseDaCampanha.stage_id,
     agent_id: baseDaCampanha.agent_id,
+    template_name: baseDaCampanha.template_name,
+    template_language: baseDaCampanha.template_language,
+    template_values: baseDaCampanha.template_values,
   })
   .merge(ritmoSchema);
 

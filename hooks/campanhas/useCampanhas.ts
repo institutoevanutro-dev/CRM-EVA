@@ -39,6 +39,10 @@ export interface CampanhaDetalhada extends CampanhaDaLista {
   agent_id?: string | null;
   description: string | null;
   message_body: string | null;
+  /** O modelo aprovado com que a campanha sai (migration 0454). `null` = texto livre. */
+  template_name?: string | null;
+  template_language?: string | null;
+  template_values?: Record<string, string> | null;
   base_legal: string;
   lia_ref: string | null;
   audience_filter: Record<string, unknown>;

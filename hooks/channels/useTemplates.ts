@@ -29,6 +29,10 @@ export interface TemplateView {
   parameterFormat: string;
   contractHash: string;
   syncedAt: string;
+  /** O número dono da definição (`null` só em base anterior à 0144). */
+  channelSessionId?: string | null;
+  /** A definição crua, como a plataforma aprovou — de onde sai o texto. */
+  components?: unknown[];
   /** DERIVADOS do template pela API — nunca digitados, nunca contados à mão. */
   slots: TemplateSlotView[];
   previews: TemplatePreview[];
