@@ -269,6 +269,26 @@ describe("0455: o detalhe da Clinicorp na grade", () => {
     await pool.query("delete from calendar_clinicorp_events where organization_id = $1 and external_id = '6299'", [ORG]);
   });
 
+  it("desmarcado nunca guarda nome, nem de id que o CRM não marcou (vínculo perdido antes da marca)", async () => {
+    const DIA = { starts_at: "2030-04-12T13:00:00.000Z", ends_at: "2030-04-12T14:00:00.000Z", patient_name: "Contato Ficticio" };
+    const nome = async (id: string) =>
+      (
+        await pool.query("select patient_name, status from calendar_clinicorp_events where organization_id = $1 and external_id = $2", [
+          ORG,
+          id,
+        ])
+      ).rows[0];
+    // Chega já desmarcado, com nome: entra sem nome.
+    await como(servico, GRAVAR, [ORG, JSON.stringify([item({ external_id: "6401", ...DIA, status: "cancelled" })])]);
+    expect(await nome("6401")).toEqual({ patient_name: null, status: "cancelled" });
+    // Chega marcado (guarda) e depois desmarcado (limpa), mesmo trazendo o nome de novo.
+    await como(servico, GRAVAR, [ORG, JSON.stringify([item({ external_id: "6402", ...DIA })])]);
+    expect(await nome("6402")).toEqual({ patient_name: "Contato Ficticio", status: "confirmed" });
+    await como(servico, GRAVAR, [ORG, JSON.stringify([item({ external_id: "6402", ...DIA, status: "cancelled" })])]);
+    expect(await nome("6402")).toEqual({ patient_name: null, status: "cancelled" });
+    await pool.query("delete from calendar_clinicorp_events where organization_id = $1 and external_id in ('6401','6402')", [ORG]);
+  });
+
   it("calendar_clinicorp_crm_ids: privilégio NENHUM para authenticated e anon (só o servidor e o gatilho escrevem)", async () => {
     // Há marca desta organização (os testes acima ligaram ids do CRM).
     expect(

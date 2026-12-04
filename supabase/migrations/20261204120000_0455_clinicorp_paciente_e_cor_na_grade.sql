@@ -78,7 +78,9 @@ as $$
   -- (0455) Horário que o próprio CRM marcou lá não guarda o nome: ele veio do
   -- contato (ou do telefone, sem nome), e a anonimização do contato não alcança
   -- esta cópia. A marca é permanente (calendar_clinicorp_crm_ids): sobrevive ao
-  -- desmarcar e ao remarcar, que apagam o vínculo no agendamento.
+  -- desmarcar e ao remarcar, que apagam o vínculo no agendamento. E horário
+  -- desmarcado não guarda nome nenhum (a grade não o mostra): fecha o id que
+  -- perdeu o vínculo antes da marca existir ou nunca chegou a ela.
   with itens as (
     select distinct on (x.external_id) x.*
       from jsonb_to_recordset(coalesce(p_itens, '[]'::jsonb)) as x(
@@ -98,7 +100,8 @@ as $$
       (organization_id, external_id, professional_id, clinic_id, starts_at, ends_at, status, external_updated_at,
        patient_name, category_color, category_description)
     select p_org, i.external_id, i.professional_id, i.clinic_id, i.starts_at, i.ends_at, i.status, i.external_updated_at,
-           case when exists (select 1 from public.calendar_clinicorp_crm_ids m where m.organization_id = p_org and m.external_id = i.external_id) then null else i.patient_name end,
+           case when exists (select 1 from public.calendar_clinicorp_crm_ids m where m.organization_id = p_org and m.external_id = i.external_id)
+                     or i.status = 'cancelled' then null else i.patient_name end,
            i.category_color, i.category_description
       from itens i
     on conflict (organization_id, external_id) do update set
@@ -110,7 +113,8 @@ as $$
       external_updated_at = excluded.external_updated_at,
       -- (0455) null = este aviso não trouxe o campo (o de status não traz a
       -- cor): fica o que já se sabia. '' = veio vazio (categoria sem cor).
-      patient_name = case when exists (select 1 from public.calendar_clinicorp_crm_ids m where m.organization_id = p_org and m.external_id = e.external_id) then null
+      patient_name = case when exists (select 1 from public.calendar_clinicorp_crm_ids m where m.organization_id = p_org and m.external_id = e.external_id)
+                               or excluded.status = 'cancelled' then null
                           else coalesce(excluded.patient_name, e.patient_name) end,
       category_color = coalesce(excluded.category_color, e.category_color),
       category_description = coalesce(excluded.category_description, e.category_description),
@@ -121,7 +125,8 @@ as $$
            e.patient_name, e.category_color, e.category_description)
           is distinct from
           (excluded.professional_id, excluded.clinic_id, excluded.starts_at, excluded.ends_at, excluded.status,
-           case when exists (select 1 from public.calendar_clinicorp_crm_ids m where m.organization_id = p_org and m.external_id = e.external_id) then null
+           case when exists (select 1 from public.calendar_clinicorp_crm_ids m where m.organization_id = p_org and m.external_id = e.external_id)
+                               or excluded.status = 'cancelled' then null
                 else coalesce(excluded.patient_name, e.patient_name) end,
            coalesce(excluded.category_color, e.category_color),
            coalesce(excluded.category_description, e.category_description))
