@@ -7,9 +7,9 @@
  * seguiam: uma caixa abaixo do título, cada filtro um botão "Nome: valor",
  * aplica sozinho, e "Limpar filtros" só existe quando há o que limpar.
  *
- *  1. a cerca: as seis telas usam a barra comum, sem `<select>` nem campo de
- *     data do navegador escritos à mão, sem "Aplicar"; "Atualizar" só no Meta
- *     Ads, onde cada leitura gasta a cota da plataforma;
+ *  1. a cerca: as telas com filtro usam a barra comum, sem `<select>` nem campo
+ *     de data do navegador escritos à mão, sem "Aplicar"; "Atualizar" só no
+ *     Meta Ads, onde cada leitura gasta a cota da plataforma;
  *  2. o componente: a caixa, o filtro "Nome: valor" e o período com "Outro
  *     período".
  *
@@ -23,6 +23,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import {
   BarraDeFiltros,
+  FiltroDeBusca,
   FiltroDeEscolha,
   FiltroDePeriodo,
   OUTRO_PERIODO,
@@ -43,6 +44,16 @@ const TELAS: Record<string, string> = {
   Desempenho: "app/app/metrics/_components/MetricsClient.tsx",
   Campanhas: "app/app/campaigns/_client.tsx",
   Tarefas: "app/app/tasks/_components/TarefasClient.tsx",
+  // A segunda leva: as telas que tinham filtro próprio fora do menu de relatórios.
+  Atividades: "app/app/activities/_components/ActivityReportClient.tsx",
+  "Por etiqueta": "app/app/tag-report/_components/TagReportClient.tsx",
+  LGPD: "app/app/lgpd/requests/RequestsTable.tsx",
+  "Follow-ups (Fila)": "app/app/ai/followups/_components/QueueTab.tsx",
+  Agentes: "app/app/ai/agents/_components/AgentsListFilters.tsx",
+  "Uso de IA": "components/ai/UsageFilters.tsx",
+  "Evolução da IA": "app/app/ai/evolution/_client.tsx",
+  "Histórico de alterações": "app/app/audit/_client.tsx",
+  "Leads recebidos": "app/app/webhooks/_components/CapturasTab.tsx",
 };
 
 describe("a cerca: as telas com filtro usam a barra comum", () => {
@@ -50,7 +61,7 @@ describe("a cerca: as telas com filtro usam a barra comum", () => {
     const fonte = readFileSync(caminho, "utf8");
     expect(fonte, "usa a barra comum").toContain("<BarraDeFiltros");
     expect(fonte, "lista do navegador escrita à mão").not.toMatch(/<select\b/);
-    expect(fonte, "campo de data escrito à mão").not.toMatch(/type="date"/);
+    expect(fonte, "campo de data escrito à mão").not.toMatch(/type="(date|datetime-local)"/);
     expect(fonte, "filtro aplica sozinho: sem botão Aplicar").not.toContain('t("Aplicar")');
   });
 
@@ -93,6 +104,22 @@ describe("BarraDeFiltros", () => {
 
     expect(screen.queryByRole("button", { name: "Limpar filtros" })).toBeNull();
     expect(document.activeElement).toBe(screen.getByRole("group", { name: "Filtros" }));
+  });
+});
+
+describe("FiltroDeBusca", () => {
+  it("é um campo de busca com o nome dado, da altura dos filtros ao lado", () => {
+    const aoDigitar = vi.fn();
+    render(
+      <FiltroDeBusca aria-label="Buscar contato" value="" onChange={(e) => aoDigitar(e.target.value)} />,
+    );
+    const campo = screen.getByRole("searchbox", { name: "Buscar contato" });
+    // 32 px em tela larga e 44 px no toque: os números do `FiltroDeEscolha`.
+    expect(campo.className).toContain("lg:h-8");
+    expect(campo.className).toContain("h-11");
+
+    fireEvent.change(campo, { target: { value: "ana" } });
+    expect(aoDigitar).toHaveBeenCalledWith("ana");
   });
 });
 

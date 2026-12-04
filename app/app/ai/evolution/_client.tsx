@@ -13,15 +13,15 @@ import {
   YAxis,
 } from "recharts";
 
+import { BarraDeFiltros, FiltroDePeriodo, OUTRO_PERIODO } from "@/components/shell/BarraDeFiltros";
 import { Card } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
 import { EvolutionGaps } from "@/components/ai/EvolutionGaps";
 import { EvolutionTimeline } from "@/components/ai/EvolutionTimeline";
 import { useEvolution } from "@/hooks/ai/useEvolution";
 import type { EvolutionPayload } from "@/lib/ai/evolution/aggregate";
 import { useT } from "@/hooks/i18n/useT";
+import { ATALHOS_EM_DIAS, ultimosDiasUtc } from "@/lib/periodo/ultimos-dias-utc";
 
 /**
  * O painel responde UMA pergunta do dono do negócio: "o que meu agente aprendeu
@@ -345,46 +345,36 @@ export function EvolutionClient({ defaultRange }: { defaultRange: { from: string
   const t = useT();
   const [from, setFrom] = React.useState(defaultRange.from);
   const [to, setTo] = React.useState(defaultRange.to);
+  // O servidor abre a tela nos últimos 30 dias (`defaultRange`).
+  const [periodo, setPeriodo] = React.useState("30");
   const q = useEvolution({ from, to });
 
   return (
     <div className="flex flex-col gap-8">
-      <Card className="flex flex-col gap-3 p-4 sm:flex-row sm:items-end sm:gap-4">
-        <div className="flex-1">
-          <p className="text-sm font-medium">{t("Período analisado")}</p>
-          <p className="text-xs text-text-muted">
-            {t(
-              "Todos os números desta página são só deste intervalo. Mude as datas para comparar um mês com o outro.",
-            )}
-          </p>
-        </div>
-        <div className="flex gap-3">
-          <div className="space-y-1">
-            <Label htmlFor="evolution-de" className="text-xs text-text-muted">
-              {t("De")}
-            </Label>
-            <Input
-              id="evolution-de"
-              type="date"
-              value={from}
-              max={to}
-              onChange={(e) => setFrom(e.target.value)}
-            />
-          </div>
-          <div className="space-y-1">
-            <Label htmlFor="evolution-ate" className="text-xs text-text-muted">
-              {t("Até")}
-            </Label>
-            <Input
-              id="evolution-ate"
-              type="date"
-              value={to}
-              min={from}
-              onChange={(e) => setTo(e.target.value)}
-            />
-          </div>
-        </div>
-      </Card>
+      {/* Todos os números desta página são só deste intervalo. */}
+      <BarraDeFiltros>
+        <FiltroDePeriodo
+          valor={periodo}
+          aoMudar={(valor) => {
+            setPeriodo(valor);
+            if (valor !== OUTRO_PERIODO) {
+              const { de, ate } = ultimosDiasUtc(Number(valor));
+              setFrom(de);
+              setTo(ate);
+            }
+          }}
+          opcoes={ATALHOS_EM_DIAS.map((n) => ({
+            valor: String(n),
+            rotulo: `${t("Últimos")} ${n} ${t("dias")}`,
+          }))}
+          de={from}
+          ate={to}
+          aoMudarDatas={({ de, ate }) => {
+            setFrom(de);
+            setTo(ate);
+          }}
+        />
+      </BarraDeFiltros>
 
       {q.error ? (
         <Card className="p-6 text-sm" data-testid="evolution-erro">

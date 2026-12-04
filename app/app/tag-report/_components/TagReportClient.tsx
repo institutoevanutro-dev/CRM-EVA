@@ -4,14 +4,8 @@ import { useState } from "react";
 
 import { EmptyState } from "@/components/empty";
 import { ErroDeLeitura } from "@/components/empty/ErroDeLeitura";
+import { BarraDeFiltros, FiltroDeEscolha } from "@/components/shell/BarraDeFiltros";
 import { Card, CardContent } from "@/components/ui/card";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
 import {
   Table,
   TableBody,
@@ -35,18 +29,17 @@ export function TagReportClient() {
   const relatorio = data?.data;
 
   const seletor = (
-    <Select value={String(dias)} onValueChange={(v) => setDias(Number(v))}>
-      <SelectTrigger className="w-44" aria-label={t("Período")}>
-        <SelectValue />
-      </SelectTrigger>
-      <SelectContent>
-        {PERIODOS.map((p) => (
-          <SelectItem key={p} value={String(p)}>
-            {t("Últimos")} {p} {t("dias")}
-          </SelectItem>
-        ))}
-      </SelectContent>
-    </Select>
+    <BarraDeFiltros>
+      <FiltroDeEscolha
+        rotulo={t("Período")}
+        valor={String(dias)}
+        aoMudar={(v) => setDias(Number(v))}
+        opcoes={PERIODOS.map((p) => ({
+          valor: String(p),
+          rotulo: `${t("Últimos")} ${p} ${t("dias")}`,
+        }))}
+      />
+    </BarraDeFiltros>
   );
 
   let corpo: React.ReactNode;

@@ -7,14 +7,7 @@ import { format, formatDistanceToNowStrict } from "date-fns";
 
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
+import { BarraDeFiltros, FiltroDeBusca, FiltroDeEscolha } from "@/components/shell/BarraDeFiltros";
 import {
   Table,
   TableBody,
@@ -33,7 +26,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
-import { Clock, MagnifyingGlass, Trash } from "@/lib/ui/icons";
+import { Clock, Trash } from "@/lib/ui/icons";
 import { useT } from "@/hooks/i18n/useT";
 import { rotuloDoStatus, tomDoStatus } from "@/lib/followup/eventos-legiveis";
 import { useFollowupFlows } from "@/hooks/followup/useFollowupFlows";
@@ -135,50 +128,40 @@ export function QueueTab({ canWrite }: Props) {
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex flex-wrap items-center gap-2">
-        <div className="relative w-full sm:w-56">
-          <MagnifyingGlass
-            size={14}
-            className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-text-muted"
-            aria-hidden
-          />
-          <Input
-            value={searchInput}
-            onChange={(e) => setSearchInput(e.target.value)}
-            placeholder={t("Buscar contato…")}
-            className="h-9 w-full pl-8 text-sm"
-            aria-label={t("Buscar contato")}
-          />
-        </div>
-
-        <Select value={status} onValueChange={(v) => setStatus(v as FollowupEnrollmentStatus | "all")}>
-          <SelectTrigger className="h-9 w-48 text-sm" aria-label={t("Filtrar por status")}>
-            <SelectValue placeholder={t("Todos os status")} />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="all">{t("Todos os status")}</SelectItem>
-            {STATUS_OPTIONS.map((s) => (
-              <SelectItem key={s} value={s}>
-                {rotuloDoStatus(s, t)}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-
-        <Select value={pointerId} onValueChange={setPointerId}>
-          <SelectTrigger className="h-9 w-48 text-sm" aria-label={t("Filtrar por fluxo")}>
-            <SelectValue placeholder={t("Todos os fluxos")} />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="all">{t("Todos os fluxos")}</SelectItem>
-            {(flows ?? []).map((f) => (
-              <SelectItem key={f.id} value={f.id}>
-                {f.name}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-      </div>
+      <BarraDeFiltros
+        aoLimpar={
+          status !== "all" || pointerId !== "all" || searchInput !== ""
+            ? () => {
+                setStatus("all");
+                setPointerId("all");
+                setSearchInput("");
+              }
+            : undefined
+        }
+      >
+        <FiltroDeBusca
+          value={searchInput}
+          onChange={(e) => setSearchInput(e.target.value)}
+          placeholder={t("Buscar contato…")}
+          aria-label={t("Buscar contato")}
+        />
+        <FiltroDeEscolha
+          rotulo={t("Situação")}
+          aria-label={t("Filtrar por status")}
+          todos={t("Todas")}
+          valor={status === "all" ? "" : status}
+          aoMudar={(v) => setStatus((v || "all") as FollowupEnrollmentStatus | "all")}
+          opcoes={STATUS_OPTIONS.map((s) => ({ valor: s, rotulo: rotuloDoStatus(s, t) }))}
+        />
+        <FiltroDeEscolha
+          rotulo={t("Fluxo")}
+          aria-label={t("Filtrar por fluxo")}
+          todos={t("Todos")}
+          valor={pointerId === "all" ? "" : pointerId}
+          aoMudar={(v) => setPointerId(v || "all")}
+          opcoes={(flows ?? []).map((f) => ({ valor: f.id, rotulo: f.name }))}
+        />
+      </BarraDeFiltros>
 
       {!isLoading && rows.length === 0 ? (
         <div className="flex flex-col items-center gap-3 rounded-md border border-border py-16 text-center">

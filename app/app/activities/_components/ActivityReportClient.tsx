@@ -1,18 +1,12 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 
 import { EmptyState } from "@/components/empty";
 import { ErroDeLeitura } from "@/components/empty/ErroDeLeitura";
+import { BarraDeFiltros, FiltroDeEscolha } from "@/components/shell/BarraDeFiltros";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
 import { useT } from "@/hooks/i18n/useT";
 import { useActivityReport } from "@/hooks/reports/useActivityReport";
 import type {
@@ -94,25 +88,26 @@ export function ActivityReportClient() {
 
   const relatorio = data?.data;
 
-  const seletor = (
-    <Select value={String(dias)} onValueChange={(v) => setDias(Number(v))}>
-      <SelectTrigger className="w-44" aria-label={t("Período")}>
-        <SelectValue />
-      </SelectTrigger>
-      <SelectContent>
-        {PERIODOS.map((p) => (
-          <SelectItem key={p} value={String(p)}>
-            {t("Últimos")} {p} {t("dias")}
-          </SelectItem>
-        ))}
-      </SelectContent>
-    </Select>
+  // O total do período entra na mesma caixa, no fim: é o resultado do filtro.
+  const barra = (total?: ReactNode) => (
+    <BarraDeFiltros>
+      <FiltroDeEscolha
+        rotulo={t("Período")}
+        valor={String(dias)}
+        aoMudar={(v) => setDias(Number(v))}
+        opcoes={PERIODOS.map((p) => ({
+          valor: String(p),
+          rotulo: `${t("Últimos")} ${p} ${t("dias")}`,
+        }))}
+      />
+      {total}
+    </BarraDeFiltros>
   );
 
   if (isLoading) {
     return (
       <div className="flex flex-col gap-6">
-        {seletor}
+        {barra()}
         <p className="text-sm text-muted-foreground">{t("Carregando…")}</p>
       </div>
     );
@@ -121,7 +116,7 @@ export function ActivityReportClient() {
   if (isError || !relatorio) {
     return (
       <div className="flex flex-col gap-6">
-        {seletor}
+        {barra()}
         <ErroDeLeitura texto={t("Erro ao carregar o relatório.")} onRetry={() => refetch()} />
       </div>
     );
@@ -131,12 +126,14 @@ export function ActivityReportClient() {
 
   return (
     <div className="flex flex-col gap-6">
-      <div className="flex items-center justify-between gap-3">
-        {seletor}
-        <p className="text-sm text-muted-foreground" data-testid="total-de-atividades">
+      {barra(
+        <p
+          className="ml-auto pr-1 text-sm text-muted-foreground"
+          data-testid="total-de-atividades"
+        >
           {total} {total === 1 ? t("acontecimento") : t("acontecimentos")}
-        </p>
-      </div>
+        </p>,
+      )}
 
       {total === 0 ? (
         // Zero é RESPOSTA, não erro: "ninguém mexeu em nada neste período" é

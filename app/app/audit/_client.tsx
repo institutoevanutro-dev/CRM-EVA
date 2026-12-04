@@ -6,8 +6,8 @@ import { useT } from "@/hooks/i18n/useT";
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
 
+import { BarraDeFiltros, FiltroDeEscolha, FiltroDePeriodo } from "@/components/shell/BarraDeFiltros";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { Card } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
@@ -18,15 +18,9 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
 import { useAuditQuery, type AuditEntry, type AuditFilters } from "@/hooks/audit/useAuditQuery";
 import { useTeamMembers } from "@/hooks/team/useTeamMembers";
+import { usePeriodoAberto } from "@/hooks/usePeriodoAberto";
 import { AREAS_DA_AUDITORIA, fraseDaAcao, type AreaDaAuditoria } from "@/lib/audit/frase";
 
 const TODOS = "__todos__";
@@ -51,8 +45,8 @@ export function AuditClient() {
   const t = useT();
   const [area, setArea] = useState(TODOS);
   const [quem, setQuem] = useState(TODOS);
-  const [from, setFrom] = useState("");
-  const [to, setTo] = useState("");
+  const periodo = usePeriodoAberto();
+  const { from, to } = periodo;
   const [exportando, setExportando] = useState(false);
   // A rota de auditoria já é gestor+, a mesma de /team: quem abre esta tela lê a equipe.
   const equipe = useTeamMembers();
@@ -67,8 +61,8 @@ export function AuditClient() {
       // O filtro de área casa pelo prefixo do código ("lead." → lead.created, lead.won…).
       action: area === TODOS ? undefined : `${area}.`,
       actor_id: quem === TODOS ? undefined : quem,
-      from: from ? new Date(from).toISOString() : undefined,
-      to: to ? new Date(to).toISOString() : undefined,
+      from,
+      to,
     }),
     [area, quem, from, to],
   );
@@ -118,55 +112,50 @@ export function AuditClient() {
 
   return (
     <div className="flex flex-col gap-4">
-      <Card className="p-4">
-        <div className="grid grid-cols-1 gap-3 md:grid-cols-5">
-          <div className="space-y-1">
-            <label htmlFor="audit-quem" className="block text-xs text-muted-foreground">{t("Quem")}</label>
-            <Select value={quem} onValueChange={setQuem}>
-              <SelectTrigger id="audit-quem">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value={TODOS}>{t("Todos")}</SelectItem>
-                {(equipe.data?.data ?? []).map((p) => (
-                  <SelectItem key={p.user_id} value={p.user_id}>
-                    {nomes.get(p.user_id)}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-          <div className="space-y-1">
-            <label htmlFor="audit-area" className="block text-xs text-muted-foreground">{t("O quê")}</label>
-            <Select value={area} onValueChange={setArea}>
-              <SelectTrigger id="audit-area">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value={TODOS}>{t("Tudo")}</SelectItem>
-                {(Object.keys(AREAS_DA_AUDITORIA) as AreaDaAuditoria[]).map((a) => (
-                  <SelectItem key={a} value={a}>
-                    {t(AREAS_DA_AUDITORIA[a].nome)}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-          <div className="space-y-1">
-            <label htmlFor="audit-de" className="block text-xs text-muted-foreground">{t("De")}</label>
-            <Input id="audit-de" type="datetime-local" value={from} onChange={(e) => setFrom(e.target.value)} />
-          </div>
-          <div className="space-y-1">
-            <label htmlFor="audit-ate" className="block text-xs text-muted-foreground">{t("Até")}</label>
-            <Input id="audit-ate" type="datetime-local" value={to} onChange={(e) => setTo(e.target.value)} />
-          </div>
-          <div className="flex items-end">
-            <Button variant="outline" className="w-full" onClick={handleExport} disabled={exportando}>
-              {exportando ? t("Exportando…") : t("Exportar CSV")}
-            </Button>
-          </div>
-        </div>
-      </Card>
+      <BarraDeFiltros
+        aoLimpar={
+          quem !== TODOS || area !== TODOS || periodo.ligado
+            ? () => {
+                setQuem(TODOS);
+                setArea(TODOS);
+                periodo.limpar();
+              }
+            : undefined
+        }
+      >
+        <FiltroDeEscolha
+          rotulo={t("Quem")}
+          todos={t("Todos")}
+          valor={quem === TODOS ? "" : quem}
+          aoMudar={(v) => setQuem(v || TODOS)}
+          opcoes={(equipe.data?.data ?? []).map((p) => ({
+            valor: p.user_id,
+            rotulo: nomes.get(p.user_id) ?? p.user_id.slice(0, 8),
+          }))}
+        />
+        <FiltroDeEscolha
+          rotulo={t("O quê")}
+          todos={t("Tudo")}
+          valor={area === TODOS ? "" : area}
+          aoMudar={(v) => setArea(v || TODOS)}
+          opcoes={(Object.keys(AREAS_DA_AUDITORIA) as AreaDaAuditoria[]).map((a) => ({
+            valor: a,
+            rotulo: t(AREAS_DA_AUDITORIA[a].nome),
+          }))}
+        />
+        <FiltroDePeriodo {...periodo.filtro} />
+
+        {/* No fim da caixa, depois de "Limpar filtros": exporta o que os filtros mostram. */}
+        <Button
+          variant="outline"
+          size="sm"
+          className="order-last ml-auto"
+          onClick={handleExport}
+          disabled={exportando}
+        >
+          {exportando ? t("Exportando…") : t("Exportar CSV")}
+        </Button>
+      </BarraDeFiltros>
 
       <Card>
         <Table>
