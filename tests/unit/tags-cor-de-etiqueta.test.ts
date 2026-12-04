@@ -31,7 +31,7 @@ import {
   melhorFrenteSobre,
   razaoDeContraste,
 } from "@/lib/branding/contraste";
-import { deltaEOklab } from "@/lib/branding/rampa";
+import { deltaEOklab, hexParaOklch } from "@/lib/branding/rampa";
 import {
   PALETA_DE_ETIQUETAS,
   chaveDaEtiqueta,
@@ -45,6 +45,25 @@ import {
 const raiz = process.cwd();
 /** O piso a olho nu, o dobro do de dicromacia — a mesma proporção do design system. */
 const PISO_A_OLHO_NU = 0.1;
+/**
+ * O teto de croma (OKLCH) de um tom "fechado": o dourado e o tijolo do tema
+ * têm 0,127 e 0,128; os tons vivos de antes chegavam a 0,194.
+ */
+const TETO_DE_CROMA = 0.135;
+
+/** Os tons que a paleta já ofereceu, de → para (os dois primeiros são os da #2373). */
+const TONS_DE_ANTES: readonly (readonly [string, string])[] = [
+  ["#12a594", "#2b5e50"],
+  ["#e54d2e", "#a84c2f"],
+  ["#ffe629", "#d9b24c"],
+  ["#ffb224", "#c38c41"],
+  ["#cf3716", "#a84c2f"],
+  ["#00655a", "#2b5e50"],
+  ["#0091ff", "#3676a6"],
+  ["#3e63dd", "#384876"],
+  ["#ab4aba", "#7a4f7f"],
+  ["#6f6f6f", "#6f6e68"],
+];
 
 describe("a paleta de etiquetas", () => {
   it("tem oito tons, todos na forma que o banco aceita e sem repetição", () => {
@@ -84,6 +103,21 @@ describe("a paleta de etiquetas", () => {
     // atende.
     for (const tom of PALETA_DE_ETIQUETAS) {
       expect(razaoDeContraste(melhorFrenteSobre(tom), tom), tom).toBeGreaterThanOrEqual(4.5);
+    }
+  });
+
+  it("todo tom é fechado: o croma não passa do teto", () => {
+    for (const tom of PALETA_DE_ETIQUETAS) {
+      expect(hexParaOklch(tom).C, tom).toBeLessThanOrEqual(TETO_DE_CROMA);
+    }
+  });
+
+  it("o tom que a paleta já ofereceu é lido como o tom fechado da mesma posição", () => {
+    for (const [antes, agora] of TONS_DE_ANTES) {
+      expect(PALETA_DE_ETIQUETAS, agora).toContain(agora);
+      expect(normalizarCorDeEtiqueta(antes), antes).toBe(agora);
+      expect(normalizarCorDeEtiqueta(antes.toUpperCase()), antes).toBe(agora);
+      expect(estiloDoChip(antes)?.backgroundColor, antes).toBe(agora);
     }
   });
 
@@ -134,8 +168,9 @@ describe("etiquetasComCor / coresDoVocabulario", () => {
   };
 
   it("devolve só o que TEM cor válida, com o nome aparado e a cor normalizada", () => {
+    // "vip" foi pintada com o azul vivo de antes: sai com o azul fechado.
     expect(etiquetasComCor(SETTINGS)).toEqual([
-      { tag: "vip", cor: "#0091ff" },
+      { tag: "vip", cor: "#3676a6" },
       { tag: "Obra", cor: "#e35537" },
     ]);
   });
@@ -143,7 +178,7 @@ describe("etiquetasComCor / coresDoVocabulario", () => {
   it("o mapa usa a MESMA chave canônica do filtro (minúscula, sem espaço)", () => {
     // "Obra" na conversa e "obra" no vocabulário são a mesma etiqueta: sem a
     // chave canônica uma delas sairia cinza.
-    expect(coresDoVocabulario(SETTINGS)).toEqual({ vip: "#0091ff", obra: "#e35537" });
+    expect(coresDoVocabulario(SETTINGS)).toEqual({ vip: "#3676a6", obra: "#e35537" });
     expect(chaveDaEtiqueta("  VIP  ")).toBe("vip");
   });
 
@@ -157,15 +192,15 @@ describe("etiquetasComCor / coresDoVocabulario", () => {
 
 describe("estiloDoChip", () => {
   it("pinta fundo e borda na cor, e o texto pelo contraste", () => {
-    expect(estiloDoChip("#ffe629")).toEqual({
-      backgroundColor: "#ffe629",
-      borderColor: "#ffe629",
-      color: melhorFrenteSobre("#ffe629"),
+    expect(estiloDoChip("#d9b24c")).toEqual({
+      backgroundColor: "#d9b24c",
+      borderColor: "#d9b24c",
+      color: melhorFrenteSobre("#d9b24c"),
     });
     // Âmbar claro pede texto preto; índigo, branco — o par vem da régua, não do
     // gosto de quem escolheu a etiqueta.
-    expect(estiloDoChip("#ffb224")?.color).toBe("#000000");
-    expect(estiloDoChip("#3e63dd")?.color).toBe("#ffffff");
+    expect(estiloDoChip("#c38c41")?.color).toBe("#000000");
+    expect(estiloDoChip("#384876")?.color).toBe("#ffffff");
   });
 
   it("sem cor (ou cor torta) não pinta nada — o chip sai como sempre foi", () => {

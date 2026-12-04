@@ -25,6 +25,7 @@ import { Button } from "@/components/ui/button";
 import { ChipDeEtiqueta } from "@/components/tags/ChipDeEtiqueta";
 import { useAuth } from "@/hooks/auth/AuthProvider";
 import { ROLE_RANK } from "@/lib/auth/types";
+import { tomDaEtapa } from "@/lib/kanban/cor-da-etapa";
 import { NOME_DO_TOM, PALETA_DE_ETIQUETAS } from "@/lib/tags/cor-da-etiqueta";
 import { useT } from "@/hooks/i18n/useT";
 import { Palette } from "@/lib/ui/icons";
@@ -53,7 +54,7 @@ interface Props {
 const PALETA_PADRAO = PALETA_DE_ETIQUETAS.map((cor) => ({ cor, nome: NOME_DO_TOM[cor] ?? cor }));
 
 export function SeletorDeCorDaEtiqueta({
-  cor,
+  cor: gravada,
   onChange,
   tag,
   disabled,
@@ -64,6 +65,9 @@ export function SeletorDeCorDaEtiqueta({
 }: Props) {
   const t = useT();
   const { activeOrg } = useAuth();
+  // A etapa e o funil gravam o hex cru: o tom vivo de antes aparece aqui como o
+  // tom de agora, no gatilho e na paleta. (A etiqueta já chega normalizada.)
+  const cor = tomDaEtapa(gravada);
   const [abertoAqui, setAbertoAqui] = useState(false);
   const aberto = abertoDeFora ?? abertoAqui;
   const setAberto = (v: boolean) => {

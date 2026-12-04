@@ -56,7 +56,7 @@ const OBRA: LinhaDeVocabulario = {
   uso_em_leads: 0,
   uso_em_conversas: 1,
   em_regras: 0,
-  cor: "#0091ff",
+  cor: "#3676a6",
   descricao: null,
   no_vocabulario: true,
 };
@@ -77,7 +77,7 @@ beforeEach(() => {
   renomeado = false;
   gets.mockImplementation(async (url: string) =>
     url === "/api/v1/tags/cores"
-      ? { data: renomeado ? [{ tag: "obra-nova", cor: "#0091ff" }] : [{ tag: "obra", cor: "#0091ff" }] }
+      ? { data: renomeado ? [{ tag: "obra-nova", cor: "#3676a6" }] : [{ tag: "obra", cor: "#3676a6" }] }
       : { data: [] },
   );
   vi.stubGlobal(
@@ -137,7 +137,7 @@ describe("renomear uma etiqueta colorida (#2771)", () => {
     // O mapa é invalidado, BUSCADO DE NOVO e o chip volta a exibir o mesmo tom.
     await waitFor(() => expect(leiturasDeCores()).toBeGreaterThan(1), { timeout: 4000 });
     await waitFor(
-      () => expect(pintado(screen.getByText("obra-nova"))).toMatch(/rgb\(0,\s*145,\s*255\)|#0091ff/i),
+      () => expect(pintado(screen.getByText("obra-nova"))).toMatch(/rgb\(54,\s*118,\s*166\)|#3676a6/i),
       { timeout: 4000 },
     );
   });

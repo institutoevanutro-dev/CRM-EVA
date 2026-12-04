@@ -74,7 +74,7 @@ describe("ConversationTagsEditor — cor na criação (#2718)", () => {
       acao: "definir_cor",
       tag: "vip",
       destino: null,
-      cor: "#ab4aba",
+      cor: "#7a4f7f",
     });
   });
 

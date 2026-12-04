@@ -45,7 +45,7 @@ vi.mock("@/lib/api/client", () => ({
 
 /** A cor que o VOCABULÁRIO tem agora — muda quando o `definir_cor` grava, é o
  * que o mapa do chip devolve na releitura. */
-const vocabulario = vi.hoisted(() => ({ cor: "#0091ff" as string | null }));
+const vocabulario = vi.hoisted(() => ({ cor: "#3676a6" as string | null }));
 
 const mutate = vi.hoisted(() => vi.fn());
 vi.mock("@/hooks/contacts/useUpdateContact", () => ({
@@ -75,7 +75,7 @@ function montar(elemento: ReactNode) {
 
 beforeEach(() => {
   sessao.papel = "manager";
-  vocabulario.cor = "#0091ff";
+  vocabulario.cor = "#3676a6";
   mutate.mockReset();
   posts.mockReset();
   gets.mockReset();
@@ -109,7 +109,7 @@ describe("paleta ao lado da tag presente (#2771)", () => {
         acao: "definir_cor",
         tag: "vip",
         destino: null,
-        cor: "#ffb224",
+        cor: "#c38c41",
       }),
     );
 
@@ -117,7 +117,7 @@ describe("paleta ao lado da tag presente (#2771)", () => {
     // o `staleTime` de 5 min — o "escolhi e não repintou".
     await waitFor(() => expect(leiturasDeCores()).toBeGreaterThan(1), { timeout: 4000 });
     await waitFor(
-      () => expect(screen.getAllByText("vip").some((el) => pintado(el).match(/rgb\(255,\s*178,\s*36\)|#ffb224/i))).toBe(true),
+      () => expect(screen.getAllByText("vip").some((el) => pintado(el).match(/rgb\(195,\s*140,\s*65\)|#c38c41/i))).toBe(true),
       { timeout: 4000 },
     );
   });
@@ -134,7 +134,7 @@ describe("paleta ao lado da tag presente (#2771)", () => {
         acao: "definir_cor",
         tag: "vip",
         destino: null,
-        cor: "#3e63dd",
+        cor: "#384876",
       }),
     );
   });

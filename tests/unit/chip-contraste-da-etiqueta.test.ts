@@ -39,7 +39,7 @@
  *
  * Os tons saem com nome lido do `NOME_DO_TOM` da lib, para que a falha diga
  * "Âmbar" e não só
- * `#ffb224`.
+ * `#c38c41`.
  */
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -185,7 +185,7 @@ describe("a frente do texto do chip (issue #2373)", () => {
     // alias de leitura, essa etiqueta seguiria com texto preto — o chip da
     // própria autora da #2373 — até alguém escolher a cor de novo.
     const fora: string[] = [];
-    for (const [antigo, novo] of [["#12a594", "#00655a"], ["#E54D2E", "#cf3716"]] as const) {
+    for (const [antigo, novo] of [["#12a594", "#2b5e50"], ["#E54D2E", "#a84c2f"]] as const) {
       const estilo = estiloDoChip(antigo);
       if (estilo?.backgroundColor !== novo || estilo.color !== "#ffffff") {
         fora.push(`${antigo}: fundo ${String(estilo?.backgroundColor)}, frente ${String(estilo?.color)} (esperado ${novo} + #ffffff)`);

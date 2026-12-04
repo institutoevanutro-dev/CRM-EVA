@@ -30,7 +30,7 @@ import { ROTULO_DO_PASSO } from "@/lib/leads/agent-mapping";
 import { Archive, CaretDown, CaretUp, Plus, Warning } from "@/lib/ui/icons";
 import { SeloDeAutoria } from "@/components/operacao/SeloDeAutoria";
 import { SeletorDeCorDaEtiqueta } from "@/components/tags/SeletorDeCorDaEtiqueta";
-import { PALETA_DE_ETAPAS } from "@/lib/kanban/cor-da-etapa";
+import { PALETA_DE_ETAPAS, tomDaEtapa } from "@/lib/kanban/cor-da-etapa";
 import { useT } from "@/hooks/i18n/useT";
 
 import { mensagemDeErro } from "./_mapping";
@@ -461,7 +461,9 @@ export function StagesSection({
                     rotulo={`${t("Cor da etapa")} «${etapa.name}»`}
                     disabled={ocupado}
                     onChange={(cor) => {
-                      if (cor !== (etapa.color ?? null)) aplicar(etapa.id, { color: cor });
+                      // O tom vivo gravado antes conta como o tom de agora:
+                      // escolher o mesmo não manda nada.
+                      if (cor !== tomDaEtapa(etapa.color)) aplicar(etapa.id, { color: cor });
                     }}
                   />
                 </div>

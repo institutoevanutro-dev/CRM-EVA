@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { PALETA_DE_ETAPAS } from "@/lib/kanban/cor-da-etapa";
 import { SeletorDeCorDaEtiqueta } from "./SeletorDeCorDaEtiqueta";
 
 // Issue #2718 — o gatilho existe só para quem a rota não recusa (manager+,
@@ -39,7 +40,30 @@ describe("SeletorDeCorDaEtiqueta (#2718)", () => {
     expect(screen.getByRole("button", { name: "Amarelo" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Âmbar" })).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Roxo" }));
-    expect(onChange).toHaveBeenCalledWith("#ab4aba");
+    expect(onChange).toHaveBeenCalledWith("#7a4f7f");
+  });
+
+  it("etapa com o tom vivo gravado antes: o gatilho e a paleta mostram o tom fechado", async () => {
+    const user = userEvent.setup();
+    const fechado = PALETA_DE_ETAPAS[0]!.cor;
+    render(
+      <SeletorDeCorDaEtiqueta
+        cor="#378ADD"
+        onChange={vi.fn()}
+        paleta={PALETA_DE_ETAPAS}
+        rotulo="Cor da etapa"
+      />,
+    );
+    const gatilho = screen.getByRole("button", { name: "Cor da etapa" });
+    const ponto = gatilho.querySelector("span[aria-hidden]") as HTMLElement;
+    const esperado = document.createElement("span");
+    esperado.style.backgroundColor = fechado;
+    expect(ponto.style.backgroundColor).toBe(esperado.style.backgroundColor);
+    await user.click(gatilho);
+    expect(screen.getByRole("button", { name: "Azul (entrada)" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
   });
 
   it("opção “Sem cor” devolve null", async () => {

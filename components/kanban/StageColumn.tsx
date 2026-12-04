@@ -7,7 +7,7 @@ import type { Lead } from "@/lib/types/leads";
 import type { Stage } from "@/lib/kanban/types";
 import { intervaloDaColuna } from "@/lib/kanban/selecao";
 import { CARDS_POR_VEZ, cardsVisiveisDaColuna, colunaLimitada, limiteQueMostra } from "@/lib/kanban/limite-da-coluna";
-import { estiloDaColuna } from "@/lib/kanban/cor-da-etapa";
+import { estiloDaColuna, tomDaEtapa } from "@/lib/kanban/cor-da-etapa";
 import type { GestoDeSelecao } from "./KanbanCard";
 import { CardsDaColuna } from "./CardsDaColuna";
 
@@ -126,9 +126,9 @@ export function StageColumn({
     ancora.current = null;
     onSelectMany?.(idsVisiveis, !todosSelecionados);
   };
-  const accentStyle: CSSProperties | undefined = stage.color
-    ? { backgroundColor: stage.color }
-    : undefined;
+  // O tom de AGORA: a etapa gravada com um tom vivo de antes é lida como o fechado.
+  const cor = tomDaEtapa(stage.color);
+  const accentStyle: CSSProperties | undefined = cor ? { backgroundColor: cor } : undefined;
 
   // A coluna INTEIRA leva a cor da etapa (cabeçalho mais forte, corpo leve),
   // não só o ponto. Sem cor, `null`: nenhum estilo e o quadro como sempre foi.
@@ -188,7 +188,7 @@ export function StageColumn({
             <span
               className={cn(
                 "h-2 w-2 rounded-full",
-                !stage.color && "bg-text-muted/40",
+                !cor && "bg-text-muted/40",
               )}
               style={accentStyle}
               aria-hidden

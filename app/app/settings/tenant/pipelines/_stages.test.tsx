@@ -666,11 +666,13 @@ describe("cor da etapa — a faixa e o tom da coluna no quadro", () => {
 
     await waitFor(() =>
       expect(apiClient.patch).toHaveBeenCalledWith(`/api/v1/pipelines/${PIPE}/stages/e1`, {
-        color: "#378ADD",
+        color: "#4c809c",
       }),
     );
   });
 
+  // `#639922` é o verde vivo de antes da paleta fechada: gravado numa etapa,
+  // conta como o "Verde (ganho)" de agora, aqui e no caso seguinte.
   it("o tom gravado aparece marcado (sem diferenciar caixa) e “Sem cor” manda null", async () => {
     vi.mocked(apiClient.get).mockResolvedValue({
       data: estado({}, ETAPAS.map((e) => (e.id === "e2" ? { ...e, color: "#639922" } : e))),
@@ -716,7 +718,7 @@ describe("cor da etapa — a faixa e o tom da coluna no quadro", () => {
     await waitFor(() =>
       expect(apiClient.post).toHaveBeenCalledWith(`/api/v1/pipelines/${PIPE}/stages`, {
         name: "Retorno",
-        color: "#1D9E75",
+        color: "#3f6960",
       }),
     );
   });

@@ -193,20 +193,20 @@ test.describe("cor da etapa", () => {
     for (const qual of ["light", "dark"] as const) {
       await tema(page, qual);
       const m = await medirColuna(page, stageId);
-      expect(m.corDaEtapa?.toUpperCase()).toBe("#D4537E");
+      expect(m.corDaEtapa?.toUpperCase()).toBe("#B15F84");
 
       // O ponto continua, no tom cheio.
-      expect(hex(lerCor(m.pontoFundo))).toBe("#d4537e");
+      expect(hex(lerCor(m.pontoFundo))).toBe("#b15f84");
 
       // Cabeçalho: tom da etapa a 22% sobre o fundo opaco preso no alto.
       const cab = lerCor(m.cabecalhoFundo);
-      expect(hex(cab)).toBe("#d4537e");
+      expect(hex(cab)).toBe("#b15f84");
       expect(cab.a).toBeCloseTo(0.22, 2);
       expect(m.cabecalhoSombra).toContain("inset");
 
       // Corpo da coluna: o mesmo tom, mais leve; borda puxada para o tom.
       const corpo = lerCor(m.colunaFundo);
-      expect(hex(corpo)).toBe("#d4537e");
+      expect(hex(corpo)).toBe("#b15f84");
       expect(corpo.a).toBeCloseTo(0.08, 2);
       const borda = hex(lerCor(m.colunaBorda));
       const vizinhaM = await medirColuna(page, vizinhaId);
@@ -298,7 +298,7 @@ test.describe("cor da etapa", () => {
 
     await page.goto(`/app/pipelines/${pipelineId}`);
     const coluna = page.locator("[data-etapa-do-quadro]").filter({ hasText: nome });
-    await expect(coluna).toHaveAttribute("data-cor-da-etapa", "#1D9E75");
+    await expect(coluna).toHaveAttribute("data-cor-da-etapa", "#3f6960");
     await coluna.scrollIntoViewIfNeeded();
     await page.screenshot({ path: path.join(EVIDENCIA, "05-etapa-nova-verde-agua.png") });
   });

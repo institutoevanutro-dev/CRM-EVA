@@ -40,7 +40,7 @@ const db = createClient(credenciais.url, credenciais.serviceRole, {
 
 const EVIDENCIA = path.join(process.cwd(), ".superpowers", "evidence", "radar-ocultos-cor-acervo");
 const SUFIXO = randomUUID().slice(0, 8);
-const ROSA = { hex: "#D4537E", rgb: "rgb(212, 83, 126)" };
+const ROSA = { hex: "#b15f84", rgb: "rgb(177, 95, 132)" };
 
 type CredsDaSpec = CredsE2E & {
   org_id: string;

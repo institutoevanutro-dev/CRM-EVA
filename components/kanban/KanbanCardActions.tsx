@@ -30,6 +30,7 @@ import { useBulkAction } from "@/hooks/kanban/useBulkAction";
 import { useMoveCard } from "@/hooks/kanban/useMoveCard";
 import { chaveDoQuadro } from "@/hooks/kanban/useBoard";
 import { midpoint } from "@/lib/kanban/fractional-indexing";
+import { tomDaEtapa } from "@/lib/kanban/cor-da-etapa";
 import { useAssignableMembers } from "@/hooks/inbox/useAssignableMembers";
 import { useAssignableAgents } from "@/hooks/kanban/useAssignableAgents";
 import { usePermission } from "@/hooks/auth/AuthProvider";
@@ -164,20 +165,23 @@ export function KanbanCardActions({ lead, pipelineId, stages }: KanbanCardAction
                 <ArrowRight size={14} className="mr-2" /> {t("Mover para")}
               </DropdownMenuSubTrigger>
               <DropdownMenuSubContent>
-                {stages.map((s) => (
-                  <DropdownMenuItem
-                    key={s.id}
-                    disabled={moveCard.isPending || s.id === lead.stage_id}
-                    onSelect={() => moverPara(s.id)}
-                  >
-                    <span
-                      aria-hidden
-                      className={cn("mr-2 h-2 w-2 shrink-0 rounded-full", !s.color && "bg-text-muted/40")}
-                      style={s.color ? { backgroundColor: s.color } : undefined}
-                    />
-                    {s.name}
-                  </DropdownMenuItem>
-                ))}
+                {stages.map((s) => {
+                  const cor = tomDaEtapa(s.color);
+                  return (
+                    <DropdownMenuItem
+                      key={s.id}
+                      disabled={moveCard.isPending || s.id === lead.stage_id}
+                      onSelect={() => moverPara(s.id)}
+                    >
+                      <span
+                        aria-hidden
+                        className={cn("mr-2 h-2 w-2 shrink-0 rounded-full", !cor && "bg-text-muted/40")}
+                        style={cor ? { backgroundColor: cor } : undefined}
+                      />
+                      {s.name}
+                    </DropdownMenuItem>
+                  );
+                })}
               </DropdownMenuSubContent>
             </DropdownMenuSub>
           )}

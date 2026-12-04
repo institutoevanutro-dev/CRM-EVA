@@ -13,7 +13,7 @@
  */
 import type { CSSProperties } from "react";
 
-import { PALETA_DE_ETAPAS } from "@/lib/kanban/cor-da-etapa";
+import { PALETA_DE_ETAPAS, tomDaEtapa } from "@/lib/kanban/cor-da-etapa";
 
 export const PALETA_DE_FUNIS: readonly { cor: string; nome: string }[] = PALETA_DE_ETAPAS.map(
   ({ cor, nome }) => ({ cor, nome: nome.replace(/\s*\(.*\)$/, "") }),
@@ -24,8 +24,10 @@ export const TINTA_DO_FUNIL = 8;
 
 /** A barra à esquerda e o fundo tingido da linha, e o ponto que vai ao lado do nome. */
 export function estiloDoFunil(
-  cor: string | null | undefined,
+  gravada: string | null | undefined,
 ): { linha: CSSProperties; ponto: CSSProperties } | null {
+  // O tom vivo gravado antes da paleta fechada é lido como o tom de agora.
+  const cor = tomDaEtapa(gravada);
   if (!cor) return null;
   return {
     // `box-shadow` e não borda: não muda a largura de nada na linha.

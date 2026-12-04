@@ -9,6 +9,20 @@
  * A paleta vem primeiro na tela porque é a que a clínica já usa no quadro: cada
  * tom carrega no nome o papel que costuma ter (entrada, conversa, espera…). O
  * nome é o rótulo acessível — a cor nunca é o único portador de significado.
+ *
+ * ─── Tons fechados, escolhidos por busca ────────────────────────────────────
+ *
+ * Os oito tons eram vivos (croma OKLCH de 0,149 a 0,168) e todos com a mesma
+ * luz: destoavam do tema e, sob dicromacia, azul e roxo eram o mesmo tom (ΔE
+ * 0,0036). Os de agora são os mais próximos do desenho aprovado pelo dono que
+ * passam nas réguas de `lib/branding/contraste.ts`, as mesmas das etiquetas:
+ *
+ *   - croma de todo tom:                    ≤ 0,121  (teto: 0,135)
+ *   - pior separação a olho nu (OKLab):     0,1051   (piso: 0,10)
+ *   - pior separação sob dicromacia:        0,0528   (piso: 0,05)
+ *
+ * Os nomes e a ordem não mudaram. As três réguas e o contraste do cabeçalho
+ * tingido são medidos em `cor-da-etapa.test.ts`.
  */
 import { z } from "zod";
 
@@ -18,15 +32,41 @@ export const corDaEtapaSchema = z
   .nullable();
 
 export const PALETA_DE_ETAPAS: readonly { cor: string; nome: string }[] = [
-  { cor: "#378ADD", nome: "Azul (entrada)" },
-  { cor: "#7F77DD", nome: "Roxo (em conversa)" },
-  { cor: "#EF9F27", nome: "Âmbar (esperando)" },
-  { cor: "#D4537E", nome: "Rosa" },
-  { cor: "#D85A30", nome: "Laranja" },
-  { cor: "#639922", nome: "Verde (ganho)" },
-  { cor: "#1D9E75", nome: "Verde-água (acompanhamento)" },
-  { cor: "#888780", nome: "Cinza (perdido)" },
+  { cor: "#4c809c", nome: "Azul (entrada)" },
+  { cor: "#785885", nome: "Roxo (em conversa)" },
+  { cor: "#b8902f", nome: "Âmbar (esperando)" },
+  { cor: "#b15f84", nome: "Rosa" },
+  { cor: "#b76637", nome: "Laranja" },
+  { cor: "#598756", nome: "Verde (ganho)" },
+  { cor: "#3f6960", nome: "Verde-água (acompanhamento)" },
+  { cor: "#948c80", nome: "Cinza (perdido)" },
 ];
+
+/**
+ * Os tons vivos de antes, de → para. A cor é gravada como hex (`crm_stages.color`
+ * e `crm_pipelines.color`), então a etapa e o funil pintados antes da troca
+ * continuam com o tom antigo no banco; lê-los como o tom fechado da mesma
+ * posição muda o quadro sem migration e sem ninguém reconfigurar.
+ */
+const TONS_SUBSTITUIDOS: Readonly<Record<string, string>> = {
+  "#378add": "#4c809c",
+  "#7f77dd": "#785885",
+  "#ef9f27": "#b8902f",
+  "#d4537e": "#b15f84",
+  "#d85a30": "#b76637",
+  "#639922": "#598756",
+  "#1d9e75": "#3f6960",
+  "#888780": "#948c80",
+};
+
+/**
+ * O tom com que a etapa (ou o funil) é pintado: o gravado, a não ser que seja
+ * um dos tons vivos de antes. Cor de fora da paleta passa como está.
+ */
+export function tomDaEtapa(cor: string | null | undefined): string | null {
+  if (!cor) return null;
+  return TONS_SUBSTITUIDOS[cor.toLowerCase()] ?? cor;
+}
 
 /**
  * Quanto do tom da etapa entra em cada parte da coluna. O cabeçalho carrega mais
@@ -45,7 +85,8 @@ const tinta = (cor: string, pct: number) => `color-mix(in srgb, ${cor} ${pct}%, 
  * EXATAMENTE como era (só as classes do tema). A faixa no alto do cabeçalho é
  * `box-shadow` e não borda: não muda a altura de nada no quadro.
  */
-export function estiloDaColuna(cor: string | null | undefined) {
+export function estiloDaColuna(gravada: string | null | undefined) {
+  const cor = tomDaEtapa(gravada);
   if (!cor) return null;
   return {
     coluna: {

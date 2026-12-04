@@ -32,8 +32,8 @@ describe("a cor do funil em Configurações › Funis", () => {
     await user.click(screen.getByRole("button", { name: "Cor do funil" }));
     await user.click(await screen.findByRole("button", { name: "Verde" }));
 
-    expect(mocks.editar).toHaveBeenCalledWith({ id: "f-1", patch: { color: "#639922" } }, expect.anything());
-    expect(screen.getByRole("heading", { name: "Pacientes" }).getAttribute("data-cor-do-funil")).toBe("#639922");
+    expect(mocks.editar).toHaveBeenCalledWith({ id: "f-1", patch: { color: "#598756" } }, expect.anything());
+    expect(screen.getByRole("heading", { name: "Pacientes" }).getAttribute("data-cor-do-funil")).toBe("#598756");
   });
 
   it("se a rota recusar, a cor volta a ser a de antes e o erro aparece", async () => {

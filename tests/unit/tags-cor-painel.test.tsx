@@ -40,7 +40,7 @@ const VIP: LinhaDeVocabulario = {
   descricao: null,
   no_vocabulario: true,
 };
-const OBRA: LinhaDeVocabulario = { ...VIP, tag: "obra", cor: "#0091ff", em_regras: 0 };
+const OBRA: LinhaDeVocabulario = { ...VIP, tag: "obra", cor: "#3676a6", em_regras: 0 };
 
 function montar() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -88,7 +88,7 @@ describe("painel de Tags — a cor (issue #1271)", () => {
       acao: "definir_cor",
       tag: "vip",
       destino: null,
-      cor: "#ffb224",
+      cor: "#c38c41",
     });
   });
 

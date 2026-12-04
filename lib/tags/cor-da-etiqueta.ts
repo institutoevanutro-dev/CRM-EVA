@@ -54,28 +54,43 @@
  * instalação que queira outro tom não precisa de migration — e o banco não deve
  * saber o que é decoração de tela.
  *
- * A única exceção é `TONS_SUBSTITUIDOS`: os dois tons antigos da #2373 são
- * lidos como os novos. Como a borda (`lib/schemas/tags.ts`) também normaliza
- * por aqui, quem mandar `#12a594` pela API passa a ter `#00655a` gravado.
+ * A única exceção é `TONS_SUBSTITUIDOS`: os tons que a paleta já ofereceu são
+ * lidos como os de agora. Como a borda (`lib/schemas/tags.ts`) também normaliza
+ * por aqui, quem mandar `#0091ff` pela API passa a ter `#3676a6` gravado.
+ *
+ * ─── Tons fechados (a paleta em vigor) ──────────────────────────────────────
+ *
+ * Os tons medidos acima eram vivos (croma OKLCH até 0,194) e destoavam do tema,
+ * que é verde-escuro, creme e dourado. Os de agora foram escolhidos por outra
+ * busca: os mais próximos do desenho aprovado pelo dono que cabem num teto de
+ * croma e mantêm as mesmas réguas — e nenhum na faixa de luz em que preto e
+ * branco quase empatam, o defeito da #2373:
+ *
+ *   - croma de todo tom:                    ≤ 0,129  (teto: 0,135)
+ *   - pior separação a olho nu (OKLab):     0,1058   (piso do repo: 0,10)
+ *   - pior separação sob dicromacia:        0,0528   (piso do repo: 0,05)
+ *   - pior contraste do texto do chip:      4,89     (piso WCAG: 4,5)
+ *
+ * Nomes iguais, fileira igual: quem tinha "Azul" continua com a etiqueta azul.
  */
 import { escolheAFrente } from "@/lib/branding/contraste";
 import { ehHexValido, normalizarHex } from "@/lib/branding/rampa";
 
 /**
  * Os oito tons, medidos. A ordem é a da fileira na tela: os dois claros (amarelo
- * e âmbar) abrem, porque são os que mais se aproximam entre si — e é na tela,
- * lado a lado, que a diferença de 0,0976 sob dicromacia precisa ficar visível
- * para quem escolhe.
+ * e âmbar) abrem, porque são os que mais se aproximam entre si (0,1058 a olho
+ * nu, o pior par da paleta) — e é na tela, lado a lado, que essa diferença
+ * precisa ficar visível para quem escolhe.
  */
 export const PALETA_DE_ETIQUETAS: readonly string[] = [
-  "#ffe629",
-  "#ffb224",
-  "#cf3716",
-  "#00655a",
-  "#0091ff",
-  "#3e63dd",
-  "#ab4aba",
-  "#6f6f6f",
+  "#d9b24c",
+  "#c38c41",
+  "#a84c2f",
+  "#2b5e50",
+  "#3676a6",
+  "#384876",
+  "#7a4f7f",
+  "#6f6e68",
 ];
 
 /**
@@ -88,25 +103,35 @@ export const PALETA_DE_ETIQUETAS: readonly string[] = [
  * mesmo mapa.
  */
 export const NOME_DO_TOM: Record<string, string> = {
-  "#ffe629": "Amarelo",
-  "#ffb224": "Âmbar",
-  "#cf3716": "Vermelho",
-  "#00655a": "Verde-água",
-  "#0091ff": "Azul",
-  "#3e63dd": "Índigo",
-  "#ab4aba": "Roxo",
-  "#6f6f6f": "Cinza",
+  "#d9b24c": "Amarelo",
+  "#c38c41": "Âmbar",
+  "#a84c2f": "Vermelho",
+  "#2b5e50": "Verde-água",
+  "#3676a6": "Azul",
+  "#384876": "Índigo",
+  "#7a4f7f": "Roxo",
+  "#6f6e68": "Cinza",
 };
 
 /**
- * Os tons escurecidos na #2373, de → para. A cor é gravada como hex, então a
- * etiqueta pintada antes da troca continua com o tom antigo no banco; lê-la
- * aqui como o tom novo dá texto branco a ela sem migration (chip, ponto, rota
- * de cores e a fileira da tela de Tags passam todos por esta leitura).
+ * Os tons que a paleta já ofereceu, de → para: os dois de antes da #2373 e os
+ * oito vivos. A cor é gravada como hex, então a etiqueta pintada antes da troca
+ * continua com o tom antigo no banco; lê-la aqui como o tom de agora muda a
+ * tela sem migration (chip, ponto, rota de cores e a fileira da tela de Tags
+ * passam todos por esta leitura). A troca é de um salto só: todo tom antigo
+ * aponta direto para o tom em vigor.
  */
 const TONS_SUBSTITUIDOS: Readonly<Record<string, string>> = {
-  "#12a594": "#00655a",
-  "#e54d2e": "#cf3716",
+  "#ffe629": "#d9b24c",
+  "#ffb224": "#c38c41",
+  "#cf3716": "#a84c2f",
+  "#e54d2e": "#a84c2f",
+  "#00655a": "#2b5e50",
+  "#12a594": "#2b5e50",
+  "#0091ff": "#3676a6",
+  "#3e63dd": "#384876",
+  "#ab4aba": "#7a4f7f",
+  "#6f6f6f": "#6f6e68",
 };
 
 /** Etiqueta normalizada → cor. A chave é sempre `chaveDaEtiqueta`. */
