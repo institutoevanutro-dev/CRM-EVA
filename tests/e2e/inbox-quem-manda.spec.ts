@@ -381,7 +381,7 @@ test.describe("Inbox — quem manda nesta conversa", () => {
     if (erroLimpeza) throw new Error(`limpar turnos fictícios: ${erroLimpeza.message}`);
   });
 
-  test("a conversa que o automático escalou APARECE na Fila", async ({ page }) => {
+  test("a conversa que o automático escalou APARECE na lista, sem responsável", async ({ page }) => {
     // ESTE CASO É A ÚLTIMA PONTA DA RECLAMAÇÃO Nº 1, e ela não era de tela.
     //
     // `performHumanHandoff` deixa a conversa em `status='pending'` sem dono, e a
@@ -405,17 +405,19 @@ test.describe("Inbox — quem manda nesta conversa", () => {
     expect((escalada.data as { status: string } | null)?.status).toBe("pending");
 
     await login(page, creds.users.agent!.email, creds.password);
+    // O link antigo da aba Fila (ela saiu em 04/12/2026) abre em Todas.
     await page.goto("/app/inbox?filter=unassigned");
 
-    // A conversa está na lista da Fila, pelo nome do contato.
+    // A conversa está na lista de Todas, pelo nome do contato.
     const naFila = page.getByText(NOME_DO_CONTATO, { exact: false }).first();
     await expect(naFila).toBeVisible({ timeout: 30_000 });
     await captura(page, "4-escalada-aparece-na-fila");
 
     // E o BADGE da aba a conta — badge que não bate com a lista manda o atendente
     // procurar um trabalho que a aba não mostra (ou o contrário, que é este caso).
-    const abaFila = page.getByRole("tab", { name: /Fila/i }).first();
-    await expect(abaFila).toContainText(/[1-9]/, { timeout: 30_000 });
+    const abaTodas = page.getByRole("tab", { name: /Todas/i }).first();
+    await expect(abaTodas).toHaveAttribute("data-state", "active");
+    await expect(abaTodas).toContainText(/[1-9]/, { timeout: 30_000 });
 
     // Abrindo, a tela diz que ninguém está no comando — nem pessoa, nem automático.
     await naFila.click();

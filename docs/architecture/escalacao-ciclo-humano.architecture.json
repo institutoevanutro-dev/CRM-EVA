@@ -722,7 +722,7 @@
       "id": "e48",
       "from": "cabecalho",
       "to": "fila",
-      "label": "a aba Fila pede os dois estados de espera"
+      "label": "a fila pede os dois estados de espera (a aba Fila saiu da tela em 04/12/2026; a régua segue no servidor)"
     },
     {
       "id": "e49",

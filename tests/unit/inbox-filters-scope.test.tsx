@@ -1,7 +1,7 @@
 /**
- * G4-02 — Inbox com escopo (acceptance 1 e 4). Prova que a visão 'Todas' é
- * ocultada para `agent` em modo own* e visível para manager/admin/viewer, e que
- * as contagens por visão são renderizadas a partir do hook RLS-scoped
+ * G4-02 — Inbox com escopo (acceptance 1 e 4). Prova que a visão 'Todas' é de
+ * todos os papéis desde que a aba Fila saiu (04/12/2026), na ordem Todas,
+ * Minhas, Mais, e que as contagens por visão são renderizadas a partir do hook RLS-scoped
  * (useConversationCounts → /api/v1/conversations/counts, client user-scoped).
  *
  * A garantia REAL de escopo (agent forçando ?filter=all não vaza) é da RLS —
@@ -48,7 +48,7 @@ vi.mock("@/hooks/inbox/useConversationCounts", () => ({
   useConversationCounts: () => ({ data: { unassigned: 3, mine: 2, all: 5 } }),
 }));
 
-const VALUE: InboxFiltersValue = { tab: "unassigned", search: "", onlyUnread: false };
+const VALUE: InboxFiltersValue = { tab: "all", search: "", onlyUnread: false };
 
 function setOrg(role: ActiveOrg["role"], visibility_mode: ActiveOrg["visibility_mode"]) {
   activeOrgRef.current = { orgId: "org-1", name: "Org", role, visibility_mode };
@@ -82,49 +82,46 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe("visibleInboxTabs (lógica pura de visões)", () => {
-  it("agent em own_and_unassigned NÃO vê 'all'", () => {
-    expect(visibleInboxTabs("agent", "own_and_unassigned")).not.toContain("all");
+  // Desde 04/12/2026 (a aba Fila saiu), 'Todas' é de todos os papéis: é a aba em
+  // que a Central abre, e para o agent em own* é onde aparece a conversa sem
+  // responsável. O escopo é da RLS (gov-5b-inbox-scope-counts), não da aba.
+  for (const role of ["agent", "viewer", "manager", "admin"] as const) {
+    it(`${role} vê 'all'`, () => {
+      expect(visibleInboxTabs(role)).toContain("all");
+    });
+  }
+  it("a aba Fila não existe mais, para papel nenhum", () => {
+    for (const role of ["agent", "viewer", "manager", "admin"] as const) {
+      expect(visibleInboxTabs(role)).not.toContain("unassigned");
+    }
   });
-  it("agent em 'own' NÃO vê 'all'", () => {
-    expect(visibleInboxTabs("agent", "own")).not.toContain("all");
-  });
-  it("agent em 'all' VÊ 'all'", () => {
-    expect(visibleInboxTabs("agent", "all")).toContain("all");
-  });
-  it("manager sempre vê 'all' (org-wide read)", () => {
-    expect(visibleInboxTabs("manager", "own")).toContain("all");
-  });
-  it("viewer sempre vê 'all' (org-wide read)", () => {
-    expect(visibleInboxTabs("viewer", "own")).toContain("all");
-  });
-  it("admin sempre vê 'all'", () => {
-    expect(visibleInboxTabs("admin", "own")).toContain("all");
-  });
-  it("as 3 visões nomeadas existem (Minhas/Fila/Todas) para manager", () => {
-    const tabs = visibleInboxTabs("manager", "own_and_unassigned");
-    expect(tabs).toEqual(expect.arrayContaining(["mine", "unassigned", "all"]));
+  it("a ordem é Todas, Minhas e depois as demais", () => {
+    expect(visibleInboxTabs("manager").slice(0, 2)).toEqual(["all", "mine"]);
   });
 });
 
-describe("InboxFilters render — 3 visões + escopo", () => {
-  it("agent em modo own*: mostra Minhas e Fila, esconde Todas", () => {
+describe("InboxFilters render — Todas, Minhas e o Mais", () => {
+  it("agent em modo own*: mostra Todas e Minhas, sem Fila", () => {
     setOrg("agent", "own_and_unassigned");
     render(<InboxFilters value={VALUE} onChange={() => {}} />);
+    expect(screen.getByRole("tab", { name: /Todas/ })).toBeInTheDocument();
     expect(screen.getByRole("tab", { name: /Minhas/ })).toBeInTheDocument();
-    expect(screen.getByRole("tab", { name: /Fila/ })).toBeInTheDocument();
-    expect(screen.queryByRole("tab", { name: /Todas/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole("tab", { name: /Fila/ })).not.toBeInTheDocument();
   });
 
-  it("manager: mostra Todas", () => {
+  it("⭐ a faixa é Todas, Minhas, Mais — nesta ordem", () => {
     setOrg("manager", "own_and_unassigned");
     render(<InboxFilters value={VALUE} onChange={() => {}} />);
-    expect(screen.getByRole("tab", { name: /Todas/ })).toBeInTheDocument();
+    const abas = screen.getAllByRole("tab").map((t) => t.textContent?.replace(/\d+/g, "").trim());
+    expect(abas).toEqual(["Todas", "Minhas"]);
+    const todas = screen.getByRole("tab", { name: /Todas/ });
+    const mais = screen.getByRole("button", { name: "Mais abas" });
+    expect(todas.compareDocumentPosition(mais) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
-  it("contagens por visão são renderizadas (Fila=3, Minhas=2)", () => {
+  it("contagens por visão são renderizadas (Todas=5, Minhas=2)", () => {
     setOrg("manager", "all");
     render(<InboxFilters value={VALUE} onChange={() => {}} />);
-    expect(screen.getByRole("tab", { name: /Fila/ })).toHaveTextContent("3");
     expect(screen.getByRole("tab", { name: /Minhas/ })).toHaveTextContent("2");
     expect(screen.getByRole("tab", { name: /Todas/ })).toHaveTextContent("5");
   });

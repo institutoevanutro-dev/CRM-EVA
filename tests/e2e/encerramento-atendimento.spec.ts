@@ -213,7 +213,8 @@ test("fechar canal preserva demanda, desfecho explícito e nova entrada volta à
     await expect(page.getByTestId("inbox-memoria")).toContainText("Histórico encerrado");
     await inbound("Voltei para novo atendimento");
     await expect(panel.getByText("Demanda vigente neste canal")).toBeVisible();
-    await page.goto("/app/inbox?filter=unassigned");
+    // A Central abre em Todas, onde a conversa reaberta sem responsável aparece.
+    await page.goto("/app/inbox");
     await page.getByText("Voltei para novo atendimento", { exact: true }).first().click();
     await page.getByTestId("inbox-demandas").getByRole("button", { name: /Demandas abertas/ }).click();
     await expect(

@@ -313,7 +313,10 @@ describe("Inbox: recolher o painel do contato (porte do #3043)", () => {
     montar(true);
     await screen.findByTestId("inbox-painel-recolhido");
     // A conversa carregou (o painel recebe a conversa), e mesmo assim nada da ficha.
-    await waitFor(() => expect(get.mock.calls.length).toBeGreaterThan(0));
+    // O sinal de "os efeitos já rodaram" era a 1ª chamada ao `apiClient.get` — que
+    // vinha do `useAutomaticoAtivo` da grade, e ele saiu junto com a aba Fila
+    // (04/12/2026). Agora a espera é explícita; o controle positivo é o clique abaixo.
+    await new Promise((r) => setTimeout(r, 150));
     expect(pediuResumo()).toBe(false);
 
     await user.click(botaoExpandir());

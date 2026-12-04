@@ -158,7 +158,7 @@ test.describe("Inbox: divisórias arrastáveis", () => {
     await expect(alcaLista).toHaveAttribute("aria-valuenow", "272");
     await expect(alcaFicha).toHaveAttribute("aria-valuenow", "296");
     // As abas do Inbox continuam lá.
-    for (const aba of ["Fila", "Minhas", "Todas"]) {
+    for (const aba of ["Todas", "Minhas"]) {
       await expect(page.getByRole("tab", { name: new RegExp(`^${aba}`) })).toBeVisible();
     }
     await foto(page, "01-inbox-padrao.png");
