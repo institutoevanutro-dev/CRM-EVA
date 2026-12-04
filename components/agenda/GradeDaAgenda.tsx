@@ -763,6 +763,12 @@ function BlocoDeAgendamento({
   const trilha = pessoa?.trilha ?? 1;
   const doGoogle = agendamento.origem === "google_sync";
   const cancelado = agendamento.situacao === "cancelled";
+  // Clinicorp com detalhe (migration 0452): tem paciente e, quase sempre, a cor
+  // da categoria de lá. Continua inerte como toda ocupação de fora (não abre,
+  // não arrasta); só deixa de ser a hachura anônima.
+  const daClinicorp = agendamento.fonteExterna === "clinicorp";
+  const corDeFora = daClinicorp ? agendamento.corExterna : undefined;
+  const comDetalhe = daClinicorp && (Boolean(corDeFora) || Boolean(agendamento.quemSeraAtendido));
   // Marcado pela IA, pela API ou pelo Google para quem só tem o nome do
   // WhatsApp: o prontuário não abre o atendimento sem o nome completo. O aviso
   // fica no bloco; o clique abre o painel, que tem o campo para completar.
@@ -923,20 +929,24 @@ function BlocoDeAgendamento({
         // colunas vizinhas não saírem da largura útil de cada bloco.
         left: `calc(${(coluna / colunas) * 100}% + 2px)`,
         width: `calc(${(1 / colunas) * 100}% - 4px)`,
-        background: doGoogle
+        background: corDeFora
+          ? `color-mix(in oklab, ${corDeFora} 30%, var(--color-surface))`
+          : comDetalhe
+            ? "var(--color-surface-elevated)"
+          : doGoogle
           ? // Hachura: diz "ocupado" sem fingir que é um agendamento nosso. A cor
             // é neutra de propósito — a agenda de fora não pertence a ninguém da
             // equipe, então não recebe trilha.
             "repeating-linear-gradient(135deg, var(--color-surface-elevated) 0 6px, var(--color-surface) 6px 12px)"
           : fundoDaTrilha(trilha),
-        opacity: doGoogle ? 0.75 : undefined,
+        opacity: doGoogle && !comDetalhe ? 0.75 : undefined,
       }}
     >
       <span
         aria-hidden
         data-testid={`faixa-${agendamento.id}`}
         className="absolute inset-y-0 left-0 w-[3px] rounded-l-sm"
-        style={{ backgroundColor: doGoogle ? "var(--color-border-strong)" : corDaTrilha(trilha) }}
+        style={{ backgroundColor: corDeFora ?? (doGoogle ? "var(--color-border-strong)" : corDaTrilha(trilha)) }}
       />
       {/* O ESTADO E OS AVISOS NO CANTO (decisão 7 do André, 27/11/2026): a
           linha 1 é só o nome. Os nomes destes ícones estão no title e no

@@ -1,12 +1,17 @@
 /**
- * A resposta da Clinicorp, reduzida à OCUPAÇÃO — e só a ela.
+ * A resposta da Clinicorp, reduzida à OCUPAÇÃO e ao que a equipe lê na grade.
  *
  * `GET /appointment/list` (Swagger oficial, https://sistema.clinicorp.com/api-docs/)
  * devolve a agenda inteira, e no item de paciente vêm nome, telefone, e-mail e
- * observação. Nada disso pode chegar ao banco, a log nem ao Sentry. A defesa é
- * de ENTRADA: o schema abaixo é `z.object` (não estrito), que DESCARTA toda chave
- * que não declara — e ele declara só id, datas, horários, profissional, clínica e
- * as marcas de desmarcado/excluído. O que sai daqui é intervalo, nunca pessoa.
+ * observação. A defesa é de ENTRADA: o schema abaixo é `z.object` (não estrito),
+ * que DESCARTA toda chave que não declara.
+ *
+ * Até a migration 0452 só saía intervalo. Desde ela (pedido do André, 04/12/2026:
+ * "pode gravar o nome do paciente também") saem também o NOME do paciente e a
+ * cor e a descrição da categoria, para a grade mostrar o horário como a
+ * Clinicorp mostra. Telefone, e-mail, observação, id do paciente e motivo do
+ * desmarque continuam de fora. O nome vai ao banco e à tela da equipe, nunca a
+ * log, Sentry, auditoria nem à IA (a ocupação que o motor lê segue só intervalo).
  *
  * ─── As datas (o que o Swagger diz, e o que fica suposto) ────────────────────
  *
@@ -40,6 +45,13 @@ export interface OcupacaoDaClinicorp {
   ends_at: string;
   status: (typeof SITUACOES_DA_OCUPACAO_CLINICORP)[number];
   external_updated_at: string | null;
+  /**
+   * 0452. `null` = este aviso não trouxe o campo (o de status não traz a cor):
+   * a gravação mantém o que já sabia. `""` = veio vazio, e apaga.
+   */
+  patient_name: string | null;
+  category_color: string | null;
+  category_description: string | null;
 }
 
 /** Os ids da Clinicorp são inteiros grandes; chegam como número ou como texto (ver `jsonComIdsGrandes`). */
@@ -66,7 +78,21 @@ const itemSchema = z.object({
   Canceled: marcaSchema,
   Deleted: marcaSchema,
   z_LastChange_Date: z.string().nullish(),
+  PatientName: z.unknown().optional(),
+  CategoryColor: z.unknown().optional(),
+  CategoryDescription: z.unknown().optional(),
 });
+
+/** Texto do campo, aparado e cortado; ausente ou de outro tipo = `null` (não veio). */
+const texto = (v: unknown, max: number): string | null =>
+  typeof v === "string" ? v.trim().slice(0, max) : null;
+
+/** Cor só em hex ("#fff9c4"); vazio apaga; outro formato conta como não veio. */
+const cor = (v: unknown): string | null => {
+  const t = texto(v, 20);
+  if (t === null || t === "") return t;
+  return /^#[0-9a-f]{3,8}$/i.test(t) ? t.toLowerCase() : null;
+};
 
 const profissionalSchema = z.object({ id: idSchema, name: z.string().trim().max(200).nullish() });
 
@@ -142,6 +168,10 @@ export function lerItemDaClinicorp(cru: unknown, fuso: string): OcupacaoDaClinic
     ends_at: fim.toISOString(),
     status: item.Canceled || item.Deleted ? "cancelled" : "confirmed",
     external_updated_at: alterado && !Number.isNaN(alterado.getTime()) ? alterado.toISOString() : null,
+    // Só `PatientName`: em compromisso e evento, `Name` é o título ("Curso"), não pessoa.
+    patient_name: texto(item.PatientName, 200) || null,
+    category_color: cor(item.CategoryColor),
+    category_description: texto(item.CategoryDescription, 200),
   };
 }
 
@@ -150,8 +180,8 @@ export function lerItemDaClinicorp(cru: unknown, fuso: string): OcupacaoDaClinic
  * 25/11/2026 pelo modo de captura (migration 0434): o agendamento CRIADO vem em
  * `Payload.Data`; status, horário e desmarcação vêm direto em `Payload`. Dentro
  * está o mesmo documento da API, com os mesmos campos, e ele passa pelo mesmo
- * leitor: o paciente (nome, telefone, observação, motivo do desmarque) fica de
- * fora pelo mesmo schema. `SubAppointmentsList` fica de fora como na cópia pela API.
+ * leitor: do paciente só o nome atravessa (0452); telefone, observação e motivo
+ * do desmarque ficam de fora pelo mesmo schema. `SubAppointmentsList` fica de fora como na cópia pela API.
  */
 export function lerEventoDoWebhook(corpo: unknown, fuso: string): OcupacaoDaClinicorp | null {
   const payload = (corpo as { Payload?: unknown } | null)?.Payload;

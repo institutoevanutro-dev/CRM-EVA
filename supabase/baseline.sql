@@ -40256,7 +40256,7 @@ create index if not exists calendar_clinicorp_events_ocupam_idx
   where status <> 'cancelled';
 
 comment on table public.calendar_clinicorp_events is
-  'Migration 0433: a ocupação copiada da Clinicorp. Só início, fim, profissional, clínica, situação e id externo: nome, telefone, e-mail e observação do paciente nunca entram.';
+  'Migrations 0433 e 0452: a ocupação copiada da Clinicorp. Início, fim, profissional, clínica, situação, id externo e, desde a 0452, o nome do paciente e a categoria (cor e descrição) para a grade da equipe. Telefone, e-mail e observação do paciente nunca entram.';
 
 alter table public.calendar_clinicorp_integrations enable row level security;
 alter table public.calendar_clinicorp_professionals enable row level security;
@@ -40309,6 +40309,14 @@ end $politica$;
 -- O mesmo id duas vezes no lote fica com a versão mais nova. Uma versão MAIS
 -- VELHA que a gravada não sobrescreve (resposta atrasada de uma cópia anterior).
 -- O profissional visto pela primeira vez entra sem pessoa, para a tela mapear.
+-- (0452) As colunas do detalhe nascem AQUI, antes da primeira definição de
+-- fn_agenda_clinicorp_gravar, que já nasce com o corpo FINAL e as lê
+-- (reaplicar-o-baseline-nao-abre-janela). O bloco da 0452 repete (no-op).
+alter table public.calendar_clinicorp_events
+  add column if not exists patient_name text check (patient_name is null or (btrim(patient_name) <> '' and length(patient_name) <= 200)),
+  add column if not exists category_color text check (category_color is null or category_color = '' or category_color ~ '^#[0-9a-f]{3,8}$'),
+  add column if not exists category_description text check (category_description is null or length(category_description) <= 200);
+
 create or replace function public.fn_agenda_clinicorp_gravar(p_org uuid, p_itens jsonb)
 returns integer
 language sql
@@ -40319,7 +40327,8 @@ as $$
     select distinct on (x.external_id) x.*
       from jsonb_to_recordset(coalesce(p_itens, '[]'::jsonb)) as x(
         external_id text, professional_id text, clinic_id text,
-        starts_at timestamptz, ends_at timestamptz, status text, external_updated_at timestamptz)
+        starts_at timestamptz, ends_at timestamptz, status text, external_updated_at timestamptz,
+        patient_name text, category_color text, category_description text)
      order by x.external_id, x.external_updated_at desc nulls last
   ),
   profissionais as (
@@ -40330,8 +40339,10 @@ as $$
   ),
   gravados as (
     insert into public.calendar_clinicorp_events as e
-      (organization_id, external_id, professional_id, clinic_id, starts_at, ends_at, status, external_updated_at)
-    select p_org, i.external_id, i.professional_id, i.clinic_id, i.starts_at, i.ends_at, i.status, i.external_updated_at
+      (organization_id, external_id, professional_id, clinic_id, starts_at, ends_at, status, external_updated_at,
+       patient_name, category_color, category_description)
+    select p_org, i.external_id, i.professional_id, i.clinic_id, i.starts_at, i.ends_at, i.status, i.external_updated_at,
+           i.patient_name, i.category_color, i.category_description
       from itens i
     on conflict (organization_id, external_id) do update set
       professional_id = excluded.professional_id,
@@ -40340,12 +40351,21 @@ as $$
       ends_at = excluded.ends_at,
       status = excluded.status,
       external_updated_at = excluded.external_updated_at,
+      -- (0452) null = este aviso não trouxe o campo (o de status não traz a
+      -- cor): fica o que já se sabia. '' = veio vazio (categoria sem cor).
+      patient_name = coalesce(excluded.patient_name, e.patient_name),
+      category_color = coalesce(excluded.category_color, e.category_color),
+      category_description = coalesce(excluded.category_description, e.category_description),
       updated_at = now()
     -- Só grava o que MUDOU (a contagem é o efeito real, e o cron só audita
     -- rodada com efeito), e nunca uma versão mais velha por cima da nova.
-    where (e.professional_id, e.clinic_id, e.starts_at, e.ends_at, e.status)
+    where (e.professional_id, e.clinic_id, e.starts_at, e.ends_at, e.status,
+           e.patient_name, e.category_color, e.category_description)
           is distinct from
-          (excluded.professional_id, excluded.clinic_id, excluded.starts_at, excluded.ends_at, excluded.status)
+          (excluded.professional_id, excluded.clinic_id, excluded.starts_at, excluded.ends_at, excluded.status,
+           coalesce(excluded.patient_name, e.patient_name),
+           coalesce(excluded.category_color, e.category_color),
+           coalesce(excluded.category_description, e.category_description))
       and (e.external_updated_at is null
            or excluded.external_updated_at is null
            or excluded.external_updated_at >= e.external_updated_at)
@@ -41659,6 +41679,133 @@ grant  execute on function public.fn_uso_da_plataforma(uuid[], timestamptz, time
 
 notify pgrst, 'reload schema';
 -- end 0451
+
+-- ---- a grade mostra paciente, cor e profissional da Clinicorp (migration 0452) ----
+-- Espelho de supabase/migrations/20261204120000_0452_clinicorp_paciente_e_cor_na_grade.sql
+-- (o porquê está no cabeçalho de lá). Idempotente: colunas `if not exists`, funções
+-- `create or replace` (fn_agenda_clinicorp_gravar já nasce com este corpo no bloco
+-- da 0433). Cria função, então entra ANTES da VARREDURA anon.
+alter table public.calendar_clinicorp_events
+  add column if not exists patient_name text check (patient_name is null or (btrim(patient_name) <> '' and length(patient_name) <= 200)),
+  add column if not exists category_color text check (category_color is null or category_color = '' or category_color ~ '^#[0-9a-f]{3,8}$'),
+  add column if not exists category_description text check (category_description is null or length(category_description) <= 200);
+
+comment on table public.calendar_clinicorp_events is
+  'Migrations 0433 e 0452: a ocupação copiada da Clinicorp. Início, fim, profissional, clínica, situação, id externo e, desde a 0452, o nome do paciente e a categoria (cor e descrição) para a grade da equipe. Telefone, e-mail e observação do paciente nunca entram.';
+comment on column public.calendar_clinicorp_events.patient_name is
+  'Migration 0452: o nome do paciente, para a grade da equipe. Nunca vai a log, auditoria nem à IA (a ocupação que o motor lê não o devolve).';
+comment on column public.calendar_clinicorp_events.category_color is
+  'Migration 0452: a cor da categoria na Clinicorp, em hex. Vazio = categoria sem cor; null = ainda não veio.';
+
+create or replace function public.fn_agenda_clinicorp_gravar(p_org uuid, p_itens jsonb)
+returns integer
+language sql
+volatile
+set search_path = public
+as $$
+  with itens as (
+    select distinct on (x.external_id) x.*
+      from jsonb_to_recordset(coalesce(p_itens, '[]'::jsonb)) as x(
+        external_id text, professional_id text, clinic_id text,
+        starts_at timestamptz, ends_at timestamptz, status text, external_updated_at timestamptz,
+        patient_name text, category_color text, category_description text)
+     order by x.external_id, x.external_updated_at desc nulls last
+  ),
+  profissionais as (
+    insert into public.calendar_clinicorp_professionals (organization_id, professional_id)
+    select distinct p_org, i.professional_id from itens i
+    on conflict (organization_id, professional_id) do nothing
+    returning 1
+  ),
+  gravados as (
+    insert into public.calendar_clinicorp_events as e
+      (organization_id, external_id, professional_id, clinic_id, starts_at, ends_at, status, external_updated_at,
+       patient_name, category_color, category_description)
+    select p_org, i.external_id, i.professional_id, i.clinic_id, i.starts_at, i.ends_at, i.status, i.external_updated_at,
+           i.patient_name, i.category_color, i.category_description
+      from itens i
+    on conflict (organization_id, external_id) do update set
+      professional_id = excluded.professional_id,
+      clinic_id = excluded.clinic_id,
+      starts_at = excluded.starts_at,
+      ends_at = excluded.ends_at,
+      status = excluded.status,
+      external_updated_at = excluded.external_updated_at,
+      -- (0452) null = este aviso não trouxe o campo (o de status não traz a
+      -- cor): fica o que já se sabia. '' = veio vazio (categoria sem cor).
+      patient_name = coalesce(excluded.patient_name, e.patient_name),
+      category_color = coalesce(excluded.category_color, e.category_color),
+      category_description = coalesce(excluded.category_description, e.category_description),
+      updated_at = now()
+    -- Só grava o que MUDOU (a contagem é o efeito real, e o cron só audita
+    -- rodada com efeito), e nunca uma versão mais velha por cima da nova.
+    where (e.professional_id, e.clinic_id, e.starts_at, e.ends_at, e.status,
+           e.patient_name, e.category_color, e.category_description)
+          is distinct from
+          (excluded.professional_id, excluded.clinic_id, excluded.starts_at, excluded.ends_at, excluded.status,
+           coalesce(excluded.patient_name, e.patient_name),
+           coalesce(excluded.category_color, e.category_color),
+           coalesce(excluded.category_description, e.category_description))
+      and (e.external_updated_at is null
+           or excluded.external_updated_at is null
+           or excluded.external_updated_at >= e.external_updated_at)
+    returning 1
+  )
+  -- `profissionais` roda mesmo sem ser lido: CTE que escreve sempre executa.
+  select count(*)::integer from gravados;
+$$;
+
+revoke execute on function public.fn_agenda_clinicorp_gravar(uuid, jsonb) from public, anon, authenticated;
+grant execute on function public.fn_agenda_clinicorp_gravar(uuid, jsonb) to service_role;
+
+-- O que a GRADE da equipe mostra de cada horário da Clinicorp (0452): nome do
+-- paciente, cor e descrição da categoria, e o nome que o gestor deu à agenda de
+-- lá em "Quem é quem". É uma função À PARTE de propósito: a ocupação que o motor
+-- de disponibilidade e a IA leem (`fn_agenda_ocupacao_externa_do_dono`) segue
+-- devolvendo só intervalo, e nenhum nome chega a um prompt. Quem chama casa o
+-- detalhe com o bloco pelo dono, começo e fim (lib/agenda/ocupacao-externa.ts).
+-- Mesmo desenho de segurança da ocupação: `security definer` só para atravessar
+-- a RLS, pertencimento conferido no corpo, dono como filtro, cruzamento estrito.
+create or replace function public.fn_agenda_clinicorp_detalhes_do_dono(
+  p_org uuid,
+  p_owner uuid,
+  p_de timestamptz,
+  p_ate timestamptz
+)
+returns table (
+  starts_at timestamptz,
+  ends_at timestamptz,
+  patient_name text,
+  category_color text,
+  category_description text,
+  professional_name text
+)
+language sql
+stable
+security definer
+set search_path = public
+as $$
+  select o.starts_at, o.ends_at, o.patient_name, nullif(o.category_color, ''),
+         nullif(btrim(o.category_description), ''), p.name
+    from public.calendar_clinicorp_events o
+    join public.calendar_clinicorp_professionals p
+      on p.organization_id = o.organization_id
+     and p.professional_id = o.professional_id
+   where (auth.uid() is null
+          or p_org in (select public.fn_user_org_ids())
+          or public.fn_is_platform_admin())
+     and o.organization_id = p_org
+     and p.user_id = p_owner
+     and o.status <> 'cancelled'
+     and o.starts_at < p_ate
+     and o.ends_at > p_de;
+$$;
+
+revoke execute on function public.fn_agenda_clinicorp_detalhes_do_dono(uuid, uuid, timestamptz, timestamptz) from public, anon;
+grant  execute on function public.fn_agenda_clinicorp_detalhes_do_dono(uuid, uuid, timestamptz, timestamptz) to authenticated, service_role;
+
+notify pgrst, 'reload schema';
+-- ---- fim: a grade mostra paciente, cor e profissional da Clinicorp (migration 0452) ----
 
 -- ---- VARREDURA anon: função nova nasce exposta em quem ATUALIZA (migration 0116) ----
 --

@@ -2618,6 +2618,9 @@ export type Database = {
           ends_at: string
           external_id: string
           external_updated_at: string | null
+          patient_name: string | null
+          category_color: string | null
+          category_description: string | null
           id: string
           organization_id: string
           professional_id: string
@@ -2631,6 +2634,9 @@ export type Database = {
           ends_at: string
           external_id: string
           external_updated_at?: string | null
+          patient_name?: string | null
+          category_color?: string | null
+          category_description?: string | null
           id?: string
           organization_id: string
           professional_id: string
@@ -2644,6 +2650,9 @@ export type Database = {
           ends_at?: string
           external_id?: string
           external_updated_at?: string | null
+          patient_name?: string | null
+          category_color?: string | null
+          category_description?: string | null
           id?: string
           organization_id?: string
           professional_id?: string
@@ -8556,6 +8565,17 @@ export type Database = {
       fn_agenda_conexoes_google_do_dono: {
         Args: { p_org: string; p_owner: string }
         Returns: { status: string; last_sync_at: string | null }[]
+      }
+      fn_agenda_clinicorp_detalhes_do_dono: {
+        Args: { p_ate: string; p_de: string; p_org: string; p_owner: string }
+        Returns: {
+          category_color: string
+          category_description: string
+          ends_at: string
+          patient_name: string
+          professional_name: string
+          starts_at: string
+        }[]
       }
       fn_agenda_ocupacao_externa_do_dono: {
         Args: { p_org: string; p_owner: string; p_de: string; p_ate: string }

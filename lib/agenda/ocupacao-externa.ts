@@ -81,8 +81,18 @@ export interface BlocoExternoDaTela {
   iniciaEm: string;
   /** ISO — fim da fatia visível (nunca depois de `ate`). */
   terminaEm: string;
-  /** De onde veio: decide o rótulo ("Ocupado" ou "Ocupado (Clinicorp)"), nunca o título de lá. */
+  /** De onde veio: decide o rótulo ("Ocupado" ou "Ocupado (Clinicorp)"), nunca o título do Google. */
   fonte?: "google" | "clinicorp";
+  /**
+   * Só da Clinicorp (migration 0452), lido por `fn_agenda_clinicorp_detalhes_do_dono`:
+   * o que a grade da EQUIPE mostra. A ocupação que a IA lê não traz nada disto.
+   */
+  paciente?: string;
+  /** Cor da categoria na Clinicorp, hex. */
+  cor?: string;
+  categoria?: string;
+  /** O nome que o gestor deu à agenda de lá em "Quem é quem". */
+  profissional?: string;
 }
 
 export interface RecorteDaAgenda {
@@ -120,6 +130,16 @@ interface LinhaDaOcupacaoDoGoogle {
   fonte?: string | null;
 }
 
+/** A linha de `fn_agenda_clinicorp_detalhes_do_dono` (0452). */
+interface DetalheDaClinicorp {
+  starts_at: string;
+  ends_at: string;
+  patient_name: string | null;
+  category_color: string | null;
+  category_description: string | null;
+  professional_name: string | null;
+}
+
 const instante = (iso: string): number => new Date(iso).getTime();
 
 /** O mais TARDE dos dois instantes — o começo da fatia visível. */
@@ -152,7 +172,25 @@ export async function lerOcupacaoExterna(
         p_de: recorte.de,
         p_ate: recorte.ate,
       });
-      return { dono, linhas: (data ?? []) as unknown as LinhaDaOcupacaoDoGoogle[], error };
+      // 0452: o detalhe da Clinicorp vem À PARTE — a ocupação acima é a mesma
+      // que a IA lê, e ela não pode trazer nome de paciente. Falha aqui só
+      // empobrece o bloco (volta a "Ocupado (Clinicorp)"); não apaga a ocupação.
+      // Só pergunta quando há horário da Clinicorp: quem vive do Google não paga a chamada.
+      const linhas = (data ?? []) as unknown as LinhaDaOcupacaoDoGoogle[];
+      const detalhes = linhas.some((l) => l.fonte === "clinicorp")
+        ? await supabase.rpc("fn_agenda_clinicorp_detalhes_do_dono", {
+            p_org: recorte.organizationId,
+            p_owner: dono,
+            p_de: recorte.de,
+            p_ate: recorte.ate,
+          })
+        : { data: [], error: null };
+      return {
+        dono,
+        linhas,
+        detalhes: (detalhes.error ? [] : (detalhes.data ?? [])) as unknown as DetalheDaClinicorp[],
+        error,
+      };
     }),
   );
 
@@ -162,8 +200,25 @@ export async function lerOcupacaoExterna(
 
   const blocos: BlocoExternoDaTela[] = leituras
     .filter((leitura) => !leitura.error)
-    .flatMap(({ dono, linhas }) =>
-      linhas
+    .flatMap(({ dono, linhas, detalhes }) => {
+      // Casa pelo intervalo CRU (antes de fatiar). Dois horários iguais do mesmo
+      // dono levam um detalhe cada, na ordem em que vieram.
+      const sobra = [...detalhes];
+      const detalheDe = (linha: LinhaDaOcupacaoDoGoogle) => {
+        if (linha.fonte !== "clinicorp") return {};
+        const i = sobra.findIndex(
+          (d) => instante(d.starts_at) === instante(linha.starts_at) && instante(d.ends_at) === instante(linha.ends_at),
+        );
+        if (i < 0) return {};
+        const [d] = sobra.splice(i, 1);
+        return {
+          ...(d?.patient_name ? { paciente: d.patient_name } : {}),
+          ...(d?.category_color ? { cor: d.category_color } : {}),
+          ...(d?.category_description ? { categoria: d.category_description } : {}),
+          ...(d?.professional_name ? { profissional: d.professional_name } : {}),
+        };
+      };
+      return linhas
         // `transparent` no Google é "livre": existe e não ocupa. `cancelled` não
         // aconteceu. Mesmo filtro da coleta do motor — a regra é uma só.
         .filter((linha) => linha.transparency !== "transparent" && linha.status !== "cancelled")
@@ -180,8 +235,9 @@ export async function lerOcupacaoExterna(
           iniciaEm: fatiaDe(linha.starts_at, recorte),
           terminaEm: fatiaAte(linha.ends_at, recorte),
           fonte: linha.fonte === "clinicorp" ? ("clinicorp" as const) : ("google" as const),
-        })),
-    );
+          ...detalheDe(linha),
+        }));
+    });
 
   // São N respostas, uma por dono: quem desenha casa bloco com coluna pelo
   // INÍCIO, então a lista sai ordenada por ele.
@@ -203,3 +259,16 @@ const fatiaDe = (inicio: string, recorte: RecorteDaAgenda): string =>
 /** O fim da fatia visível — nunca depois do fim do recorte. */
 const fatiaAte = (fim: string, recorte: RecorteDaAgenda): string =>
   new Date(maisCedo(fim, recorte.ate)).toISOString();
+
+/**
+ * O título do bloco externo, o MESMO na semente da página e na rota. Do Google,
+ * só "Ocupado" (o título de lá nunca é lido). Da Clinicorp com detalhe (0452),
+ * a categoria e a agenda de lá ("Revisão · Dra. X"); o paciente vai à parte,
+ * em `quemSeraAtendido`, e a grade o põe na linha 1.
+ */
+export function tituloDoBlocoExterno(b: BlocoExternoDaTela): string {
+  if (b.fonte !== "clinicorp") return "Ocupado";
+  const partes = [b.categoria, b.profissional].filter(Boolean);
+  if (partes.length > 0) return partes.join(" · ");
+  return b.paciente ? "Clinicorp" : "Ocupado (Clinicorp)";
+}

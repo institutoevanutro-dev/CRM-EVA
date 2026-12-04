@@ -65,7 +65,7 @@ describe("copiarDaClinicorp", () => {
     db = montar();
   });
 
-  it("pede a agenda em blocos com Basic e grava só intervalo", async () => {
+  it("pede a agenda em blocos com Basic e grava o intervalo e o nome, nunca o telefone", async () => {
     const { pedidos, fetchImpl } = receptor((url) =>
       url.pathname.endsWith("/professional/list_all_professionals")
         ? json([{ id: 9001, name: "Dra. Fictícia", cpf: "00000000000", email: "dra@exemplo.test" }])
@@ -95,7 +95,8 @@ describe("copiarDaClinicorp", () => {
 
     const gravado = JSON.stringify(db.rpc.mock.calls);
     expect(gravado).toContain('"external_id":"5001"');
-    expect(gravado).not.toContain("Fictícia");
+    // 0452: o nome do paciente vai à gravação, para a grade; telefone não.
+    expect(gravado).toContain('"patient_name":"Paciente Fictícia"');
     expect(gravado).not.toContain("27999990000");
 
     expect(db.tabelas.calendar_clinicorp_professionals).toEqual([

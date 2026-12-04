@@ -251,6 +251,10 @@ function Conteudo({
   const [mapa, setMapa] = React.useState<Record<string, string>>(
     situacao.configurada ? Object.fromEntries(situacao.profissionais.map((p) => [p.professional_id, p.user_id ?? ""])) : {},
   );
+  // 0452: o nome que a grade da Agenda mostra no bloco de cada agenda de lá.
+  const [nomeDe, setNomeDe] = React.useState<Record<string, string>>(
+    situacao.configurada ? Object.fromEntries(situacao.profissionais.map((p) => [p.professional_id, p.nome ?? ""])) : {},
+  );
   const [unidadeDe, setUnidadeDe] = React.useState<Record<string, string>>(
     situacao.configurada ? Object.fromEntries(situacao.profissionais.map((p) => [p.professional_id, p.unit_id ?? ""])) : {},
   );
@@ -307,6 +311,7 @@ function Conteudo({
         profissionais: Object.entries(mapa).map(([professional_id, user_id]) => ({
           professional_id,
           user_id: user_id || null,
+          nome: nomeDe[professional_id]?.trim() || null,
           ...(variasUnidades ? { unit_id: unidadeDe[professional_id] || null } : {}),
         })),
       }),
@@ -516,7 +521,7 @@ function Conteudo({
           <h3 className="text-sm font-semibold">{t("Quem é quem")}</h3>
           <p className="text-sm text-text-muted">
             {t(
-              "Ligue cada profissional da Clinicorp à pessoa da Agenda. Sem pessoa ligada, a ocupação dele não tira horário de ninguém. Pelo webhook o nome não vem: ache o profissional na Clinicorp pelo próximo horário dele.",
+              "Ligue cada profissional da Clinicorp à pessoa da Agenda. Sem pessoa ligada, a ocupação dele não tira horário de ninguém. Pelo webhook o nome não vem: ache o profissional na Clinicorp pelo próximo horário dele e dê a ele o nome que a Agenda mostra em cada horário de lá.",
             )}
           </p>
           {variasUnidades ? (
@@ -537,6 +542,14 @@ function Conteudo({
                     </span>
                   ) : null}
                 </span>
+                <input
+                  aria-label={`${t("Nome na Agenda para")} ${p.nome ?? p.professional_id}`}
+                  className="rounded-md border p-2"
+                  maxLength={200}
+                  placeholder={t("Nome na Agenda (ex.: Dra. Ana · Centro)")}
+                  value={nomeDe[p.professional_id] ?? ""}
+                  onChange={(e) => setNomeDe((m) => ({ ...m, [p.professional_id]: e.target.value }))}
+                />
                 <select
                   aria-label={`${t("Pessoa da Agenda para")} ${p.nome ?? p.professional_id}`}
                   className="rounded-md border p-2"

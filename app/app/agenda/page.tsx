@@ -4,7 +4,7 @@ import { enderecoDeRetorno, faltaParaConectarOGoogle, googleEstaConfigurado } fr
 import { lembreteDoHorarioAtual, tipoPedeConfirmacaoNoEmbed } from "@/lib/agenda/consulta";
 import { donosDaAgenda } from "@/lib/agenda/donos-da-agenda";
 import { lerBloqueiosDaGrade } from "@/lib/agenda/bloqueios-da-grade";
-import { lerOcupacaoExterna } from "@/lib/agenda/ocupacao-externa";
+import { lerOcupacaoExterna, tituloDoBlocoExterno } from "@/lib/agenda/ocupacao-externa";
 import { PROVEDOR_GOOGLE } from "@/lib/agenda/tipos";
 import { requireAuth, resolveActiveOrg } from "@/lib/auth/server";
 import { diaDeHojeNoFuso, semanaSemente } from "@/lib/agenda/semana-semente";
@@ -365,8 +365,10 @@ export default async function AgendaPage() {
         externos.map((e) => {
           return {
             id: e.id,
-            // Mesmo rótulo da rota: "Ocupado (Clinicorp)" diz a fonte, nunca o conteúdo de lá.
-            titulo: e.fonte === "clinicorp" ? "Ocupado (Clinicorp)" : "Ocupado",
+            // Mesmo título da rota (`tituloDoBlocoExterno`); da Clinicorp, com o paciente (0452).
+            titulo: tituloDoBlocoExterno(e),
+            ...(e.paciente ? { quemSeraAtendido: e.paciente } : {}),
+            ...(e.cor ? { corExterna: e.cor } : {}),
             responsavelId: e.donoId ?? "",
             comeca: e.iniciaEm,
             termina: e.terminaEm,

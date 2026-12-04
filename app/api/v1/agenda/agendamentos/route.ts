@@ -25,7 +25,7 @@ import { donosDaAgenda } from "@/lib/agenda/donos-da-agenda";
 import { DURACAO_MAXIMA_MIN, DURACAO_MINIMA_MIN } from "@/lib/agenda/duracao-escolhida";
 import { CANAIS_DA_MARCACAO, QUEM_CONVERTEU } from "@/lib/agenda/tipos";
 import { lerBloqueiosDaGrade } from "@/lib/agenda/bloqueios-da-grade";
-import { lerOcupacaoExterna } from "@/lib/agenda/ocupacao-externa";
+import { lerOcupacaoExterna, tituloDoBlocoExterno } from "@/lib/agenda/ocupacao-externa";
 import { fusoUtilizavel } from "@/lib/tempo/fusos";
 import { chaveDaRequisicao } from "@/lib/api/idempotency";
 import { fail, ok } from "@/lib/api/wrappers";
@@ -39,7 +39,7 @@ import { logger } from "@/lib/logger";
  * A tela precisa distinguir, porque bloco vindo do Google não abre, não arrasta
  * e não se clica.
  */
-type AgendamentoDaResposta = AgendamentoListado & { origem?: "google_sync"; bloqueio?: true; fonte_externa?: "clinicorp" };
+type AgendamentoDaResposta = AgendamentoListado & { origem?: "google_sync"; bloqueio?: true; fonte_externa?: "clinicorp"; cor_externa?: string };
 import { ApiError } from "@/lib/api/types";
 import { requireRole } from "@/lib/auth/require-role";
 import { createClient } from "@/lib/supabase/server";
@@ -363,7 +363,10 @@ export async function GET(req: NextRequest): Promise<Response> {
         // trabalho é o que a consulta da semente também recusa.
         // Da Clinicorp, o rótulo diz de onde veio (migration 0433) — e só isso:
         // nada do agendamento de lá (paciente, título) chega a esta resposta.
-        titulo: e.fonte === "clinicorp" ? "Ocupado (Clinicorp)" : "Ocupado",
+        // Da Clinicorp com detalhe (0452), categoria e agenda de lá; o paciente
+        // vai em `contatoNome`, como o dos agendamentos nossos. Esta resposta é
+        // da TELA: a ferramenta da IA lê `listaAgendamentos`, que não tem nada disto.
+        titulo: tituloDoBlocoExterno(e),
         donoId: e.donoId,
         iniciaEm: e.iniciaEm,
         terminaEm: e.terminaEm,
@@ -374,9 +377,10 @@ export async function GET(req: NextRequest): Promise<Response> {
         // invenção faria a tela mostrar dado que não existe.
         fuso: "",
         contatoId: null,
-        contatoNome: null,
+        contatoNome: e.paciente ?? null,
         origem: "google_sync",
         ...(e.fonte === "clinicorp" ? { fonte_externa: "clinicorp" as const } : {}),
+        ...(e.cor ? { cor_externa: e.cor } : {}),
       });
     }
 

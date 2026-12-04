@@ -43,6 +43,8 @@ const mapeamentoSchema = z.strictObject({
       z.strictObject({
         professional_id: z.string().regex(/^\d{1,30}$/),
         user_id: z.string().uuid().nullable(),
+        /** 0452: o nome que a grade mostra. Ausente = manter o guardado. */
+        nome: z.string().trim().max(200).nullable().optional(),
         /** 0448. Ausente = manter a unidade guardada. */
         unit_id: z.string().uuid().nullable().optional(),
       }),
@@ -272,6 +274,7 @@ export async function PATCH(req: NextRequest): Promise<Response> {
       .from("calendar_clinicorp_professionals")
       .update({
         user_id: p.user_id,
+        ...(p.nome !== undefined ? { name: p.nome || null } : {}),
         ...(p.unit_id !== undefined ? { unit_id: p.unit_id } : {}),
         updated_at: new Date().toISOString(),
       })

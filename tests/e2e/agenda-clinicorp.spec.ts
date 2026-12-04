@@ -23,7 +23,8 @@ import { esperarAgenda } from "./helpers/tela-agenda";
  *     (com nome e telefone fictícios) das 10:00 às 11:30 de segunda.
  *  2. ANTES de ligar o profissional a uma pessoa, a segunda ainda oferece 10:00.
  *  3. Liga o profissional ao atendente; a segunda deixa de oferecer 10:00, 10:30
- *     e 11:00, e a grade desenha "Ocupado (Clinicorp)" sem nada do paciente.
+ *     e 11:00, e a grade desenha o horário com o paciente, a cor da categoria e
+ *     a agenda de lá (0452), nunca o telefone nem a observação.
  *  4. Lança dois dias avulsos em outra unidade (quarta e sexta, 07:00–08:30) de
  *     uma vez, em "Dias fora da rotina"; nesses dias a marcação oferece só a
  *     faixa lançada: a jornada de sempre (09:00–18:00) não vale ali.
@@ -292,6 +293,8 @@ test("o gestor liga a Clinicorp pela tela e a agenda passa a descontar o que est
         PatientName: PACIENTE.nome,
         MobilePhone: PACIENTE.fone,
         Notes: "observacao ficticia",
+        CategoryColor: "#9400D3",
+        CategoryDescription: "Revisão",
       },
     ];
   });
@@ -332,16 +335,21 @@ test("o gestor liga a Clinicorp pela tela e a agenda passa a descontar o que est
     expect(horarios).toEqual(expect.arrayContaining(["09:00", "09:30", "11:30", "12:00"]));
   });
 
-  await test.step("a grade desenha 'Ocupado (Clinicorp)', sem nada do paciente", async () => {
+  await test.step("a grade mostra o horário como a Clinicorp: paciente, cor e agenda (0452), nunca o telefone", async () => {
     await page.goto("/app/agenda");
     await irParaASemanaSeguinte(page);
-    const bloco = page.locator('[data-origem="google_sync"]', { hasText: "Ocupado (Clinicorp)" }).first();
+    const bloco = page.locator('[data-origem="google_sync"]', { hasText: "Paciente C." }).first();
     await expect(bloco).toBeVisible({ timeout: 20_000 });
+    await expect(bloco).toContainText(`Revisão · ${PROFISSIONAL.name}`);
+    await expect(bloco).toHaveAttribute("aria-label", new RegExp(`^${PACIENTE.nome}, `));
     const caixa = await bloco.boundingBox();
     expect(caixa?.height ?? 0, "o bloco existe mas não ocupa altura na grade").toBeGreaterThan(10);
+    // A faixa da esquerda tem a cor da categoria de lá, medida e não a olho.
+    const faixa = bloco.locator('[data-testid^="faixa-"]');
+    expect(await faixa.evaluate((el) => getComputedStyle(el).backgroundColor)).toBe("rgb(148, 0, 211)");
     const html = await page.content();
-    expect(html).not.toContain(PACIENTE.nome);
     expect(html).not.toContain(PACIENTE.fone);
+    expect(html).not.toContain("observacao ficticia");
     await evidencia(page, info, "grade-com-ocupacao-da-clinicorp");
   });
 

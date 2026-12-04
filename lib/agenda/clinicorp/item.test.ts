@@ -33,7 +33,7 @@ const agendamento = {
 };
 
 describe("lerItemDaClinicorp", () => {
-  it("agendamento vira intervalo no fuso da clínica, e nada do paciente sai", () => {
+  it("agendamento vira intervalo no fuso da clínica; do paciente só o nome sai (0452)", () => {
     const o = lerItemDaClinicorp(agendamento, FUSO);
     expect(o).toEqual({
       external_id: "5629499534213120",
@@ -43,9 +43,12 @@ describe("lerItemDaClinicorp", () => {
       ends_at: "2026-12-02T14:30:00.000Z",
       status: "confirmed",
       external_updated_at: "2026-11-20T15:00:00.000Z",
+      patient_name: "Paciente Fictícia da Silva",
+      category_color: null,
+      category_description: null,
     });
     const texto = JSON.stringify(o);
-    for (const dado of ["Fictícia", "27999990000", "exemplo.test", "observação"]) expect(texto).not.toContain(dado);
+    for (const dado of ["27999990000", "exemplo.test", "observação"]) expect(texto).not.toContain(dado);
   });
 
   it("sem AtomicDate, o dia vem de `date` quando ela é o instante do começo", () => {
@@ -149,6 +152,9 @@ describe("lerEventoDoWebhook", () => {
     ends_at: "2026-12-03T01:30:00.000Z",
     status: "confirmed",
     external_updated_at: null,
+    patient_name: "Paciente Ficticia Webhook",
+    category_color: null,
+    category_description: null,
   };
 
   it("criado: o agendamento vem em Payload.Data", () => {
@@ -182,12 +188,24 @@ describe("lerEventoDoWebhook", () => {
     expect(JSON.stringify(o)).not.toContain("motivo");
   });
 
-  it("nada do paciente atravessa, em nenhuma das formas", () => {
+  it("do paciente só o nome atravessa, em nenhuma das formas o resto", () => {
     const formas = [{ Payload: { Data: documento } }, { Payload: { ...documento, SubAppointmentsList: [sub] } }];
     const texto = JSON.stringify(formas.map((f) => lerEventoDoWebhook(f, FUSO)));
-    for (const dado of ["Ficticia", "27900007777", "exemplo.test", "observacao", "8800001", "Recepcao"]) {
+    for (const dado of ["27900007777", "exemplo.test", "observacao", "8800001", "Recepcao"]) {
       expect(texto).not.toContain(dado);
     }
+  });
+
+  it("categoria: cor em hex (minúscula), vazia vira '' e formato estranho conta como não veio", () => {
+    const com = (extra: object) => lerEventoDoWebhook({ Payload: { ...documento, ...extra } }, FUSO);
+    expect(com({ CategoryColor: "#FFF9C4", CategoryDescription: " Revisão " })).toMatchObject({
+      category_color: "#fff9c4",
+      category_description: "Revisão",
+    });
+    expect(com({ CategoryColor: "", CategoryDescription: "" })).toMatchObject({ category_color: "", category_description: "" });
+    expect(com({ CategoryColor: "red; background:url(x)" })).toMatchObject({ category_color: null });
+    // O aviso de status não traz a cor: null, e a gravação mantém a que já sabia.
+    expect(com({})).toMatchObject({ category_color: null, category_description: null });
   });
 
   it("sem Payload, Payload que não é objeto ou documento ilegível: nada", () => {

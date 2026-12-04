@@ -137,6 +137,10 @@ describe("a ocupação (0438)", () => {
     ends_at: "2030-12-02T14:30:00.000Z",
     status: "confirmed",
     external_updated_at: null,
+    // 0452: o nome do paciente vai à gravação (e só a ela); o resto do paciente não.
+    patient_name: PACIENTE.nome,
+    category_color: null,
+    category_description: null,
   };
   const efeito = (gravados: number, conciliados: number) =>
     vi.mocked(db.cliente.rpc).mockImplementation((async (nome: string) => ({
@@ -158,8 +162,11 @@ describe("a ocupação (0438)", () => {
       metadata: { origem: "webhook", gravados: 1, conciliados: 1 },
     });
 
-    const saiu = JSON.stringify([db.tabelas, vi.mocked(db.cliente.rpc).mock.calls, vi.mocked(audit).mock.calls, vi.mocked(logger.info).mock.calls]);
+    // O nome chega à gravação e a nada mais: nem à captura de formato, nem à auditoria, nem ao log.
+    const saiu = JSON.stringify([db.tabelas, vi.mocked(audit).mock.calls, vi.mocked(logger.info).mock.calls]);
     for (const proibido of [PACIENTE.nome, PACIENTE.fone, "observacao", "8800002", TOKEN]) expect(saiu).not.toContain(proibido);
+    const gravado = JSON.stringify(vi.mocked(db.cliente.rpc).mock.calls);
+    for (const proibido of [PACIENTE.fone, "observacao", "8800002", TOKEN]) expect(gravado).not.toContain(proibido);
   });
 
   it("desmarcado (direto em Payload): grava `cancelled`, e o motivo não sai", async () => {
