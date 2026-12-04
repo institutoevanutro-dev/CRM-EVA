@@ -8,6 +8,12 @@ Se você roda o DeskcommCRM numa VPS, **leia a seção da versão para a qual es
 
 ## [Não lançado]
 
+## [5.59.0] — 2026-12-04
+
+### Adicionado
+
+- **A Agenda mostra o paciente, a cor e a agenda de cada horário da Clinicorp** Quem copia a agenda da Clinicorp (pela API ou pelo webhook) passa a ver na grade da Agenda, em cada horário de lá, o nome do paciente, a cor da categoria como na Clinicorp e o nome da agenda, em vez de um bloco cinza "Ocupado (Clinicorp)". O nome de cada agenda se dá em Configurações › Agenda › Quem é quem. Vale para o que chegar depois da atualização; o que já estava copiado ganha os detalhes no próximo aviso daquele horário. A IA continua vendo só que o horário está ocupado, e quem tem o papel de Prestador vê o paciente só da própria agenda. Os campos de telefone, e-mail e observação do paciente na Clinicorp não são copiados. O horário que o próprio CRM marcou na Clinicorp não guarda nome nenhum na cópia, nem depois de desmarcado ou remarcado: ele já aparece como agendamento daqui. Horário desmarcado também não guarda nome, venha de onde vier. A cópia de um horário, com o nome, é apagada pela faxina diária 30 dias depois que ele termina, também em quem recebe só pelo webhook.
+
 ## [5.58.2] — 2026-12-04
 
 ### Alterado
@@ -10554,7 +10560,8 @@ Primeira versão marcada do DeskcommCRM. O projeto vinha sendo desenvolvido publ
 
 - **Node 22 é obrigatório para desenvolvimento.** A suíte de invariantes instancia o cliente do Supabase, que exige o `WebSocket` global — nativo apenas a partir do Node 22. Isso não afeta quem apenas hospeda: a VPS roda a imagem pronta.
 
-[Não lançado]: https://github.com/melgarafael/DeskcommCRM/compare/v5.58.2...HEAD
+[Não lançado]: https://github.com/melgarafael/DeskcommCRM/compare/v5.59.0...HEAD
+[5.59.0]: https://github.com/melgarafael/DeskcommCRM/compare/v5.58.2...v5.59.0
 [5.58.2]: https://github.com/melgarafael/DeskcommCRM/compare/v5.58.1...v5.58.2
 [5.58.1]: https://github.com/melgarafael/DeskcommCRM/compare/v5.58.0...v5.58.1
 [5.58.0]: https://github.com/melgarafael/DeskcommCRM/compare/v5.57.7...v5.58.0
