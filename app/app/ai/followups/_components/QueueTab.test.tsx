@@ -49,7 +49,7 @@ describe("Fila de follow-ups: os filtros", () => {
     const barra = screen.getByRole("group", { name: "Filtros" });
     expect(barra.contains(screen.getByRole("searchbox", { name: "Buscar contato" }))).toBe(true);
     const texto = (nome: string) => screen.getByRole("combobox", { name: nome }).textContent;
-    expect(texto("Filtrar por status")).toBe("Situação: Todas");
+    expect(texto("Filtrar por situação")).toBe("Situação: Todas");
     expect(texto("Filtrar por fluxo")).toBe("Fluxo: Todos");
     expect(screen.queryByRole("button", { name: "Limpar filtros" })).toBeNull();
     expect(ultima()).toEqual(SEM_FILTRO);
@@ -58,7 +58,7 @@ describe("Fila de follow-ups: os filtros", () => {
   it("situação e fluxo viram os filtros da leitura", () => {
     render(<QueueTab canWrite />);
 
-    escolher("Filtrar por status", "Ativo");
+    escolher("Filtrar por situação", "Ativo");
     escolher("Filtrar por fluxo", "Retorno de consulta");
     expect(ultima()).toEqual({ status: "active", pointer_id: "fl1", q: undefined });
   });
@@ -69,7 +69,7 @@ describe("Fila de follow-ups: os filtros", () => {
     fireEvent.change(screen.getByRole("searchbox", { name: "Buscar contato" }), {
       target: { value: "ana" },
     });
-    escolher("Filtrar por status", "Concluído");
+    escolher("Filtrar por situação", "Concluído");
     await waitFor(() => expect(ultima()).toMatchObject({ status: "completed", q: "ana" }), {
       timeout: 2_000,
     });

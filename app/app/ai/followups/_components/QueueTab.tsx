@@ -147,7 +147,7 @@ export function QueueTab({ canWrite }: Props) {
         />
         <FiltroDeEscolha
           rotulo={t("Situação")}
-          aria-label={t("Filtrar por status")}
+          aria-label={t("Filtrar por situação")}
           todos={t("Todas")}
           valor={status === "all" ? "" : status}
           aoMudar={(v) => setStatus((v || "all") as FollowupEnrollmentStatus | "all")}
