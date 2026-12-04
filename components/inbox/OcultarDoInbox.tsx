@@ -135,7 +135,7 @@ export function OcultarDoInbox({ contactId, conversationId, nome, oculto, varian
               <div className="space-y-2 text-sm text-text-muted">
                 <p>
                   {t(
-                    "As conversas desta pessoa saem da Fila, das contagens e do Início. O automático não responde, nenhuma mensagem automática sai e ela não vira negócio novo no funil.",
+                    "As conversas desta pessoa saem da lista de Conversas, das contagens e do Início. O automático não responde, nenhuma mensagem automática sai e ela não vira negócio novo no funil.",
                   )}
                 </p>
                 <p>

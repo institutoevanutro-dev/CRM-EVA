@@ -147,9 +147,9 @@ describe("Fila e abas na tela", () => {
 
   it("a aba Ocultos pede `ocultos`, e só aparece para gerente e administrador", () => {
     expect(tabToFilter("ocultos")).toEqual({ ocultos: true });
-    expect(visibleInboxTabs("manager", "all")).toContain("ocultos");
-    expect(visibleInboxTabs("admin", "all")).toContain("ocultos");
-    expect(visibleInboxTabs("agent", "all")).not.toContain("ocultos");
-    expect(visibleInboxTabs("viewer", "all")).not.toContain("ocultos");
+    expect(visibleInboxTabs("manager")).toContain("ocultos");
+    expect(visibleInboxTabs("admin")).toContain("ocultos");
+    expect(visibleInboxTabs("agent")).not.toContain("ocultos");
+    expect(visibleInboxTabs("viewer")).not.toContain("ocultos");
   });
 });

@@ -35,13 +35,12 @@ import { useContactTagVocabulary } from "@/hooks/contacts/useContactTagVocabular
 import { useConversationTagVocabulary } from "@/hooks/inbox/useConversationTags";
 import { useConversationCounts } from "@/hooks/inbox/useConversationCounts";
 import { useDepoisDeMontar } from "@/hooks/ui/useDepoisDeMontar";
-import { roleAtLeast, type Role, type VisibilityMode } from "@/lib/auth/types";
+import { roleAtLeast, type Role } from "@/lib/auth/types";
 import { SeletorDeAtendente } from "@/components/inbox/SeletorDeAtendente";
 
 export type InboxTab =
-  | "unassigned"
-  | "mine"
   | "all"
+  | "mine"
   | "closed"
   | "archived"
   | "ai"
@@ -49,7 +48,7 @@ export type InboxTab =
   | "ocultos";
 
 /**
- * UMA aba, um desenho — as três da fila e o "Mais" usam a mesma classe. A ativa
+ * UMA aba, um desenho — as duas da faixa e o "Mais" usam a mesma classe. A ativa
  * se distingue por TRÊS sinais, não só pela cor: sublinhado de 2px, peso da
  * letra e cor do texto. Altura fixa (32px; 44px no toque, item 208) para a faixa não dançar quando a
  * contagem aparece ou some.
@@ -58,7 +57,7 @@ export type InboxTab =
 const CLASSE_DA_ABA =
   "h-8 pointer-coarse:h-11 shrink-0 gap-1 rounded-full bg-surface-elevated px-3 text-xs font-medium text-text-muted transition-colors hover:text-text focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring data-[state=active]:bg-accent-soft data-[state=active]:font-semibold data-[state=active]:text-accent-hover data-[state=active]:shadow-none";
 
-/** A contagem da aba em pílula: número solto ao lado do rótulo parecia parte dele ("Fila6"). */
+/** A contagem da aba em pílula: número solto ao lado do rótulo parecia parte dele ("Todas6"). */
 function Contagem({ n }: { n: number }) {
   return (
     <span className="rounded-full bg-surface px-1.5 text-[11px] leading-4 font-medium tabular-nums text-text-muted">
@@ -67,13 +66,19 @@ function Contagem({ n }: { n: number }) {
   );
 }
 
-/** As abas da fila de trabalho, sempre à vista. As demais vão para "Mais". */
-const ABAS_PRINCIPAIS: readonly InboxTab[] = ["unassigned", "mine", "all"];
+/**
+ * As abas sempre à vista: Todas e Minhas, nesta ordem. As demais vão para "Mais".
+ *
+ * A aba "Fila" saiu (pedido do dono do produto, 04/12/2026): a Central abre em
+ * Todas, e a conversa sem responsável aparece ali, com o selo de quem está no
+ * comando. A fila do rodízio continua no servidor; só a aba saiu da tela. Link
+ * antigo com `?filter=unassigned` cai em Todas (`parseFilterParam`, InboxLayout).
+ */
+const ABAS_PRINCIPAIS: readonly InboxTab[] = ["all", "mine"];
 
 const INBOX_TABS: { value: InboxTab; label: string }[] = [
-  { value: "unassigned", label: "Fila" },
-  { value: "mine", label: "Minhas" },
   { value: "all", label: "Todas" },
+  { value: "mine", label: "Minhas" },
   { value: "closed", label: "Fechadas" },
   // "Arquivadas" fica ao lado de "Fechadas" porque as duas são passado — e
   // separada dela porque são passados diferentes (#923): fechada é atendimento
@@ -96,18 +101,20 @@ const INBOX_TABS: { value: InboxTab; label: string }[] = [
 ];
 
 /**
- * Visões visíveis por papel + escopo (G4-02, acceptance 1). 'Todas' fica oculta
- * para `agent` quando visibility_mode ≠ 'all'; viewer/manager/admin sempre veem.
- * É apenas cosmético — a RLS (G4-01) é quem garante o escopo mesmo via ?filter=all.
+ * Visões visíveis por papel (G4-02).
+ *
+ * 'Todas' é de TODOS os papéis desde que a aba Fila saiu (04/12/2026): é a aba
+ * em que a Central abre, e para o `agent` em `own`/`own_and_unassigned` ela é a
+ * única que mostra a conversa sem responsável. O que cada um vê ali é o escopo
+ * dele — a RLS (G4-01) recorta a lista e a contagem (`gov-5b-inbox-scope-counts`).
+ * Esconder a aba era só cosmético, e com a Fila fora deixaria o atendente sem
+ * a aba de abertura e sem a fila.
  */
-export function visibleInboxTabs(role: Role, mode: VisibilityMode | undefined): InboxTab[] {
-  const hideAll = role === "agent" && mode !== "all";
+export function visibleInboxTabs(role: Role): InboxTab[] {
   // "Ocultos" segue a rota (`?ocultos=true` exige manager): esconder aqui é não
   // oferecer o que o servidor recusa.
   const veOcultos = role === "manager" || role === "admin";
-  return INBOX_TABS.filter((t) => !(t.value === "all" && hideAll))
-    .filter((t) => t.value !== "ocultos" || veOcultos)
-    .map((t) => t.value);
+  return INBOX_TABS.filter((t) => t.value !== "ocultos" || veOcultos).map((t) => t.value);
 }
 
 export interface InboxFiltersValue {
@@ -237,13 +244,9 @@ export function InboxFilters({ value, onChange }: Props) {
   const mostrarSeletorDeAtendente = roleAtLeast(activeOrg?.role, "manager") && value.tab !== "mine";
 
   const tabs = activeOrg
-    ? visibleInboxTabs(activeOrg.role, activeOrg.visibility_mode)
+    ? visibleInboxTabs(activeOrg.role)
     : INBOX_TABS.map((t) => t.value);
   const countFor: Partial<Record<InboxTab, number>> = {
-    // `fila` é o nome novo; `unassigned` é o alias que a rota versionada mantém.
-    // O `??` cobre a janela em que a página ainda lê um cache de react-query
-    // gravado antes do deploy — sem ele o badge sumiria por alguns segundos.
-    unassigned: counts?.fila ?? counts?.unassigned,
     // A aba do automático ganhou contador junto com o significado: ela deixou de
     // filtrar `ai_handling` (2 conversas) e passou a mostrar o que o robô conduz
     // (47, na instalação onde isto foi medido). Um número que existe na API e não

@@ -38,7 +38,8 @@ function fonte(caminho: string): string {
 const SITIOS_DA_FILA = [
   "lib/routing/queue.ts",
   "app/api/v1/conversations/counts/route.ts",
-  "components/inbox/InboxLayout.tsx",
+  // `components/inbox/InboxLayout.tsx` saiu da lista em 04/12/2026 junto com a
+  // aba Fila: a tela não decide mais quem está na fila (abre em Todas).
   "lib/mcp/tools/conversations.ts",
 ] as const;
 

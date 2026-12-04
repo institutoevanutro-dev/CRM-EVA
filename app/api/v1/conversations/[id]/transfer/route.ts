@@ -7,7 +7,7 @@ import { requireSupportWrite } from "@/lib/impersonate/support";
  * G3-01: a mudança de dono acontece via rpc `fn_conversation_assign`
  * (migration 0031) — UPDATE de assigned_to_user_id + INSERT do evento
  * `reason='transfer'` em `conversation_assignment_events` na MESMA transação,
- * com `unread_count_for_assignee` re-zerado pro novo dono.
+ * com `unread_count_for_assignee` INTACTO: entregar não é ler (migration 0453).
  */
 import { randomUUID } from "node:crypto";
 import { type NextRequest } from "next/server";

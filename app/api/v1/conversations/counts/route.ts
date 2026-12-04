@@ -133,8 +133,10 @@ export async function GET(req: NextRequest): Promise<Response> {
     return q;
   };
 
-  // Espelha tabToFilter (InboxLayout): unassigned = fila aberta sem dono;
-  // mine = atribuídas a mim e ainda ABERTAS; all = tudo que o usuário VÊ.
+  // Espelha tabToFilter (InboxLayout): mine = atribuídas a mim e ainda ABERTAS;
+  // all = tudo que o usuário VÊ. `fila` não é mais aba da tela (saiu em
+  // 04/12/2026), mas a contagem continua: é a rota versionada, e a régua é a do
+  // rodízio e do painel do gerente (`comandosDaFila`).
   //
   // O `not in (terminais)` do `mine` espelha o `exclude_finished` da aba, e o
   // espelhamento é o ponto: um badge que conta o que a aba não mostra é pior

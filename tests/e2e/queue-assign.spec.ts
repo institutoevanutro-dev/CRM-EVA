@@ -1,10 +1,13 @@
 /**
- * G5-03 — Fila visível com posição + atribuição (acceptance 4, e2e smoke).
+ * G5-03 — atribuição pelo rodízio (acceptance 4, e2e smoke), refeito em
+ * 04/12/2026 quando a aba Fila saiu da tela e a atribuição deixou de zerar as
+ * não lidas (migration 0453).
  *
- * Fluxo: conversa entra (sem dono) → aparece na Fila com posição + "aguardando
- * há X" → o worker atribui (aqui simulado via fn_conversation_assign(reason=
- * 'routing') com service role — o cron do worker não roda no e2e local) → a
- * conversa some da Fila e aparece em "Minhas" do dono.
+ * Fluxo: conversa entra (sem dono, 3 não lidas) → o link antigo da Fila abre em
+ * Todas, com a conversa e as 3 não lidas → o worker atribui (aqui simulado via
+ * fn_conversation_assign(reason='routing') com service role — o cron do worker
+ * não roda no e2e local) → a conversa aparece em "Minhas" do dono AINDA com as
+ * 3 não lidas: entregar não é ler.
  *
  * Pré-requisito: scripts/seed-e2e-credentials.ts + scripts/seed-e2e-queue.ts
  * (o beforeAll re-roda o queue seed para restaurar o estado de fila).
@@ -81,18 +84,19 @@ test.describe("G5-03 — fila com posição + atribuição", () => {
     if (erroSilencio) throw new Error(`não consegui escalar a conversa: ${erroSilencio.message}`);
   });
 
-  test("conversa aparece na Fila com posição → worker atribui → move para Minhas", async ({
+  test("conversa sem dono aparece em Todas → rodízio atribui → chega em Minhas ainda não lida", async ({
     page,
   }) => {
     const q = creds.queue!;
     await login(page, creds.users.agent!.email, creds.password);
+    // O link antigo da aba Fila: tem de abrir em Todas, não numa tela sem aba.
     await page.goto("/app/inbox?filter=unassigned");
+    await expect(page.getByRole("tab", { name: /Todas/ })).toHaveAttribute("data-state", "active");
 
-    // (1) Na Fila: a conversa aparece com posição (Nº) + "Aguardando há X".
+    // (1) Em Todas: a conversa aparece com as 3 não lidas do seed.
     const queueItem = page.getByRole("button").filter({ hasText: q.contact_name });
     await expect(queueItem).toBeVisible({ timeout: 15_000 });
-    await expect(queueItem.getByText(/^\d+º$/)).toBeVisible();
-    await expect(queueItem.getByText(/Aguardando/)).toBeVisible();
+    await expect(queueItem.getByLabel("3 não lidas")).toBeVisible();
     await page.screenshot({
       path: path.join(EVIDENCE, "G5-03-queue.png"),
       fullPage: true,
@@ -109,17 +113,14 @@ test.describe("G5-03 — fila com posição + atribuição", () => {
     });
     if (error) throw new Error(`fn_conversation_assign: ${error.message}`);
 
-    // (3) Some da Fila.
-    await page.reload();
-    await page.goto("/app/inbox?filter=unassigned");
+    // (3) Aparece em "Minhas" do dono — sem abrir a conversa, que é o que zera.
+    await page.goto("/app/inbox?filter=mine");
+    const naMinhas = page.getByRole("button").filter({ hasText: q.contact_name });
+    await expect(naMinhas).toBeVisible({ timeout: 15_000 });
+    // (4) ⭐ Entregar não é ler: as 3 não lidas continuam lá (migration 0453).
     await expect(
-      page.getByRole("button").filter({ hasText: q.contact_name }),
-    ).toHaveCount(0, { timeout: 15_000 });
-
-    // (4) Aparece em "Minhas" do dono.
-    await page.getByRole("tab", { name: /Minhas/ }).click();
-    await expect(
-      page.getByRole("button").filter({ hasText: q.contact_name }),
+      naMinhas.getByLabel("3 não lidas"),
+      "o rodízio entregou a conversa já 'lida' — o atendente não vê que há mensagem nova",
     ).toBeVisible({ timeout: 15_000 });
   });
 });

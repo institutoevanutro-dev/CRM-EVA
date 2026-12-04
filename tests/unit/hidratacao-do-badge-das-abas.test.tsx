@@ -55,7 +55,7 @@ vi.mock("@/components/inbox/SeletorDeAtendente", () => ({
 
 import { InboxFilters, type InboxFiltersValue } from "@/components/inbox/InboxFilters";
 
-const FILTRO: InboxFiltersValue = { tab: "unassigned", search: "", onlyUnread: false };
+const FILTRO: InboxFiltersValue = { tab: "all", search: "", onlyUnread: false };
 
 /** HTML do servidor, `antesDeHidratar` (a resposta que chega no meio), hidratação. */
 async function hidratar(antesDeHidratar: () => void, filtro: InboxFiltersValue = FILTRO) {
@@ -89,9 +89,9 @@ afterEach(() => {
 
 describe("Inbox › as abas hidratam sem divergir do HTML do servidor (#3736)", () => {
   it("controle: o HTML do servidor sai SEM a contagem, mesmo com ela em mãos", () => {
-    dados.contagens = { fila: 41 };
+    dados.contagens = { all: 41 };
     const html = renderToString(<InboxFilters value={FILTRO} onChange={() => {}} />);
-    expect(html).toContain("Fila");
+    expect(html).toContain("Todas");
     expect(html, "o servidor passou a imprimir a contagem: a divergência volta").not.toContain(
       "tabular-nums",
     );
@@ -99,7 +99,7 @@ describe("Inbox › as abas hidratam sem divergir do HTML do servidor (#3736)", 
 
   it("a contagem chega DURANTE a hidratação: nenhum erro recuperável, e ela aparece depois", async () => {
     const { container, erros, avisosDeHidratacao } = await hidratar(() => {
-      dados.contagens = { fila: 41 };
+      dados.contagens = { all: 41 };
     });
 
     expect(erros, "o React teve de recuperar a árvore: a contagem divergiu do HTML").toEqual([]);
@@ -110,7 +110,7 @@ describe("Inbox › as abas hidratam sem divergir do HTML do servidor (#3736)", 
   });
 
   it("aba de 'Mais' ativa (Fechadas): a contagem do gatilho chega DURANTE a hidratação sem erro, e aparece depois", async () => {
-    // A Fila não alcança a segunda guarda: com aba principal ativa, o gatilho
+    // Todas não alcança a segunda guarda: com aba principal ativa, o gatilho
     // "Mais" não mostra contagem nenhuma. Recarregar /app/inbox?filter=closed é
     // o caminho em que o servidor renderiza o gatilho com a aba secundária.
     const { container, erros, avisosDeHidratacao } = await hidratar(
