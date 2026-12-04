@@ -26,6 +26,7 @@ const refetch = vi.fn();
 let consulta: { isLoading: boolean; isError: boolean; data: Record<string, unknown> | undefined; refetch: typeof refetch };
 let previa: { data?: unknown; variables?: unknown; isPending: boolean; mutate: ReturnType<typeof vi.fn> };
 let modelos: Array<Record<string, unknown>> = [];
+let leituraDosModelos = { isPending: false, isError: false, isSuccess: true };
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }) }));
 vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (s: string) => s }));
@@ -37,7 +38,7 @@ vi.mock("@/hooks/channels/useChannelSessions", () => ({
   channelLabel: () => "Número da clínica",
 }));
 vi.mock("@/hooks/channels/useTemplates", () => ({
-  useTemplates: () => ({ data: { data: { waba: null, templates: modelos } }, isPending: false }),
+  useTemplates: () => ({ data: { data: { waba: null, templates: modelos } }, ...leituraDosModelos }),
 }));
 vi.mock("@/hooks/campanhas/useDestinoDaCampanha", () => ({
   useFunis: () => ({ data: [{ id: FUNIL, name: "Funil de retorno", is_default: false }] }),
@@ -75,6 +76,7 @@ beforeEach(() => {
   consulta = { isLoading: false, isError: false, data: rascunho(), refetch };
   previa = { isPending: false, mutate: vi.fn() };
   modelos = [];
+  leituraDosModelos = { isPending: false, isError: false, isSuccess: true };
 });
 
 describe("o público na edição (item 13)", () => {
@@ -187,5 +189,33 @@ describe("campanha com modelo aprovado (migration 0454)", () => {
     expect((screen.getByRole("radio", { name: /Texto livre/ }) as HTMLInputElement).checked).toBe(true);
     fireEvent.click(screen.getByRole("button", { name: "Salvar alterações" }));
     expect(salvar.mock.calls[0]![0]).toMatchObject({ message_body: "Oi, {{primeiro_nome}}!", template_name: null });
+  });
+
+  const comModeloGravado = () =>
+    rascunho({
+      message_body: 'Olá {{primeiro_nome|"cliente"}}!',
+      template_name: "promo_dezembro",
+      template_language: "pt_BR",
+      template_values: { nome: '{{primeiro_nome|"cliente"}}' },
+    });
+
+  it("enquanto os modelos carregam, o Salvar fica desligado (não apaga o modelo gravado)", () => {
+    leituraDosModelos = { isPending: true, isError: false, isSuccess: false };
+    consulta = { ...consulta, data: comModeloGravado() };
+    render(<EditarCampanha id="c1" />);
+    expect(screen.getByText("Carregando os modelos do número…")).toBeTruthy();
+    const botao = screen.getByRole("button", { name: "Salvar alterações" }) as HTMLButtonElement;
+    expect(botao.disabled).toBe(true);
+    fireEvent.click(botao);
+    expect(salvar).not.toHaveBeenCalled();
+  });
+
+  it("se a leitura dos modelos falhar numa campanha com modelo, avisa e não deixa salvar", () => {
+    leituraDosModelos = { isPending: false, isError: true, isSuccess: false };
+    consulta = { ...consulta, data: comModeloGravado() };
+    render(<EditarCampanha id="c1" />);
+    expect(screen.getByRole("alert").textContent).toMatch(/Recarregue a página antes de salvar/);
+    expect((screen.getByRole("button", { name: "Salvar alterações" }) as HTMLButtonElement).disabled).toBe(true);
+    expect(salvar).not.toHaveBeenCalled();
   });
 });

@@ -11,7 +11,6 @@
  * Sem isto, "usar template" viraria a forma de escapar dos guardrails de conteúdo.
  */
 import { slotKey } from "./build-components";
-import { deriveTemplateContract } from "./template-contract";
 
 interface ComponenteTexto {
   type?: string;
@@ -27,31 +26,21 @@ interface ComponenteTexto {
 export function renderTemplateBody(
   components: unknown,
   values: Record<string, string>,
-  meta: { name: string; language: string; parameterFormat?: string },
+  _meta: { name: string; language: string; parameterFormat?: string },
 ): string {
-  const contrato = deriveTemplateContract({
-    name: meta.name,
-    language: meta.language,
-    ...(meta.parameterFormat !== undefined ? { parameter_format: meta.parameterFormat } : {}),
-    components: components as never,
-  });
-
-  // Mapa key → valor pelo MESMO `slotKey` que o formulário e o montador usam. Montar
-  // a chave de outro jeito aqui recriaria a divergência que a Fase 3a eliminou.
-  const porKey = new Map<string, string>();
-  for (const s of contrato.slots) {
-    const v = values[slotKey(s.address, s.key)];
-    if (v !== undefined) porKey.set(s.key, v);
-  }
-
+  // O valor é buscado pela chave COMPLETA do componente (`slotKey`), a mesma que o
+  // formulário e o montador usam. Pela chave crua, o {{1}} do cabeçalho, o {{1}} do
+  // corpo e o "1" de um botão colidiam e o último vencia: o texto gravado divergia
+  // do que ia à Meta.
   const lista = Array.isArray(components) ? (components as ComponenteTexto[]) : [];
   const partes: string[] = [];
   for (const c of lista) {
     const tipo = String(c.type ?? "").toUpperCase();
     if (tipo !== "HEADER" && tipo !== "BODY") continue;
     if (typeof c.text !== "string" || c.text.length === 0) continue;
+    const kind = tipo === "HEADER" ? "header" : "body";
     partes.push(
-      c.text.replace(/\{\{(\w+)\}\}/g, (inteiro, chave: string) => porKey.get(chave) ?? inteiro),
+      c.text.replace(/\{\{(\w+)\}\}/g, (inteiro, chave: string) => values[slotKey({ kind }, chave)] ?? inteiro),
     );
   }
   return partes.join("\n\n");

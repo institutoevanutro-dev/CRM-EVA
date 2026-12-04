@@ -13156,6 +13156,8 @@ export const DICIONARIO: Traducoes = {
   "A imagem ou vídeo do passo vai no cabeçalho do modelo.": { es: "La imagen o el video del paso va en el encabezado de la plantilla." },
   // A campanha que sai como modelo aprovado (migration 0454).
   "Como a mensagem sai": { es: "Cómo sale el mensaje" },
+  "Carregando os modelos do número…": { es: "Cargando las plantillas del número…" },
+  "Não deu para carregar os modelos aprovados deste número. Recarregue a página antes de salvar.": { es: "No se pudieron cargar las plantillas aprobadas de este número. Recarga la página antes de guardar." },
   "Modelo aprovado — chega a qualquer pessoa da lista": { es: "Plantilla aprobada — llega a cualquier persona de la lista" },
   "Texto livre — só chega a quem falou com este número nas últimas 24 horas": { es: "Texto libre — solo llega a quien habló con este número en las últimas 24 horas" },
   "Este número ainda não tem modelo aprovado. Crie um em Conexões → Templates e volte quando a Meta aprovar.": { es: "Este número aún no tiene plantilla aprobada. Crea una en Conexiones → Plantillas y vuelve cuando Meta la apruebe." },

@@ -33,7 +33,7 @@ vi.mock("@/hooks/channels/useChannelSessions", () => ({
   channelLabel: () => "Número da clínica",
 }));
 vi.mock("@/hooks/channels/useTemplates", () => ({
-  useTemplates: () => ({ data: { data: { waba: null, templates: modelos } }, isPending: false }),
+  useTemplates: () => ({ data: { data: { waba: null, templates: modelos } }, isPending: false, isSuccess: true }),
 }));
 vi.mock("@/hooks/campanhas/useDestinoDaCampanha", () => ({
   useFunis: () => ({ data: [] }),

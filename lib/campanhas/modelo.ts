@@ -122,6 +122,9 @@ export function limparReserva(texto: string): string {
 /** Nome inventado para conferir que o campo resolve. Nunca sai para ninguém. */
 const NOME_DE_CONFERENCIA = "Ana Souza";
 
+/** Limite da plataforma para a variável do cabeçalho de texto. */
+export const LIMITE_DO_CABECALHO = 60;
+
 /**
  * Todo campo do modelo tem valor, e todo valor é texto que a Meta aceita e a
  * campanha sabe resolver. Devolve só os campos do modelo (chave a mais cai).
@@ -139,7 +142,14 @@ export function conferirValores(
     if (/[\n\t]/.test(valor) || / {5,}/.test(valor)) {
       return { ok: false, mensagem: `O campo {{${slot.key}}} não pode ter quebra de linha nem espaços seguidos.` };
     }
+    // Botão (sufixo de link, cupom) leva só texto fixo: o mesmo para todos.
+    if (slot.expects !== "text" && valor.includes("{{")) {
+      return { ok: false, mensagem: `O campo {{${slot.key}}} do botão aceita só texto fixo.` };
+    }
     const r = renderizar(valor, { nome: NOME_DE_CONFERENCIA }, { agora: new Date(), fuso: "UTC" });
+    if (slot.address.kind === "header" && Array.from(r.texto).length > LIMITE_DO_CABECALHO) {
+      return { ok: false, mensagem: `O campo {{${slot.key}}} do cabeçalho passa de ${LIMITE_DO_CABECALHO} caracteres.` };
+    }
     if (r.desconhecidas.length > 0 || r.texto.includes("{{")) {
       return {
         ok: false,
@@ -180,6 +190,10 @@ export function valoresGravados(bruto: unknown): Record<string, string> {
  * reserva) sai VAZIO, nunca com o `{{…}}` cru: o pré-voo do envio recusa o vazio
  * (`template_missing_values`) e a mensagem fica `failed` sem sair. A preparação
  * já deixa essa pessoa de fora — isto é o cinto.
+ *
+ * Espaços viram um só (regra 132018: sem quebra de linha, tab nem espaços
+ * seguidos — o nome do cadastro pode ter). No cabeçalho, o valor é CORTADO em
+ * 60 caracteres em vez de excluir a pessoa: só um nome enorme passa disso.
  */
 export function valoresParaOContato(
   valores: Record<string, string>,
@@ -189,7 +203,9 @@ export function valoresParaOContato(
   return Object.fromEntries(
     Object.entries(valores).map(([chave, valor]) => {
       const r = renderizar(valor, contato, quando);
-      return [chave, r.faltando.length > 0 ? "" : r.texto.trim()];
+      if (r.faltando.length > 0) return [chave, ""];
+      const limpo = r.texto.replace(/\s+/g, " ").trim();
+      return [chave, chave.startsWith("header:") ? Array.from(limpo).slice(0, LIMITE_DO_CABECALHO).join("").trim() : limpo];
     }),
   );
 }

@@ -23,6 +23,7 @@ import { rotuloDoSlot } from "@/components/inbox/JanelaFechadaAviso";
 import { useTemplates, type TemplateView } from "@/hooks/channels/useTemplates";
 import { useT } from "@/hooks/i18n/useT";
 import {
+  LIMITE_DO_CABECALHO,
   RESERVA_PADRAO,
   campoPadrao,
   campoParaValor,
@@ -93,6 +94,15 @@ export function useConteudoDaCampanha(canal: string) {
   const naoSuportado = contrato ? motivoDoModeloNaoSuportado(contrato) : null;
   const conferido = contrato && modelo && !naoSuportado ? conferirValores(contrato, modelo.values) : null;
 
+  // Enquanto os modelos carregam (ou se a leitura falhou numa campanha com modelo),
+  // a tela não sabe se o número tem modelo: o Salvar fica desligado. Sem isto, a
+  // edição mostrava o texto livre e o PATCH apagava o modelo gravado.
+  const carregando = canal !== "" && templates.isPending;
+  const falhouModelos = templates.isError && modelo !== null;
+  // Apagar o modelo só por escolha: "Texto livre" marcado, nada escolhido, ou um
+  // número que (lido com sucesso) não tem modelo nenhum.
+  const limparModelo = textoLivre || modelo === null || (templates.isSuccess && doNumero.length === 0);
+
   const corpo =
     comModelo
       ? escolhido && modelo && !naoSuportado
@@ -116,12 +126,17 @@ export function useConteudoDaCampanha(canal: string) {
     /** O texto que a pessoa lê — a prévia do público mede as variáveis por ele. */
     corpo,
     /** Pode salvar: texto escrito, ou modelo suportado com todo campo preenchido. */
-    pronto: comModelo ? conferido?.ok === true : texto.trim() !== "",
+    pronto: !carregando && !falhouModelos && (comModelo ? conferido?.ok === true : texto.trim() !== ""),
+    carregando,
+    falhouModelos,
     /** O que vai no POST/PATCH. Com modelo, o texto é derivado no servidor. */
     paraEnviar:
       comModelo && escolhido && modelo
         ? { template_name: modelo.name, template_language: modelo.language, template_values: modelo.values }
-        : { message_body: texto.trim(), template_name: null, template_language: null, template_values: null },
+        : {
+            message_body: texto.trim(),
+            ...(limparModelo ? { template_name: null, template_language: null, template_values: null } : {}),
+          },
     /** A campanha gravada entra na tela (edição). */
     carregar,
   };
@@ -132,6 +147,13 @@ export type ConteudoDaCampanha = ReturnType<typeof useConteudoDaCampanha>;
 /** A seção "Mensagem": a de sempre, ou — em número com modelo — a escolha do modelo. */
 export function ConteudoDaCampanhaSecao({ conteudo }: { conteudo: ConteudoDaCampanha }) {
   const t = useT();
+  if (conteudo.carregando) return <p className="text-sm text-muted-foreground">{t("Carregando os modelos do número…")}</p>;
+  if (conteudo.falhouModelos)
+    return (
+      <p role="alert" className="text-sm text-destructive">
+        {t("Não deu para carregar os modelos aprovados deste número. Recarregue a página antes de salvar.")}
+      </p>
+    );
   if (!conteudo.temModelos) return <MensagemDaCampanha texto={conteudo.texto} onChange={conteudo.setTexto} />;
 
   return (
@@ -233,6 +255,7 @@ function EscolhaDoModelo({ conteudo }: { conteudo: ConteudoDaCampanha }) {
               rotulo={rotuloDoSlot(slot, t)}
               id={`campo-${slot.valueKey}`}
               soTextoFixo={slot.expects !== "text"}
+              limite={slot.valueKey.startsWith("header:") ? LIMITE_DO_CABECALHO : undefined}
               campo={valorParaCampo(modelo.values[slot.valueKey] ?? "")}
               onChange={(campo) =>
                 conteudo.setModelo({ ...modelo, values: { ...modelo.values, [slot.valueKey]: campoParaValor(campo) } })
@@ -250,12 +273,14 @@ function CampoDoModeloLinha({
   rotulo,
   id,
   soTextoFixo,
+  limite,
   campo,
   onChange,
 }: {
   rotulo: string;
   id: string;
   soTextoFixo: boolean;
+  limite: number | undefined;
   campo: CampoDoModelo;
   onChange: (campo: CampoDoModelo) => void;
 }) {
@@ -291,6 +316,7 @@ function CampoDoModeloLinha({
           id={`${id}-fixo`}
           aria-label={t("Texto fixo")}
           value={campo.texto}
+          maxLength={limite}
           onChange={(e) => onChange({ fonte: "fixo", texto: e.target.value.replace(/[\n\t]/g, " ") })}
           placeholder={t("O mesmo texto para todos")}
         />

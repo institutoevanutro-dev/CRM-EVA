@@ -9,6 +9,7 @@ import { deriveTemplateContract } from "@/lib/channels/meta/template-contract";
 
 import {
   RESERVA_PADRAO,
+  LIMITE_DO_CABECALHO,
   campoPadrao,
   campoParaValor,
   conferirValores,
@@ -53,6 +54,18 @@ const COM_IMAGEM = {
   components: [
     { type: "HEADER", format: "IMAGE", example: { header_handle: ["https://exemplo/foto.jpg"] } },
     { type: "BODY", text: "Olá {{1}}!", example: { body_text: [["Ana"]] } },
+  ],
+};
+
+/** Cabeçalho {{1}}, corpo {{1}} e {{2}}, e botão de cupom: três chaves "1". */
+const CABECALHO_E_CUPOM = {
+  name: "promo_cupom",
+  language: "pt_BR",
+  parameterFormat: "POSITIONAL",
+  components: [
+    { type: "HEADER", format: "TEXT", text: "Promo de {{1}}", example: { header_text: ["Dezembro"] } },
+    { type: "BODY", text: "Olá {{1}}, sua avaliação em {{2}}.", example: { body_text: [["Ana", "05/12"]] } },
+    { type: "BUTTONS", buttons: [{ type: "COPY_CODE", example: "EVA10" }] },
   ],
 };
 
@@ -175,5 +188,37 @@ describe("o conteúdo que vai ao sendMessageHandler", () => {
       template_language: "pt_BR",
       template_values: { nome: "Bia" },
     });
+  });
+});
+
+describe("cabeçalho, corpo e botão com a mesma chave (revisão do PR 668)", () => {
+  const valores = { "header:1": "Dezembro", "1": '{{primeiro_nome|"cliente"}}', "2": "05/12", "button0:1": "EVA10" };
+
+  it("o texto da campanha usa o valor de CADA componente — o cupom não vaza", () => {
+    expect(corpoDoModelo(CABECALHO_E_CUPOM, valores)).toBe(
+      'Promo de Dezembro\n\nOlá {{primeiro_nome|"cliente"}}, sua avaliação em 05/12.',
+    );
+  });
+
+  it("botão aceita só texto fixo", () => {
+    expect(conferirValores(contrato(CABECALHO_E_CUPOM), valores).ok).toBe(true);
+    expect(conferirValores(contrato(CABECALHO_E_CUPOM), { ...valores, "button0:1": "{{primeiro_nome}}" })).toEqual({
+      ok: false,
+      mensagem: "O campo {{1}} do botão aceita só texto fixo.",
+    });
+  });
+
+  it("texto fixo do cabeçalho acima de 60 caracteres é recusado", () => {
+    const r = conferirValores(contrato(CABECALHO_E_CUPOM), { ...valores, "header:1": "x".repeat(61) });
+    expect(r).toEqual({ ok: false, mensagem: "O campo {{1}} do cabeçalho passa de 60 caracteres." });
+  });
+
+  it("no envio: espaços do cadastro viram um só, e o cabeçalho é cortado em 60", () => {
+    const longo = "Maria ".repeat(20).trim();
+    const r = valoresParaOContato({ "header:1": "{{nome}}", "1": "{{nome}}" }, { nome: "Bia \n\t  Lima" }, QUANDO);
+    expect(r["1"]).toBe("Bia Lima");
+    const corte = valoresParaOContato({ "header:1": "{{nome}}" }, { nome: longo }, QUANDO)["header:1"]!;
+    expect(corte.length).toBeLessThanOrEqual(LIMITE_DO_CABECALHO);
+    expect(longo.startsWith(corte)).toBe(true);
   });
 });
