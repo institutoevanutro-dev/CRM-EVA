@@ -680,7 +680,9 @@ export interface ParametrosDaLista {
 }
 
 export type ResultadoDaLista =
-  | { ok: true; agendamentos: AgendamentoListado[] }
+  // `truncado`: o período passou do teto de `listaAgendamentosDoPeriodo` e o
+  // fim dele ficou de fora. Só aquela leitura o marca.
+  | { ok: true; agendamentos: AgendamentoListado[]; truncado?: true }
   | {
       ok: false;
       // `alvo_nao_e_lead`: o id veio no parâmetro `lead_id` e não é um negócio
@@ -918,7 +920,10 @@ export async function listaAgendamentos(
 
 /** Página da leitura do período. Abaixo do `max_rows` do PostgREST (1.000), de propósito. */
 const PAGINA_DO_PERIODO = 500;
-/** 10 páginas = 5.000 compromissos num recorte. Acima disso a grade precisa de outra forma. */
+/**
+ * 10 páginas = até 5.000 compromissos num recorte (menos, se o `max_rows` do
+ * banco for menor que a página). Acima disso a rota marca `truncado` e a tela avisa.
+ */
 const PAGINAS_DO_PERIODO = 10;
 
 /**
@@ -929,7 +934,11 @@ const PAGINAS_DO_PERIODO = 10;
  * dias do FIM do recorte apareciam vazios, sem aviso (o teto era 200).
  *
  * Só página VAZIA prova o fim (`lib/supabase/pagina.ts`): página curta não
- * prova, se o `max_rows` do banco for menor que a página.
+ * prova, se o `max_rows` do banco for menor que a página. Pelo mesmo motivo a
+ * página seguinte começa no que CHEGOU, e não em `pagina × 500`: com
+ * `max_rows` de 200, o deslocamento fixo pulava 300 compromissos por página.
+ *
+ * Passou do teto: devolve o que leu com `truncado`, e a tela avisa.
  */
 export async function listaAgendamentosDoPeriodo(
   supabase: SupabaseClient,
@@ -941,7 +950,7 @@ export async function listaAgendamentosDoPeriodo(
     const lida = await listaAgendamentos(supabase, organizationId, {
       ...params,
       limite: PAGINA_DO_PERIODO,
-      inicio: pagina * PAGINA_DO_PERIODO,
+      inicio: agendamentos.length,
     });
     if (!lida.ok) return lida;
     if (lida.agendamentos.length === 0) return { ok: true, agendamentos };
@@ -953,7 +962,7 @@ export async function listaAgendamentosDoPeriodo(
     organization_id: organizationId,
     lidos: agendamentos.length,
   });
-  return { ok: true, agendamentos };
+  return { ok: true, agendamentos, truncado: true };
 }
 
 
