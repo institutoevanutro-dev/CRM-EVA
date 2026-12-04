@@ -11,6 +11,7 @@ import { useMemo, useState } from "react";
 
 import { EstadoDaCampanha } from "@/components/campanhas/EstadoDaCampanha";
 import { EmptyState } from "@/components/empty";
+import { BarraDeFiltros, FiltroDeEscolha } from "@/components/shell/BarraDeFiltros";
 import { CabecalhoDaPagina } from "@/components/shell/CabecalhoDaPagina";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -52,24 +53,15 @@ export function ListaDeCampanhas() {
         }
       />
 
-      <div className="flex flex-wrap items-center gap-2 rounded-lg border border-border bg-surface p-2">
-        <label className="text-sm text-muted-foreground" htmlFor="filtro-status">
-          {t("Situação")}
-        </label>
-        <select
-          id="filtro-status"
-          className="h-9 rounded-md border border-border bg-surface px-2 text-sm"
-          value={status}
-          onChange={(e) => setStatus(e.target.value)}
-        >
-          <option value="">{t("Todas")}</option>
-          {STATUS_DA_CAMPANHA.map((s) => (
-            <option key={s} value={s}>
-              {t(rotulo(s))}
-            </option>
-          ))}
-        </select>
-      </div>
+      <BarraDeFiltros>
+        <FiltroDeEscolha
+          rotulo={t("Situação")}
+          valor={status}
+          aoMudar={setStatus}
+          todos={t("Todas")}
+          opcoes={STATUS_DA_CAMPANHA.map((s) => ({ valor: s, rotulo: t(rotulo(s)) }))}
+        />
+      </BarraDeFiltros>
 
       {q.isLoading ? (
         <div className="space-y-2">

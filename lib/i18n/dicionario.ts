@@ -3909,6 +3909,9 @@ export const DICIONARIO: Traducoes = {
   "Crítico (<24h)": { es: "Crítico (<24h)" },
   "Alerta (>50%)": { es: "Alerta (>50%)" },
   "Limpar filtros": { es: "Limpiar filtros" },
+  // A barra de filtros comum (components/shell/BarraDeFiltros.tsx).
+  Filtros: { es: "Filtros" },
+  "Outro período": { es: "Otro período" },
   "solicitação vencendo em menos de 24h ou já vencida": {
     es: "solicitud venciendo en menos de 24h o ya vencida",
   },
@@ -12009,7 +12012,6 @@ export const DICIONARIO: Traducoes = {
   "Nenhuma conta de anúncios conectada. Conecte em Configurações › Meta Ads.": { es: "No hay ninguna cuenta de anuncios conectada. Conéctela en Configuración › Meta Ads." },
   "Nenhuma conta de anúncios conectada. Peça a quem administra a organização para conectar.": { es: "No hay ninguna cuenta de anuncios conectada. Pida a quien administra la organización que la conecte." },
   "O token não alcança nenhuma conta de anúncios.": { es: "El token no alcanza ninguna cuenta de anuncios." },
-  "Filtros do painel": { es: "Filtros del panel" },
   "Recorte": { es: "Desglose" },
   "Sem recorte": { es: "Sin desglose" },
   "Campo da ficha do contato": { es: "Campo de la ficha del contacto" },

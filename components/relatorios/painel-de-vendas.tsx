@@ -27,6 +27,12 @@ import {
 import { rotuloDoContato } from "@/lib/contacts/rotulo-do-contato";
 import { normalizarTagDoRelatorio } from "@/lib/relatorios/comercial";
 import type { LinhaDeRanking } from "@/lib/relatorios/painel-de-vendas";
+import {
+  BarraDeFiltros,
+  FiltroDeEscolha,
+  FiltroDePeriodo,
+  OUTRO_PERIODO,
+} from "@/components/shell/BarraDeFiltros";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { useTagDeIdioma } from "@/hooks/i18n/useLocaleDeData";
 import { useT } from "@/hooks/i18n/useT";
@@ -49,9 +55,6 @@ interface RecorteDeVendas {
   tag: string;
 }
 
-const CLASSE_DO_SELETOR =
-  "rounded-md border border-border bg-surface-elevated p-2 text-sm text-text max-md:min-h-11";
-
 function Cartao({ titulo, valor, detalhe, testId }: { titulo: string; valor: ReactNode; detalhe?: ReactNode; testId: string }) {
   return (
     <Card data-testid={testId}>
@@ -68,6 +71,9 @@ export function PainelDeVendas({ periodoInicial, tz }: { periodoInicial: Periodo
   const t = useT();
   const tagDeIdioma = useTagDeIdioma();
   const [periodo, setPeriodo] = useState<Periodo>(periodoInicial);
+  // "Outro período" é escolha de quem usa, não só o que as datas dizem: datas
+  // digitadas que batem com um atalho não podem tirar o campo da tela.
+  const [outroPeriodo, setOutroPeriodo] = useState(false);
   const [recorte, setRecorte] = useState<RecorteDeVendas>({ pipelineId: "", tag: "" });
   const [metrica, setMetrica] = useState<Metrica>("valor");
   const { data, isLoading, isError, isFetching, isPlaceholderData } = usePainelDeVendas({ ...periodo, ...recorte });
@@ -121,92 +127,42 @@ export function PainelDeVendas({ periodoInicial, tz }: { periodoInicial: Periodo
 
   return (
     <div className="flex flex-col gap-4" data-testid="painel-de-vendas">
-      {/* ── O período ─────────────────────────────────────────────────────── */}
-      <div className="flex flex-wrap items-center gap-2">
-        {ATALHOS_DE_PERIODO.map((atalho) => (
-          <button
-            key={atalho}
-            type="button"
-            data-testid={`atalho-${atalho}`}
-            aria-pressed={atalhoAtivo === atalho}
-            onClick={() => setPeriodo(periodoDoAtalho(atalho, new Date(), tz))}
-            className={cn(
-              "rounded-full border px-3 py-1.5 text-sm transition-colors max-md:min-h-11",
-              atalhoAtivo === atalho
-                ? "border-accent bg-accent text-accent-foreground"
-                : "border-border bg-surface hover:bg-surface-elevated",
-            )}
-          >
-            {rotuloDoAtalho[atalho]}
-          </button>
-        ))}
-        <div className="flex items-center gap-2 text-sm">
-          <input
-            type="date"
-            aria-label={t("Data inicial")}
-            value={periodo.de}
-            max={periodo.ate}
-            onChange={(e) => e.target.value && setPeriodo((p) => ({ ...p, de: e.target.value }))}
-            className="rounded-md border border-border bg-surface px-2 py-1.5"
-          />
-          <span className="text-text-muted">{t("até")}</span>
-          <input
-            type="date"
-            aria-label={t("Data final")}
-            value={periodo.ate}
-            min={periodo.de}
-            onChange={(e) => e.target.value && setPeriodo((p) => ({ ...p, ate: e.target.value }))}
-            className="rounded-md border border-border bg-surface px-2 py-1.5"
-          />
-        </div>
+      {/* ── Os filtros: período e recorte valem para cartões, gráfico e lista ── */}
+      <BarraDeFiltros
+        aoLimpar={comRecorte ? () => setRecorte({ pipelineId: "", tag: "" }) : undefined}
+      >
+        <FiltroDePeriodo
+          valor={outroPeriodo ? OUTRO_PERIODO : (atalhoAtivo ?? OUTRO_PERIODO)}
+          aoMudar={(valor) => {
+            setOutroPeriodo(valor === OUTRO_PERIODO);
+            if (valor !== OUTRO_PERIODO) {
+              setPeriodo(periodoDoAtalho(valor as AtalhoDePeriodo, new Date(), tz));
+            }
+          }}
+          opcoes={ATALHOS_DE_PERIODO.map((atalho) => ({ valor: atalho, rotulo: rotuloDoAtalho[atalho] }))}
+          de={periodo.de}
+          ate={periodo.ate}
+          aoMudarDatas={setPeriodo}
+        />
+        <FiltroDeEscolha
+          rotulo={t("Funil")}
+          valor={recorte.pipelineId}
+          aoMudar={(pipelineId) => setRecorte((r) => ({ ...r, pipelineId }))}
+          todos={t("Todos")}
+          opcoes={(opcoes?.opcoes.pipeline_ids ?? []).map((id) => ({
+            valor: id,
+            rotulo: opcoes?.nomes_dos_funis[id] ?? t("Funil sem nome"),
+          }))}
+        />
+        <FiltroDeEscolha
+          rotulo={t("Tag")}
+          valor={recorte.tag}
+          aoMudar={(tag) => setRecorte((r) => ({ ...r, tag }))}
+          todos={t("Todas")}
+          opcoes={(opcoes?.opcoes.tags ?? []).map((tag) => ({ valor: tag, rotulo: tag }))}
+        />
         {isFetching && !isLoading ? <span className="text-xs text-text-muted">{t("Atualizando…")}</span> : null}
-      </div>
-
-      {/* ── O recorte: vale para os cartões, o gráfico e a lista ────────────── */}
-      <div className="flex flex-wrap items-end gap-3" data-testid="recorte-do-painel">
-        <label className="flex flex-col gap-1 text-xs text-text-muted">
-          {t("Funil")}
-          <select
-            value={recorte.pipelineId}
-            data-testid="painel-funil"
-            onChange={(e) => setRecorte((r) => ({ ...r, pipelineId: e.target.value }))}
-            className={CLASSE_DO_SELETOR}
-          >
-            <option value="">{t("Todos os funis")}</option>
-            {(opcoes?.opcoes.pipeline_ids ?? []).map((id) => (
-              <option key={id} value={id}>
-                {opcoes?.nomes_dos_funis[id] ?? t("Funil sem nome")}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className="flex flex-col gap-1 text-xs text-text-muted">
-          {t("Tag")}
-          <select
-            value={recorte.tag}
-            data-testid="painel-tag"
-            onChange={(e) => setRecorte((r) => ({ ...r, tag: e.target.value }))}
-            className={CLASSE_DO_SELETOR}
-          >
-            <option value="">{t("Todas as tags")}</option>
-            {(opcoes?.opcoes.tags ?? []).map((tag) => (
-              <option key={tag} value={tag}>
-                {tag}
-              </option>
-            ))}
-          </select>
-        </label>
-        {comRecorte && (
-          <button
-            type="button"
-            data-testid="painel-limpar"
-            onClick={() => setRecorte({ pipelineId: "", tag: "" })}
-            className="rounded-md border border-border px-3 py-2 text-sm hover:bg-surface-elevated max-md:min-h-11"
-          >
-            {t("Limpar filtros")}
-          </button>
-        )}
-      </div>
+      </BarraDeFiltros>
 
       {/* ── De onde vêm os números ────────────────────────────────────────── */}
       {painel && (

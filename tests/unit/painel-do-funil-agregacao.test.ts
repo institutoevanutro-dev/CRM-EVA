@@ -67,6 +67,13 @@ describe("janela do período no fuso da organização", () => {
     });
   });
 
+  it("os atalhos da tela são o mesmo desenho com outro tamanho: N dias terminando ONTEM", () => {
+    expect(periodoPadrao(new Date("2026-10-06T02:00:00Z"), "America/Sao_Paulo", 7)).toEqual({
+      de: "2026-09-28",
+      ate: "2026-10-04",
+    });
+  });
+
   it("recusa período invertido e mais longo que 90 dias", () => {
     expect(() => janelaDoPeriodo({ de: "2026-09-02", ate: "2026-09-01", fuso: "UTC" })).toThrow(
       new RangeError("periodo_invertido"),

@@ -227,10 +227,12 @@ test("o gestor lê o funil do período com a régua de cada número", async ({ p
 
   // O padrão termina ONTEM; os dados nasceram hoje — o gestor estende até hoje.
   const hoje = new Date().toLocaleDateString("en-CA", { timeZone: FUSO });
-  await page.getByLabel("Até", { exact: true }).fill(hoje);
+  // Os filtros aplicam sozinhos: não há botão "Aplicar".
+  await page.getByRole("combobox", { name: "Período" }).click();
+  await page.getByRole("option", { name: "Outro período" }).click();
+  await page.getByLabel("Data final", { exact: true }).fill(hoje);
   await page.getByRole("combobox", { name: "Funil" }).click();
   await page.getByRole("option", { name: `Funil Painel ${marca}` }).click();
-  await page.getByRole("button", { name: "Aplicar" }).click();
 
   await expect(valorDo(page, "leads")).toHaveText("3", { timeout: ESPERA });
   await expect(valorDo(page, "interagiram")).toHaveText("2");
@@ -260,7 +262,6 @@ test("o gestor lê o funil do período com a régua de cada número", async ({ p
   await page.getByRole("option", { name: "Campo do negócio" }).click();
   await page.getByRole("combobox", { name: "Campo" }).click();
   await page.getByRole("option", { name: "Modalidade" }).click();
-  await page.getByRole("button", { name: "Aplicar" }).click();
   const tabela = page.getByTestId("tabela-do-recorte");
   await expect(tabela).toBeVisible({ timeout: ESPERA });
   await expect(tabela.locator('[data-valor="online"]')).toContainText("Online");
