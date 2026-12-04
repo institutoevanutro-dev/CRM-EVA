@@ -1,6 +1,6 @@
 "use client";
 
-import type { ComponentPropsWithoutRef, ReactNode } from "react";
+import { useRef, type ComponentPropsWithoutRef, type ReactNode } from "react";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -34,8 +34,12 @@ export function BarraDeFiltros({
   className?: string;
 }) {
   const t = useT();
+  const grupo = useRef<HTMLDivElement>(null);
   return (
     <div
+      ref={grupo}
+      // Recebe o foco quando "Limpar filtros" some (ver abaixo); fora da ordem do Tab.
+      tabIndex={-1}
       role="group"
       aria-label={t("Filtros")}
       className={cn(
@@ -45,7 +49,15 @@ export function BarraDeFiltros({
     >
       {children}
       {aoLimpar ? (
-        <Button variant="ghost" size="sm" onClick={aoLimpar}>
+        <Button
+          variant="ghost"
+          size="sm"
+          onClick={() => {
+            aoLimpar();
+            // O botão some ao limpar: sem isto o foco do teclado cairia no <body>.
+            grupo.current?.focus();
+          }}
+        >
           {t("Limpar filtros")}
         </Button>
       ) : null}

@@ -131,12 +131,18 @@ export function PainelDoFunilClient({ podeConectar }: { podeConectar: boolean })
       !rascunho.campo) ||
     (rascunho.dimensao === "etiqueta" && !rascunho.prefixo?.trim());
 
-  // O filtro aplica sozinho, como nas outras telas, mas só com o recorte
-  // completo e depois de meio segundo parado: cada leitura gasta 3 chamadas na
-  // plataforma de anúncios, e data ou prefixo digitados chegam tecla a tecla.
+  // O filtro aplica sozinho, como nas outras telas, depois de meio segundo
+  // parado: cada leitura gasta 3 chamadas na plataforma de anúncios, e data ou
+  // prefixo digitados chegam tecla a tecla.
+  //
+  // Recorte pela metade (falta o campo, ou o prefixo) adia só a SEPARAÇÃO.
+  // Período e funil valem sempre: sem o botão "Aplicar", nada avisaria que a
+  // barra diz um funil e os números ainda são de outro.
   useEffect(() => {
-    if (faltaEscolha) return;
-    const espera = setTimeout(() => setFiltros(rascunho), 500);
+    const aplicar = faltaEscolha
+      ? { ...rascunho, dimensao: undefined, campo: undefined, prefixo: undefined }
+      : rascunho;
+    const espera = setTimeout(() => setFiltros(aplicar), 500);
     return () => clearTimeout(espera);
   }, [rascunho, faltaEscolha]);
 
@@ -171,7 +177,15 @@ export function PainelDoFunilClient({ podeConectar }: { podeConectar: boolean })
       <FiltroDeEscolha
         rotulo={t("Funil")}
         valor={funilDoRascunho ?? ""}
-        aoMudar={(v) => mudar({ pipeline_id: v, campo: undefined })}
+        // Só o campo do NEGÓCIO é do funil; os da ficha do contato vêm do
+        // funil padrão e continuam valendo quando o funil muda.
+        aoMudar={(v) =>
+          mudar(
+            rascunho.dimensao === "campo_card"
+              ? { pipeline_id: v, campo: undefined }
+              : { pipeline_id: v },
+          )
+        }
         opcoes={(opcoes?.funis ?? []).map((f) => ({ valor: f.id, rotulo: f.nome }))}
       />
       <FiltroDeEscolha

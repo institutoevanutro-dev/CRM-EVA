@@ -243,3 +243,62 @@ describe("recorte por campo do card", () => {
     ).toEqual([]);
   });
 });
+
+// Sem o botão "Aplicar", nada na tela avisa que um filtro ainda não valeu. Então
+// período e funil valem sempre: recorte pela metade só adia a SEPARAÇÃO, nunca
+// deixa a barra dizendo um funil e os números mostrando outro.
+describe("recorte incompleto não segura o período nem o funil", () => {
+  it("trocar o funil com recorte por campo da ficha relê com o funil novo e o mesmo campo", async () => {
+    const user = userEvent.setup();
+    render(<PainelDoFunilClient podeConectar />);
+    await escolher(user, "Separar por", "Campo da ficha do contato");
+    await escolher(user, "Campo", "Origem");
+    await waitFor(
+      () => expect(consultas().at(-1)).toMatchObject({ dimensao: "campo_contato", campo: "origem" }),
+      COM_FOLGA,
+    );
+
+    await escolher(user, "Funil", "Acompanhamento");
+    // Os campos da ficha não são do funil: a escolha continua valendo.
+    await waitFor(
+      () =>
+        expect(consultas().at(-1)).toMatchObject({
+          pipeline_id: P2,
+          dimensao: "campo_contato",
+          campo: "origem",
+        }),
+      COM_FOLGA,
+    );
+    expect(screen.getByRole("combobox", { name: "Campo" }).textContent).toBe("Campo: Origem");
+  });
+
+  it("etiqueta ainda sem prefixo: mudar o período lê o período novo, sem a separação", async () => {
+    const user = userEvent.setup();
+    render(<PainelDoFunilClient podeConectar />);
+    await escolher(user, "Separar por", "Etiqueta com prefixo");
+    await escolher(user, "Período", "Últimos 7 dias");
+    await waitFor(
+      () => expect(consultas().at(-1)).toMatchObject({ de: "2026-09-24", ate: "2026-09-30" }),
+      COM_FOLGA,
+    );
+    expect(consultas().at(-1)?.dimensao).toBeUndefined();
+  });
+
+  it("campo do negócio: trocar de funil lê o funil novo, sem levar o campo do antigo", async () => {
+    const user = userEvent.setup();
+    render(<PainelDoFunilClient podeConectar />);
+    await escolher(user, "Separar por", "Campo do negócio");
+    await escolher(user, "Campo", "Modalidade");
+    await waitFor(
+      () => expect(consultas().at(-1)).toMatchObject({ dimensao: "campo_card", campo: "modalidade" }),
+      COM_FOLGA,
+    );
+
+    await escolher(user, "Funil", "Acompanhamento");
+    await waitFor(() => expect(consultas().at(-1)).toMatchObject({ pipeline_id: P2 }), COM_FOLGA);
+    expect(consultas().at(-1)?.dimensao).toBeUndefined();
+    expect(consultas().at(-1)?.campo).toBeUndefined();
+    expect(screen.getByRole("combobox", { name: "Campo" }).textContent).toBe("Campo: Escolha o campo");
+    expect(consultas().filter((f) => f.pipeline_id === P2 && f.campo === "modalidade")).toEqual([]);
+  });
+});

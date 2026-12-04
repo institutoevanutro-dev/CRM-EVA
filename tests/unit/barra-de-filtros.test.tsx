@@ -16,6 +16,7 @@
  * Roda com: npx vitest run tests/unit/barra-de-filtros.test.tsx
  */
 import { readFileSync } from "node:fs";
+import { useState } from "react";
 
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -76,6 +77,22 @@ describe("BarraDeFiltros", () => {
     rerender(<BarraDeFiltros aoLimpar={aoLimpar}>conteúdo</BarraDeFiltros>);
     fireEvent.click(screen.getByRole("button", { name: "Limpar filtros" }));
     expect(aoLimpar).toHaveBeenCalledTimes(1);
+  });
+
+  it("depois de limpar, o foco fica na barra: o botão some e o teclado não pode cair no vazio", () => {
+    function Tela() {
+      const [ligado, setLigado] = useState(true);
+      return (
+        <BarraDeFiltros aoLimpar={ligado ? () => setLigado(false) : undefined}>conteúdo</BarraDeFiltros>
+      );
+    }
+    render(<Tela />);
+    const botao = screen.getByRole("button", { name: "Limpar filtros" });
+    botao.focus();
+    fireEvent.click(botao);
+
+    expect(screen.queryByRole("button", { name: "Limpar filtros" })).toBeNull();
+    expect(document.activeElement).toBe(screen.getByRole("group", { name: "Filtros" }));
   });
 });
 
