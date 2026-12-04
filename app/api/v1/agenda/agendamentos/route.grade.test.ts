@@ -29,17 +29,21 @@ const ORG = "22222222-2222-4222-8222-222222222222";
 const DE = "2026-12-01T03:00:00.000Z";
 const ATE = "2027-01-12T03:00:00.000Z";
 
-/** `quantos` compromissos dentro do recorte, um a cada duas horas, em ordem de início. */
-function agendaCom(quantos: number) {
+/**
+ * `quantos` compromissos dentro do recorte, em ordem de início. O passo de 12
+ * minutos cabe 5.001 compromissos nas seis semanas (≈ 41,7 dias de 42).
+ */
+function agendaCom(quantos: number, maxRows = 1000) {
   const inicio = Date.parse(DE);
+  const passo = 12 * 60_000;
   return supabaseEmMemoria(
     {
       calendar_appointments: Array.from({ length: quantos }, (_, i) => ({
         id: `ag-${String(i).padStart(5, "0")}`,
         organization_id: ORG,
         title: `Consulta ${i}`,
-        starts_at: new Date(inicio + i * 2 * 3_600_000).toISOString(),
-        ends_at: new Date(inicio + i * 2 * 3_600_000 + 1_800_000).toISOString(),
+        starts_at: new Date(inicio + i * passo).toISOString(),
+        ends_at: new Date(inicio + i * passo + 600_000).toISOString(),
         time_zone: "America/Sao_Paulo",
         status: "confirmed",
         revision: 1,
@@ -53,17 +57,17 @@ function agendaCom(quantos: number) {
         excluded_at: null,
       })),
     },
-    { maxRows: 1000 },
+    { maxRows },
   );
 }
 
-async function listar(quantos: number, extra = "") {
-  vi.mocked(createClient).mockResolvedValue(agendaCom(quantos).cliente as never);
+async function listar(quantos: number, extra = "", maxRows?: number) {
+  vi.mocked(createClient).mockResolvedValue(agendaCom(quantos, maxRows).cliente as never);
   const res = await GET(
     new NextRequest(`http://localhost/api/v1/agenda/agendamentos?de=${DE}&ate=${ATE}${extra}`),
   );
-  const corpo = (await res.json()) as { data?: Array<{ id: string }> };
-  return { status: res.status, ids: (corpo.data ?? []).map((a) => a.id) };
+  const corpo = (await res.json()) as { data?: Array<{ id: string }>; meta?: { has_more?: boolean } };
+  return { status: res.status, ids: (corpo.data ?? []).map((a) => a.id), meta: corpo.meta };
 }
 
 beforeEach(() => {
@@ -87,6 +91,25 @@ describe("GET /api/v1/agenda/agendamentos — recorte da grade", () => {
     const r = await listar(450);
     expect(new Set(r.ids).size).toBe(450);
     expect(r.ids).toEqual([...r.ids].sort());
+  });
+
+  it("banco com `max_rows` menor que a página não pula compromisso", async () => {
+    // Uma instalação pode baixar o `max_rows` do PostgREST. A página seguinte
+    // começava em 500 fixo: com 200 por resposta, chegavam 200 dos 450.
+    const r = await listar(450, "", 200);
+    expect(r.ids).toHaveLength(450);
+    expect(new Set(r.ids).size).toBe(450);
+  });
+
+  it("período inteiro dentro do teto não avisa corte", async () => {
+    const r = await listar(450);
+    expect(r.meta?.has_more).toBeUndefined();
+  });
+
+  it("acima do teto, entrega os 5.000 primeiros e AVISA que há mais", async () => {
+    const r = await listar(5001);
+    expect(r.ids).toHaveLength(5000);
+    expect(r.meta?.has_more).toBe(true);
   });
 
   it("quem manda `limite` continua recebendo só o que pediu", async () => {

@@ -60,8 +60,8 @@ describe("a agenda escuta o banco", () => {
       enabled: true,
     });
     const assinatura = seguranca.opts!.assinatura as (l: unknown) => string;
-    const um = [{ id: "a", revision: 1, comeca: "x", situacao: "confirmed" }];
-    const remarcado = [{ id: "a", revision: 2, comeca: "y", situacao: "confirmed" }];
+    const um = { agendamentos: [{ id: "a", revision: 1, comeca: "x", situacao: "confirmed" }], cortado: false };
+    const remarcado = { agendamentos: [{ id: "a", revision: 2, comeca: "y", situacao: "confirmed" }], cortado: false };
     expect(assinatura(um)).not.toBe(assinatura(remarcado));
   });
 });

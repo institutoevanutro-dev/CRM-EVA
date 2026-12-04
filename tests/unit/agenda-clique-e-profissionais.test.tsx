@@ -84,6 +84,7 @@ const compromissos = vi.hoisted(() => [] as Array<Record<string, unknown>>);
 const periodo = vi.hoisted(() => ({
   carregando: false,
   falhou: false,
+  cortado: false,
   lista: null as Array<Record<string, unknown>> | null,
 }));
 // O canal ao vivo tem teste próprio (`agenda-ao-vivo.test.tsx`); aqui não há Supabase.
@@ -94,7 +95,7 @@ vi.mock("@/hooks/agenda/useAgendamentos", () => ({
       ? { data: undefined, isError: false, isLoading: true }
       : periodo.falhou
         ? { data: undefined, isError: true, isLoading: false }
-        : { data: periodo.lista ?? compromissos, isError: false, isLoading: false },
+        : { data: periodo.lista ?? compromissos, cortado: periodo.cortado, isError: false, isLoading: false },
 }));
 const marcar = vi.hoisted(() => vi.fn(async (_corpo: Record<string, unknown>) => ({})));
 vi.mock("@/hooks/agenda/useMarcarAgendamento", () => ({
@@ -236,6 +237,7 @@ beforeEach(() => {
   compromissos.length = 0;
   periodo.carregando = false;
   periodo.falhou = false;
+  periodo.cortado = false;
   periodo.lista = null;
   marcar.mockClear();
 });
@@ -561,6 +563,18 @@ describe("topo numa linha só (decisão 7 do André, 27/11/2026)", () => {
     periodo.carregando = true;
     fireEvent.click(screen.getByTestId("periodo-seguinte"));
     expect(screen.queryByText(VAZIO)).toBeNull();
+  });
+
+  it("período cortado no teto da leitura: a tela avisa, depois da fileira; inteiro, não avisa", () => {
+    compromissos.push(compromisso("c-ana", "p-ana", "09:00"));
+    montar();
+    expect(screen.queryByTestId("aviso-agenda-cortada")).toBeNull();
+    cleanup();
+    periodo.cortado = true;
+    montar();
+    const aviso = screen.getByTestId("aviso-agenda-cortada");
+    expect(aviso).toHaveTextContent("os últimos dias podem aparecer incompletos");
+    expect(depois(screen.getByTestId("filtro-de-pessoas"), aviso)).toBe(true);
   });
 
   it("os avisos vêm DEPOIS da fileira: o vazio de quem está escolhido e o cartão do Google", () => {

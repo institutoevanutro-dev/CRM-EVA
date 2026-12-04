@@ -296,3 +296,20 @@ describe("envelope quebrado falha ALTO, nunca vira 'nada marcado'", () => {
     ).toHaveBeenCalled();
   });
 });
+
+describe("o corte do período atravessa até a tela", () => {
+  it("`meta.has_more` da rota vira `cortado` no hook, junto com o que chegou", async () => {
+    getSpy.mockResolvedValueOnce(await ok([MARIA], { meta: { has_more: true } }).json());
+    const { result } = renderHook(() => useAgendamentos(RECORTE), { wrapper: novoWrapper() });
+    await waitFor(() => expect(result.current.isSuccess).toBe(true));
+    expect(result.current.data).toHaveLength(1);
+    expect(result.current.cortado).toBe(true);
+  });
+
+  it("sem `meta`, o período veio inteiro e não há aviso", async () => {
+    getSpy.mockResolvedValueOnce(await corpoDaRota([MARIA]));
+    const { result } = renderHook(() => useAgendamentos(RECORTE), { wrapper: novoWrapper() });
+    await waitFor(() => expect(result.current.isSuccess).toBe(true));
+    expect(result.current.cortado).toBe(false);
+  });
+});

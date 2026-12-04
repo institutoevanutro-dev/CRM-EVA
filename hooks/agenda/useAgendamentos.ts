@@ -39,6 +39,15 @@ interface AgendamentoListado {
   emAtendimentoEm?: string | null;
 }
 
+/**
+ * O que fica no cache da grade: a lista e se ela veio CORTADA (`meta.has_more`
+ * da rota — o período passou do teto da leitura e o fim dele ficou de fora).
+ */
+export interface GradeDaAgenda {
+  agendamentos: Agendamento[];
+  cortado: boolean;
+}
+
 export interface RecorteDaGrade {
   /** INSTANTE ISO com offset — nunca o filtro `dia`. Ver o comentário abaixo. */
   de: string;
@@ -76,14 +85,14 @@ export interface RecorteDaGrade {
 export function useAgendamentos(recorte: RecorteDaGrade | null) {
   const qc = useQueryClient();
   const queryKey = ["agenda", "agendamentos", recorte];
-  return useQuery({
+  const q = useQuery({
     queryKey,
     enabled: recorte !== null,
     // 0447: a recepção vê "Em atendimento" aparecer sem recarregar. Só com a aba
     // visível (refetchIntervalInBackground fica no padrão, false). Com os dados
     // iguais, o structuralSharing mantém o mesmo objeto e a grade não redesenha.
     refetchInterval: 30_000,
-    queryFn: async (): Promise<Agendamento[]> => {
+    queryFn: async (): Promise<GradeDaAgenda> => {
       const qs = new URLSearchParams({ de: recorte!.de, ate: recorte!.ate });
       if (recorte!.owner_user_id) qs.set("owner_user_id", recorte!.owner_user_id);
       try {
@@ -93,7 +102,8 @@ export function useAgendamentos(recorte: RecorteDaGrade | null) {
         const lista =
           (r as unknown as { data?: AgendamentoListado[] }).data ??
           (r as unknown as AgendamentoListado[]);
-        return (lista ?? []).map((a) => ({
+        const cortado = (r as unknown as { meta?: { has_more?: boolean } }).meta?.has_more === true;
+        const agendamentos = (lista ?? []).map((a) => ({
           id: a.id,
           revision:a.revision,
           titulo: a.titulo,
@@ -136,6 +146,7 @@ export function useAgendamentos(recorte: RecorteDaGrade | null) {
           chegouEm: a.chegouEm ?? undefined,
           emAtendimentoEm: a.emAtendimentoEm ?? undefined,
         }));
+        return { agendamentos, cortado };
       } catch (err) {
         // A releitura de 30 s também falha (deploy, rede): com a grade já
         // desenhada, um toast a cada rodada não ajuda a recepção. Só avisa
@@ -145,4 +156,13 @@ export function useAgendamentos(recorte: RecorteDaGrade | null) {
       }
     },
   });
+  // Campos escolhidos, e não `...q`: espalhar o resultado lê todos os campos
+  // rastreados e a Agenda redesenharia a cada `isFetching` da releitura de 30 s.
+  return {
+    data: q.data?.agendamentos,
+    cortado: q.data?.cortado === true,
+    isError: q.isError,
+    isPending: q.isPending,
+    isSuccess: q.isSuccess,
+  };
 }

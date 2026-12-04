@@ -7,9 +7,7 @@ import { useActiveOrg } from "@/hooks/auth/AuthProvider";
 import { useRealtimeChannel } from "@/hooks/realtime/useRealtimeChannel";
 import { useRefetchDeSeguranca } from "@/hooks/realtime/useRefetchDeSeguranca";
 
-import type { Agendamento } from "@/components/agenda/tipos";
-
-import type { RecorteDaGrade } from "./useAgendamentos";
+import type { GradeDaAgenda, RecorteDaGrade } from "./useAgendamentos";
 
 /**
  * A AGENDA SE ATUALIZA SOZINHA (achado 2 da auditoria de 16/11).
@@ -48,10 +46,10 @@ export function useAgendaAoVivo(recorte: RecorteDaGrade | null) {
 
   // Chave memoizada: array novo a cada render refazia o intervalo de 30 s do refetch de segurança.
   const queryKey = useMemo(() => ["agenda", "agendamentos", recorte] as const, [recorte]);
-  const seguranca = useRefetchDeSeguranca<Agendamento[]>({
+  const seguranca = useRefetchDeSeguranca<GradeDaAgenda>({
     queryKey,
-    assinatura: (lista) =>
-      (lista ?? [])
+    assinatura: (grade) =>
+      (grade?.agendamentos ?? [])
         .map((a) => `${a.id}:${a.revision ?? ""}:${a.comeca}:${a.situacao}`)
         .sort()
         .join("|"),
