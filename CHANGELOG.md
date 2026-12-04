@@ -8,6 +8,19 @@ Se você roda o DeskcommCRM numa VPS, **leia a seção da versão para a qual es
 
 ## [Não lançado]
 
+## [5.57.6] — 2026-12-04
+
+### Alterado
+
+- **A conversa que a IA atendeu continua em "Não lidas" até alguém da equipe abrir** Até aqui, toda resposta enviada tirava a conversa de "Não lidas" — inclusive a resposta da IA. A conversa que a IA atendeu sozinha sumia do filtro e ninguém da equipe chegava a olhar. Agora só uma pessoa tira a conversa de "Não lidas": respondendo pelo CRM, abrindo a conversa, marcando como lida ou respondendo pelo WhatsApp do celular. A resposta da IA, do follow-up, das automações, das campanhas e das integrações deixa o contador como estava. Nenhuma delas acrescenta não lida por conta própria: quem soma é a mensagem do cliente, então follow-up e campanha não enchem a aba sozinhos. A Fila (tempo de espera) segue como antes. Vem na atualização, sem precisar fazer nada.
+
+### Corrigido
+
+- **A Agenda avisa quando o período tem compromissos demais para mostrar** Num período com mais de 5.000 compromissos, a grade mostrava os primeiros e
+  deixava os últimos dias vazios, como se estivessem livres. Agora aparece um
+  aviso acima da grade pedindo a visão Semana ou Dia. E, numa instalação com o
+  limite de linhas do banco abaixo do padrão, a grade não pula mais compromissos.
+
 ## [5.57.5] — 2026-12-03
 
 ### Alterado
@@ -10515,7 +10528,8 @@ Primeira versão marcada do DeskcommCRM. O projeto vinha sendo desenvolvido publ
 
 - **Node 22 é obrigatório para desenvolvimento.** A suíte de invariantes instancia o cliente do Supabase, que exige o `WebSocket` global — nativo apenas a partir do Node 22. Isso não afeta quem apenas hospeda: a VPS roda a imagem pronta.
 
-[Não lançado]: https://github.com/melgarafael/DeskcommCRM/compare/v5.57.5...HEAD
+[Não lançado]: https://github.com/melgarafael/DeskcommCRM/compare/v5.57.6...HEAD
+[5.57.6]: https://github.com/melgarafael/DeskcommCRM/compare/v5.57.5...v5.57.6
 [5.57.5]: https://github.com/melgarafael/DeskcommCRM/compare/v5.57.4...v5.57.5
 [5.57.4]: https://github.com/melgarafael/DeskcommCRM/compare/v5.57.3...v5.57.4
 [5.57.3]: https://github.com/melgarafael/DeskcommCRM/compare/v5.57.2...v5.57.3
