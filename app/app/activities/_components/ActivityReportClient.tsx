@@ -128,7 +128,7 @@ export function ActivityReportClient() {
     <div className="flex flex-col gap-6">
       {barra(
         <p
-          className="ml-auto pr-1 text-sm text-muted-foreground"
+          className="ml-auto pr-1 text-xs text-muted-foreground"
           data-testid="total-de-atividades"
         >
           {total} {total === 1 ? t("acontecimento") : t("acontecimentos")}

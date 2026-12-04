@@ -11,10 +11,14 @@ export function ultimosDiasLocais(dias: number, agora = new Date()): { de: strin
   return { de: dia(inicio), ate: dia(agora) };
 }
 
+// O campo de data deixa digitar ano de 5 dígitos, que o relógio não lê: a ponta
+// fica sem filtro, em vez de `toISOString()` lançar e derrubar a tela.
+function instante(dataHora: string): string | undefined {
+  const d = new Date(dataHora);
+  return Number.isNaN(d.getTime()) ? undefined : d.toISOString();
+}
+
 /** Data-hora sem fuso é lida como hora local: é o que se quer aqui. */
-export function instantesDoPeriodo(de: string, ate: string): { from: string; to: string } {
-  return {
-    from: new Date(`${de}T00:00:00`).toISOString(),
-    to: new Date(`${ate}T23:59:59.999`).toISOString(),
-  };
+export function instantesDoPeriodo(de: string, ate: string): { from?: string; to?: string } {
+  return { from: instante(`${de}T00:00:00`), to: instante(`${ate}T23:59:59.999`) };
 }

@@ -32,4 +32,11 @@ describe("instantesDoPeriodo", () => {
       to: new Date(2026, 11, 4, 23, 59, 59, 999).toISOString(),
     });
   });
+
+  it("ano de 5 dígitos, que o campo de data deixa digitar, fica sem instante em vez de derrubar a tela", () => {
+    expect(instantesDoPeriodo("20261-12-01", "2026-12-04")).toEqual({
+      from: undefined,
+      to: new Date(2026, 11, 4, 23, 59, 59, 999).toISOString(),
+    });
+  });
 });
