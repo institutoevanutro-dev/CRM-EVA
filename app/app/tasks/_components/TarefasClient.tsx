@@ -131,14 +131,15 @@ export function TarefasClient({
           ]}
         />
 
-        {/* O calendário tem 7 colunas: a 390px não cabe, e no celular fica a lista. */}
-        <div className="ml-auto hidden items-center gap-0.5 rounded-md border bg-muted p-0.5 md:flex">
+        {/* O calendário tem 7 colunas: a 390px não cabe, e no celular fica a lista.
+            Em tela larga tem a altura dos filtros (32 px), para a caixa não crescer. */}
+        <div className="ml-auto hidden items-center gap-0.5 rounded-md border bg-muted p-0.5 md:flex lg:h-8">
           <button
             type="button"
             onClick={() => setModo("lista")}
             aria-pressed={modo === "lista"}
             className={cn(
-              "flex min-h-11 items-center gap-1.5 rounded-md px-2.5 py-1.5 text-xs font-medium transition-colors lg:min-h-0",
+              "flex min-h-11 items-center gap-1.5 rounded-md px-2.5 py-1.5 text-xs font-medium transition-colors lg:h-full lg:min-h-0 lg:py-0",
               modo === "lista"
                 ? "bg-background text-foreground shadow-sm"
                 : "text-muted-foreground hover:text-foreground",
@@ -152,7 +153,7 @@ export function TarefasClient({
             onClick={() => setModo("calendario")}
             aria-pressed={modo === "calendario"}
             className={cn(
-              "flex min-h-11 items-center gap-1.5 rounded-md px-2.5 py-1.5 text-xs font-medium transition-colors lg:min-h-0",
+              "flex min-h-11 items-center gap-1.5 rounded-md px-2.5 py-1.5 text-xs font-medium transition-colors lg:h-full lg:min-h-0 lg:py-0",
               modo === "calendario"
                 ? "bg-background text-foreground shadow-sm"
                 : "text-muted-foreground hover:text-foreground",
