@@ -17,8 +17,24 @@ import { describe, expect, it, vi } from "vitest";
  */
 
 import { listConversationsHandler } from "@/app/api/v1/conversations/_handler";
-import { tabToFilter } from "@/components/inbox/InboxLayout";
+import { parseFilterParam, tabToFilter } from "@/components/inbox/InboxLayout";
 import { CONVERSATION_TERMINAL_STATUSES, listConversationsQuerySchema } from "@/lib/schemas";
+
+describe("a Central abre em Todas (a aba Fila saiu em 04/12/2026)", () => {
+  it("sem ?filter=, a aba é Todas", () => {
+    expect(parseFilterParam(null)).toBe("all");
+  });
+
+  it("⭐ link antigo da Fila (?filter=unassigned) cai em Todas, não quebra", () => {
+    expect(parseFilterParam("unassigned")).toBe("all");
+  });
+
+  it("CONTROLE: as abas que existem continuam valendo pelo link", () => {
+    for (const aba of ["mine", "closed", "archived", "ai", "comentarios", "ocultos"] as const) {
+      expect(parseFilterParam(aba)).toBe(aba);
+    }
+  });
+});
 
 // ---------------------------------------------------------------------------
 // elo 1 — o significado da aba
@@ -33,29 +49,11 @@ describe("tabToFilter — o que cada aba significa", () => {
     expect(tabToFilter("closed")).toEqual({ status: "closed" });
   });
 
-  it("a Fila pergunta QUEM MANDA, não o status — e o valor mudou por medição", () => {
-    // ESTE `toEqual` MUDOU EM 2026-08-30, e o motivo fica escrito para a próxima
-    // sessão não "consertar" de volta.
-    //
-    // O par anterior (`assigned_to=unassigned` + os dois estados de espera) tinha
-    // consertado um defeito real: a conversa escalada é `pending` e sumia de toda
-    // aba. Só que ele carregava outro: "sem dono e aberta" é TAMBÉM a conversa
-    // que o robô está atendendo agora. Medido na VPS: a Fila mostrava 83 e o
-    // automático comandava 47 delas — o atendente via como trabalho seu quase
-    // tudo que já estava sendo respondido.
-    //
-    // `comandosDaFila` responde a pergunta certa e continua cobrindo a conversa
-    // escalada (ela é `aguardando`, por causa do silêncio, não do status).
-    expect(tabToFilter("unassigned")).toEqual({ comando: ["aguardando"] });
-  });
-
-  it("numa org SEM automático, a Fila também traz o que ninguém está atendendo", () => {
-    // O controle do caso acima. Sem ele, a Fila de uma instalação recém-instalada
-    // — que ainda não publicou agente — nasceria VAZIA com clientes esperando,
-    // que é o pior estado possível na primeira impressão.
-    expect(tabToFilter("unassigned", false)).toEqual({
-      comando: ["aguardando", "automatico"],
-    });
+  it("Todas não filtra nada — é onde a conversa sem responsável aparece desde que a Fila saiu", () => {
+    // A aba Fila saiu em 04/12/2026 (pedido do dono do produto). A régua de quem
+    // espera uma pessoa continua em `comandosDaFila` (contagem `fila` da rota,
+    // painel do gerente, MCP) e é provada em `lib/inbox/comando-da-conversa.test.ts`.
+    expect(tabToFilter("all")).toEqual({});
   });
 
   it("a aba do automático pergunta a régua do MOTOR, não `ai_handling`", () => {
@@ -66,7 +64,6 @@ describe("tabToFilter — o que cada aba significa", () => {
   });
 
   it("as outras abas não ganham o filtro de tabela", () => {
-    expect(tabToFilter("unassigned").exclude_finished).toBeUndefined();
     expect(tabToFilter("all").exclude_finished).toBeUndefined();
     expect(tabToFilter("ai").exclude_finished).toBeUndefined();
   });

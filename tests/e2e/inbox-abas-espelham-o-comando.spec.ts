@@ -28,7 +28,6 @@
 import { expect, test } from "@playwright/test";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 
-import { agenteAtende } from "../../lib/ai/agents/no-ar";
 import { carregarEnvLocal } from "../../scripts/lib/env-de-teste";
 import { lerCreds, loginComoAdmin } from "./helpers/login-admin";
 
@@ -63,27 +62,6 @@ async function limpar(orgId: string) {
     }
   }
   await admin.from("channel_sessions").delete().eq("id", SESSAO);
-}
-
-/**
- * A ORG tem automático no ar? A spec MEDE em vez de supor.
- *
- * `comandosDaFila` cruza este fato: numa org COM automático a Fila é só
- * `aguardando`; numa org SEM, `automatico` também está esperando gente (senão a
- * Fila de uma instalação recém-instalada nasceria vazia com clientes sem
- * resposta). As duas são o comportamento CERTO — o que muda é o que a aba mostra.
- *
- * E o fato é volátil aqui: a org de teste é compartilhada, e specs vizinhas da
- * mesma parte mexem em agentes. Uma spec que assumisse "tem automático" passaria
- * ou falharia conforme a ORDEM de execução, que é a definição de teste instável.
- */
-async function orgTemAutomaticoNoAr(orgId: string): Promise<boolean> {
-  const { data } = await admin
-    .from("ai_agents")
-    .select("kind, is_active, paused_at, published_version_id, archived_at")
-    .eq("organization_id", orgId)
-    .is("archived_at", null);
-  return (data ?? []).some(agenteAtende);
 }
 
 async function semear(orgId: string) {
@@ -186,8 +164,9 @@ test.describe("Inbox: as abas perguntam quem manda", () => {
    * de montar (`useDepoisDeMontar`): o HTML do servidor e o primeiro render do
    * cliente saem sem eles, idênticos por construção. O risco do conserto é o
    * contrário do defeito — a contagem sumir para sempre —, e é isso que este caso
-   * mede pela tela: em três cargas, a aba Fila termina com o número no nome
-   * acessível (o `beforeEach` semeia uma conversa esperando gente).
+   * mede pela tela: em três cargas, a aba Todas termina com o número no nome
+   * acessível (o `beforeEach` semeia duas conversas abertas). Era a aba Fila até
+   * ela sair da tela, em 04/12/2026.
    *
    * O #418 em si é uma corrida rara (0,55% das cargas, medida no original), que
    * três cargas não pegam: a prova determinística é
@@ -197,7 +176,7 @@ test.describe("Inbox: as abas perguntam quem manda", () => {
    * o conserto, para um aviso de hidratação alheio a esta tela não reprovar o
    * gate.
    */
-  test("a contagem da Fila aparece depois de carregar, nas três cargas", async ({ page }) => {
+  test("a contagem de Todas aparece depois de carregar, nas três cargas", async ({ page }) => {
     const errosDeHidratacao: string[] = [];
     const ehHidratacao = (texto: string) => /#418|hydrat/i.test(texto);
     page.on("pageerror", (e) => {
@@ -213,48 +192,44 @@ test.describe("Inbox: as abas perguntam quem manda", () => {
     for (let carga = 1; carga <= 3; carga += 1) {
       await page.goto("/app/inbox");
       await expect(
-        page.getByRole("tab", { name: /Fila\s*\d+/ }).first(),
-        `carga ${carga}: a aba Fila terminou sem a contagem`,
+        page.getByRole("tab", { name: /Todas\s*\d+/ }).first(),
+        `carga ${carga}: a aba Todas terminou sem a contagem`,
       ).toBeVisible({ timeout: 30_000 });
     }
     console.info("[inbox-abas] erros de hidratação nas 3 cargas:", JSON.stringify(errosDeHidratacao));
   });
 
-  test("Fila mostra só quem espera uma PESSOA; Automático mostra o que o robô conduz", async ({
-    page,
-  }) => {
+  /**
+   * A ABA FILA SAIU (pedido do dono do produto, 04/12/2026): a Central abre em
+   * Todas, depois Minhas, e as demais em "Mais". O link antigo da Fila
+   * (`?filter=unassigned`: favorito, notificação, aba aberta antes do deploy)
+   * abre em Todas em vez de uma tela sem aba.
+   */
+  test("a faixa é Todas, Minhas, Mais; sem Fila; o link antigo da Fila abre em Todas", async ({ page }) => {
+    await loginComoAdmin(page, lerCreds());
+    await page.goto("/app/inbox?filter=unassigned");
+
+    const faixa = page.getByRole("tablist").first();
+    await expect(faixa).toBeVisible({ timeout: 30_000 });
+    const nomes = await faixa
+      .locator('[role="tab"]')
+      .evaluateAll((abas) => abas.map((a) => (a.textContent ?? "").replace(/\d+/g, "").trim()));
+    expect(nomes).toEqual(["Todas", "Minhas"]);
+    await expect(page.getByRole("tab", { name: /Fila/i })).toHaveCount(0);
+    await expect(page.getByRole("tab", { name: /Todas/ }).first()).toHaveAttribute("data-state", "active");
+    await expect(page.getByRole("button", { name: "Mais abas" })).toBeVisible();
+    // Todas lista a escalada E a do robô: é o lugar de quem não tem responsável.
+    await expect(page.getByText(ESPERANDO).first()).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByText(ROBO).first()).toBeVisible({ timeout: 15_000 });
+  });
+
+  test("Automático mostra só o que o robô conduz", async ({ page }) => {
     await loginComoAdmin(page, lerCreds());
     await page.goto("/app/inbox");
+    await expect(page.getByText(ESPERANDO).first()).toBeVisible({ timeout: 30_000 });
 
-    const lista = page.getByRole("main").or(page.locator("body"));
-    await expect(lista.getByText(ESPERANDO).first()).toBeVisible({ timeout: 30_000 });
-
-    const temAutomatico = await orgTemAutomaticoNoAr(orgId);
-
-    // ── FILA: quem realmente precisa de gente.
-    // `tab`, não `button`: as abas são `TabsTrigger` do shadcn. E o nome vem por
-    // REGEX porque o contador entra no nome acessível ("Fila 36") — `exact` aqui
-    // nunca casaria. Mesmo idioma da spec irmã `inbox-quem-manda.spec.ts`.
-    await page.getByRole("tab", { name: /Fila/i }).first().click();
-    // A escalada está na Fila nos DOIS casos — é o que não depende do fato.
-    await expect(page.getByText(ESPERANDO).first()).toBeVisible({ timeout: 15_000 });
-    if (temAutomatico) {
-      await expect(
-        page.getByText(ROBO),
-        "a Fila listou uma conversa que o automático está conduzindo — o defeito voltou",
-      ).toHaveCount(0);
-    } else {
-      // Sem robô no ar, `automatico` TAMBÉM é "esperando gente", e listá-lo é o
-      // certo. Asserir o contrário aqui reprovaria o comportamento correto.
-      await expect(page.getByText(ROBO).first()).toBeVisible({ timeout: 15_000 });
-    }
-
-    // ── AUTOMÁTICO: a outra direção, e ela é a que impede um 'conserto' que
-    // simplesmente esvazie a Fila.
-    // ESTA é a asserção que não depende de nada: a aba do automático pede
-    // exatamente `comando=automatico` nos dois casos, então a separação aqui vale
-    // sempre — e é ela que impede um "conserto" que simplesmente esvazie a Fila.
-    // "Automático" mora no menu "Mais" desde o redesenho do Inbox.
+    // A aba do automático pede exatamente `comando=automatico`: a separação vale
+    // com ou sem agente no ar. "Automático" mora no menu "Mais".
     await page.getByRole("button", { name: "Mais abas" }).click();
     await page.getByRole("menuitem", { name: /Autom/i }).click();
     await expect(page.getByText(ROBO).first()).toBeVisible({ timeout: 15_000 });

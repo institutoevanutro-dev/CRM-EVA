@@ -239,8 +239,8 @@ describe("FormularioDeRegra", () => {
 
 describe("aba Comentários no Inbox", () => {
   it("aparece na faixa de abas, para qualquer papel", () => {
-    expect(visibleInboxTabs("viewer", undefined)).toContain("comentarios");
-    expect(visibleInboxTabs("agent", "own")).toContain("comentarios");
+    expect(visibleInboxTabs("viewer")).toContain("comentarios");
+    expect(visibleInboxTabs("agent")).toContain("comentarios");
   });
 
   it("selecionada, esconde a busca de conversa (que não filtra comentário nenhum)", () => {

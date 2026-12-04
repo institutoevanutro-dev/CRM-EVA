@@ -41,10 +41,8 @@ import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
 import { cn } from "@/lib/utils";
-import { comandosDaFila } from "@/lib/inbox/comando-da-conversa";
 import { togglePainelDoContato } from "@/app/actions/inbox/togglePainelDoContato";
 import { buscaValeConsulta } from "@/lib/inbox/termo-de-busca";
-import { useAutomaticoAtivo } from "@/hooks/ai/useAutomaticoAtivo";
 import { useAlturaVisivel } from "@/lib/ui/altura-visivel";
 import { APARENCIA_PADRAO } from "@/lib/inbox/aparencia-da-conversa";
 import type { CSSProperties, KeyboardEvent as ReactKeyboardEvent, PointerEvent as ReactPointerEvent } from "react";
@@ -183,23 +181,12 @@ export function soltarFocoEscondido(lista: HTMLElement | null): void {
  * que este mapa já teve (Minhas mostrando tudo que o atendente fechou) não
  * aparece em nenhuma tela até alguém reclamar, então vale prender por teste.
  */
-export function tabToFilter(
-  tab: InboxFiltersValue["tab"],
-  automaticoDaOrg?: boolean,
-): Partial<ConversationsFilters> {
+export function tabToFilter(tab: InboxFiltersValue["tab"]): Partial<ConversationsFilters> {
   switch (tab) {
-    case "unassigned":
-      // A FILA PERGUNTA POR QUEM MANDA, NÃO POR STATUS.
-      //
-      // Antes ela pedia `assigned_to=unassigned` + os dois estados de espera. Só
-      // que "sem dono e aberta" é também a conversa que o robô está atendendo
-      // agora — medido na VPS em 2026-08-30, a aba dizia 83 e 47 daquelas tinham
-      // o automático no comando. O atendente abria a Fila e via como trabalho
-      // dele quase tudo que já estava sendo respondido.
-      //
-      // `comandosDaFila` é quem cruza isso com o fato org-wide: numa instalação
-      // sem nenhum agente no ar, `automatico` também é "esperando gente".
-      return { comando: comandosDaFila(automaticoDaOrg) };
+    // Não há mais caso "unassigned": a aba Fila saiu (04/12/2026). A fila do
+    // rodízio segue no servidor (`comandosDaFila`, contagem `fila` da rota
+    // versionada, `crm_get_queue_status`); na tela, a conversa sem responsável
+    // aparece em Todas.
     case "mine":
       // Sem `exclude_finished` a aba mostra tudo que o atendente JÁ atendeu —
       // `Fechar` muda o status mas não solta o dono (de propósito: quem atendeu
@@ -231,14 +218,15 @@ export function tabToFilter(
   }
 }
 
-const FILTER_TABS: InboxTab[] = ["unassigned", "mine", "all", "closed", "archived", "ai", "comentarios", "ocultos"];
+const FILTER_TABS: InboxTab[] = ["all", "mine", "closed", "archived", "ai", "comentarios", "ocultos"];
 
 /**
- * Lê ?filter= (G4-02, deep-link). ?filter=all é HONRADO mesmo para agent — a
- * lista volta RLS-scoped (a tab só some cosmeticamente); default: fila.
+ * Lê ?filter= (G4-02, deep-link). A lista é sempre RLS-scoped. Sem filtro, ou
+ * com um que não existe mais, abre em Todas — é o caso do link antigo da aba
+ * Fila (`?filter=unassigned`: favorito, notificação, aba aberta antes do deploy).
  */
-function parseFilterParam(v: string | null): InboxTab {
-  return v && FILTER_TABS.includes(v as InboxTab) ? (v as InboxTab) : "unassigned";
+export function parseFilterParam(v: string | null): InboxTab {
+  return v && FILTER_TABS.includes(v as InboxTab) ? (v as InboxTab) : "all";
 }
 
 /**
@@ -412,17 +400,6 @@ export function InboxLayout({
     setEncaminhando(null);
   }
 
-  /**
-   * A ORG tem automático de pé? Sobe para cá porque agora é a ABA que precisa —
-   * `ConversationList` e `ConversationHeader` continuam lendo o mesmo hook, e o
-   * react-query dedupa: segue sendo uma requisição só.
-   *
-   * `undefined` enquanto carrega, e `comandosDaFila` trata isso como "assume que
-   * há" — a mesma convenção da regra. Numa org SEM automático a Fila nasce menor
-   * e completa quando a resposta chega; a janela é de ~200ms e o rótulo nunca
-   * discorda do filtro, porque os dois usam a mesma convenção.
-   */
-  const { data: automaticoDaOrg } = useAutomaticoAtivo();
   const composerRef = useRef<ComposerHandle | null>(null);
   // O que ficou escrito em cada conversa (item 28). O campo nasce de novo a cada
   // conversa (`key`) e lê daqui o rascunho DELA: nada de uma passa para outra.
@@ -430,10 +407,10 @@ export function InboxLayout({
 
   const filters: ConversationsFilters = useMemo(
     () => ({
-      ...tabToFilter(filterValue.tab, automaticoDaOrg),
+      ...tabToFilter(filterValue.tab),
       // O atendente escolhido pelo gerente. A aba Minhas já traz `assigned_to=me`,
       // e esse valor da aba vence (o seletor nem aparece ali).
-      assigned_to: tabToFilter(filterValue.tab, automaticoDaOrg).assigned_to ?? filterValue.assigned_to,
+      assigned_to: tabToFilter(filterValue.tab).assigned_to ?? filterValue.assigned_to,
       // A tela NÃO pede o que a rota recusa: o hook trata falha com
       // `showApiError`, então digitar a primeira letra de qualquer busca faria
       // piscar um erro na cara de quem digita. A regra é a MESMA que o schema
@@ -451,7 +428,6 @@ export function InboxLayout({
     }),
     [
       filterValue.tab,
-      automaticoDaOrg,
       filterValue.assigned_to,
       filterValue.search,
       filterValue.channel_session_id,
@@ -488,11 +464,12 @@ export function InboxLayout({
   //   49.183  GET conversations/<id>                              565ms
   //   49.775  GET contacts/<id>/crm-summary                    (>1034ms)
   //
-  // São QUATRO idas em série depois do documento. A lista é pedida duas vezes
-  // porque a `queryKey` muda quando `useAutomaticoAtivo` responde (ver
-  // `comandosDaFila`), e `isLoading` volta a ser verdadeiro na chave nova — ou
-  // seja, o gate segurava a busca única até a SEGUNDA lista assentar, e só
-  // então o painel do contato podia começar a carregar. O painel do contato
+  // São QUATRO idas em série depois do documento. A lista era pedida duas vezes
+  // porque a `queryKey` da aba Fila mudava quando `useAutomaticoAtivo` respondia
+  // (ver `comandosDaFila`; a aba saiu em 04/12/2026, e com ela a segunda ida), e
+  // `isLoading` voltava a ser verdadeiro na chave nova — ou seja, o gate segurava
+  // a busca única até a SEGUNDA lista assentar, e só então o painel do contato
+  // podia começar a carregar. O painel do contato
   // aparecia ~4,7s depois da navegação, e é assim que `encerramento-atendimento`
   // ficou intermitente: a Memória do contato chegava ~0,1–0,6s DEPOIS dos 5s da
   // asserção (o screenshot de falha, tirado logo em seguida, já a mostra).

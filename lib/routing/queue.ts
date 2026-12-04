@@ -1,9 +1,10 @@
 /**
  * Snapshot da fila de atendimento por org (G6-01, crm_get_queue_status).
  *
- * "Fila" canônica = conversas SEM dono e status='open' (mesma definição do badge
- * `unassigned` em /conversations/counts e da aba fila do InboxLayout — o número
- * que o manager vê é o mesmo). Read-only; org-scoping explícita em toda query.
+ * "Fila" canônica = conversas SEM dono e status='open' (mesma definição da
+ * contagem `fila`/`unassigned` em /conversations/counts — o número que o manager
+ * vê é o mesmo; a aba Fila do Inbox saiu em 04/12/2026, a fila do rodízio não).
+ * Read-only; org-scoping explícita em toda query.
  *
  * ─── A espera é `awaiting_since`, a mesma da lista (DeskcommCRM #990) ──────────────
  *

@@ -84,8 +84,8 @@ describe("filtro por atendente — trocar de aba", () => {
 
   it("CONTROLE: clicar numa aba que não é Minhas mantém a escolha", () => {
     const onChange = vi.fn();
-    comConsultas(<InboxFilters value={COM_ATENDENTE} onChange={onChange} />);
-    fireEvent.mouseDown(screen.getByRole("tab", { name: /Fila/ }), { button: 0 });
-    expect(onChange).toHaveBeenCalledWith(expect.objectContaining({ tab: "unassigned", assigned_to: ATENDENTE }));
+    comConsultas(<InboxFilters value={{ ...COM_ATENDENTE, tab: "closed" }} onChange={onChange} />);
+    fireEvent.mouseDown(screen.getByRole("tab", { name: /Todas/ }), { button: 0 });
+    expect(onChange).toHaveBeenCalledWith(expect.objectContaining({ tab: "all", assigned_to: ATENDENTE }));
   });
 });

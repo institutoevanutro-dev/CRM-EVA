@@ -340,11 +340,15 @@ a migration `20260716120000_0030_config_rls_role_policies.sql` aplica
   consome com claim + dedup (at-least-once seguro: conversa que já tem dono nunca
   é reatribuída pelo replay).
 - Sem elegível ⇒ fila (visível, com posição) + re-agenda com backoff.
-- **Notificação e Central** (reconciliação 2026-09): a atribuição continua
-  aparecendo ao novo dono pelo par **unread badge + realtime**:
-  `fn_conversation_assign` zera `unread_count_for_assignee`, define
+- **Notificação e Central** (reconciliação 2026-09; regra das não lidas
+  revista em 2026-12-04, migration 0453): a atribuição continua aparecendo ao
+  novo dono pelo par **unread badge + realtime**: `fn_conversation_assign` define
   `assigned_to_user_id` e a subscription RLS-aware faz a conversa surgir em
-  "Minhas". Além desse sinal operacional, o produto possui a Central baseada em
+  "Minhas" **com as não lidas que ela tinha**. Entregar não é ler: rodízio,
+  handoff, transferência, assumir, soltar e a revogação de membro não mexem em
+  `unread_count_for_assignee`. Só zeram abrir a conversa (`mark-read`) e a
+  resposta de uma pessoa (pelo CRM, pelo rascunho aprovado ou pelo celular); a
+  resposta da IA e dos envios automáticos não zera (PR 669). Além desse sinal operacional, o produto possui a Central baseada em
   `agent_inbox_items` para avisos produzidos pelos fluxos que a alimentam.
 - O GET da Central calcula contexto e próximo passo no servidor a partir de um
   catálogo fechado de tipos e referências. A projeção usa a sessão autenticada,
@@ -355,7 +359,12 @@ a migration `20260716120000_0030_config_rls_role_policies.sql` aplica
   ou reabrir é uma mutação separada, escopada à organização e auditada. A Central
   não inventa telas técnicas para toda referência nem amplia RBAC por causa de um
   menu oculto ou de uma preferência de interface.
-- **Fila com posição/espera** (G5-03): a visão Fila (`assigned_to=unassigned`)
+- **Fila com posição/espera** (G5-03). **A aba Fila saiu da tela em
+  2026-12-04** (decisão do dono): a Central abre em **Todas**, depois **Minhas**,
+  e as demais em "Mais"; o link antigo `?filter=unassigned` cai em Todas. A fila
+  do rodízio continua no servidor (contagem `fila`, `crm_get_queue_status`,
+  `comandosDaFila`), e o que segue descreve a ordenação que a lista aplica quando
+  o filtro de fila é pedido pela API. A visão Fila (`assigned_to=unassigned`)
   ordena por `last_inbound_at` ASC (quem espera há mais tempo primeiro); posição =
   índice na lista ordenada; "aguardando há X" derivado de `last_inbound_at`. **A
   hora no canto da linha, na Fila, é a MESMA** (`last_inbound_at`): a coluna de

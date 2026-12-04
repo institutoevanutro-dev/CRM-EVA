@@ -1,7 +1,7 @@
 /**
  * A faixa de abas do Inbox NUNCA ESCONDE aba (porte do upstream
- * melgarafael/DeskcommCRM#2766, adaptado às abas deste fork: Fila, Minhas,
- * Todas e o menu "Mais").
+ * melgarafael/DeskcommCRM#2766, adaptado às abas deste fork: Todas, Minhas
+ * e o menu "Mais" — a Fila saiu da faixa em 04/12/2026).
  *
  * Até 16/11/2026 a garantia era a QUEBRA de linha (`flex-wrap`). Com o visual
  * de app de mensagem, abas e filtros passaram a uma linha só que ROLA para o
@@ -44,13 +44,13 @@ describe("faixa de abas do Inbox: uma linha que rola, nunca aba escondida", () =
     expect(faixa!.contains(screen.getByRole("button", { name: "Não lidos" }))).toBe(true);
   });
 
-  it("as três abas de trabalho e o menu \"Mais\" estão na faixa, com o rótulo inteiro", () => {
+  it("as duas abas de trabalho e o menu \"Mais\" estão na faixa, com o rótulo inteiro", () => {
     render(<InboxFilters value={VALUE} onChange={() => {}} />);
     // Guarda do outro lado: a saída fácil para "não cabe" é tirar aba ou encurtar rótulo.
+    // A Fila saiu de propósito (04/12/2026): a faixa é Todas, Minhas e o "Mais".
     expect(screen.getAllByRole("tab").map((a) => a.textContent?.replace(/\s+/g, ""))).toEqual([
-      "Fila47",
-      "Minhas8",
       "Todas130",
+      "Minhas8",
     ]);
     // Com uma aba do "Mais" ativa, o gatilho mostra o nome e a contagem dela — e
     // é esse nome que o leitor de tela anuncia, não "Mais abas" (item 215).

@@ -282,3 +282,45 @@ describe("o baseline não recalcula as não lidas pela última saída", () => {
     expect(baseline).not.toMatch(recalculo);
   });
 });
+
+/**
+ * ENTREGAR NÃO É LER (migration 0453, pedido do dono em 04/12/2026). O rodízio,
+ * o handoff, a transferência, o "Assumir", o "Soltar" e a revogação de membro
+ * passam todos por duas funções do banco; nenhuma delas pode gravar o contador.
+ * A prova de comportamento está em
+ * `tests/invariants/entregar-a-conversa-nao-zera-nao-lidas.test.ts` (`pnpm test:db`);
+ * esta é a cerca barata que o `verify` do CI roda.
+ */
+describe("entregar a conversa não zera as não lidas", () => {
+  const baseline = readFileSync(resolve(__dirname, "../../supabase/baseline.sql"), "utf8");
+  const migration = readFileSync(
+    resolve(__dirname, "../../supabase/migrations/20261204100000_0453_entregar_a_conversa_nao_zera_nao_lidas.sql"),
+    "utf8",
+  );
+  /** Todos os corpos da função no texto (o do dump, com aspas, e os do apêndice). */
+  function corpos(texto: string, nome: string): string[] {
+    const re = new RegExp(`create or replace function "?public"?\\."?${nome}"?\\s*\\(`, "gi");
+    const achados: string[] = [];
+    for (let m = re.exec(texto); m !== null; m = re.exec(texto)) {
+      const abre = /\$([a-z_]*)\$/i.exec(texto.slice(m.index));
+      if (!abre) continue;
+      const inicio = m.index + abre.index + abre[0].length;
+      achados.push(texto.slice(m.index, texto.indexOf(abre[0], inicio) + abre[0].length));
+    }
+    return achados;
+  }
+  const semComentario = (sql: string) => sql.replace(/--.*$/gm, "");
+
+  for (const nome of ["fn_conversation_assign", "fn_routing_member_revoked"]) {
+    it(`${nome}: nenhuma definição grava unread_count_for_assignee`, () => {
+      const todos = [...corpos(baseline, nome), ...corpos(migration, nome)];
+      expect(todos.length, `a sonda não achou ${nome} — o formato mudou?`).toBeGreaterThanOrEqual(2);
+      for (const corpo of todos) expect(semComentario(corpo)).not.toMatch(/unread_count_for_assignee\s*=/);
+    });
+  }
+
+  it("CONTROLE: a resposta aprovada (fn_reply_record_receipt) continua zerando", () => {
+    const [corpo] = corpos(baseline, "fn_reply_record_receipt");
+    expect(semComentario(corpo ?? "")).toMatch(/unread_count_for_assignee\s*=\s*0/);
+  });
+});
