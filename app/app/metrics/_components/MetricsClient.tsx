@@ -10,6 +10,7 @@ import { AtritoPanel } from "./AtritoPanel";
 import { CanaisPanel } from "./CanaisPanel";
 import { PerdasPanel } from "./PerdasPanel";
 import { useTeamMembers } from "@/hooks/team/useTeamMembers";
+import { BarraDeFiltros, FiltroDeEscolha } from "@/components/shell/BarraDeFiltros";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import {
   Table,
@@ -62,25 +63,24 @@ export function MetricsClient({ canCompare, currentUserId }: Props) {
   return (
     <div className="flex flex-col gap-6">
       {canCompare ? (
-        <div className="flex items-center gap-3">
-          <span className="text-sm text-muted-foreground">{t("Atendente")}</span>
-          <Select value={owner} onValueChange={setOwner}>
-            <SelectTrigger className="w-64">
-              <SelectValue placeholder={t("Todos os atendentes")} />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value={ALL}>{t("Todos os atendentes")}</SelectItem>
-              {(team.data?.data ?? [])
+        <BarraDeFiltros>
+          <FiltroDeEscolha
+            rotulo={t("Atendente")}
+            valor={owner}
+            aoMudar={setOwner}
+            opcoes={[
+              { valor: ALL, rotulo: t("Todos") },
+              ...(team.data?.data ?? [])
                 .filter((m) => m.role !== "viewer")
-                .map((m) => (
-                  <SelectItem key={m.user_id} value={m.user_id}>
-                    {m.full_name ?? m.email ?? m.user_id.slice(0, 8)}
-                    {m.user_id === currentUserId ? ` ${t("(você)")}` : ""}
-                  </SelectItem>
-                ))}
-            </SelectContent>
-          </Select>
-        </div>
+                .map((m) => ({
+                  valor: m.user_id,
+                  rotulo: `${m.full_name ?? m.email ?? m.user_id.slice(0, 8)}${
+                    m.user_id === currentUserId ? ` ${t("(você)")}` : ""
+                  }`,
+                })),
+            ]}
+          />
+        </BarraDeFiltros>
       ) : null}
 
       {/* Acima do funil e da performance de propósito: é o número do sistema

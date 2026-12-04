@@ -2,16 +2,13 @@
 
 import { useMemo, useState } from "react";
 
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
+  BarraDeFiltros,
+  FiltroDeEscolha,
+  FiltroDePeriodo,
+  OUTRO_PERIODO,
+} from "@/components/shell/BarraDeFiltros";
+import { Button } from "@/components/ui/button";
 import { useT } from "@/hooks/i18n/useT";
 import { useMetaAdAccounts, useMetaCampaigns, useResultadoCrm } from "@/hooks/ads/useMetaAds";
 import { ApiError } from "@/lib/api/types";
@@ -101,8 +98,6 @@ export function dataLegivel(chave: string): string {
   return a && m && d ? `${d}/${m}/${a}` : chave;
 }
 
-const PERSONALIZADO = "personalizado";
-
 interface Props {
   contaPadrao: string | null;
   idioma: Idioma;
@@ -154,7 +149,7 @@ export function MetaAdsClient({ contaPadrao, fuso }: Props) {
 
   function trocarPreset(valor: string) {
     setPreset(valor);
-    if (valor !== PERSONALIZADO) setIntervalo(haDias(Number(valor), fuso));
+    if (valor !== OUTRO_PERIODO) setIntervalo(haDias(Number(valor), fuso));
   }
 
   function mensagemDeErro(erro: unknown): string {
@@ -169,85 +164,49 @@ export function MetaAdsClient({ contaPadrao, fuso }: Props) {
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex flex-wrap items-end gap-3">
-        <div className="flex flex-col gap-1.5">
-          <Label htmlFor="conta">{t("Conta de anúncios")}</Label>
-          <Select
-            value={contaEfetiva ?? ""}
-            onValueChange={setConta}
-            disabled={listaDeContas.length === 0}
-          >
-            <SelectTrigger id="conta" className="w-72">
-              <SelectValue placeholder={t("Carregando…")} />
-            </SelectTrigger>
-            <SelectContent>
-              {listaDeContas.map((c) => {
-                const aviso = STATUS_DA_CONTA[c.status];
-                return (
-                  <SelectItem key={c.id} value={c.id}>
-                    {c.nome}
-                    {aviso ? ` — ${t(aviso)}` : ""}
-                  </SelectItem>
-                );
-              })}
-            </SelectContent>
-          </Select>
-        </div>
-
-        <div className="flex flex-col gap-1.5">
-          <Label htmlFor="periodo">{t("Período")}</Label>
-          <Select value={preset} onValueChange={trocarPreset}>
-            <SelectTrigger id="periodo" className="w-52">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="7">{t("Últimos 7 dias")}</SelectItem>
-              <SelectItem value="14">{t("Últimos 14 dias")}</SelectItem>
-              <SelectItem value="30">{t("Últimos 30 dias")}</SelectItem>
-              <SelectItem value="90">{t("Últimos 90 dias")}</SelectItem>
-              <SelectItem value={PERSONALIZADO}>{t("Personalizado")}</SelectItem>
-            </SelectContent>
-          </Select>
-        </div>
-
-        {preset === PERSONALIZADO && (
-          <>
-            <div className="flex flex-col gap-1.5">
-              <Label htmlFor="de">{t("De")}</Label>
-              <Input
-                id="de"
-                type="date"
-                className="w-40"
-                value={intervalo.de}
-                max={intervalo.ate}
-                onChange={(e) => setIntervalo((i) => ({ ...i, de: e.target.value }))}
-              />
-            </div>
-            <div className="flex flex-col gap-1.5">
-              <Label htmlFor="ate">{t("Até")}</Label>
-              <Input
-                id="ate"
-                type="date"
-                className="w-40"
-                value={intervalo.ate}
-                min={intervalo.de}
-                max={ontem(fuso)}
-                onChange={(e) => setIntervalo((i) => ({ ...i, ate: e.target.value }))}
-              />
-            </div>
-          </>
-        )}
+      <BarraDeFiltros>
+        <FiltroDeEscolha
+          rotulo={t("Conta de anúncios")}
+          valor={contaEfetiva ?? ""}
+          aoMudar={setConta}
+          disabled={listaDeContas.length === 0}
+          vazio={t("Carregando…")}
+          opcoes={listaDeContas.map((c) => {
+            const aviso = STATUS_DA_CONTA[c.status];
+            return { valor: c.id, rotulo: aviso ? `${c.nome} — ${t(aviso)}` : c.nome };
+          })}
+        />
+        <FiltroDePeriodo
+          valor={preset}
+          aoMudar={trocarPreset}
+          opcoes={[
+            { valor: "7", rotulo: t("Últimos 7 dias") },
+            { valor: "14", rotulo: t("Últimos 14 dias") },
+            { valor: "30", rotulo: t("Últimos 30 dias") },
+            { valor: "90", rotulo: t("Últimos 90 dias") },
+          ]}
+          de={intervalo.de}
+          ate={intervalo.ate}
+          aoMudarDatas={setIntervalo}
+          max={ontem(fuso)}
+        />
 
         {/*
-          `disabled` enquanto busca não é polimento: cada clique gasta 2 chamadas
-          na plataforma (campanhas + insights), e a conta sondada está em
-          `development_access`, cuja cota é justa. Um botão clicável durante a
-          busca convida ao clique repetido que provoca o próprio rate limit.
+          A única tela com "Atualizar": trocar a conta ou o período já relê, e o
+          botão é para reler o MESMO período. `disabled` enquanto busca não é
+          polimento: cada clique gasta 2 chamadas na plataforma (campanhas +
+          insights), e a conta sondada está em `development_access`, cuja cota é
+          justa. Um botão clicável durante a busca convida ao clique repetido
+          que provoca o próprio rate limit.
         */}
-        <Button onClick={() => campanhas.refetch()} disabled={carregando || !contaEfetiva}>
+        <Button
+          size="sm"
+          onClick={() => campanhas.refetch()}
+          disabled={carregando || !contaEfetiva}
+        >
           {carregando ? t("Atualizando…") : t("Atualizar")}
         </Button>
-      </div>
+      </BarraDeFiltros>
 
       {erro && (
         <div role="alert" className="rounded-md border border-error/40 bg-error/10 p-4 text-sm">

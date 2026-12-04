@@ -24,11 +24,14 @@ function somarDias(data: string, dias: number): string {
   return new Date(Date.UTC(a, m - 1, d + dias)).toISOString().slice(0, 10);
 }
 
-/** 30 dias terminando ONTEM: o dia corrente está incompleto (ver a rota de campanhas). */
-export function periodoPadrao(agora: Date, fuso: string): { de: string; ate: string } {
+/**
+ * 30 dias terminando ONTEM: o dia corrente está incompleto (ver a rota de campanhas).
+ * `dias` serve aos atalhos da tela (7, 14, 90), que são o mesmo desenho.
+ */
+export function periodoPadrao(agora: Date, fuso: string, dias = 30): { de: string; ate: string } {
   const hoje = agora.toLocaleDateString("en-CA", { timeZone: fuso });
   const ate = somarDias(hoje, -1);
-  return { de: somarDias(ate, -29), ate };
+  return { de: somarDias(ate, -(dias - 1)), ate };
 }
 
 /** `[início do dia de, início do dia seguinte a ate)` no fuso. Lança `RangeError`. */

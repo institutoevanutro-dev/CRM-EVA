@@ -1,17 +1,15 @@
 "use client";
 
-import { useState, type FormEvent, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 
-import { Button } from "@/components/ui/button";
+import {
+  BarraDeFiltros,
+  FiltroDeEscolha,
+  FiltroDePeriodo,
+  OUTRO_PERIODO,
+} from "@/components/shell/BarraDeFiltros";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
 import {
   Table,
   TableBody,
@@ -27,9 +25,11 @@ import {
   type FiltrosDoPainel,
   type PainelDoFunil,
 } from "@/hooks/metrics/usePainelDoFunil";
+import { periodoPadrao } from "@/lib/metrics/painel-do-funil";
 import { formatCents } from "@/lib/money";
 
-const NENHUM = "__nenhum";
+/** O atalho de período com que a rota abre: 30 dias terminando ontem. */
+const DIAS_DE_ABERTURA = "30";
 const FORA_DA_LISTA = "__fora_da_lista";
 
 /** A frase de cada motivo de investimento indisponível (os códigos da rota). */
@@ -81,10 +81,11 @@ export function PainelDoFunilClient({ podeConectar }: { podeConectar: boolean })
   const tag = useTagDeIdioma();
   const [rascunho, setRascunho] = useState<FiltrosDoPainel>({});
   const [filtros, setFiltros] = useState<FiltrosDoPainel>({});
+  const [periodo, setPeriodo] = useState(DIAS_DE_ABERTURA);
   const consulta = usePainelDoFunil(filtros);
   const painel = consulta.data?.data;
-  // O formulário lê da ÚLTIMA resposta boa: um Aplicar que volta 422 zera `data`
-  // da chave nova, e sem isto o formulário perdia funis, campos e o período.
+  // Os filtros leem da ÚLTIMA resposta boa: uma leitura que volta 422 zera
+  // `data` da chave nova, e sem isto a barra perdia funis, campos e o período.
   const [ultimoBom, setUltimoBom] = useState<PainelDoFunil>();
   if (painel && painel !== ultimoBom) setUltimoBom(painel);
   const base = painel ?? ultimoBom;
@@ -97,10 +98,6 @@ export function PainelDoFunilClient({ podeConectar }: { podeConectar: boolean })
   const receita = (r: { moeda: string; cents: string }[]) =>
     r.length ? r.map((x) => dinheiro(x.cents, x.moeda)).join(" + ") : "—";
 
-  const aplicar = (e: FormEvent) => {
-    e.preventDefault();
-    setFiltros(rascunho);
-  };
   const mudar = (parcial: FiltrosDoPainel) => setRascunho((r) => ({ ...r, ...parcial }));
 
   const caminhoDoAnuncio = podeConectar
@@ -134,110 +131,110 @@ export function PainelDoFunilClient({ podeConectar }: { podeConectar: boolean })
       !rascunho.campo) ||
     (rascunho.dimensao === "etiqueta" && !rascunho.prefixo?.trim());
 
-  const filtrosForm = (
-    <form
-      onSubmit={aplicar}
-      className="flex flex-wrap items-end gap-3"
-      aria-label={t("Filtros do painel")}
-    >
-      <label className="flex flex-col gap-1 text-sm">
-        {t("De")}
-        <Input
-          type="date"
-          className="w-40"
-          value={rascunho.de ?? base?.periodo.de ?? ""}
-          onChange={(e) => mudar({ de: e.target.value })}
-        />
-      </label>
-      <label className="flex flex-col gap-1 text-sm">
-        {t("Até")}
-        <Input
-          type="date"
-          className="w-40"
-          value={rascunho.ate ?? base?.periodo.ate ?? ""}
-          onChange={(e) => mudar({ ate: e.target.value })}
-        />
-      </label>
-      <div className="flex flex-col gap-1 text-sm">
-        <span>{t("Funil")}</span>
-        <Select
-          value={funilDoRascunho ?? ""}
-          onValueChange={(v) => mudar({ pipeline_id: v, campo: undefined })}
-        >
-          <SelectTrigger className="w-52" aria-label={t("Funil")}>
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            {(opcoes?.funis ?? []).map((f) => (
-              <SelectItem key={f.id} value={f.id}>
-                {f.nome}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-      </div>
-      <div className="flex flex-col gap-1 text-sm">
-        <span>{t("Separar por")}</span>
-        <Select
-          value={rascunho.dimensao ?? NENHUM}
-          onValueChange={(v) => mudar({ dimensao: v === NENHUM ? undefined : v, campo: undefined })}
-        >
-          <SelectTrigger className="w-60" aria-label={t("Separar por")}>
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value={NENHUM}>{t("Não separar")}</SelectItem>
-            <SelectItem value="campo_contato">{t("Campo da ficha do contato")}</SelectItem>
-            <SelectItem value="campo_card">{t("Campo do negócio")}</SelectItem>
-            <SelectItem value="etiqueta">{t("Etiqueta com prefixo")}</SelectItem>
-            <SelectItem value="campanha">{t("Campanha de anúncio")}</SelectItem>
-          </SelectContent>
-        </Select>
-      </div>
+  // O filtro aplica sozinho, como nas outras telas, depois de meio segundo
+  // parado: cada leitura gasta 3 chamadas na plataforma de anúncios, e data ou
+  // prefixo digitados chegam tecla a tecla.
+  //
+  // Recorte pela metade (falta o campo, ou o prefixo) adia só a SEPARAÇÃO.
+  // Período e funil valem sempre: sem o botão "Aplicar", nada avisaria que a
+  // barra diz um funil e os números ainda são de outro.
+  useEffect(() => {
+    const aplicar = faltaEscolha
+      ? { ...rascunho, dimensao: undefined, campo: undefined, prefixo: undefined }
+      : rascunho;
+    const espera = setTimeout(() => setFiltros(aplicar), 500);
+    return () => clearTimeout(espera);
+  }, [rascunho, faltaEscolha]);
+
+  const fuso = base?.periodo.fuso;
+  const escolherPeriodo = (valor: string) => {
+    setPeriodo(valor);
+    if (valor === OUTRO_PERIODO || !fuso) return;
+    // Sem datas é a consulta de abertura, que o cache já tem: não lê de novo.
+    mudar(
+      valor === DIAS_DE_ABERTURA
+        ? { de: undefined, ate: undefined }
+        : periodoPadrao(new Date(), fuso, Number(valor)),
+    );
+  };
+
+  const barraDeFiltros = (
+    <BarraDeFiltros>
+      <FiltroDePeriodo
+        valor={periodo}
+        aoMudar={escolherPeriodo}
+        disabled={!base}
+        opcoes={[
+          { valor: "7", rotulo: t("Últimos 7 dias") },
+          { valor: "14", rotulo: t("Últimos 14 dias") },
+          { valor: DIAS_DE_ABERTURA, rotulo: t("Últimos 30 dias") },
+          { valor: "90", rotulo: t("Últimos 90 dias") },
+        ]}
+        de={rascunho.de ?? base?.periodo.de ?? ""}
+        ate={rascunho.ate ?? base?.periodo.ate ?? ""}
+        aoMudarDatas={mudar}
+      />
+      <FiltroDeEscolha
+        rotulo={t("Funil")}
+        valor={funilDoRascunho ?? ""}
+        // Só o campo do NEGÓCIO é do funil; os da ficha do contato vêm do
+        // funil padrão e continuam valendo quando o funil muda.
+        aoMudar={(v) =>
+          mudar(
+            rascunho.dimensao === "campo_card"
+              ? { pipeline_id: v, campo: undefined }
+              : { pipeline_id: v },
+          )
+        }
+        opcoes={(opcoes?.funis ?? []).map((f) => ({ valor: f.id, rotulo: f.nome }))}
+      />
+      <FiltroDeEscolha
+        rotulo={t("Separar por")}
+        valor={rascunho.dimensao ?? ""}
+        // Campo e prefixo são da separação que saiu: esquecidos no rascunho,
+        // mudariam a chave da leitura sem mudar os números.
+        aoMudar={(v) => mudar({ dimensao: v || undefined, campo: undefined, prefixo: undefined })}
+        todos={t("Não separar")}
+        opcoes={[
+          { valor: "campo_contato", rotulo: t("Campo da ficha do contato") },
+          { valor: "campo_card", rotulo: t("Campo do negócio") },
+          { valor: "etiqueta", rotulo: t("Etiqueta com prefixo") },
+          { valor: "campanha", rotulo: t("Campanha de anúncio") },
+        ]}
+      />
       {rascunho.dimensao === "campo_contato" || rascunho.dimensao === "campo_card" ? (
-        <div className="flex flex-col gap-1 text-sm">
-          <span>{t("Campo")}</span>
-          {camposDoRecorte?.length ? (
-            <Select value={rascunho.campo ?? ""} onValueChange={(v) => mudar({ campo: v })}>
-              <SelectTrigger className="w-48" aria-label={t("Campo")}>
-                <SelectValue placeholder={t("Escolha o campo")} />
-              </SelectTrigger>
-              <SelectContent>
-                {camposDoRecorte.map((c) => (
-                  <SelectItem key={c.key} value={c.key}>
-                    {c.label}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          ) : (
-            <span className="py-2 text-muted-foreground">
-              {t("Nenhum campo de lista neste funil.")}
-            </span>
-          )}
-        </div>
+        camposDoRecorte?.length ? (
+          <FiltroDeEscolha
+            rotulo={t("Campo")}
+            valor={rascunho.campo ?? ""}
+            aoMudar={(v) => mudar({ campo: v })}
+            vazio={t("Escolha o campo")}
+            opcoes={camposDoRecorte.map((c) => ({ valor: c.key, rotulo: c.label }))}
+          />
+        ) : (
+          <span className="text-xs text-muted-foreground">
+            {t("Nenhum campo de lista neste funil.")}
+          </span>
+        )
       ) : null}
       {rascunho.dimensao === "etiqueta" ? (
-        <label className="flex flex-col gap-1 text-sm">
+        <label className="flex items-center gap-2 text-xs font-medium">
           {t("Prefixo")}
           <Input
-            className="w-40"
+            className="h-11 w-40 md:text-xs lg:h-8"
             placeholder="criativo-"
             value={rascunho.prefixo ?? ""}
             onChange={(e) => mudar({ prefixo: e.target.value })}
           />
         </label>
       ) : null}
-      <Button type="submit" disabled={faltaEscolha}>
-        {t("Aplicar")}
-      </Button>
-    </form>
+    </BarraDeFiltros>
   );
 
   if (consulta.isLoading) {
     return (
       <div className="flex flex-col gap-6">
-        {filtrosForm}
+        {barraDeFiltros}
         <p className="text-sm text-muted-foreground">{t("Carregando…")}</p>
       </div>
     );
@@ -245,7 +242,7 @@ export function PainelDoFunilClient({ podeConectar }: { podeConectar: boolean })
   if (consulta.isError || !painel) {
     return (
       <div className="flex flex-col gap-6">
-        {filtrosForm}
+        {barraDeFiltros}
         <p className="text-sm text-destructive" role="alert">
           {consulta.error instanceof Error && consulta.error.message
             ? t(consulta.error.message)
@@ -276,7 +273,7 @@ export function PainelDoFunilClient({ podeConectar }: { podeConectar: boolean })
 
   return (
     <div className="flex flex-col gap-6" data-testid="painel-do-funil">
-      {filtrosForm}
+      {barraDeFiltros}
 
       {painel.truncado ? (
         <p className="text-sm text-muted-foreground" data-testid="aviso-de-corte">

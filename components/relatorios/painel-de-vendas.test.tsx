@@ -5,6 +5,7 @@
  *     os NEGÓCIOS ganhos e perdidos (não as vendas);
  *  2. sem venda fechada, ticket e conversão dizem "—", nunca 0;
  *  3. o atalho troca o período; a primeira renderização usa o do servidor;
+ *     "Outro período" abre as duas datas;
  *  4. o que ficou fora é dito (sem valor, outra moeda);
  *  5. o recorte (funil e tag) vai à rota, e as opções vêm da MESMA resposta;
  *  6. rankings e lista saem da resposta do painel — com a venda registrada
@@ -82,6 +83,18 @@ function responder(payload: RespostaDoPainelDeVendas, isPlaceholderData = false)
 
 const texto = (testId: string) => screen.getByTestId(testId).textContent?.replace(/\s/g, " ") ?? "";
 
+// O Select do Radix pede estas APIs do navegador, que o jsdom não tem.
+window.HTMLElement.prototype.scrollIntoView = vi.fn();
+window.HTMLElement.prototype.hasPointerCapture = vi.fn(() => false);
+window.HTMLElement.prototype.setPointerCapture = vi.fn();
+window.HTMLElement.prototype.releasePointerCapture = vi.fn();
+
+/** Abre o filtro pelo nome e escolhe a opção, como quem usa a barra. */
+function escolher(filtro: string, opcao: string) {
+  fireEvent.click(screen.getByRole("combobox", { name: filtro }));
+  fireEvent.click(screen.getByRole("option", { name: opcao }));
+}
+
 beforeEach(() => {
   vi.clearAllMocks();
   vi.useFakeTimers({ toFake: ["Date"] });
@@ -119,10 +132,26 @@ describe("PainelDeVendas — cartões e período", () => {
     render(<PainelDeVendas periodoInicial={NOVEMBRO} tz={TZ} />);
 
     expect(vi.mocked(usePainelDeVendas)).toHaveBeenCalledWith({ ...NOVEMBRO, pipelineId: "", tag: "" });
-    expect(screen.getByTestId("atalho-mes").getAttribute("aria-pressed")).toBe("true");
+    expect(screen.getByRole("combobox", { name: "Período" }).textContent).toBe("Período: Este mês");
 
-    fireEvent.click(screen.getByTestId("atalho-mes_passado"));
+    escolher("Período", "Mês passado");
     expect(vi.mocked(usePainelDeVendas)).toHaveBeenLastCalledWith({ de: "2026-10-01", ate: "2026-10-31", pipelineId: "", tag: "" });
+  });
+
+  it("Outro período abre as duas datas, e elas ficam na tela mesmo batendo com um atalho", () => {
+    responder(resposta());
+    render(<PainelDeVendas periodoInicial={NOVEMBRO} tz={TZ} />);
+    expect(screen.queryByLabelText("Data inicial")).toBeNull();
+
+    escolher("Período", "Outro período");
+    fireEvent.change(screen.getByLabelText("Data inicial"), { target: { value: "2026-11-05" } });
+    expect(vi.mocked(usePainelDeVendas)).toHaveBeenLastCalledWith({ de: "2026-11-05", ate: "2026-11-20", pipelineId: "", tag: "" });
+
+    // De volta ao dia 1º o período é igual a "Este mês": se o botão pulasse para
+    // o atalho, o campo sumiria debaixo da mão de quem está digitando.
+    fireEvent.change(screen.getByLabelText("Data inicial"), { target: { value: "2026-11-01" } });
+    expect(screen.getByLabelText("Data inicial")).toBeTruthy();
+    expect(screen.getByRole("combobox", { name: "Período" }).textContent).toBe("Período: Outro período");
   });
 
   it("o que ficou fora é dito: venda sem valor e venda em outra moeda", () => {
@@ -140,12 +169,15 @@ describe("PainelDeVendas — recorte, rankings e lista", () => {
     responder(resposta());
     render(<PainelDeVendas periodoInicial={NOVEMBRO} tz={TZ} />);
 
-    const funil = screen.getByTestId("painel-funil") as HTMLSelectElement;
-    expect([...funil.options].map((o) => o.textContent)).toEqual(["Todos os funis", "Pedidos"]);
-    fireEvent.change(screen.getByTestId("painel-tag"), { target: { value: "atacado" } });
+    expect(screen.queryByRole("button", { name: "Limpar filtros" })).toBeNull();
+    fireEvent.click(screen.getByRole("combobox", { name: "Funil" }));
+    expect(screen.getAllByRole("option").map((o) => o.textContent)).toEqual(["Todos", "Pedidos"]);
+    fireEvent.click(screen.getByRole("option", { name: "Pedidos" }));
+    expect(vi.mocked(usePainelDeVendas)).toHaveBeenLastCalledWith({ ...NOVEMBRO, pipelineId: FUNIL_A, tag: "" });
+    escolher("Tag", "atacado");
 
-    expect(vi.mocked(usePainelDeVendas)).toHaveBeenLastCalledWith({ ...NOVEMBRO, pipelineId: "", tag: "atacado" });
-    fireEvent.click(screen.getByTestId("painel-limpar"));
+    expect(vi.mocked(usePainelDeVendas)).toHaveBeenLastCalledWith({ ...NOVEMBRO, pipelineId: FUNIL_A, tag: "atacado" });
+    fireEvent.click(screen.getByRole("button", { name: "Limpar filtros" }));
     expect(vi.mocked(usePainelDeVendas)).toHaveBeenLastCalledWith({ ...NOVEMBRO, pipelineId: "", tag: "" });
   });
 
@@ -174,16 +206,17 @@ describe("PainelDeVendas — recorte, rankings e lista", () => {
   it("a tag que sumiu do período novo é zerada — mas não com a resposta antiga", () => {
     responder(resposta());
     render(<PainelDeVendas periodoInicial={NOVEMBRO} tz={TZ} />);
-    fireEvent.change(screen.getByTestId("painel-tag"), { target: { value: "atacado" } });
+    escolher("Tag", "atacado");
 
     // Resposta ANTIGA (keepPreviousData) sem a tag: não zera.
     responder(resposta({ opcoes: { pipeline_ids: [FUNIL_A], tags: ["varejo"] } }), true);
-    fireEvent.click(screen.getByTestId("atalho-mes_passado"));
+    escolher("Período", "Mês passado");
     expect(vi.mocked(usePainelDeVendas).mock.lastCall?.[0]).toMatchObject({ tag: "atacado" });
 
-    // Resposta do período ATUAL sem a tag: zera.
+    // Resposta do período ATUAL sem a tag: zera. (Outro atalho: escolher o
+    // mesmo de novo não é mudança, e a tela não redesenharia.)
     responder(resposta({ opcoes: { pipeline_ids: [FUNIL_A], tags: ["varejo"] } }), false);
-    fireEvent.click(screen.getByTestId("atalho-mes_passado"));
+    escolher("Período", "7 dias");
     expect(vi.mocked(usePainelDeVendas).mock.lastCall?.[0]).toMatchObject({ tag: "" });
   });
 });

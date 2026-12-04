@@ -2,14 +2,8 @@
 
 import { useState } from "react";
 
+import { BarraDeFiltros, FiltroDeEscolha } from "@/components/shell/BarraDeFiltros";
 import { Button } from "@/components/ui/button";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
 import { useT } from "@/hooks/i18n/useT";
 import { CalendarBlank, ListChecks, Plus } from "@/lib/ui/icons";
 import { CabecalhoDaPagina } from "@/components/shell/CabecalhoDaPagina";
@@ -96,89 +90,80 @@ export function TarefasClient({
           "O que ficou combinado, com prazo. Tarefa presa a um negócio aparece na linha do tempo dele.",
         )}
         acoes={
-          <>
-            <Select
-              value={situacao}
-              onValueChange={(v) => setSituacao(v as FiltroDeSituacao)}
-            >
-              <SelectTrigger className="h-11 w-[150px] text-xs lg:h-9" aria-label={t("Situação")}>
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {/* "Em aberto" já inclui as pendentes: as duas opções lado a lado
-                    eram indistinguíveis para quem usa a tela. */}
-                <SelectItem value="aberto">{t("Em aberto")}</SelectItem>
-                <SelectItem value="in_progress">{t("Em andamento")}</SelectItem>
-                <SelectItem value="done">{t("Concluída")}</SelectItem>
-                <SelectItem value="cancelled">{t("Cancelada")}</SelectItem>
-              </SelectContent>
-            </Select>
-
-            <Select value={responsavel} onValueChange={(v) => setResponsavel(v as FiltroDeResponsavel)}>
-              <SelectTrigger
-                aria-label={t("Filtrar por responsável")}
-                className="h-11 w-[168px] text-xs lg:h-9"
-                data-testid="tarefas-filtro-responsavel"
-              >
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="todos">{t("Todos")}</SelectItem>
-                <SelectItem value="eu">{t("Minhas")}</SelectItem>
-                {(membros ?? [])
-                  .filter((m) => m.user_id !== usuarioId)
-                  .map((m) => (
-                    <SelectItem key={m.user_id} value={m.user_id}>
-                      {m.full_name ?? m.user_id.slice(0, 8)}
-                    </SelectItem>
-                  ))}
-                <SelectItem value="ninguem">{t("Sem responsável")}</SelectItem>
-              </SelectContent>
-            </Select>
-
-            {/* O calendário tem 7 colunas: a 390px não cabe, e no celular fica a lista. */}
-            <div className="hidden items-center gap-0.5 rounded-md border bg-muted p-0.5 md:flex">
-              <button
-                type="button"
-                onClick={() => setModo("lista")}
-                aria-pressed={modo === "lista"}
-                className={cn(
-                  "flex min-h-11 items-center gap-1.5 rounded-md px-2.5 py-1.5 text-xs font-medium transition-colors lg:min-h-0",
-                  modo === "lista"
-                    ? "bg-background text-foreground shadow-sm"
-                    : "text-muted-foreground hover:text-foreground",
-                )}
-              >
-                <ListChecks size={14} aria-hidden />
-                {t("Lista")}
-              </button>
-              <button
-                type="button"
-                onClick={() => setModo("calendario")}
-                aria-pressed={modo === "calendario"}
-                className={cn(
-                  "flex min-h-11 items-center gap-1.5 rounded-md px-2.5 py-1.5 text-xs font-medium transition-colors lg:min-h-0",
-                  modo === "calendario"
-                    ? "bg-background text-foreground shadow-sm"
-                    : "text-muted-foreground hover:text-foreground",
-                )}
-              >
-                <CalendarBlank size={14} aria-hidden />
-                {t("Calendário")}
-              </button>
-            </div>
-
-            {/* Sem "Atualizar": a lista relê ao voltar para a aba e depois de
-                cada mudança. O botão sugeria que ela ficava velha sozinha. */}
-            {podeEditar && (
-              <Button size="sm" className="gap-1.5 text-xs md:h-9" onClick={() => abrirNova()}>
-                <Plus size={14} aria-hidden />
-                {t("Nova tarefa")}
-              </Button>
-            )}
-          </>
+          // Sem "Atualizar": a lista relê ao voltar para a aba e depois de cada
+          // mudança. O botão sugeria que ela ficava velha sozinha.
+          podeEditar ? (
+            <Button onClick={() => abrirNova()}>
+              <Plus size={16} weight="bold" aria-hidden />
+              <span>{t("Nova tarefa")}</span>
+            </Button>
+          ) : null
         }
       />
+
+      <BarraDeFiltros>
+        <FiltroDeEscolha
+          rotulo={t("Situação")}
+          valor={situacao}
+          aoMudar={(v) => setSituacao(v as FiltroDeSituacao)}
+          // "Em aberto" já inclui as pendentes: as duas opções lado a lado
+          // eram indistinguíveis para quem usa a tela.
+          opcoes={[
+            { valor: "aberto", rotulo: t("Em aberto") },
+            { valor: "in_progress", rotulo: t("Em andamento") },
+            { valor: "done", rotulo: t("Concluída") },
+            { valor: "cancelled", rotulo: t("Cancelada") },
+          ]}
+        />
+        <FiltroDeEscolha
+          rotulo={t("Responsável")}
+          aria-label={t("Filtrar por responsável")}
+          data-testid="tarefas-filtro-responsavel"
+          valor={responsavel}
+          aoMudar={(v) => setResponsavel(v as FiltroDeResponsavel)}
+          opcoes={[
+            { valor: "todos", rotulo: t("Todos") },
+            { valor: "eu", rotulo: t("Minhas") },
+            ...(membros ?? [])
+              .filter((m) => m.user_id !== usuarioId)
+              .map((m) => ({ valor: m.user_id, rotulo: m.full_name ?? m.user_id.slice(0, 8) })),
+            { valor: "ninguem", rotulo: t("Sem responsável") },
+          ]}
+        />
+
+        {/* O calendário tem 7 colunas: a 390px não cabe, e no celular fica a lista.
+            Em tela larga tem a altura dos filtros (32 px), para a caixa não crescer. */}
+        <div className="ml-auto hidden items-center gap-0.5 rounded-md border bg-muted p-0.5 md:flex lg:h-8">
+          <button
+            type="button"
+            onClick={() => setModo("lista")}
+            aria-pressed={modo === "lista"}
+            className={cn(
+              "flex min-h-11 items-center gap-1.5 rounded-md px-2.5 py-1.5 text-xs font-medium transition-colors lg:h-full lg:min-h-0 lg:py-0",
+              modo === "lista"
+                ? "bg-background text-foreground shadow-sm"
+                : "text-muted-foreground hover:text-foreground",
+            )}
+          >
+            <ListChecks size={14} aria-hidden />
+            {t("Lista")}
+          </button>
+          <button
+            type="button"
+            onClick={() => setModo("calendario")}
+            aria-pressed={modo === "calendario"}
+            className={cn(
+              "flex min-h-11 items-center gap-1.5 rounded-md px-2.5 py-1.5 text-xs font-medium transition-colors lg:h-full lg:min-h-0 lg:py-0",
+              modo === "calendario"
+                ? "bg-background text-foreground shadow-sm"
+                : "text-muted-foreground hover:text-foreground",
+            )}
+          >
+            <CalendarBlank size={14} aria-hidden />
+            {t("Calendário")}
+          </button>
+        </div>
+      </BarraDeFiltros>
 
       {falhou ? (
         <div className="rounded-xl border border-destructive/30 bg-destructive/5 p-6 text-center">
