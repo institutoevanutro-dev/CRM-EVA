@@ -270,7 +270,7 @@
         "APIs de claim (UPDATE condicional, 409 se já assumida — spec 04 §9.2-9.3) e transfer (reatribuir com motivo) gravam o evento na MESMA transação da mudança de assigned_to_user_id.",
         "Transferência aplica a decisão do dono (G1-06d: aceite ou imediata); UI ReassignDialog funcional no inbox.",
         "Invariante do eixo 3 (test.fails 'transfer não gera evento') flipado e verde; teste de idempotência: claim duplicado → 409 + zero evento duplicado.",
-        "unread_count_for_assignee re-zerado na transferência (coluna já existe no baseline)."
+        "unread_count_for_assignee NÃO é zerado na transferência nem na entrega pelo rodízio (só ler ou responder como pessoa zera; coluna já existe no baseline)."
       ],
       "depends_on": [
         "G1-06"

@@ -339,7 +339,7 @@ a migration `20260716120000_0030_config_rls_role_policies.sql` aplica
 - Mecânica: evento `conversation.routing_requested` no `event_log`; worker
   consome com claim + dedup (at-least-once seguro: conversa que já tem dono nunca
   é reatribuída pelo replay).
-- Sem elegível ⇒ fila (visível, com posição) + re-agenda com backoff.
+- Sem elegível ⇒ fila (conversa sem responsável, vista na aba "Todas"; a Central não tem mais a aba Fila e não numera posição) + re-agenda com backoff.
 - **Notificação e Central** (reconciliação 2026-09; regra das não lidas
   revista em 2026-12-04, migration 0453): a atribuição continua aparecendo ao
   novo dono pelo par **unread badge + realtime**: `fn_conversation_assign` define
