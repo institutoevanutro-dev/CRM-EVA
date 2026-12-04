@@ -154,12 +154,13 @@ test("suporte mantém identidade, opera B e encerra sem misturar A; readonly/exp
   await acknowledgeKnownAction(page,"/app/settings/tenant");
   await db.from("platform_admins").update({scope:"full"}).eq("user_id",actor);
 
-  // Org A fresca não tem automático: a consulta final da fila inclui ambos
-  // os comandos depois de automatico-ativo resolver. Observa antes do reload.
+  // A Central abre em Todas (a aba Fila saiu em 04/12/2026): a consulta é a
+  // lista sem recorte de aba — sem `comando`, `status`, `assigned_to` nem
+  // `ocultos` (`tabToFilter("all")`). Observa antes do reload.
   const returnedToA=sameTab.waitForResponse(async response=>{
    const url=new URL(response.url());
    if(response.request().method()!=="GET" || url.pathname!=="/api/v1/conversations"
-    || url.searchParams.get("comando")!=="aguardando,automatico" || response.status()!==200)return false;
+    || ["comando","status","assigned_to","ocultos"].some(p=>url.searchParams.has(p)) || response.status()!==200)return false;
    const body=await response.json().catch(()=>null) as {data?:Array<{organization_id?:string;contacts?:{name?:string}}> } | null;
    return body?.data?.some(conversation=>conversation.organization_id===orgs[0]
     && conversation.contacts?.name===`Contato A ${suffix}`)===true;
