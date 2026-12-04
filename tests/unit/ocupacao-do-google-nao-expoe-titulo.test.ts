@@ -218,7 +218,7 @@ const CAMPOS_DE_CONTEUDO_DO_EVENTO = /\b(?:title|summary|description|location)\b
 // `fonte` (migration 0433) é FORMA, não conteúdo: "google" ou "clinicorp", e decide só o
 // rótulo ("Ocupado" ou "Ocupado (Clinicorp)"). Nada do compromisso de lá atravessa.
 //
-// `paciente`, `cor`, `categoria` e `profissional` (migration 0452) SÃO conteúdo, e entraram
+// `paciente`, `cor`, `categoria` e `profissional` (migration 0455) SÃO conteúdo, e entraram
 // por DECISÃO DE PRODUTO (André, 04/12/2026: "Pode gravar o nome do paciente também"). Só a
 // Clinicorp os tem, lidos à parte por `fn_agenda_clinicorp_detalhes_do_dono`; o bloco do
 // Google continua sem eles (medido em `agenda-clinicorp-detalhe-no-bloco.test.ts`), e a

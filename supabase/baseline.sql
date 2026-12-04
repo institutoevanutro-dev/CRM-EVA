@@ -40256,7 +40256,7 @@ create index if not exists calendar_clinicorp_events_ocupam_idx
   where status <> 'cancelled';
 
 comment on table public.calendar_clinicorp_events is
-  'Migrations 0433 e 0452: a ocupação copiada da Clinicorp. Início, fim, profissional, clínica, situação, id externo e, desde a 0452, o nome do paciente e a categoria (cor e descrição) para a grade da equipe. Telefone, e-mail e observação do paciente nunca entram.';
+  'Migrations 0433 e 0455: a ocupação copiada da Clinicorp. Início, fim, profissional, clínica, situação, id externo e, desde a 0455, o nome do paciente e a categoria (cor e descrição) para a grade da equipe. Telefone, e-mail e observação do paciente nunca entram.';
 
 alter table public.calendar_clinicorp_integrations enable row level security;
 alter table public.calendar_clinicorp_professionals enable row level security;
@@ -40309,9 +40309,9 @@ end $politica$;
 -- O mesmo id duas vezes no lote fica com a versão mais nova. Uma versão MAIS
 -- VELHA que a gravada não sobrescreve (resposta atrasada de uma cópia anterior).
 -- O profissional visto pela primeira vez entra sem pessoa, para a tela mapear.
--- (0452) As colunas do detalhe nascem AQUI, antes da primeira definição de
+-- (0455) As colunas do detalhe nascem AQUI, antes da primeira definição de
 -- fn_agenda_clinicorp_gravar, que já nasce com o corpo FINAL e as lê
--- (reaplicar-o-baseline-nao-abre-janela). O bloco da 0452 repete (no-op).
+-- (reaplicar-o-baseline-nao-abre-janela). O bloco da 0455 repete (no-op).
 alter table public.calendar_clinicorp_events
   add column if not exists patient_name text check (patient_name is null or (btrim(patient_name) <> '' and length(patient_name) <= 200)),
   add column if not exists category_color text check (category_color is null or category_color = '' or category_color ~ '^#[0-9a-f]{3,8}$'),
@@ -40351,7 +40351,7 @@ as $$
       ends_at = excluded.ends_at,
       status = excluded.status,
       external_updated_at = excluded.external_updated_at,
-      -- (0452) null = este aviso não trouxe o campo (o de status não traz a
+      -- (0455) null = este aviso não trouxe o campo (o de status não traz a
       -- cor): fica o que já se sabia. '' = veio vazio (categoria sem cor).
       patient_name = coalesce(excluded.patient_name, e.patient_name),
       category_color = coalesce(excluded.category_color, e.category_color),
@@ -41680,8 +41680,35 @@ grant  execute on function public.fn_uso_da_plataforma(uuid[], timestamptz, time
 notify pgrst, 'reload schema';
 -- end 0451
 
--- ---- a grade mostra paciente, cor e profissional da Clinicorp (migration 0452) ----
--- Espelho de supabase/migrations/20261204120000_0452_clinicorp_paciente_e_cor_na_grade.sql
+-- ---- a campanha pode sair como modelo aprovado (migration 0454) ----
+-- Derivado de supabase/migrations/20261203230000_0454_campanha_com_modelo_aprovado.sql
+-- (cabeçalho completo lá). Três colunas nulas = texto livre, como antes; nada a curar.
+alter table public.campaigns add column if not exists template_name text;
+alter table public.campaigns add column if not exists template_language text;
+alter table public.campaigns add column if not exists template_values jsonb;
+
+do $c$ begin
+  if not exists (
+    select 1 from pg_constraint
+     where conname = 'campaigns_modelo_coerente'
+       and conrelid = 'public.campaigns'::regclass
+  ) then
+    alter table public.campaigns
+      add constraint campaigns_modelo_coerente
+      check ((template_name is null) = (template_language is null));
+  end if;
+end $c$;
+
+comment on column public.campaigns.template_name is
+  'Migration 0454: o modelo aprovado da Meta com que a campanha sai (com template_language). null = texto livre.';
+comment on column public.campaigns.template_language is
+  'Migration 0454: idioma do modelo aprovado (pt_BR e pt são modelos distintos). null = texto livre.';
+comment on column public.campaigns.template_values is
+  'Migration 0454: campo do modelo (slotKey) → texto no vocabulário da campanha ({{primeiro_nome|"cliente"}} ou fixo), resolvido por contato no envio.';
+-- ---- fim: a campanha pode sair como modelo aprovado (migration 0454) ----
+
+-- ---- a grade mostra paciente, cor e profissional da Clinicorp (migration 0455) ----
+-- Espelho de supabase/migrations/20261204120000_0455_clinicorp_paciente_e_cor_na_grade.sql
 -- (o porquê está no cabeçalho de lá). Idempotente: colunas `if not exists`, funções
 -- `create or replace` (fn_agenda_clinicorp_gravar já nasce com este corpo no bloco
 -- da 0433). Cria função, então entra ANTES da VARREDURA anon.
@@ -41691,11 +41718,11 @@ alter table public.calendar_clinicorp_events
   add column if not exists category_description text check (category_description is null or length(category_description) <= 200);
 
 comment on table public.calendar_clinicorp_events is
-  'Migrations 0433 e 0452: a ocupação copiada da Clinicorp. Início, fim, profissional, clínica, situação, id externo e, desde a 0452, o nome do paciente e a categoria (cor e descrição) para a grade da equipe. Telefone, e-mail e observação do paciente nunca entram.';
+  'Migrations 0433 e 0455: a ocupação copiada da Clinicorp. Início, fim, profissional, clínica, situação, id externo e, desde a 0455, o nome do paciente e a categoria (cor e descrição) para a grade da equipe. Telefone, e-mail e observação do paciente nunca entram.';
 comment on column public.calendar_clinicorp_events.patient_name is
-  'Migration 0452: o nome do paciente, para a grade da equipe. Nunca vai a log, auditoria nem à IA (a ocupação que o motor lê não o devolve).';
+  'Migration 0455: o nome do paciente, para a grade da equipe. Nunca vai a log, auditoria nem à IA (a ocupação que o motor lê não o devolve).';
 comment on column public.calendar_clinicorp_events.category_color is
-  'Migration 0452: a cor da categoria na Clinicorp, em hex. Vazio = categoria sem cor; null = ainda não veio.';
+  'Migration 0455: a cor da categoria na Clinicorp, em hex. Vazio = categoria sem cor; null = ainda não veio.';
 
 create or replace function public.fn_agenda_clinicorp_gravar(p_org uuid, p_itens jsonb)
 returns integer
@@ -41731,7 +41758,7 @@ as $$
       ends_at = excluded.ends_at,
       status = excluded.status,
       external_updated_at = excluded.external_updated_at,
-      -- (0452) null = este aviso não trouxe o campo (o de status não traz a
+      -- (0455) null = este aviso não trouxe o campo (o de status não traz a
       -- cor): fica o que já se sabia. '' = veio vazio (categoria sem cor).
       patient_name = coalesce(excluded.patient_name, e.patient_name),
       category_color = coalesce(excluded.category_color, e.category_color),
@@ -41758,7 +41785,7 @@ $$;
 revoke execute on function public.fn_agenda_clinicorp_gravar(uuid, jsonb) from public, anon, authenticated;
 grant execute on function public.fn_agenda_clinicorp_gravar(uuid, jsonb) to service_role;
 
--- O que a GRADE da equipe mostra de cada horário da Clinicorp (0452): nome do
+-- O que a GRADE da equipe mostra de cada horário da Clinicorp (0455): nome do
 -- paciente, cor e descrição da categoria, e o nome que o gestor deu à agenda de
 -- lá em "Quem é quem". É uma função À PARTE de propósito: a ocupação que o motor
 -- de disponibilidade e a IA leem (`fn_agenda_ocupacao_externa_do_dono`) segue
@@ -41805,7 +41832,7 @@ revoke execute on function public.fn_agenda_clinicorp_detalhes_do_dono(uuid, uui
 grant  execute on function public.fn_agenda_clinicorp_detalhes_do_dono(uuid, uuid, timestamptz, timestamptz) to authenticated, service_role;
 
 notify pgrst, 'reload schema';
--- ---- fim: a grade mostra paciente, cor e profissional da Clinicorp (migration 0452) ----
+-- ---- fim: a grade mostra paciente, cor e profissional da Clinicorp (migration 0455) ----
 
 -- ---- VARREDURA anon: função nova nasce exposta em quem ATUALIZA (migration 0116) ----
 --

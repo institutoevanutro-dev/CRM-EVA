@@ -137,7 +137,7 @@ describe("a ocupação (0438)", () => {
     ends_at: "2030-12-02T14:30:00.000Z",
     status: "confirmed",
     external_updated_at: null,
-    // 0452: o nome do paciente vai à gravação (e só a ela); o resto do paciente não.
+    // 0455: o nome do paciente vai à gravação (e só a ela); o resto do paciente não.
     patient_name: PACIENTE.nome,
     category_color: null,
     category_description: null,

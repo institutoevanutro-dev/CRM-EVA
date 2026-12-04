@@ -8,6 +8,12 @@ Se você roda o DeskcommCRM numa VPS, **leia a seção da versão para a qual es
 
 ## [Não lançado]
 
+## [5.58.0] — 2026-12-04
+
+### Adicionado
+
+- **A campanha pelo número oficial sai como modelo aprovado da Meta** No número oficial, texto livre só chega a quem escreveu nas últimas 24 horas; para o resto, a Meta recusa. Por isso a campanha pelo número oficial não chegava a ninguém. Agora, em Nova campanha, quando o número escolhido tem modelos sincronizados, a mensagem sai como um modelo aprovado: você escolhe o modelo e diz o que vai em cada campo (o primeiro nome ou o nome completo do contato, a saudação ou um texto fixo), e o balão mostra como a mensagem chega, com um nome de exemplo. Quem não tem nome no cadastro recebe a palavra de reserva, que já vem como "cliente" e pode ser trocada; com a reserva em branco, essa pessoa fica de fora, com o motivo na lista. Modelo com imagem, vídeo ou documento ainda não pode ser usado na campanha, e a tela diz isso. A campanha com modelo sai só pelo número principal. A lista de exclusão, o pedido para parar, o horário, o ritmo e o modo de teste do número valem como antes. A campanha pelo WhatsApp por QR não muda. Vem na atualização, sem precisar fazer nada.
+
 ## [5.57.7] — 2026-12-04
 
 ### Alterado
@@ -10534,7 +10540,8 @@ Primeira versão marcada do DeskcommCRM. O projeto vinha sendo desenvolvido publ
 
 - **Node 22 é obrigatório para desenvolvimento.** A suíte de invariantes instancia o cliente do Supabase, que exige o `WebSocket` global — nativo apenas a partir do Node 22. Isso não afeta quem apenas hospeda: a VPS roda a imagem pronta.
 
-[Não lançado]: https://github.com/melgarafael/DeskcommCRM/compare/v5.57.7...HEAD
+[Não lançado]: https://github.com/melgarafael/DeskcommCRM/compare/v5.58.0...HEAD
+[5.58.0]: https://github.com/melgarafael/DeskcommCRM/compare/v5.57.7...v5.58.0
 [5.57.7]: https://github.com/melgarafael/DeskcommCRM/compare/v5.57.6...v5.57.7
 [5.57.6]: https://github.com/melgarafael/DeskcommCRM/compare/v5.57.5...v5.57.6
 [5.57.5]: https://github.com/melgarafael/DeskcommCRM/compare/v5.57.4...v5.57.5

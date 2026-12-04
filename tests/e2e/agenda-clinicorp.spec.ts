@@ -24,7 +24,7 @@ import { esperarAgenda } from "./helpers/tela-agenda";
  *  2. ANTES de ligar o profissional a uma pessoa, a segunda ainda oferece 10:00.
  *  3. Liga o profissional ao atendente; a segunda deixa de oferecer 10:00, 10:30
  *     e 11:00, e a grade desenha o horário com o paciente, a cor da categoria e
- *     a agenda de lá (0452), nunca o telefone nem a observação.
+ *     a agenda de lá (0455), nunca o telefone nem a observação.
  *  4. Lança dois dias avulsos em outra unidade (quarta e sexta, 07:00–08:30) de
  *     uma vez, em "Dias fora da rotina"; nesses dias a marcação oferece só a
  *     faixa lançada: a jornada de sempre (09:00–18:00) não vale ali.
@@ -335,7 +335,7 @@ test("o gestor liga a Clinicorp pela tela e a agenda passa a descontar o que est
     expect(horarios).toEqual(expect.arrayContaining(["09:00", "09:30", "11:30", "12:00"]));
   });
 
-  await test.step("a grade mostra o horário como a Clinicorp: paciente, cor e agenda (0452), nunca o telefone", async () => {
+  await test.step("a grade mostra o horário como a Clinicorp: paciente, cor e agenda (0455), nunca o telefone", async () => {
     await page.goto("/app/agenda");
     await irParaASemanaSeguinte(page);
     const bloco = page.locator('[data-origem="google_sync"]', { hasText: "Paciente C." }).first();

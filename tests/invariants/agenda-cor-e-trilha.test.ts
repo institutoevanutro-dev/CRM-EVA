@@ -68,7 +68,7 @@ describe("a cor da pessoa é uma trilha", () => {
 
 /**
  * Exceção nomeada, não brecha: `category_color` é CÓPIA da cor que a clínica
- * escolheu na Clinicorp (migration 0452), não escolha feita no CRM — não há
+ * escolheu na Clinicorp (migration 0455), não escolha feita no CRM — não há
  * trilha para onde converter. A grade não pinta o bloco com ela: mistura 30%
  * com `var(--color-surface)`, que acompanha o tema. Coluna de cor ESCOLHIDA
  * aqui continua reprovando.

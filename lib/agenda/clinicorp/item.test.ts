@@ -33,7 +33,7 @@ const agendamento = {
 };
 
 describe("lerItemDaClinicorp", () => {
-  it("agendamento vira intervalo no fuso da clínica; do paciente só o nome sai (0452)", () => {
+  it("agendamento vira intervalo no fuso da clínica; do paciente só o nome sai (0455)", () => {
     const o = lerItemDaClinicorp(agendamento, FUSO);
     expect(o).toEqual({
       external_id: "5629499534213120",

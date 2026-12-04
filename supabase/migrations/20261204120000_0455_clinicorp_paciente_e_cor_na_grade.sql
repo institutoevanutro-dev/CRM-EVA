@@ -1,4 +1,4 @@
--- 0452: a grade da Agenda mostra o horário da Clinicorp como a Clinicorp mostra.
+-- 0455: a grade da Agenda mostra o horário da Clinicorp como a Clinicorp mostra.
 --
 -- ─── O caso ──────────────────────────────────────────────────────────────────
 --
@@ -32,11 +32,11 @@ alter table public.calendar_clinicorp_events
   add column if not exists category_description text check (category_description is null or length(category_description) <= 200);
 
 comment on table public.calendar_clinicorp_events is
-  'Migrations 0433 e 0452: a ocupação copiada da Clinicorp. Início, fim, profissional, clínica, situação, id externo e, desde a 0452, o nome do paciente e a categoria (cor e descrição) para a grade da equipe. Telefone, e-mail e observação do paciente nunca entram.';
+  'Migrations 0433 e 0455: a ocupação copiada da Clinicorp. Início, fim, profissional, clínica, situação, id externo e, desde a 0455, o nome do paciente e a categoria (cor e descrição) para a grade da equipe. Telefone, e-mail e observação do paciente nunca entram.';
 comment on column public.calendar_clinicorp_events.patient_name is
-  'Migration 0452: o nome do paciente, para a grade da equipe. Nunca vai a log, auditoria nem à IA (a ocupação que o motor lê não o devolve).';
+  'Migration 0455: o nome do paciente, para a grade da equipe. Nunca vai a log, auditoria nem à IA (a ocupação que o motor lê não o devolve).';
 comment on column public.calendar_clinicorp_events.category_color is
-  'Migration 0452: a cor da categoria na Clinicorp, em hex. Vazio = categoria sem cor; null = ainda não veio.';
+  'Migration 0455: a cor da categoria na Clinicorp, em hex. Vazio = categoria sem cor; null = ainda não veio.';
 
 create or replace function public.fn_agenda_clinicorp_gravar(p_org uuid, p_itens jsonb)
 returns integer
@@ -72,7 +72,7 @@ as $$
       ends_at = excluded.ends_at,
       status = excluded.status,
       external_updated_at = excluded.external_updated_at,
-      -- (0452) null = este aviso não trouxe o campo (o de status não traz a
+      -- (0455) null = este aviso não trouxe o campo (o de status não traz a
       -- cor): fica o que já se sabia. '' = veio vazio (categoria sem cor).
       patient_name = coalesce(excluded.patient_name, e.patient_name),
       category_color = coalesce(excluded.category_color, e.category_color),
@@ -99,7 +99,7 @@ $$;
 revoke execute on function public.fn_agenda_clinicorp_gravar(uuid, jsonb) from public, anon, authenticated;
 grant execute on function public.fn_agenda_clinicorp_gravar(uuid, jsonb) to service_role;
 
--- O que a GRADE da equipe mostra de cada horário da Clinicorp (0452): nome do
+-- O que a GRADE da equipe mostra de cada horário da Clinicorp (0455): nome do
 -- paciente, cor e descrição da categoria, e o nome que o gestor deu à agenda de
 -- lá em "Quem é quem". É uma função À PARTE de propósito: a ocupação que o motor
 -- de disponibilidade e a IA leem (`fn_agenda_ocupacao_externa_do_dono`) segue

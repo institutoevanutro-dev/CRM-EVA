@@ -39,7 +39,7 @@ import {
   ritmoNosCampos,
   ritmoParaEnviar,
 } from "../_components/CamposDeRitmo";
-import { MensagemDaCampanha } from "../_components/MensagemDaCampanha";
+import { ConteudoDaCampanhaSecao, useConteudoDaCampanha } from "../_components/ModeloDaCampanha";
 import {
   PUBLICO_EM_BRANCO,
   PublicoDaCampanha,
@@ -58,7 +58,7 @@ export function NovaCampanha() {
   const [baseLegal, setBaseLegal] = useState<"consent" | "legitimate_interest">("consent");
   const [liaRef, setLiaRef] = useState("");
   const [publico, setPublico] = useState(PUBLICO_EM_BRANCO);
-  const [texto, setTexto] = useState("");
+  const conteudo = useConteudoDaCampanha(canal);
   const [ritmo, setRitmo] = useState(RITMO_EM_BRANCO);
   const [extras, setExtras] = useState<string[]>([]);
   const [funil, setFunil] = useState("");
@@ -88,7 +88,7 @@ export function NovaCampanha() {
   const podeSalvar =
     nome.trim() !== "" &&
     canal !== "" &&
-    texto.trim() !== "" &&
+    conteudo.pronto &&
     conferirPublico(filtro).valido &&
     Object.keys(errosDeRitmo).length === 0 &&
     (baseLegal !== "legitimate_interest" || liaRef.trim() !== "");
@@ -98,12 +98,13 @@ export function NovaCampanha() {
     criar.mutate({
       name: nome.trim(),
       channel_session_id: canal,
-      message_body: texto.trim(),
+      ...conteudo.paraEnviar,
       base_legal: baseLegal,
       lia_ref: liaRef.trim() || null,
       audience_filter: filtro,
       ...ritmoParaEnviar(ritmo),
-      channel_session_ids: extras,
+      // Modelo aprovado é por número: a campanha com modelo sai só pelo principal.
+      channel_session_ids: conteudo.comModelo ? [] : extras,
       pipeline_id: funil || null,
       stage_id: etapa || null,
       agent_id: agente || null,
@@ -152,7 +153,12 @@ export function NovaCampanha() {
           )}
         </div>
 
-        {(canais.data ?? []).length > 1 && (
+        {(canais.data ?? []).length > 1 && conteudo.comModelo && (
+          <p className="text-sm text-muted-foreground">
+            {t("Campanha com modelo aprovado sai só pelo número principal: o modelo é aprovado por número.")}
+          </p>
+        )}
+        {(canais.data ?? []).length > 1 && !conteudo.comModelo && (
           <fieldset className="space-y-2">
             <legend className="text-sm font-medium">{t("Falar também por estes números")}</legend>
             <p className="text-sm text-muted-foreground">
@@ -228,11 +234,11 @@ export function NovaCampanha() {
 
       <Card className="space-y-4 p-4">
         <h2 className="font-medium">{t("Público")}</h2>
-        <PublicoDaCampanha campos={publico} onChange={setPublico} texto={texto} />
+        <PublicoDaCampanha campos={publico} onChange={setPublico} texto={conteudo.corpo} />
       </Card>
 
       <Card className="p-4">
-        <MensagemDaCampanha texto={texto} onChange={setTexto} />
+        <ConteudoDaCampanhaSecao conteudo={conteudo} />
       </Card>
 
       <Card className="space-y-4 p-4">

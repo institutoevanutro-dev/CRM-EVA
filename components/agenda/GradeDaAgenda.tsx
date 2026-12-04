@@ -763,7 +763,7 @@ function BlocoDeAgendamento({
   const trilha = pessoa?.trilha ?? 1;
   const doGoogle = agendamento.origem === "google_sync";
   const cancelado = agendamento.situacao === "cancelled";
-  // Clinicorp com detalhe (migration 0452): tem paciente e, quase sempre, a cor
+  // Clinicorp com detalhe (migration 0455): tem paciente e, quase sempre, a cor
   // da categoria de lá. Continua inerte como toda ocupação de fora (não abre,
   // não arrasta); só deixa de ser a hachura anônima.
   const daClinicorp = agendamento.fonteExterna === "clinicorp";

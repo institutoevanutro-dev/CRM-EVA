@@ -43,7 +43,7 @@ const mapeamentoSchema = z.strictObject({
       z.strictObject({
         professional_id: z.string().regex(/^\d{1,30}$/),
         user_id: z.string().uuid().nullable(),
-        /** 0452: o nome que a grade mostra. Ausente = manter o guardado. */
+        /** 0455: o nome que a grade mostra. Ausente = manter o guardado. */
         nome: z.string().trim().max(200).nullable().optional(),
         /** 0448. Ausente = manter a unidade guardada. */
         unit_id: z.string().uuid().nullable().optional(),

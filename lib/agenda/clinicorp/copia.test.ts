@@ -95,7 +95,7 @@ describe("copiarDaClinicorp", () => {
 
     const gravado = JSON.stringify(db.rpc.mock.calls);
     expect(gravado).toContain('"external_id":"5001"');
-    // 0452: o nome do paciente vai à gravação, para a grade; telefone não.
+    // 0455: o nome do paciente vai à gravação, para a grade; telefone não.
     expect(gravado).toContain('"patient_name":"Paciente Fictícia"');
     expect(gravado).not.toContain("27999990000");
 

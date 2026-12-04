@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { lerOcupacaoExterna, tituloDoBlocoExterno } from "@/lib/agenda/ocupacao-externa";
 
 /**
- * Migration 0452: o bloco da Clinicorp ganha paciente, cor, categoria e o nome
+ * Migration 0455: o bloco da Clinicorp ganha paciente, cor, categoria e o nome
  * da agenda — lidos À PARTE da ocupação (que é a mesma da IA) e casados pelo
  * intervalo cru, antes de fatiar no recorte. Dado fictício.
  */

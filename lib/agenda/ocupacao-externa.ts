@@ -84,7 +84,7 @@ export interface BlocoExternoDaTela {
   /** De onde veio: decide o rótulo ("Ocupado" ou "Ocupado (Clinicorp)"), nunca o título do Google. */
   fonte?: "google" | "clinicorp";
   /**
-   * Só da Clinicorp (migration 0452), lido por `fn_agenda_clinicorp_detalhes_do_dono`:
+   * Só da Clinicorp (migration 0455), lido por `fn_agenda_clinicorp_detalhes_do_dono`:
    * o que a grade da EQUIPE mostra. A ocupação que a IA lê não traz nada disto.
    */
   paciente?: string;
@@ -130,7 +130,7 @@ interface LinhaDaOcupacaoDoGoogle {
   fonte?: string | null;
 }
 
-/** A linha de `fn_agenda_clinicorp_detalhes_do_dono` (0452). */
+/** A linha de `fn_agenda_clinicorp_detalhes_do_dono` (0455). */
 interface DetalheDaClinicorp {
   starts_at: string;
   ends_at: string;
@@ -172,7 +172,7 @@ export async function lerOcupacaoExterna(
         p_de: recorte.de,
         p_ate: recorte.ate,
       });
-      // 0452: o detalhe da Clinicorp vem À PARTE — a ocupação acima é a mesma
+      // 0455: o detalhe da Clinicorp vem À PARTE — a ocupação acima é a mesma
       // que a IA lê, e ela não pode trazer nome de paciente. Falha aqui só
       // empobrece o bloco (volta a "Ocupado (Clinicorp)"); não apaga a ocupação.
       // Só pergunta quando há horário da Clinicorp: quem vive do Google não paga a chamada.
@@ -262,7 +262,7 @@ const fatiaAte = (fim: string, recorte: RecorteDaAgenda): string =>
 
 /**
  * O título do bloco externo, o MESMO na semente da página e na rota. Do Google,
- * só "Ocupado" (o título de lá nunca é lido). Da Clinicorp com detalhe (0452),
+ * só "Ocupado" (o título de lá nunca é lido). Da Clinicorp com detalhe (0455),
  * a categoria e a agenda de lá ("Revisão · Dra. X"); o paciente vai à parte,
  * em `quemSeraAtendido`, e a grade o põe na linha 1.
  */

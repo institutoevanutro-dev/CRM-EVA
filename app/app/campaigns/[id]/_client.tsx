@@ -288,6 +288,11 @@ export function DetalheDaCampanha({ id }: { id: string }) {
 
       <Card className="space-y-3 p-4">
         <h2 className="font-medium">{t("Mensagem")}</h2>
+        {c.template_name && (
+          <p className="text-sm text-muted-foreground" data-testid="modelo-da-campanha">
+            {t("Sai como o modelo aprovado")} <strong>{c.template_name}</strong> ({c.template_language})
+          </p>
+        )}
         <BalaoDaMensagem texto={c.message_body ?? ""} />
         <p className="text-xs text-muted-foreground">
           {t("Base legal")}: {c.base_legal === "consent" ? t("consentimento") : t("interesse legítimo")}

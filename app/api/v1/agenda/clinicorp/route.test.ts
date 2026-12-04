@@ -167,7 +167,7 @@ describe("quem é quem", () => {
       ];
     });
 
-    it("0452: grava o nome que a grade mostra; sem o campo, o guardado fica; vazio apaga", async () => {
+    it("0455: grava o nome que a grade mostra; sem o campo, o guardado fica; vazio apaga", async () => {
       await PATCH(pedir("PATCH", { profissionais: [{ professional_id: "9001", user_id: DRA, nome: " Dra. Ficticia · Serra " }] }));
       expect(db.tabelas.calendar_clinicorp_professionals![0]).toMatchObject({ name: "Dra. Ficticia · Serra" });
       await PATCH(pedir("PATCH", { profissionais: [{ professional_id: "9001", user_id: DRA }] }));

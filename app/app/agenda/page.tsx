@@ -365,7 +365,7 @@ export default async function AgendaPage() {
         externos.map((e) => {
           return {
             id: e.id,
-            // Mesmo título da rota (`tituloDoBlocoExterno`); da Clinicorp, com o paciente (0452).
+            // Mesmo título da rota (`tituloDoBlocoExterno`); da Clinicorp, com o paciente (0455).
             titulo: tituloDoBlocoExterno(e),
             ...(e.paciente ? { quemSeraAtendido: e.paciente } : {}),
             ...(e.cor ? { corExterna: e.cor } : {}),

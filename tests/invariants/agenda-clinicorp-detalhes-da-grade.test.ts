@@ -4,7 +4,7 @@ import pg from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 /**
- * O DETALHE DA CLINICORP NA GRADE (migration 0452) — medido no Postgres, sob
+ * O DETALHE DA CLINICORP NA GRADE (migration 0455) — medido no Postgres, sob
  * `set role` e JWT de verdade.
  *
  * 1. A gravação guarda nome do paciente, cor e descrição da categoria; o aviso
@@ -117,7 +117,7 @@ beforeAll(async () => {
 
 afterAll(() => pool.end());
 
-describe("0452: o detalhe da Clinicorp na grade", () => {
+describe("0455: o detalhe da Clinicorp na grade", () => {
   it("a gravação guarda nome, cor e categoria", async () => {
     expect(await gravado()).toEqual({ patient_name: PACIENTE, category_color: "#800000", category_description: "Revisão" });
   });

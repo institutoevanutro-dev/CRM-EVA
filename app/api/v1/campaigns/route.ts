@@ -17,6 +17,7 @@ import { fail, ok } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
 import { requireRole } from "@/lib/auth/require-role";
 import { FILTRO_VAZIO } from "@/lib/campanhas/audiencia";
+import { resolverModeloDaCampanha } from "@/lib/campanhas/modelo";
 import { gravarPool } from "@/lib/campanhas/pool-de-numeros";
 import {
   codificarCursor,
@@ -129,6 +130,25 @@ export async function POST(req: NextRequest): Promise<Response> {
     );
   }
 
+  // Com MODELO APROVADO, o texto é o do modelo com o que vai em cada campo,
+  // derivado aqui contra o espelho DESTE número — nunca o que veio no corpo.
+  let mensagem = entrada.message_body ?? null;
+  let valoresDoModelo: Record<string, string> | null = null;
+  if (entrada.template_name && entrada.template_language) {
+    const modelo = await resolverModeloDaCampanha(supabase, {
+      organizationId: org.orgId,
+      channelSessionId: entrada.channel_session_id,
+      modelo: {
+        name: entrada.template_name,
+        language: entrada.template_language,
+        values: entrada.template_values ?? {},
+      },
+    });
+    if (!modelo.ok) return fail("campanha_conteudo_invalido", t(modelo.mensagem), 422, { requestId });
+    mensagem = modelo.corpo;
+    valoresDoModelo = modelo.valores;
+  }
+
   const { data, error } = await supabase
     .from("campaigns")
     .insert({
@@ -136,7 +156,10 @@ export async function POST(req: NextRequest): Promise<Response> {
       name: entrada.name,
       description: entrada.description ?? null,
       channel_session_id: entrada.channel_session_id,
-      message_body: entrada.message_body ?? null,
+      message_body: mensagem,
+      template_name: valoresDoModelo ? entrada.template_name : null,
+      template_language: valoresDoModelo ? entrada.template_language : null,
+      template_values: valoresDoModelo,
       base_legal: entrada.base_legal,
       lia_ref: entrada.lia_ref ?? null,
       audience_filter: entrada.audience_filter ?? FILTRO_VAZIO,
@@ -183,7 +206,11 @@ export async function POST(req: NextRequest): Promise<Response> {
     resourceType: "campaign",
     resourceId: criada.id,
     requestId,
-    metadata: { base_legal: entrada.base_legal, numeros: 1 + (entrada.channel_session_ids ?? []).length },
+    metadata: {
+      base_legal: entrada.base_legal,
+      numeros: 1 + (entrada.channel_session_ids ?? []).length,
+      modelo: valoresDoModelo ? `${entrada.template_name} (${entrada.template_language})` : null,
+    },
   });
 
   return ok(data, { requestId, status: 201 });

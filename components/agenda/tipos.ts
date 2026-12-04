@@ -114,7 +114,7 @@ export type Agendamento = {
    * "ocupado na agenda do Google", que ali seria mentira.
    */
   fonteExterna?: "clinicorp";
-  /** Cor da categoria na Clinicorp (migration 0452), hex. O bloco a usa no lugar da hachura. */
+  /** Cor da categoria na Clinicorp (migration 0455), hex. O bloco a usa no lugar da hachura. */
   corExterna?: string;
   /** Presença confirmada pelo paciente (migration 0441): quando e por onde. Marca separada da situação. */
   presencaConfirmadaEm?: string;

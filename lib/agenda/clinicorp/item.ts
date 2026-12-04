@@ -6,7 +6,7 @@
  * observação. A defesa é de ENTRADA: o schema abaixo é `z.object` (não estrito),
  * que DESCARTA toda chave que não declara.
  *
- * Até a migration 0452 só saía intervalo. Desde ela (pedido do André, 04/12/2026:
+ * Até a migration 0455 só saía intervalo. Desde ela (pedido do André, 04/12/2026:
  * "pode gravar o nome do paciente também") saem também o NOME do paciente e a
  * cor e a descrição da categoria, para a grade mostrar o horário como a
  * Clinicorp mostra. Telefone, e-mail, observação, id do paciente e motivo do
@@ -46,7 +46,7 @@ export interface OcupacaoDaClinicorp {
   status: (typeof SITUACOES_DA_OCUPACAO_CLINICORP)[number];
   external_updated_at: string | null;
   /**
-   * 0452. `null` = este aviso não trouxe o campo (o de status não traz a cor):
+   * 0455. `null` = este aviso não trouxe o campo (o de status não traz a cor):
    * a gravação mantém o que já sabia. `""` = veio vazio, e apaga.
    */
   patient_name: string | null;
@@ -180,7 +180,7 @@ export function lerItemDaClinicorp(cru: unknown, fuso: string): OcupacaoDaClinic
  * 25/11/2026 pelo modo de captura (migration 0434): o agendamento CRIADO vem em
  * `Payload.Data`; status, horário e desmarcação vêm direto em `Payload`. Dentro
  * está o mesmo documento da API, com os mesmos campos, e ele passa pelo mesmo
- * leitor: do paciente só o nome atravessa (0452); telefone, observação e motivo
+ * leitor: do paciente só o nome atravessa (0455); telefone, observação e motivo
  * do desmarque ficam de fora pelo mesmo schema. `SubAppointmentsList` fica de fora como na cópia pela API.
  */
 export function lerEventoDoWebhook(corpo: unknown, fuso: string): OcupacaoDaClinicorp | null {

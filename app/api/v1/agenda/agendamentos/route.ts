@@ -363,7 +363,7 @@ export async function GET(req: NextRequest): Promise<Response> {
         // trabalho é o que a consulta da semente também recusa.
         // Da Clinicorp, o rótulo diz de onde veio (migration 0433) — e só isso:
         // nada do agendamento de lá (paciente, título) chega a esta resposta.
-        // Da Clinicorp com detalhe (0452), categoria e agenda de lá; o paciente
+        // Da Clinicorp com detalhe (0455), categoria e agenda de lá; o paciente
         // vai em `contatoNome`, como o dos agendamentos nossos. Esta resposta é
         // da TELA: a ferramenta da IA lê `listaAgendamentos`, que não tem nada disto.
         titulo: tituloDoBlocoExterno(e),
