@@ -572,9 +572,15 @@ test("o webhook grava a ocupação, substitui o horário importado e libera o de
 
     await page.goto("/app/agenda");
     await irParaASemanaSeguinte(page);
-    const blocos = page.locator('[data-origem="google_sync"]', { hasText: "Ocupado (Clinicorp)" });
+    // 0455: o aviso traz o paciente, então o bloco o mostra (profissional sem
+    // nome na Agenda: o título é só "Clinicorp"); telefone e observação não.
+    const blocos = page.locator('[data-origem="google_sync"]', { hasText: "Paciente C." });
     await expect(blocos.first()).toBeVisible({ timeout: 20_000 });
     await expect(blocos).toHaveCount(1);
+    await expect(blocos.first()).toContainText("Clinicorp");
+    const html = await page.content();
+    expect(html).not.toContain(PACIENTE.fone);
+    expect(html).not.toContain("observacao ficticia");
     await evidencia(page, info, "webhook-um-bloco-so");
   });
 
@@ -737,7 +743,8 @@ test("marcar também na Clinicorp: a consulta marcada pela tela vai para lá, e 
       await page.goto("/app/agenda");
       await irParaASemanaSeguinte(page);
       await expect(page.getByTestId(`agendamento-${marcada.id}`)).toBeVisible({ timeout: 20_000 });
-      await expect(page.locator('[data-origem="google_sync"]', { hasText: "Ocupado (Clinicorp)" })).toHaveCount(0);
+      // Qualquer forma do bloco da Clinicorp (0455: com ou sem paciente).
+      await expect(page.locator('[data-origem="google_sync"]', { hasText: /Clinicorp|Paciente C\./ })).toHaveCount(0);
       await evidencia(page, info, "marcar-na-clinicorp-um-bloco-so");
     });
 
