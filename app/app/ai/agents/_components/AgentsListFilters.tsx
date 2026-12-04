@@ -1,12 +1,5 @@
 "use client";
-import { Input } from "@/components/ui/input";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
+import { BarraDeFiltros, FiltroDeBusca, FiltroDeEscolha } from "@/components/shell/BarraDeFiltros";
 import { useT } from "@/hooks/i18n/useT";
 import type { AgentStatus } from "./AgentStatusBadge";
 
@@ -31,27 +24,36 @@ export function AgentsListFilters({
 }: Props) {
   const t = useT();
   return (
-    <div className="flex flex-wrap items-center gap-2">
-      <Input
+    <BarraDeFiltros
+      // "Incluir arquivados" alarga a lista em vez de estreitar: não entra no limpar.
+      aoLimpar={
+        status !== "all" || query !== ""
+          ? () => {
+              onStatusChange("all");
+              onQueryChange("");
+            }
+          : undefined
+      }
+    >
+      <FiltroDeBusca
         placeholder={t("Buscar por nome…")}
         value={query}
         onChange={(e) => onQueryChange(e.target.value)}
-        className="w-full sm:w-64"
         aria-label={t("Buscar agentes")}
       />
-      <Select value={status} onValueChange={(v) => onStatusChange(v as StatusFilter)}>
-        <SelectTrigger className="w-44" aria-label={t("Filtrar por status")}>
-          <SelectValue placeholder={t("Status")} />
-        </SelectTrigger>
-        <SelectContent>
-          <SelectItem value="all">{t("Todos")}</SelectItem>
-          <SelectItem value="published">{t("Publicado")}</SelectItem>
-          <SelectItem value="paused">{t("Pausado")}</SelectItem>
-          <SelectItem value="draft">{t("Rascunho")}</SelectItem>
-          <SelectItem value="archived">{t("Arquivado")}</SelectItem>
-        </SelectContent>
-      </Select>
-      <label className="flex items-center gap-2 text-xs text-muted-foreground">
+      <FiltroDeEscolha
+        rotulo={t("Situação")}
+        todos={t("Todas")}
+        valor={status === "all" ? "" : status}
+        aoMudar={(v) => onStatusChange((v || "all") as StatusFilter)}
+        opcoes={[
+          { valor: "published", rotulo: t("Publicado") },
+          { valor: "paused", rotulo: t("Pausado") },
+          { valor: "draft", rotulo: t("Rascunho") },
+          { valor: "archived", rotulo: t("Arquivado") },
+        ]}
+      />
+      <label className="flex h-11 items-center gap-2 px-1 text-xs text-muted-foreground lg:h-8">
         <input
           type="checkbox"
           checked={showArchived}
@@ -60,6 +62,6 @@ export function AgentsListFilters({
         />
         {t("Incluir arquivados")}
       </label>
-    </div>
+    </BarraDeFiltros>
   );
 }

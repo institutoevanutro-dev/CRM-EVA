@@ -2191,7 +2191,6 @@ export const DICIONARIO: Traducoes = {
   "Buscar contato": { es: "Buscar contacto" },
   "Todos os status": { es: "Todos los estados" },
   "Filtrar por fluxo": { es: "Filtrar por flujo" },
-  "Todos os fluxos": { es: "Todos los flujos" },
   "Nenhum item na fila": { es: "Ningún elemento en la cola" },
   "Pacientes em fluxos ativos e promessas de retorno agendadas pela IA aparecem aqui.": {
     es: "Los pacientes en flujos activos y las promesas de retorno agendadas por la IA aparecen aquí.",
@@ -3173,7 +3172,6 @@ export const DICIONARIO: Traducoes = {
   "Parar a IA ao chegar em": { es: "Detener la IA al llegar a" },
   "Passaram para uma pessoa": { es: "Pasaron a una persona" },
   "Passou do limite": { es: "Pasó del límite" },
-  "Período analisado": { es: "Período analizado" },
   Provedor: { es: "Proveedor" },
   "Próximos passos que o assistente sugeriu e esperam sua decisão. Aprovar e ignorar são registrados — ignorar é uma decisão, não a falta dela.": {
     es: "Próximos pasos que el asistente sugirió y esperan tu decisión. Aprobar e ignorar quedan registrados — ignorar es una decisión, no la falta de ella.",
@@ -3240,9 +3238,6 @@ export const DICIONARIO: Traducoes = {
   "Só acompanhar": { es: "Solo seguimiento" },
   "Tentar de novo": { es: "Intentar de nuevo" },
   "Tipo de uso": { es: "Tipo de uso" },
-  "Todos os números desta página são só deste intervalo. Mude as datas para comparar um mês com o outro.": {
-    es: "Todos los números de esta página son solo de este intervalo. Cambia las fechas para comparar un mes con otro.",
-  },
   Tokens: { es: "Tokens" },
   "Tudo o que entrou na cabeça dele neste período, e de onde veio.": {
     es: "Todo lo que entró en su cabeza en este período, y de dónde vino.",
@@ -3912,6 +3907,8 @@ export const DICIONARIO: Traducoes = {
   // A barra de filtros comum (components/shell/BarraDeFiltros.tsx).
   Filtros: { es: "Filtros" },
   "Outro período": { es: "Otro período" },
+  "Todo o período": { es: "Todo el período" },
+  "Tente outra situação ou limpe a busca.": { es: "Pruebe otra situación o borre la búsqueda." },
   "solicitação vencendo em menos de 24h ou já vencida": {
     es: "solicitud venciendo en menos de 24h o ya vencida",
   },
@@ -4355,9 +4352,7 @@ export const DICIONARIO: Traducoes = {
   "Ver o lead no funil": { es: "Ver el lead en el embudo" },
   "(sem identificação)": { es: "(sin identificación)" },
   "Nome, telefone ou e-mail": { es: "Nombre, teléfono o correo" },
-  "quem você procura": { es: "a quién buscas" },
   "Filtrar por fonte": { es: "Filtrar por fuente" },
-  "Todas as fontes": { es: "Todas las fuentes" },
   "Filtrar por resultado": { es: "Filtrar por resultado" },
   "Não foi possível carregar o histórico.": { es: "No se pudo cargar el historial." },
   "Isto é uma falha ao consultar — não quer dizer que ninguém preencheu.": {
@@ -7590,7 +7585,6 @@ export const DICIONARIO: Traducoes = {
   "atrasado hoje": { es: "atrasado hoy" },
   "Status: todos": { es: "Estado: todos" },
   "Revisão pendente": { es: "Revisión pendiente" },
-  "Tipo: todos": { es: "Tipo: todos" },
   "Anonimização cliente": { es: "Anonimización cliente" },
   "Solicitação dados": { es: "Solicitud de datos" },
   "Anonimização tenant": { es: "Anonimización tenant" },
@@ -7667,8 +7661,6 @@ export const DICIONARIO: Traducoes = {
   "Apagar dados da loja": { es: "Eliminar datos de la tienda" },
   "Aguardando revisão": { es: "Esperando revisión" },
   "Em dia": { es: "Al día" },
-  "Situação: todas": { es: "Situación: todas" },
-  "Prazo: todos": { es: "Plazo: todos" },
   "Urgência": { es: "Urgencia" },
   "pedido urgente": { es: "solicitud urgente" },
   "pedidos urgentes": { es: "solicitudes urgentes" },
@@ -7988,7 +7980,6 @@ export const DICIONARIO: Traducoes = {
   "Ações do lead": { es: "Acciones del lead" },
   "Marcar como ganho": { es: "Marcar como ganado" },
   "Mover para": { es: "Mover a" },
-  "Tente outro status ou limpe a busca.": { es: "Pruebe otro estado o borre la búsqueda." },
   "Suba fotos e vídeos para o agente enviar na hora certa da conversa.": { es: "Suba fotos y videos para que el agente los envíe en el momento justo de la conversación." },
   "Cadastre as perguntas que os pacientes mais fazem; o agente responde com o seu texto.": { es: "Registre las preguntas que los pacientes más hacen; el agente responde con su texto." },
   "Uma chave deixa outro sistema ler ou gravar no CRM sem a sua senha.": { es: "Una clave permite que otro sistema lea o escriba en el CRM sin tu contraseña." },

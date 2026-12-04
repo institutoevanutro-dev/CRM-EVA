@@ -1,6 +1,10 @@
 import { ErroDeLeitura } from "@/components/empty/ErroDeLeitura";
 import { CabecalhoDaPagina } from "@/components/shell/CabecalhoDaPagina";
+import Link from "next/link";
 import { redirect } from "next/navigation";
+
+import { Button } from "@/components/ui/button";
+import { Plus } from "@/lib/ui/icons";
 
 import { requireAuth, resolveActiveOrg } from "@/lib/auth/server";
 import { ROLE_RANK } from "@/lib/auth/types";
@@ -61,6 +65,16 @@ export default async function AgentsListPage() {
       <CabecalhoDaPagina
         titulo={traduzir("Agentes de IA", idioma)}
         descricao={traduzir("Quem responde os pacientes no WhatsApp e no Instagram, e como cada um se comporta.", idioma)}
+        // Sem agente nenhum, quem convida a criar é o cartão do meio da tela.
+        acoes={
+          canWrite && !error && agents.length > 0 ? (
+            <Button asChild>
+              <Link href="/app/ai/agents/new">
+                <Plus size={14} aria-hidden className="mr-2" /> {traduzir("Novo agente", idioma)}
+              </Link>
+            </Button>
+          ) : undefined
+        }
       />
       {error ? (
         <ErroDeLeitura texto={traduzir("Não foi possível carregar os agentes. Recarregue a página.", idioma)} />

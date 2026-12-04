@@ -78,6 +78,21 @@ const CLASSE_DO_FILTRO =
   "h-11 w-auto max-w-full gap-1.5 border-border bg-transparent px-3 text-xs font-medium hover:border-accent hover:text-accent lg:h-8";
 const CLASSE_DA_DATA = "h-11 w-auto md:text-xs lg:h-8";
 
+/**
+ * A busca dentro da barra, o primeiro item da caixa. A altura e a letra dos
+ * filtros ao lado; `md:text-xs` porque abaixo disso a letra fica em 16 px, o
+ * piso que impede o Safari do iPhone de dar zoom no campo.
+ */
+export function FiltroDeBusca({ className, ...campo }: ComponentPropsWithoutRef<typeof Input>) {
+  return (
+    <Input
+      type="search"
+      className={cn("h-11 w-full md:text-xs lg:h-8 sm:w-64", className)}
+      {...campo}
+    />
+  );
+}
+
 /** Um filtro de escolha única: o botão mostra "Nome: valor" e abre a lista. */
 export function FiltroDeEscolha({
   rotulo,

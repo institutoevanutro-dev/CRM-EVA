@@ -6,13 +6,7 @@ import { useT } from "@/hooks/i18n/useT";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
+import { BarraDeFiltros, FiltroDeEscolha } from "@/components/shell/BarraDeFiltros";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
   Table,
@@ -104,10 +98,6 @@ function diaEMes(iso: string): string {
   return `${String(d.getDate()).padStart(2, "0")}/${String(d.getMonth() + 1).padStart(2, "0")}`;
 }
 
-// ── Select options ────────────────────────────────────────────────────────────
-
-const ALL = "__ALL__";
-
 // ── Component ─────────────────────────────────────────────────────────────────
 
 export function RequestsTable() {
@@ -126,86 +116,65 @@ export function RequestsTable() {
       {/* Aviso do topo: conta os abertos da organização inteira, não só a página. */}
       {meta?.alertas && <SlaBanner alertas={meta.alertas} />}
 
-      {/* Toolbar */}
-      <div className="flex flex-wrap items-center gap-2 rounded-lg border border-border bg-surface p-2">
-        <Select
-          value={status ?? ALL}
-          onValueChange={(v) => {
-            setStatus(v === ALL ? undefined : (v as LgpdRequestStatus));
+      <BarraDeFiltros
+        aoLimpar={
+          status || type || slaBucket
+            ? () => {
+                setStatus(undefined);
+                setType(undefined);
+                setSlaBucket(undefined);
+                setPage(1);
+              }
+            : undefined
+        }
+      >
+        <FiltroDeEscolha
+          rotulo={t("Situação")}
+          todos={t("Todas")}
+          valor={status ?? ""}
+          aoMudar={(v) => {
+            setStatus((v || undefined) as LgpdRequestStatus | undefined);
             setPage(1);
           }}
-        >
-          <SelectTrigger className="h-9 w-[170px]">
-            <SelectValue placeholder={t("Situação: todas")} />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value={ALL}>{t("Situação: todas")}</SelectItem>
-            <SelectItem value="received">{t(STATUS_LABELS.received)}</SelectItem>
-            <SelectItem value="processing">{t(STATUS_LABELS.processing)}</SelectItem>
-            <SelectItem value="completed">{t(STATUS_LABELS.completed)}</SelectItem>
-            <SelectItem value="failed">{t(STATUS_LABELS.failed)}</SelectItem>
-            <SelectItem value="pending_review">{t(STATUS_LABELS.pending_review)}</SelectItem>
-          </SelectContent>
-        </Select>
-
-        <Select
-          value={type ?? ALL}
-          onValueChange={(v) => {
-            setType(v === ALL ? undefined : (v as LgpdRequestType));
+          // "Expirado" não é oferecido: nenhum pedido fica nessa situação por escolha.
+          opcoes={(["received", "processing", "completed", "failed", "pending_review"] as const).map(
+            (s) => ({ valor: s, rotulo: t(STATUS_LABELS[s]) }),
+          )}
+        />
+        <FiltroDeEscolha
+          rotulo={t("Tipo")}
+          todos={t("Todos")}
+          valor={type ?? ""}
+          aoMudar={(v) => {
+            setType((v || undefined) as LgpdRequestType | undefined);
             setPage(1);
           }}
-        >
-          <SelectTrigger className="h-9 w-[200px]">
-            <SelectValue placeholder={t("Tipo: todos")} />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value={ALL}>{t("Tipo: todos")}</SelectItem>
-            <SelectItem value="redact">{t(TYPE_LABELS.redact)}</SelectItem>
-            <SelectItem value="data_request">{t(TYPE_LABELS.data_request)}</SelectItem>
-            <SelectItem value="store_redact">{t(TYPE_LABELS.store_redact)}</SelectItem>
-          </SelectContent>
-        </Select>
-
-        <Select
-          value={slaBucket ?? ALL}
-          onValueChange={(v) => {
-            setSlaBucket(v === ALL ? undefined : (v as SlaBucket));
+          opcoes={(["redact", "data_request", "store_redact"] as const).map((x) => ({
+            valor: x,
+            rotulo: t(TYPE_LABELS[x]),
+          }))}
+        />
+        <FiltroDeEscolha
+          rotulo={t("Prazo")}
+          todos={t("Todos")}
+          valor={slaBucket ?? ""}
+          aoMudar={(v) => {
+            setSlaBucket((v || undefined) as SlaBucket | undefined);
             setPage(1);
           }}
-        >
-          <SelectTrigger className="h-9 w-[160px]">
-            <SelectValue placeholder={t("Prazo: todos")} />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value={ALL}>{t("Prazo: todos")}</SelectItem>
-            <SelectItem value="overdue">{t(SLA_LABELS.overdue)}</SelectItem>
-            <SelectItem value="critical">{t(SLA_LABELS.critical)}</SelectItem>
-            <SelectItem value="warning">{t(SLA_LABELS.warning)}</SelectItem>
-            <SelectItem value="ok">{t(SLA_LABELS.ok)}</SelectItem>
-          </SelectContent>
-        </Select>
+          opcoes={(["overdue", "critical", "warning", "ok"] as const).map((b) => ({
+            valor: b,
+            rotulo: t(SLA_LABELS[b]),
+          }))}
+        />
 
-        {(status || type || slaBucket) && (
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={() => {
-              setStatus(undefined);
-              setType(undefined);
-              setSlaBucket(undefined);
-              setPage(1);
-            }}
-          >
-            {t("Limpar filtros")}
-          </Button>
-        )}
-
+        {/* O total fica no fim da caixa, depois de "Limpar filtros". */}
         {meta && (
-          <span className="ml-auto text-xs text-muted-foreground">
+          <span className="order-last ml-auto pr-1 text-xs text-muted-foreground">
             {meta.total} {t(meta.total === 1 ? "solicitação" : "solicitações")}
           </span>
         )}
-      </div>
+      </BarraDeFiltros>
 
       {q.isLoading ? (
         <Card className="flex flex-col gap-3 p-4">

@@ -214,10 +214,11 @@ test.describe("Olhar o consumo de IA", () => {
     await expect(page.getByRole("heading", { name: /uso de ia/i })).toBeVisible();
 
     // Uma janela no passado onde não houve uso nenhum.
-    const de = page.locator('input[type="date"]').first();
-    const ate = page.locator('input[type="date"]').nth(1);
-    await de.fill("2020-01-01");
-    await ate.fill("2020-01-31");
+    // As duas datas só existem em "Outro período": o período é um botão da barra.
+    await page.getByRole("combobox", { name: "Período" }).click();
+    await page.getByRole("option", { name: "Outro período" }).click();
+    await page.getByLabel("Data inicial").fill("2020-01-01");
+    await page.getByLabel("Data final").fill("2020-01-31");
     await page.waitForTimeout(2500);
 
     const corpo = await page.locator("main").innerText();

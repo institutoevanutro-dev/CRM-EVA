@@ -181,7 +181,7 @@ test.describe("followup queue — fila unificada (Task 7.1)", () => {
       fullPage: true,
     });
 
-    await selectFilterOption(page, "Filtrar por status", "Todos os status");
+    await selectFilterOption(page, "Filtrar por status", "Todas");
     await expect(row).toBeVisible();
 
     await selectFilterOption(page, "Filtrar por fluxo", live.flowName);
@@ -230,8 +230,8 @@ test.describe("followup queue — fila unificada (Task 7.1)", () => {
     const promiseInfo = creds.followup_promise;
     if (!promiseInfo) throw new Error("followup_promise ausente em .e2e-creds.json — seed falhou");
 
-    await selectFilterOption(page, "Filtrar por status", "Todos os status");
-    await selectFilterOption(page, "Filtrar por fluxo", "Todos os fluxos");
+    await selectFilterOption(page, "Filtrar por status", "Todas");
+    await selectFilterOption(page, "Filtrar por fluxo", "Todos");
     await page.getByLabel("Buscar contato").fill(promiseInfo.contact_name);
 
     // `q` de fato ESTREITA a busca no servidor (não é coincidência a linha

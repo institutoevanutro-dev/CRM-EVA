@@ -61,29 +61,21 @@ export function AgentsList({ initialData, canWrite }: Props) {
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <AgentsListFilters
-          status={status}
-          onStatusChange={setStatus}
-          query={query}
-          onQueryChange={setQuery}
-          showArchived={showArchived}
-          onShowArchivedChange={setShowArchived}
-        />
-        {canWrite && (
-          <Button asChild>
-            <Link href="/app/ai/agents/new">
-              <Plus size={14} aria-hidden className="mr-2" /> {t("Novo agente")}
-            </Link>
-          </Button>
-        )}
-      </div>
+      {/* "Novo agente" mora na linha do título (page.tsx): a caixa é só dos filtros. */}
+      <AgentsListFilters
+        status={status}
+        onStatusChange={setStatus}
+        query={query}
+        onQueryChange={setQuery}
+        showArchived={showArchived}
+        onShowArchivedChange={setShowArchived}
+      />
 
       {filtered.length === 0 ? (
         <EmptyState
           icon={Funnel}
           headline={t("Nenhum agente com esses filtros.")}
-          subcopy={t("Tente outro status ou limpe a busca.")}
+          subcopy={t("Tente outra situação ou limpe a busca.")}
           primary={{
             label: t("Limpar filtros"),
             onClick: () => {

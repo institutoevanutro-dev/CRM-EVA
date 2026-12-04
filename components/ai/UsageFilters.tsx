@@ -2,16 +2,14 @@
 import { useEffect, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
+  BarraDeFiltros,
+  FiltroDeEscolha,
+  FiltroDePeriodo,
+  OUTRO_PERIODO,
+} from "@/components/shell/BarraDeFiltros";
 import { useT } from "@/hooks/i18n/useT";
 import { PONTO_POR_ID } from "@/lib/ai/pontos/registro";
+import { ATALHOS_EM_DIAS, atalhoEmDias, ultimosDiasUtc } from "@/lib/periodo/ultimos-dias-utc";
 
 export interface UsageFiltersAgent {
   id: string;
@@ -32,6 +30,8 @@ interface Props {
 
 const ALL_AGENTS = "all";
 const DEBOUNCE_MS = 300;
+/** Sem datas na URL a rota lê os últimos 30 dias: é o atalho de abertura. */
+const ABERTURA = "30";
 
 export function UsageFilters({ agents, kinds, initial }: Props) {
   const t = useT();
@@ -42,6 +42,32 @@ export function UsageFilters({ agents, kinds, initial }: Props) {
   const [kind, setKind] = useState<string>(initial.invocation_kind ?? "all");
   const [from, setFrom] = useState<string>(initial.from ?? "");
   const [to, setTo] = useState<string>(initial.to ?? "");
+  // O atalho em vigor. Datas na URL que desenham um atalho hoje abrem nele; as
+  // outras, em "Outro período".
+  const [periodo, setPeriodo] = useState<string>(() => {
+    if (!initial.from && !initial.to) return ABERTURA;
+    const dias = atalhoEmDias(initial.from ?? "", initial.to ?? "");
+    return dias ? String(dias) : OUTRO_PERIODO;
+  });
+
+  const mudarPeriodo = (valor: string) => {
+    setPeriodo(valor);
+    if (valor === ABERTURA) {
+      // Sem datas: a mesma chave da tela recém-aberta, que já está guardada.
+      setFrom("");
+      setTo("");
+    } else if (valor !== OUTRO_PERIODO) {
+      const { de, ate } = ultimosDiasUtc(Number(valor));
+      setFrom(de);
+      setTo(ate);
+    } else if (!from || !to) {
+      // "Outro período" parte das datas que estavam valendo.
+      const { de, ate } = ultimosDiasUtc(Number(ABERTURA));
+      setFrom(from || de);
+      setTo(to || ate);
+    }
+  };
+  const comFiltro = agentId !== ALL_AGENTS || kind !== "all" || periodo !== ABERTURA;
 
   // A lista era fixa e quase toda de nomes que `llm_calls.purpose` não tem
   // (`sentiment_check`, `embed_chunk`...): escolher um desses devolvia zero. O escolhido entra
@@ -82,64 +108,45 @@ export function UsageFilters({ agents, kinds, initial }: Props) {
   }, [agentId, kind, from, to]);
 
   return (
-    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-      <div className="space-y-1">
-        <Label className="text-xs text-muted-foreground">{t("Agente")}</Label>
-        <Select value={agentId} onValueChange={setAgentId}>
-          <SelectTrigger>
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value={ALL_AGENTS}>{t("Todos")}</SelectItem>
-            {agents.map((a) => (
-              <SelectItem key={a.id} value={a.id}>
-                {a.name}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-      </div>
-
-      <div className="space-y-1">
-        <Label className="text-xs text-muted-foreground">{t("Tipo de uso")}</Label>
-        <Select value={kind} onValueChange={setKind}>
-          <SelectTrigger>
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="all">{t("Todas")}</SelectItem>
-            {kindOptions.map((o) => (
-              <SelectItem key={o.value} value={o.value}>
-                {o.label}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-      </div>
-
-      <div className="space-y-1">
-        <Label htmlFor="usage-from" className="text-xs text-muted-foreground">
-          {t("De")}
-        </Label>
-        <Input
-          id="usage-from"
-          type="date"
-          value={from}
-          onChange={(e) => setFrom(e.target.value)}
-        />
-      </div>
-
-      <div className="space-y-1">
-        <Label htmlFor="usage-to" className="text-xs text-muted-foreground">
-          {t("Até")}
-        </Label>
-        <Input
-          id="usage-to"
-          type="date"
-          value={to}
-          onChange={(e) => setTo(e.target.value)}
-        />
-      </div>
-    </div>
+    <BarraDeFiltros
+      aoLimpar={
+        comFiltro
+          ? () => {
+              setAgentId(ALL_AGENTS);
+              setKind("all");
+              mudarPeriodo(ABERTURA);
+            }
+          : undefined
+      }
+    >
+      <FiltroDeEscolha
+        rotulo={t("Agente")}
+        todos={t("Todos")}
+        valor={agentId === ALL_AGENTS ? "" : agentId}
+        aoMudar={(v) => setAgentId(v || ALL_AGENTS)}
+        opcoes={agents.map((a) => ({ valor: a.id, rotulo: a.name }))}
+      />
+      <FiltroDeEscolha
+        rotulo={t("Tipo de uso")}
+        todos={t("Todos")}
+        valor={kind === "all" ? "" : kind}
+        aoMudar={(v) => setKind(v || "all")}
+        opcoes={kindOptions.map((o) => ({ valor: o.value, rotulo: o.label }))}
+      />
+      <FiltroDePeriodo
+        valor={periodo}
+        aoMudar={mudarPeriodo}
+        opcoes={ATALHOS_EM_DIAS.map((n) => ({
+          valor: String(n),
+          rotulo: `${t("Últimos")} ${n} ${t("dias")}`,
+        }))}
+        de={from}
+        ate={to}
+        aoMudarDatas={({ de, ate }) => {
+          setFrom(de);
+          setTo(ate);
+        }}
+      />
+    </BarraDeFiltros>
   );
 }
