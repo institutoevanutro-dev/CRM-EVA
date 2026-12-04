@@ -1463,7 +1463,7 @@ export async function sendMessageHandler(
     last_outbound_at: string;
     last_message_at: string;
     last_message_preview: string;
-    unread_count_for_assignee: number;
+    unread_count_for_assignee?: number;
     bot_silenced_until?: string;
     awaiting_since: string | null;
   } = {
@@ -1476,16 +1476,23 @@ export async function sendMessageHandler(
       media_library_item_id: input.media_library_item_id,
       type: input.type,
     }),
-    // Resposta humana/CRM zera pendências — espelha fn_mark_conversation_message
-    // outbound, que o envio pelo CRM não chama (só atualiza colunas à mão).
-    unread_count_for_assignee: 0,
-    // E zera a ESPERA da Fila (DeskcommCRM #990): a régua é `awaiting_since`, e o
+    // Zera a ESPERA da Fila (DeskcommCRM #990): a régua é `awaiting_since`, e o
     // valor que a resposta produz é o que `fn_reply_record_receipt` grava —
     // `awaiting_since = last_inbound_at`, isto é, "a resposta cobre a última
     // mensagem do cliente". Sem esta linha, o envio pelo CRM (e pelo agente) deixa
     // a conversa contando a espera que a própria resposta acabou de encerrar.
     awaiting_since: c.last_inbound_at,
   };
+  // NÃO LIDA É "NENHUMA PESSOA VIU": só a resposta de uma PESSOA pelo CRM zera.
+  // A da IA, do follow-up, da automação, da campanha e da integração por token
+  // deixa o contador como estava — a conversa que a IA atendeu continua em "Não
+  // lidas" para alguém da equipe olhar depois (pedido do dono do produto em
+  // 03/12/2026). Envio automático também não SOBE o contador: quem sobe é a
+  // mensagem do cliente, senão follow-up e campanha encheriam a aba sozinhos.
+  // Os outros zeradores ficam: abrir a conversa (`mark-read`), marcar como lida,
+  // resposta pelo celular (`fn_mark_conversation_message`) e a resposta que uma
+  // pessoa aprovou (`fn_reply_record_receipt`).
+  if (ctx.actor.type === "user") conversationUpdate.unread_count_for_assignee = 0;
   // A RESPOSTA DO RESPONSÁVEL É ATENDIMENTO, NÃO PAUSA (porte do upstream #5176).
   // Quem escreve é o dono da conversa: o silêncio vira `'infinity'`, o mesmo valor
   // do "Assumir" (`fn_conversation_assign`), e só a devolução explícita ("Devolver
