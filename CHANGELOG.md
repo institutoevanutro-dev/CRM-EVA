@@ -8,6 +8,12 @@ Se você roda o DeskcommCRM numa VPS, **leia a seção da versão para a qual es
 
 ## [Não lançado]
 
+## [5.58.1] — 2026-12-04
+
+### Alterado
+
+- **Conversas abre em "Todas", sem a aba "Fila", e a conversa entregue a alguém continua não lida** Na tela Conversas, a faixa de abas passa a ser "Todas", "Minhas" e "Mais", nesta ordem; a aba "Fila" saiu. Ao abrir a tela, a aba é "Todas", e é ali que aparece a conversa sem responsável (vale também para o atendente que só vê as próprias conversas e as sem responsável: ele passa a ver a aba "Todas", com o que já podia ver). Links antigos para a Fila (favoritos, abas abertas antes da atualização) abrem em "Todas". A numeração de posição na fila e o "Aguardando há…", que só existiam na aba Fila, deixam de aparecer na lista; o rodízio continua distribuindo as conversas como antes. E entregar a conversa a alguém não a marca mais como lida: quando o rodízio, a IA, uma transferência ou o "Assumir" passam a conversa para uma pessoa, ou quando ela volta para a fila, o número de não lidas fica como estava. Só abrir a conversa ou responder como pessoa zera. Vem na atualização, sem precisar fazer nada.
+
 ## [5.58.0] — 2026-12-04
 
 ### Adicionado
@@ -10540,7 +10546,8 @@ Primeira versão marcada do DeskcommCRM. O projeto vinha sendo desenvolvido publ
 
 - **Node 22 é obrigatório para desenvolvimento.** A suíte de invariantes instancia o cliente do Supabase, que exige o `WebSocket` global — nativo apenas a partir do Node 22. Isso não afeta quem apenas hospeda: a VPS roda a imagem pronta.
 
-[Não lançado]: https://github.com/melgarafael/DeskcommCRM/compare/v5.58.0...HEAD
+[Não lançado]: https://github.com/melgarafael/DeskcommCRM/compare/v5.58.1...HEAD
+[5.58.1]: https://github.com/melgarafael/DeskcommCRM/compare/v5.58.0...v5.58.1
 [5.58.0]: https://github.com/melgarafael/DeskcommCRM/compare/v5.57.7...v5.58.0
 [5.57.7]: https://github.com/melgarafael/DeskcommCRM/compare/v5.57.6...v5.57.7
 [5.57.6]: https://github.com/melgarafael/DeskcommCRM/compare/v5.57.5...v5.57.6
