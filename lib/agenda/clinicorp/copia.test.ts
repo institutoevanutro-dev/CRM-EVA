@@ -6,7 +6,7 @@ vi.mock("@/lib/webhooks/secrets", () => ({
   decryptWebhookSecret: vi.fn(async () => "token-ficticio"),
 }));
 
-const { copiarDaClinicorp, MOTIVOS, DIAS_COPIADOS } = await import("./copia");
+const { apagarPassadoDaClinicorp, copiarDaClinicorp, MOTIVOS, DIAS_COPIADOS } = await import("./copia");
 
 /**
  * A cópia contra um receptor HTTP falso (nenhum dado real). Mede: o pedido
@@ -107,6 +107,36 @@ describe("copiarDaClinicorp", () => {
     expect(integracao.last_sync_error).toBeNull();
     // A cópia do passado distante some.
     expect(db.tabelas.calendar_clinicorp_events).toEqual([]);
+  });
+
+  it("0455: o \"Nome na Agenda\" que o gestor deu não é desfeito pela cópia; nome vazio é preenchido", async () => {
+    db.tabelas.calendar_clinicorp_professionals!.push(
+      { organization_id: ORG, professional_id: "9001", name: "Dra. Fictícia · Serra" },
+      { organization_id: ORG, professional_id: "9002", name: null },
+    );
+    const { fetchImpl } = receptor((url) =>
+      url.pathname.endsWith("/professional/list_all_professionals")
+        ? json([
+            { id: 9001, name: "Nome de Lá" },
+            { id: 9002, name: "Outra de Lá" },
+          ])
+        : json([]),
+    );
+    await copiarDaClinicorp(db.cliente as never, ORG, { agora: AGORA, fetchImpl });
+    expect(db.tabelas.calendar_clinicorp_professionals).toEqual([
+      { organization_id: ORG, professional_id: "9001", name: "Dra. Fictícia · Serra" },
+      { organization_id: ORG, professional_id: "9002", name: "Outra de Lá" },
+    ]);
+  });
+
+  it("0455: a varredura apaga o passado de TODA organização, inclusive a só de webhook", async () => {
+    const OUTRA = "bbbbbbbb-0000-4000-8000-000000000002";
+    db.tabelas.calendar_clinicorp_events!.push(
+      { organization_id: OUTRA, id: "velho-webhook", ends_at: "2026-09-01T00:00:00.000Z", patient_name: "Paciente Fictícia" },
+      { organization_id: OUTRA, id: "recente", ends_at: "2026-11-20T00:00:00.000Z" },
+    );
+    expect(await apagarPassadoDaClinicorp(db.cliente as never, AGORA)).toBe(2);
+    expect(db.tabelas.calendar_clinicorp_events!.map((l) => l.id)).toEqual(["recente"]);
   });
 
   it("com assinante (conta de grupo), manda `subscriber_id`", async () => {

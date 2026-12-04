@@ -359,8 +359,8 @@ export default async function AgendaPage() {
          *
          * `titulo: "Ocupado"` é o rótulo, não o nome do evento — ver o
          * comentário da consulta acima sobre por que o `title` não é lido.
-         * `quemSeraAtendido` fica ausente de propósito: o tipo já documenta essa
-         * ausência como o caso do Google.
+         * `quemSeraAtendido` só existe no bloco da Clinicorp com paciente
+         * (0455); no do Google fica ausente, como o tipo documenta.
          */
         externos.map((e) => {
           return {

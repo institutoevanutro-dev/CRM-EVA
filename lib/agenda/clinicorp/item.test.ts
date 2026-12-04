@@ -208,6 +208,21 @@ describe("lerEventoDoWebhook", () => {
     expect(com({})).toMatchObject({ category_color: null, category_description: null });
   });
 
+  it("cor só com 3, 4, 6 ou 8 dígitos; corte de texto nunca parte um emoji", () => {
+    const com = (extra: object) => lerEventoDoWebhook({ Payload: { ...documento, ...extra } }, FUSO);
+    for (const ok of ["#abc", "#abcd", "#aabbcc", "#aabbccdd"]) expect(com({ CategoryColor: ok })).toMatchObject({ category_color: ok });
+    for (const ruim of ["#abcde", "#abcdeff", "#ab"]) expect(com({ CategoryColor: ruim })).toMatchObject({ category_color: null });
+    // 199 letras + emoji (2 unidades UTF-16): pelo comprimento UTF-16 o corte em
+    // 200 deixaria meio emoji; por ponto de código ele cabe inteiro.
+    const nome = `${"a".repeat(199)}😊b`;
+    const o = com({ CategoryDescription: nome });
+    const d = (o as { category_description: string }).category_description;
+    expect(Array.from(d)).toHaveLength(200);
+    expect(d.endsWith("😊")).toBe(true);
+    expect(() => JSON.parse(JSON.stringify(d))).not.toThrow();
+    expect(/[\uD800-\uDBFF](?![\uDC00-\uDFFF])/.test(d)).toBe(false);
+  });
+
   it("sem Payload, Payload que não é objeto ou documento ilegível: nada", () => {
     expect(lerEventoDoWebhook(null, FUSO)).toBeNull();
     expect(lerEventoDoWebhook({ Event: "x" }, FUSO)).toBeNull();

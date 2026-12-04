@@ -44,6 +44,16 @@ language sql
 volatile
 set search_path = public
 as $$
+  -- (0455) Horário que o próprio CRM marcou lá (0446) não guarda o nome: ele veio
+  -- do contato (ou do telefone, sem nome), e a anonimização do contato não alcança
+  -- esta cópia. Limpa também o que chegou antes do vínculo (o aviso pode correr
+  -- na frente da resposta da marcação).
+  update public.calendar_clinicorp_events e
+     set patient_name = null, updated_at = now()
+   where e.organization_id = p_org
+     and e.patient_name is not null
+     and exists (select 1 from public.calendar_appointments a where a.organization_id = p_org and a.clinicorp_appointment_id = e.external_id);
+
   with itens as (
     select distinct on (x.external_id) x.*
       from jsonb_to_recordset(coalesce(p_itens, '[]'::jsonb)) as x(
@@ -63,7 +73,8 @@ as $$
       (organization_id, external_id, professional_id, clinic_id, starts_at, ends_at, status, external_updated_at,
        patient_name, category_color, category_description)
     select p_org, i.external_id, i.professional_id, i.clinic_id, i.starts_at, i.ends_at, i.status, i.external_updated_at,
-           i.patient_name, i.category_color, i.category_description
+           case when exists (select 1 from public.calendar_appointments a where a.organization_id = p_org and a.clinicorp_appointment_id = i.external_id) then null else i.patient_name end,
+           i.category_color, i.category_description
       from itens i
     on conflict (organization_id, external_id) do update set
       professional_id = excluded.professional_id,
@@ -74,7 +85,8 @@ as $$
       external_updated_at = excluded.external_updated_at,
       -- (0455) null = este aviso não trouxe o campo (o de status não traz a
       -- cor): fica o que já se sabia. '' = veio vazio (categoria sem cor).
-      patient_name = coalesce(excluded.patient_name, e.patient_name),
+      patient_name = case when exists (select 1 from public.calendar_appointments a where a.organization_id = p_org and a.clinicorp_appointment_id = e.external_id) then null
+                          else coalesce(excluded.patient_name, e.patient_name) end,
       category_color = coalesce(excluded.category_color, e.category_color),
       category_description = coalesce(excluded.category_description, e.category_description),
       updated_at = now()
@@ -84,7 +96,8 @@ as $$
            e.patient_name, e.category_color, e.category_description)
           is distinct from
           (excluded.professional_id, excluded.clinic_id, excluded.starts_at, excluded.ends_at, excluded.status,
-           coalesce(excluded.patient_name, e.patient_name),
+           case when exists (select 1 from public.calendar_appointments a where a.organization_id = p_org and a.clinicorp_appointment_id = e.external_id) then null
+                else coalesce(excluded.patient_name, e.patient_name) end,
            coalesce(excluded.category_color, e.category_color),
            coalesce(excluded.category_description, e.category_description))
       and (e.external_updated_at is null
@@ -133,13 +146,26 @@ as $$
       on p.organization_id = o.organization_id
      and p.professional_id = o.professional_id
    where (auth.uid() is null
-          or p_org in (select public.fn_user_org_ids())
-          or public.fn_is_platform_admin())
+          or public.fn_is_platform_admin()
+          or (p_org in (select public.fn_user_org_ids())
+              -- (0455) A régua de `calendar_appointments_select`: o Prestador só
+              -- vê o paciente da PRÓPRIA agenda.
+              and (public.fn_user_role_in_org(p_org) <> 'provider' or p_owner = auth.uid())))
      and o.organization_id = p_org
      and p.user_id = p_owner
      and o.status <> 'cancelled'
      and o.starts_at < p_ate
-     and o.ends_at > p_de;
+     and o.ends_at > p_de
+     -- Mesma exclusão da ocupação (0446): o horário que o CRM marcou lá já é um
+     -- agendamento daqui, e o detalhe casaria com o bloco errado.
+     and not exists (
+       select 1 from public.calendar_appointments a
+        where a.organization_id = o.organization_id
+          and a.clinicorp_appointment_id = o.external_id
+          and a.status not in ('cancelled', 'no_show')
+          and a.excluded_at is null
+     )
+   order by o.starts_at, o.ends_at, o.external_id;
 $$;
 
 revoke execute on function public.fn_agenda_clinicorp_detalhes_do_dono(uuid, uuid, timestamptz, timestamptz) from public, anon;

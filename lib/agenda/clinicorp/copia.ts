@@ -66,6 +66,26 @@ const somarDias = (dia: string, dias: number): string => {
   return d.toISOString().slice(0, 10);
 };
 
+/**
+ * Apaga o horário que terminou há mais de GUARDA_DO_PASSADO_DIAS — e com ele o
+ * nome do paciente (0455). Sem `organizationId` é a varredura do cron, que
+ * alcança também a clínica só de webhook (sem credencial, ela nunca passa pela
+ * cópia). Devolve quantas linhas saíram.
+ */
+export async function apagarPassadoDaClinicorp(
+  admin: SupabaseClient,
+  agora: Date,
+  organizationId?: string,
+): Promise<number> {
+  let q = admin
+    .from("calendar_clinicorp_events")
+    .delete({ count: "exact" })
+    .lt("ends_at", new Date(agora.getTime() - GUARDA_DO_PASSADO_DIAS * 86_400_000).toISOString());
+  if (organizationId) q = q.eq("organization_id", organizationId);
+  const { count } = await q;
+  return count ?? 0;
+}
+
 export async function copiarDaClinicorp(
   admin: SupabaseClient,
   organizationId: string,
@@ -147,18 +167,24 @@ export async function copiarDaClinicorp(
       gravados += Number(data ?? 0);
     }
     if (profissionais.length > 0) {
+      // O nome da Clinicorp só PREENCHE: depois que o gestor dá o "Nome na
+      // Agenda" (0455), a cópia não o desfaz a cada rodada.
       const { error } = await admin.from("calendar_clinicorp_professionals").upsert(
         profissionais.map((p) => ({ organization_id: organizationId, ...p })),
-        { onConflict: "organization_id,professional_id" },
+        { onConflict: "organization_id,professional_id", ignoreDuplicates: true },
       );
       if (error) return registrarFalha("gravacao");
+      for (const p of profissionais.filter((x) => x.name)) {
+        await admin
+          .from("calendar_clinicorp_professionals")
+          .update({ name: p.name })
+          .eq("organization_id", organizationId)
+          .eq("professional_id", p.professional_id)
+          .is("name", null);
+      }
     }
 
-    await admin
-      .from("calendar_clinicorp_events")
-      .delete()
-      .eq("organization_id", organizationId)
-      .lt("ends_at", new Date(agora.getTime() - GUARDA_DO_PASSADO_DIAS * 86_400_000).toISOString());
+    await apagarPassadoDaClinicorp(admin, agora, organizationId);
     await admin
       .from("calendar_clinicorp_integrations")
       .update({ last_sync_at: agora.toISOString(), last_sync_error: null, updated_at: agora.toISOString() })

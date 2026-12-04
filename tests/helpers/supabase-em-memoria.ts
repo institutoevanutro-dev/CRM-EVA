@@ -48,7 +48,7 @@ export function supabaseEmMemoria(
       | { tipo: "select" }
       | { tipo: "insert"; linha: Linha | Linha[] }
       | { tipo: "update"; patch: Linha }
-      | { tipo: "upsert"; linha: Linha | Linha[]; chaves: string[] }
+      | { tipo: "upsert"; linha: Linha | Linha[]; chaves: string[]; ignorar?: boolean }
       | { tipo: "delete" } = {
       tipo: "select",
     };
@@ -73,10 +73,10 @@ export function supabaseEmMemoria(
         return { data: criadas, error: null };
       }
       if (acao.tipo === "upsert") {
-        const { chaves } = acao;
+        const { chaves, ignorar } = acao;
         const gravadas = (Array.isArray(acao.linha) ? acao.linha : [acao.linha]).map((linha) => {
           const existente = linhas.find((l) => chaves.every((c) => l[c] === linha[c]));
-          if (existente) return Object.assign(existente, linha);
+          if (existente) return ignorar ? existente : Object.assign(existente, linha);
           const nova = { ...linha };
           linhas.push(nova);
           return nova;
@@ -113,7 +113,7 @@ export function supabaseEmMemoria(
       if (soContar) return { data: null, error: null, count: todas.length };
       if (acao.tipo === "delete") {
         for (const l of todas) linhas.splice(linhas.indexOf(l), 1);
-        return { data: todas, error: null };
+        return { data: todas, error: null, count: todas.length };
       }
       const achadas = todas.slice(inicio, inicio + Math.min(limite, opcoes.maxRows ?? Infinity));
       if (acao.tipo === "update") for (const l of achadas) Object.assign(l, acao.patch);
@@ -175,8 +175,8 @@ export function supabaseEmMemoria(
       insert: (linha: Linha | Linha[]) => ((acao = { tipo: "insert", linha }), q),
       update: (patch: Linha) => ((acao = { tipo: "update", patch }), q),
       // `onConflict` = as colunas da chave; sem ele, `id`.
-      upsert: (linha: Linha | Linha[], o?: { onConflict?: string }) => (
-        (acao = { tipo: "upsert", linha, chaves: o?.onConflict?.split(",") ?? ["id"] }), q
+      upsert: (linha: Linha | Linha[], o?: { onConflict?: string; ignoreDuplicates?: boolean }) => (
+        (acao = { tipo: "upsert", linha, chaves: o?.onConflict?.split(",") ?? ["id"], ignorar: !!o?.ignoreDuplicates }), q
       ),
       delete: () => ((acao = { tipo: "delete" }), q),
       maybeSingle: uma(false),

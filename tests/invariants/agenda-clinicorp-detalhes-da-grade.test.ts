@@ -26,6 +26,7 @@ const VIZINHA = randomUUID();
 const DONO = randomUUID();
 const RECEPCAO = randomUUID();
 const DA_VIZINHA = randomUUID();
+const PRESTADORA = randomUUID();
 
 const INICIO = "2030-04-10T13:00:00.000Z";
 const FIM = "2030-04-10T14:30:00.000Z";
@@ -84,7 +85,7 @@ const gravado = async () =>
   ).rows[0];
 
 beforeAll(async () => {
-  for (const id of [DONO, RECEPCAO, DA_VIZINHA]) {
+  for (const id of [DONO, RECEPCAO, DA_VIZINHA, PRESTADORA]) {
     await pool.query("insert into auth.users(id, email) values ($1, $2)", [id, `${id}@invariant.test`]);
   }
   for (const [id, nome] of [
@@ -99,8 +100,8 @@ beforeAll(async () => {
   }
   await pool.query(
     `insert into user_organizations(organization_id, user_id, role, accepted_at)
-     values ($1, $2, 'admin', now()), ($1, $3, 'agent', now()), ($4, $5, 'admin', now())`,
-    [ORG, DONO, RECEPCAO, VIZINHA, DA_VIZINHA],
+     values ($1, $2, 'admin', now()), ($1, $3, 'agent', now()), ($4, $5, 'admin', now()), ($1, $6, 'provider', now())`,
+    [ORG, DONO, RECEPCAO, VIZINHA, DA_VIZINHA, PRESTADORA],
   );
   for (const org of [ORG, VIZINHA]) {
     await pool.query(
@@ -173,6 +174,42 @@ describe("0455: o detalhe da Clinicorp na grade", () => {
       ["connection_status", "ends_at", "fonte", "starts_at", "status", "transparency"].sort(),
     );
     expect(JSON.stringify(r.rows)).not.toContain(PACIENTE);
+  });
+
+  it("a Prestadora não lê o paciente da agenda da colega (régua de calendar_appointments_select)", async () => {
+    const r = await como(usuario(PRESTADORA), DETALHES, [ORG, DONO, ...JANELA]);
+    expect(r.rows).toEqual([]);
+    // Da própria agenda ela pode ler (aqui vazia, mas sem recusa).
+    await expect(como(usuario(PRESTADORA), DETALHES, [ORG, PRESTADORA, ...JANELA])).resolves.toBeTruthy();
+  });
+
+  it("horário que o CRM marcou lá não guarda o nome, nem quando o aviso chega antes do vínculo", async () => {
+    const OUTRO_INICIO = "2030-04-10T16:00:00.000Z";
+    const OUTRO_FIM = "2030-04-10T17:00:00.000Z";
+    const nosso = { ...item(), external_id: "6002", starts_at: OUTRO_INICIO, ends_at: OUTRO_FIM, patient_name: "Contato Ficticio" };
+    const lido = async () =>
+      (
+        await pool.query(
+          "select patient_name from calendar_clinicorp_events where organization_id = $1 and external_id = '6002'",
+          [ORG],
+        )
+      ).rows[0]?.patient_name;
+
+    // O aviso corre na frente da resposta da marcação: o nome entra...
+    await como(servico, GRAVAR, [ORG, JSON.stringify([nosso])]);
+    expect(await lido()).toBe("Contato Ficticio");
+    const ag = await pool.query(
+      `insert into calendar_appointments(organization_id, owner_user_id, title, starts_at, ends_at, status, source)
+       values ($1, $2, 'Avaliação', $3, $4, 'confirmed', 'mcp') returning id`,
+      [ORG, DONO, OUTRO_INICIO, OUTRO_FIM],
+    );
+    await como(servico, "update calendar_appointments set clinicorp_appointment_id = '6002' where id = $1", [ag.rows[0].id]);
+    // ...e o aviso seguinte (mesmo trazendo o nome de novo) o tira.
+    await como(servico, GRAVAR, [ORG, JSON.stringify([{ ...nosso, ends_at: "2030-04-10T17:15:00.000Z" }])]);
+    expect(await lido()).toBeNull();
+    // A grade não casa esse horário com detalhe: ele já é agendamento daqui (0446).
+    const r = await como(usuario(RECEPCAO), DETALHES, [ORG, DONO, ...JANELA]);
+    expect(r.rows.map((l) => new Date(l.starts_at).toISOString())).toEqual([INICIO]);
   });
 
   it("desmarcado some do detalhe", async () => {

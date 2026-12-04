@@ -85,13 +85,15 @@ const itemSchema = z.object({
 
 /** Texto do campo, aparado e cortado; ausente ou de outro tipo = `null` (não veio). */
 const texto = (v: unknown, max: number): string | null =>
-  typeof v === "string" ? v.trim().slice(0, max) : null;
+  // Por ponto de código, não por unidade UTF-16: cortar um emoji ao meio deixa
+  // surrogate solto, o Postgres recusa o jsonb e o lote inteiro falha.
+  typeof v === "string" ? Array.from(v.trim()).slice(0, max).join("").trim() : null;
 
 /** Cor só em hex ("#fff9c4"); vazio apaga; outro formato conta como não veio. */
 const cor = (v: unknown): string | null => {
   const t = texto(v, 20);
   if (t === null || t === "") return t;
-  return /^#[0-9a-f]{3,8}$/i.test(t) ? t.toLowerCase() : null;
+  return /^#(?:[0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})$/i.test(t) ? t.toLowerCase() : null;
 };
 
 const profissionalSchema = z.object({ id: idSchema, name: z.string().trim().max(200).nullish() });

@@ -9,7 +9,7 @@
  */
 import { NextResponse, type NextRequest } from "next/server";
 
-import { copiarDaClinicorp } from "@/lib/agenda/clinicorp/copia";
+import { apagarPassadoDaClinicorp, copiarDaClinicorp } from "@/lib/agenda/clinicorp/copia";
 import { audit } from "@/lib/audit";
 import { env } from "@/lib/env";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -30,6 +30,10 @@ async function executar(req: NextRequest) {
       { status: 401 },
     );
   const db = createAdminClient();
+  // Retenção (0455): o horário passado sai de TODA organização, inclusive da só
+  // de webhook, que o laço abaixo não visita. Varredura sem seletor: o único
+  // predicado é a idade, a mesma régua da cópia.
+  const apagados = await apagarPassadoDaClinicorp(db, new Date()).catch(() => 0);
   const { data, error } = await db
     .from("calendar_clinicorp_integrations")
     .select("organization_id")
@@ -74,7 +78,7 @@ async function executar(req: NextRequest) {
         });
     }
   }
-  return NextResponse.json({ data: { integracoes: (data ?? []).length, copiadas, falhas } });
+  return NextResponse.json({ data: { integracoes: (data ?? []).length, copiadas, falhas, apagados } });
 }
 
 export const GET = executar;
