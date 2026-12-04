@@ -12,6 +12,7 @@ import { requireAuth, resolveActiveOrg } from "@/lib/auth/server";
 import { traduzir } from "@/lib/i18n/dicionario";
 import { periodoDoAtalho } from "@/lib/relatorios/atalhos-de-periodo";
 import { fusoDoRelatorio } from "@/lib/relatorios/janela";
+import { CabecalhoDaPagina } from "@/components/shell/CabecalhoDaPagina";
 
 export const metadata = { title: "Vendas" };
 export const dynamic = "force-dynamic";
@@ -26,12 +27,10 @@ export default async function Page() {
 
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto">
-      <div>
-        <h1 className="text-xl font-semibold">{t("Vendas")}</h1>
-        <p className="text-sm text-text-muted">
-          {t("Quanto você vendeu, quantas vendas, o ticket médio e a conversão — os negócios ganhos no funil.")}
-        </p>
-      </div>
+      <CabecalhoDaPagina
+        titulo={t("Vendas")}
+        descricao={t("Quanto você vendeu, quantas vendas, o ticket médio e a conversão — os negócios ganhos no funil.")}
+      />
       <PainelDeVendas periodoInicial={periodoDoAtalho("mes", new Date(), tz)} tz={tz} />
     </div>
   );

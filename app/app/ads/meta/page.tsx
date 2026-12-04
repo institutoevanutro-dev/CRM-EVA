@@ -28,6 +28,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { fusoUtilizavel } from "@/lib/tempo/fusos";
 
 import { MetaAdsClient } from "./_components/MetaAdsClient";
+import { CabecalhoDaPagina } from "@/components/shell/CabecalhoDaPagina";
 
 export const metadata = { title: "Meta Ads" };
 export const dynamic = "force-dynamic";
@@ -60,14 +61,12 @@ export default async function MetaAdsPage() {
       data-superficie="clara"
       className="-m-(--margem-do-conteudo) flex min-h-[calc(100%+2*var(--margem-do-conteudo)-var(--altura-das-abas,0px))] flex-col gap-6 bg-bg p-(--margem-do-conteudo) text-text"
     >
-      <header>
-        <h1 className="titulo-tela">{t("Meta Ads")}</h1>
-        <p className="max-w-3xl text-sm text-muted-foreground">
-          {t(
+      <CabecalhoDaPagina
+        titulo={t("Meta Ads")}
+        descricao={t(
             "O desempenho das campanhas que estão trazendo gente para cá. Os números vêm da plataforma no momento em que você clica em Atualizar — nada fica guardado aqui.",
           )}
-        </p>
-      </header>
+      />
 
       {conexao.conectada ? (
         <MetaAdsClient

@@ -41,6 +41,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { useT } from "@/hooks/i18n/useT";
+import { CabecalhoDaPagina } from "@/components/shell/CabecalhoDaPagina";
 
 interface Ponto {
   id: string;
@@ -176,14 +177,17 @@ export function PainelDeProvedores() {
   const semChave = dados.credenciais.length === 0;
 
   return (
-    <div className="mx-auto w-full max-w-5xl" data-testid="painel-de-provedores">
-      <header className="mb-6">
-        <h1 className="titulo-tela">{t("Provedores de IA")}</h1>
-        <p className="mt-1 max-w-2xl text-sm text-muted-foreground">
-          {t("Seu sistema usa inteligência artificial em")} {dados.pontos.length}{" "}
+    <div className="w-full" data-testid="painel-de-provedores">
+      <CabecalhoDaPagina
+        className="mb-6"
+        titulo={t("Provedores de IA")}
+        descricao={
+          <>
+            {t("Seu sistema usa inteligência artificial em")} {dados.pontos.length}{" "}
           {t("lugares diferentes. Aqui você vê qual está atendendo cada um — e troca, se quiser.")}
-        </p>
-      </header>
+          </>
+        }
+      />
 
       {semChave && (
         <Card className="mb-6 border-warning/40 bg-warning/5 p-4" data-testid="aviso-sem-chave">

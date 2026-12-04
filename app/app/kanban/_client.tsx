@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useActiveOrg } from "@/hooks/auth/AuthProvider";
 import { regrasDeClienteDe } from "@/lib/contacts/cliente-para-o-funil";
 import { useT } from "@/hooks/i18n/useT";
+import { CabecalhoDaPagina } from "@/components/shell/CabecalhoDaPagina";
 
 import { ImportarLeads } from "./_components/ImportarLeads";
 import { EmptyPipeline } from "@/components/empty";
@@ -101,11 +102,16 @@ function textoDoErro(e: unknown, t: (texto: string) => string): string {
 }
 
 export function FunisClient({
+  titulo,
+  descricao,
   funis: funisDoServidor,
   arquivados: arquivadosDoServidor,
   podeGerenciar,
   podeImportar,
 }: {
+  /** O cabeçalho é desenhado aqui, e não na page, porque o botão principal mora nele. */
+  titulo: string;
+  descricao?: string;
   funis: FunilDaLista[];
   /**
    * O que foi arquivado (#979) — SEPARADO dos vivos, nunca concatenado. É
@@ -459,6 +465,8 @@ export function FunisClient({
 
   if (funis.length === 0) {
     return (
+      <>
+      <CabecalhoDaPagina titulo={titulo} descricao={descricao} />
       <div className="flex flex-1 flex-col items-center justify-center gap-4">
         {formularioDeCriacao}
         {novo === null && (
@@ -485,26 +493,33 @@ export function FunisClient({
             de um arquivo que o usuário não consegue ver. */}
         {gavetaDeArquivados}
       </div>
+      </>
     );
   }
 
   return (
+    <>
+    <CabecalhoDaPagina
+      titulo={titulo}
+      descricao={descricao}
+      acoes={
+        podeGerenciar || podeImportar ? (
+          <>
+            {/* A porta da importação fica AQUI, e não numa tela própria: é desta
+                lista que se escolhe o funil, e a planilha precisa de um destino.
+                Uma rota nova exigiria um item de menu para uma coisa que se faz
+                uma vez por mês — ruído permanente para um gesto ocasional. */}
+            {podeImportar ? <ImportarLeads funis={funis} /> : null}
+            {podeGerenciar && novo === null ? (
+              <Button onClick={() => setNovo("")} disabled={ocupado} data-testid="novo-funil">
+                <Plus size={16} className="mr-2" aria-hidden /> {t("Novo funil")}
+              </Button>
+            ) : null}
+          </>
+        ) : null
+      }
+    />
     <div className="flex flex-col gap-4">
-      {(podeGerenciar || podeImportar) && (
-        <div className="flex flex-col gap-2 sm:flex-row sm:justify-end">
-          {/* A porta da importação fica AQUI, e não numa tela própria: é desta
-              lista que se escolhe o funil, e a planilha precisa de um destino.
-              Uma rota nova exigiria um item de menu para uma coisa que se faz
-              uma vez por mês — ruído permanente para um gesto ocasional. */}
-          {podeImportar ? <ImportarLeads funis={funis} /> : null}
-          {podeGerenciar && novo === null ? (
-            <Button onClick={() => setNovo("")} disabled={ocupado} data-testid="novo-funil" className="w-full sm:w-auto">
-              <Plus size={16} className="mr-2" aria-hidden /> {t("Novo funil")}
-            </Button>
-          ) : null}
-        </div>
-      )}
-
       {formularioDeCriacao}
 
       {erro?.id === null && (
@@ -842,5 +857,6 @@ export function FunisClient({
         </p>
       )}
     </div>
+    </>
   );
 }

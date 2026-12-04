@@ -3,6 +3,7 @@ import { requireAuth } from "@/lib/auth/server";
 import { traduzir } from "@/lib/i18n/dicionario";
 
 import { ActivityReportClient } from "./_components/ActivityReportClient";
+import { CabecalhoDaPagina } from "@/components/shell/CabecalhoDaPagina";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Atividades" };
@@ -15,12 +16,10 @@ export default async function ActivitiesReportPage() {
 
   return (
     <div className="flex h-full flex-col gap-6">
-      <header>
-        <h1 className="titulo-tela">{t("Atividades")}</h1>
-        <p className="text-sm text-muted-foreground">
-          {t("O que aconteceu na operação no período — e quanto disso foi a equipe.")}
-        </p>
-      </header>
+      <CabecalhoDaPagina
+        titulo={t("Atividades")}
+        descricao={t("O que aconteceu na operação no período — e quanto disso foi a equipe.")}
+      />
 
       <ActivityReportClient />
     </div>

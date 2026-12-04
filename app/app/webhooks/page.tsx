@@ -4,6 +4,7 @@ import { requireAuth, resolveActiveOrg } from "@/lib/auth/server";
 import { ROLE_RANK } from "@/lib/auth/types";
 import { traduzir } from "@/lib/i18n/dicionario";
 import { WebhooksClient } from "./_components/WebhooksClient";
+import { CabecalhoDaPagina } from "@/components/shell/CabecalhoDaPagina";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Formulários e automações" };
@@ -17,15 +18,13 @@ export default async function WebhooksPage() {
 
   return (
     <div className="flex h-full flex-col gap-6">
-      <header>
-        <h1 className="titulo-tela">{traduzir("Formulários e automações", idioma)}</h1>
-        <p className="text-sm text-muted-foreground">
-          {traduzir(
+      <CabecalhoDaPagina
+        titulo={traduzir("Formulários e automações", idioma)}
+        descricao={traduzir(
             "Receba contatos dos formulários do seu site e crie automações que agem sozinhas.",
             idioma,
           )}
-        </p>
-      </header>
+      />
       <WebhooksClient />
     </div>
   );

@@ -4,6 +4,7 @@ import { requireAuth, resolveActiveOrg } from "@/lib/auth/server";
 import { ROLE_RANK } from "@/lib/auth/types";
 import { traduzir } from "@/lib/i18n/dicionario";
 import { AgentInboxList } from "./_components/AgentInboxList";
+import { CabecalhoDaPagina } from "@/components/shell/CabecalhoDaPagina";
 
 export const metadata = { title: "Central de avisos" };
 
@@ -20,15 +21,13 @@ export default async function AgentInboxPage() {
 
   return (
     <div className="flex h-full flex-col gap-6">
-      <header>
-        <h1 className="titulo-tela">{traduzir("Central de avisos", idioma)}</h1>
-        <p className="text-sm text-muted-foreground">
-          {traduzir(
+      <CabecalhoDaPagina
+        titulo={traduzir("Central de avisos", idioma)}
+        descricao={traduzir(
             "O que o assistente passou para a equipe: conexões caídas, tarefas que falharam, atendimentos passados a pessoas.",
             idioma,
           )}
-        </p>
-      </header>
+      />
       <AgentInboxList canResolve={canResolve} />
     </div>
   );

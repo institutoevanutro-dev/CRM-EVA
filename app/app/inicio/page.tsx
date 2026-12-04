@@ -9,6 +9,7 @@ import { createClient } from "@/lib/supabase/server";
 import { fusoUtilizavel } from "@/lib/tempo/fusos";
 import { PainelInicio } from "./_components/PainelInicio";
 import { PausaGeralDaIA } from "./_components/PausaGeralDaIA";
+import { CabecalhoDaPagina } from "@/components/shell/CabecalhoDaPagina";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Início" };
@@ -46,14 +47,12 @@ export default async function InicioPage() {
   });
   return (
     <div className="flex h-full flex-col gap-8">
-      <header>
-        {/* A sobrancelha é a data (D1.13): "Início" já está no menu e na aba. */}
-        <p className="rotulo-secao text-text-muted">{hoje}</p>
-        <h1 className="mt-1 titulo-tela">
-          {primeiroNome ? `${saudacao}, ${primeiroNome}` : saudacao}
-        </h1>
-        <p className="mt-1 text-sm text-text-muted">{t("O que precisa da sua atenção hoje, num lugar só.")}</p>
-      </header>
+      {/* A sobrancelha é a data (D1.13): "Início" já está no menu e na aba. */}
+      <CabecalhoDaPagina
+        sobre={hoje}
+        titulo={primeiroNome ? `${saudacao}, ${primeiroNome}` : saudacao}
+        descricao={t("O que precisa da sua atenção hoje, num lugar só.")}
+      />
       <PausaGeralDaIA pausa={pausa} podeMudar={roleAtLeast(org.role, "manager")} fuso={fuso} />
       <PainelInicio />
     </div>

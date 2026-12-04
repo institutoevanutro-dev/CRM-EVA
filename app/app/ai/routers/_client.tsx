@@ -31,8 +31,12 @@ import { useRouters, useCreateRouter, type RouterListItem } from "@/hooks/ai/use
 import type { ChannelSessionLite } from "../agents/[id]/_components/AgentForm";
 import { rotuloDoEstadoDoCanal } from "@/lib/channels/estado";
 import { useT } from "@/hooks/i18n/useT";
+import { CabecalhoDaPagina } from "@/components/shell/CabecalhoDaPagina";
 
 interface Props {
+  /** O cabeçalho é desenhado aqui, e não na page, porque o botão principal mora nele. */
+  titulo: string;
+  descricao?: string;
   initialState: { routers: RouterListItem[] };
   channelSessions: ChannelSessionLite[];
 }
@@ -47,7 +51,7 @@ function channelLabel(
   return s.phone_number ? `${s.display_name} · ${s.phone_number}` : s.display_name;
 }
 
-export function RoutersClient({ initialState, channelSessions }: Props) {
+export function RoutersClient({ titulo, descricao, initialState, channelSessions }: Props) {
   const t = useT();
   const { data } = useRouters(initialState);
   const routers = data?.routers ?? [];
@@ -55,15 +59,19 @@ export function RoutersClient({ initialState, channelSessions }: Props) {
   const [createOpen, setCreateOpen] = React.useState(false);
 
   return (
-    <div className="flex flex-col gap-4">
-      <div className="flex sm:justify-end">
-        {canManagePerm && (
-          <Button onClick={() => setCreateOpen(true)} className="w-full sm:w-auto">
+    <>
+    <CabecalhoDaPagina
+      titulo={titulo}
+      descricao={descricao}
+      acoes={
+        canManagePerm ? (
+          <Button onClick={() => setCreateOpen(true)}>
             <Plus /> {t("Novo roteador")}
           </Button>
-        )}
-      </div>
-
+        ) : null
+      }
+    />
+    <div className="flex flex-col gap-4">
       {routers.length === 0 ? (
         <Card className="flex flex-col items-center gap-3 p-10 text-center">
           <Signpost size={32} className="text-muted-foreground" aria-hidden />
@@ -114,6 +122,7 @@ export function RoutersClient({ initialState, channelSessions }: Props) {
         channelSessions={channelSessions}
       />
     </div>
+    </>
   );
 }
 

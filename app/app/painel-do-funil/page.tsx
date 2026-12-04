@@ -13,6 +13,7 @@ import { ROLE_RANK } from "@/lib/auth/types";
 import { traduzir } from "@/lib/i18n/dicionario";
 
 import { PainelDoFunilClient } from "./_components/PainelDoFunilClient";
+import { CabecalhoDaPagina } from "@/components/shell/CabecalhoDaPagina";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Painel do funil" };
@@ -33,14 +34,12 @@ export default async function PainelDoFunilPage() {
       data-superficie="clara"
       className="-m-(--margem-do-conteudo) flex min-h-[calc(100%+2*var(--margem-do-conteudo)-var(--altura-das-abas,0px))] flex-col gap-6 bg-bg p-(--margem-do-conteudo) text-text"
     >
-      <header>
-        <h1 className="titulo-tela">{t("Painel do funil")}</h1>
-        <p className="max-w-3xl text-sm text-muted-foreground">
-          {t(
+      <CabecalhoDaPagina
+        titulo={t("Painel do funil")}
+        descricao={t(
             "Quem chegou, quem interagiu, quem compareceu e quanto custou cada venda, no mesmo período e no mesmo funil. Embaixo de cada número está o que ele conta.",
           )}
-        </p>
-      </header>
+      />
       <PainelDoFunilClient podeConectar={podeConectar} />
     </div>
   );

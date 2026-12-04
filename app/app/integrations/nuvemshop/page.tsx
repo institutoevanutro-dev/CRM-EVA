@@ -10,7 +10,6 @@
  * lives at /api/v1/integrations/nuvemshop/callback.
  */
 
-import { Storefront } from "@/lib/ui/icons";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { loadAuthUser, resolveActiveOrg } from "@/lib/auth/server";
@@ -22,6 +21,7 @@ import { Suspense } from "react";
 import { tagDeIdioma } from "@/lib/i18n/datas";
 import { normalizarIdioma } from "@/lib/i18n/idiomas";
 import { traduzir } from "@/lib/i18n/dicionario";
+import { CabecalhoDaPagina } from "@/components/shell/CabecalhoDaPagina";
 
 interface IntegrationRow {
   id: string;
@@ -57,22 +57,15 @@ export default async function NuvemshopIntegrationPage() {
   const isAdmin = activeOrg?.role === "admin" || (user?.is_platform_admin === true && !user.support);
 
   return (
-    <div className="mx-auto max-w-3xl space-y-6">
+    <div className="max-w-3xl space-y-6">
       <Suspense fallback={null}>
         <StatusToast />
       </Suspense>
 
-      <header className="flex items-start gap-4">
-        <div className="rounded-md border border-border bg-surface p-3">
-          <Storefront size={28} weight="duotone" className="text-muted-foreground" />
-        </div>
-        <div>
-          <h1 className="text-xl font-semibold">Nuvemshop</h1>
-          <p className="mt-1 text-sm text-muted-foreground">
-            {traduzir("Sincroniza pedidos, produtos e clientes via OAuth + webhooks.", idioma)}
-          </p>
-        </div>
-      </header>
+      <CabecalhoDaPagina
+        titulo="Nuvemshop"
+        descricao={traduzir("Sincroniza pedidos, produtos e clientes via OAuth + webhooks.", idioma)}
+      />
 
       {!configured ? (
         <Card>

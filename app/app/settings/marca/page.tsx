@@ -41,6 +41,7 @@ import { createClient } from "@/lib/supabase/server";
 import { traduzir } from "@/lib/i18n/dicionario";
 
 import { FormularioDaMarcaDaOrganizacao } from "./_form";
+import { CabecalhoDaPagina } from "@/components/shell/CabecalhoDaPagina";
 
 export const metadata = { title: "Marca" };
 export const dynamic = "force-dynamic";
@@ -70,12 +71,10 @@ export default async function MarcaDaOrganizacaoPage() {
 
   return (
     <div className="flex h-full flex-col gap-6 overflow-y-auto">
-      <header>
-        <h1 className="titulo-tela">{traduzir("Marca", idioma)}</h1>
-        <p className="max-w-2xl text-sm text-muted-foreground">
-          {traduzir("O nome e a cor que a sua empresa mostra para quem trabalha aqui dentro.", idioma)}
-        </p>
-      </header>
+      <CabecalhoDaPagina
+        titulo={traduzir("Marca", idioma)}
+        descricao={traduzir("O nome e a cor que a sua empresa mostra para quem trabalha aqui dentro.", idioma)}
+      />
 
       {error ? (
         // Falha de leitura não pode abrir o formulário vazio: salvar ali

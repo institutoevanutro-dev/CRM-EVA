@@ -3,6 +3,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { empresaExigeMfa } from "@/lib/auth/politica-mfa";
 import { SecurityClient } from "./_client";
 import { traduzir } from "@/lib/i18n/dicionario";
+import { CabecalhoDaPagina } from "@/components/shell/CabecalhoDaPagina";
 
 export const metadata = { title: "Segurança" };
 
@@ -42,15 +43,13 @@ export default async function SecurityPage() {
 
   return (
     <div className="flex h-full flex-col gap-6">
-      <header>
-        <h1 className="titulo-tela">{traduzir("Segurança", idioma)}</h1>
-        <p className="text-sm text-muted-foreground">
-          {traduzir(
+      <CabecalhoDaPagina
+        titulo={traduzir("Segurança", idioma)}
+        descricao={traduzir(
             "A verificação em duas etapas da sua conta, os códigos de recuperação e as sessões abertas.",
             idioma,
           )}
-        </p>
-      </header>
+      />
 
       <SecurityClient
         mfaEnrolled={enrolled}

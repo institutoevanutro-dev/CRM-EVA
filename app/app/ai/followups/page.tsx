@@ -10,6 +10,7 @@ import type { FollowupFlowPointerRow } from "@/hooks/followup/useFollowupFlows";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { lerConfigDosBloqueios } from "@/lib/followup/bloqueios-obrigatorios";
 import { FlowsList } from "./_components/FlowsList";
+import { NovoFluxo } from "./_components/NewFlowDialog";
 import { HorarioDeEnvio } from "./_components/HorarioDeEnvio";
 import { QueueTab } from "./_components/QueueTab";
 
@@ -53,6 +54,7 @@ export default async function FollowupFlowsPage() {
       <CabecalhoDaPagina
         titulo="Follow-ups"
         descricao={t("Mensagens automáticas para retomar a conversa — depois de um silêncio, de uma mudança de etapa, de um aviso de outro sistema ou de uma resposta do contato.")}
+        acoes={canWrite ? <NovoFluxo /> : null}
       />
       <HorarioDeEnvio
         initial={janela && { dias: janela.dias, intervalos: janela.intervalos }}

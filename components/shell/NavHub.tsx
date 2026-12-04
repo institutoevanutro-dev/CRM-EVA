@@ -6,6 +6,7 @@ import type { Role } from "@/lib/auth/types";
 import { traduzir } from "@/lib/i18n/dicionario";
 import { IDIOMA_PADRAO, type Idioma } from "@/lib/i18n/idiomas";
 import { hubSections, type NavGroupId } from "@/lib/navigation/registry";
+import { CabecalhoDaPagina } from "@/components/shell/CabecalhoDaPagina";
 
 interface NavHubProps {
   interfaceSettings?: InterfaceSettings;
@@ -62,10 +63,10 @@ export function NavHub({
 
   return (
     <div className="flex h-full flex-col gap-8">
-      <header>
-        <h1 className="titulo-tela">{traduzir(title, locale)}</h1>
-        {subtitle && <p className="text-sm text-muted-foreground">{traduzir(subtitle, locale)}</p>}
-      </header>
+      <CabecalhoDaPagina
+        titulo={traduzir(title, locale)}
+        descricao={subtitle ? traduzir(subtitle, locale) : undefined}
+      />
 
       {secoes.map(({ section, items }) => (
         <section
