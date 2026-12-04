@@ -194,6 +194,20 @@
       "col": 3,
       "type": "logic",
       "label": "trg_redigir_campanhas_anonimizado + export-collector — apaga e entrega"
+    },
+    {
+      "id": "modelo",
+      "lane": "motor",
+      "col": 4,
+      "type": "logic",
+      "label": "modelo.ts — modelo aprovado da Meta (0454): cada campo vira variável da campanha, conferido contra o espelho do número; o envio vira type template"
+    },
+    {
+      "id": "meta-templates",
+      "lane": "dados",
+      "col": 4,
+      "type": "database",
+      "label": "meta_templates — o espelho dos modelos aprovados, por número"
     }
   ],
   "edges": [
@@ -227,6 +241,11 @@
     { "id": "lgpd-apaga", "from": "lgpd", "to": "campaign-recipients", "label": "anonimizar apaga telefone e texto; o export entrega" },
     { "id": "detalhe-le-metricas", "from": "detalhe", "to": "rota-metricas", "label": "funil, progresso e quem ficou de fora" },
     { "id": "metricas-le-destinatarios", "from": "rota-metricas", "to": "campaign-recipients", "label": "contagem por carimbo, não por status" },
-    { "id": "antiban-edita-knobs", "from": "antiban", "to": "channel-knobs", "label": "o operador ajusta o ritmo do número aqui" }
+    { "id": "antiban-edita-knobs", "from": "antiban", "to": "channel-knobs", "label": "o operador ajusta o ritmo do número aqui" },
+    { "id": "nova-le-modelos", "from": "nova", "to": "meta-templates", "label": "GET /channels/templates: os modelos DESTE número" },
+    { "id": "rota-criar-confere-modelo", "from": "rota-criar", "to": "modelo", "label": "com modelo: confere e deriva o texto (message_body)" },
+    { "id": "acao-confere-modelo", "from": "rota-acao", "to": "modelo", "label": "preparar confere de novo; testar sai como modelo" },
+    { "id": "rodada-monta-modelo", "from": "rodada", "to": "modelo", "label": "valores DESTA pessoa → type template, mesmo ator" },
+    { "id": "modelo-le-espelho", "from": "modelo", "to": "meta-templates", "label": "aprovado? suportado? todo campo preenchido?" }
   ]
 }

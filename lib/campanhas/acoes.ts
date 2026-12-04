@@ -24,6 +24,7 @@ import { logger } from "@/lib/logger";
 
 import { baseLegalValida, motivoParaExcluir, recusouMarketing } from "./elegibilidade";
 import { ehStatusDaCampanha, podeTransitar } from "./maquina-de-estados";
+import { conteudoDoEnvio, resolverModeloDaCampanha, valoresGravados } from "./modelo";
 import { gravarPool, lerPoolExtra } from "./pool-de-numeros";
 import { prepararCampanha } from "./preparacao";
 import { nomeDoContato } from "@/lib/contacts/rotulo-do-contato";
@@ -52,6 +53,10 @@ export interface CampanhaCarregada {
   pipeline_id: string | null;
   stage_id: string | null;
   agent_id: string | null;
+  /** O modelo aprovado (migration 0454). `null` = texto livre. */
+  template_name: string | null;
+  template_language: string | null;
+  template_values: unknown;
 }
 
 export type Recusa = { ok: false; codigo: ApiErrorCode; mensagem: string; status: number };
@@ -61,7 +66,7 @@ const COLUNAS =
   "id, organization_id, name, status, channel_session_id, message_body, base_legal, lia_ref, " +
   "audience_filter, audience_version, content_version, scheduled_at, description, " +
   "intervalo_segundos, janela_inicio_hora, janela_fim_hora, teto_diario, teto_horario, " +
-  "pipeline_id, stage_id, agent_id";
+  "pipeline_id, stage_id, agent_id, template_name, template_language, template_values";
 
 export async function carregarCampanha(
   admin: SupabaseClient,
@@ -148,6 +153,33 @@ export async function prepararAcao(
     };
   }
 
+  // Com MODELO APROVADO, a definição é conferida de novo AGORA: ela pode ter
+  // sido pausada, reprovada ou editada na plataforma desde que a campanha foi
+  // escrita. Recusar aqui, com a frase, é melhor que a fila falhar uma pessoa
+  // por vez; e o texto congelado na lista é o do modelo de hoje.
+  let corpo = c.message_body ?? "";
+  let versao = c.content_version;
+  if (c.template_name) {
+    const modelo = await resolverModeloDaCampanha(admin, {
+      organizationId: c.organization_id,
+      channelSessionId: c.channel_session_id,
+      modelo: { name: c.template_name, language: c.template_language ?? "", values: valoresGravados(c.template_values) },
+    });
+    if (!modelo.ok) {
+      return { ok: false, codigo: "campanha_conteudo_invalido", mensagem: modelo.mensagem, status: 422 };
+    }
+    if (modelo.corpo !== corpo) {
+      versao = c.content_version + 1;
+      await admin
+        .from("campaigns")
+        .update({ message_body: modelo.corpo, content_version: versao })
+        .eq("organization_id", c.organization_id)
+        .eq("id", c.id)
+        .eq("status", "draft");
+    }
+    corpo = modelo.corpo;
+  }
+
   // Compare-and-set: dois cliques simultâneos, e só um entra em `preparing`.
   const { data: entrou } = await admin
     .from("campaigns")
@@ -169,8 +201,8 @@ export async function prepararAcao(
       campanhaId: c.id,
       organizationId: c.organization_id,
       filtro: c.audience_filter,
-      corpo: c.message_body ?? "",
-      contentVersion: c.content_version,
+      corpo,
+      contentVersion: versao,
       agora,
     });
     if (resumo.total === 0) {
@@ -372,6 +404,9 @@ export async function duplicarAcao(
       pipeline_id: c.pipeline_id,
       stage_id: c.stage_id,
       agent_id: c.agent_id,
+      template_name: c.template_name,
+      template_language: c.template_language,
+      template_values: c.template_values ?? null,
       created_by: autorId,
       // Nada de destinatário, resultado, agenda ou carimbo de execução: a cópia
       // é uma INTENÇÃO nova, e herdar números faria a tela mostrar entrega de
@@ -547,11 +582,8 @@ export async function testarAcao(
     };
   }
 
-  const render = renderizar(
-    c.message_body ?? "",
-    { nome: nomeDoContato(linha) },
-    { agora, fuso },
-  );
+  const doContato = { nome: nomeDoContato(linha) };
+  const render = renderizar(c.message_body ?? "", doContato, { agora, fuso });
   if (render.faltando.length > 0) {
     return {
       ok: false,
@@ -573,8 +605,9 @@ export async function testarAcao(
     } as Parameters<typeof sendMessageHandler>[1],
     {
       conversation_id: boundary.conversation_id,
-      type: "text",
-      body: render.texto,
+      // Texto livre, ou o modelo aprovado com os valores deste contato — o
+      // MESMO conteúdo que a rodada monta (`conteudoDoEnvio`).
+      ...conteudoDoEnvio(c, render.texto, doContato, { agora, fuso }),
       metadata: { source: "campaign_test", campaign_id: c.id },
     } as Parameters<typeof sendMessageHandler>[2],
   );
