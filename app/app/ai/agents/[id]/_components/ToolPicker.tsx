@@ -83,7 +83,7 @@ function BadgeRisco({ risco, ligada }: { risco: ToolRisk; ligada: boolean }) {
   const meta = riscoMeta(risco);
   const classe = ligada ? CLASSE_RISCO[risco] : CLASSE_RISCO.seguro;
   return (
-    <Badge variant="outline" className={classe} title={t(meta.explicacao)}>
+    <Badge variant="outline" className={`leading-4 ${classe}`} title={t(meta.explicacao)}>
       {t(meta.rotulo)}
     </Badge>
   );
@@ -298,7 +298,7 @@ export function ToolPicker({ value, onChange, disabled }: Props) {
                       {t(pacote.rotulo)}
                     </label>
                     {estado === "parcial" ? (
-                      <Badge variant="outline">
+                      <Badge variant="outline" className="leading-4">
                         {t("parcial")}
                       </Badge>
                     ) : null}

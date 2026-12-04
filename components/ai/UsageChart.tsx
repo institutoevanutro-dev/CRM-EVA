@@ -114,7 +114,7 @@ export function UsageChart({ payload }: Props) {
                 tickLine={false}
                 axisLine={false}
                 tickFormatter={(v: number) => formatCentsUSD(v)}
-                width={70}
+                width={78}
               />
               <Tooltip
                 formatter={(value) => [formatCentsUSD(Number(value)), t("Custo")]}
@@ -156,7 +156,7 @@ export function UsageChart({ payload }: Props) {
                 tickLine={false}
                 axisLine={false}
                 tickFormatter={formatTokens}
-                width={50}
+                width={54}
               />
               <Tooltip
                 formatter={(value) => [formatNumber(Number(value)), t("Volume de texto")]}

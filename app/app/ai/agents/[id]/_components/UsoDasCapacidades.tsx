@@ -173,11 +173,11 @@ export function UsoDasCapacidades({ agentId, active }: Props) {
             >
               <div className="flex flex-wrap items-center gap-2">
                 <span className="text-sm font-medium">{t(c.rotulo)}</span>
-                <Badge variant="outline" className={SINAL[c.sinal].classe}>
+                <Badge variant="outline" className={`leading-4 ${SINAL[c.sinal].classe}`}>
                   {t(SINAL[c.sinal].rotulo)}
                 </Badge>
                 {!c.ligada ? (
-                  <Badge variant="outline" className="text-muted-foreground">
+                  <Badge variant="outline" className="leading-4 text-muted-foreground">
                     {t("desligada")}
                   </Badge>
                 ) : null}

@@ -92,7 +92,7 @@ export function UsageCharts({ series }: UsageChartsProps) {
                 tickLine={false}
                 axisLine={false}
                 tickFormatter={formatNumber}
-                width={45}
+                width={56}
               />
               <Tooltip
                 formatter={(value) => [formatNumber(Number(value)), t("Mensagens")]}
@@ -148,7 +148,7 @@ export function UsageCharts({ series }: UsageChartsProps) {
                 tickFormatter={(v: number) =>
                   formatCurrency(v)
                 }
-                width={70}
+                width={78}
               />
               <Tooltip
                 formatter={(value) => [formatCurrency(Number(value)), t("Custo")]}
@@ -207,7 +207,7 @@ export function UsageCharts({ series }: UsageChartsProps) {
                     if (v >= 1_000) return `${(v / 1_000).toFixed(0)}k`;
                     return String(v);
                   }}
-                  width={50}
+                  width={54}
                 />
                 <Tooltip
                   formatter={(value) => [formatNumber(Number(value)), "Tokens"]}

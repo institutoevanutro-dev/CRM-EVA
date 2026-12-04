@@ -255,7 +255,7 @@ function GraficoDiario({
                   tickLine={false}
                   axisLine={false}
                   allowDecimals={false}
-                  width={36}
+                  width={40}
                 />
                 <Tooltip
                   formatter={(v) => [num(Number(v)), t("no dia")]}

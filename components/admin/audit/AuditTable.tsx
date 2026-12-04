@@ -142,7 +142,7 @@ export function AuditTable({
                 <TableCell className="font-mono text-xs">{row.action}</TableCell>
                 <TableCell>
                   {row.organizations ? (
-                    <Badge variant="neutral" className="font-mono">
+                    <Badge variant="neutral" className="font-mono leading-4">
                       {row.organizations.slug}
                     </Badge>
                   ) : (

@@ -211,13 +211,14 @@ export function LgpdRequestsTable({
                   {countdownLabel(row.due_at, row.status, t)}
                 </TableCell>
                 <TableCell>
-                  <Badge variant={RISK_VARIANT[row.risk_level]}>
+                  <Badge variant={RISK_VARIANT[row.risk_level]} className="leading-4">
                     {t(RISK_LABELS[row.risk_level])}
                   </Badge>
                 </TableCell>
                 <TableCell>
                   <Badge
                     variant={STATUS_VARIANT[row.status]}
+                    className="leading-4"
                   >
                     {t(STATUS_LABELS[row.status] ?? row.status)}
                   </Badge>

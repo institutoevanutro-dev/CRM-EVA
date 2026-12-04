@@ -269,7 +269,7 @@ export function PainelDeVendas({ periodoInicial, tz }: { periodoInicial: Periodo
                         axisLine={false}
                         allowDecimals={false}
                         tickFormatter={formatarMetrica}
-                        width={metrica === "valor" ? 80 : 40}
+                        width={metrica === "valor" ? 96 : 44}
                       />
                       <Tooltip
                         formatter={(v) => [formatarMetrica(Number(v)), metrica === "valor" ? t("Valor") : t("Vendas")]}

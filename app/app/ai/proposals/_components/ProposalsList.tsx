@@ -103,7 +103,7 @@ function Pendentes({
               <span className="text-xs text-muted-foreground">· {p.contact_name}</span>
             )}
             {p.stage_name && (
-              <Badge variant="secondary">
+              <Badge variant="secondary" className="leading-4">
                 {p.stage_name}
               </Badge>
             )}
