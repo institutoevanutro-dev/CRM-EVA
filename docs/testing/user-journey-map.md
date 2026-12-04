@@ -192,7 +192,7 @@ fonte só (`lib/onboarding/passos.ts`) — eram três listas que discordavam. Ga
 | J5.2 | Convidado abre link, cria sessão, aceita | vira membro agent, cai no inbox |
 | J5.3 | Atendente vê APENAS fila + suas conversas | escopo RLS na prática |
 | J5.4 | Atendente dá claim numa conversa da fila | claim ok; 2º atendente levando 409 amigável |
-| J5.5 | Transferir conversa pra colega | imediata, contador de não-lidas zera pro novo dono |
+| J5.5 | Transferir conversa pra colega | imediata; transferir NÃO zera o contador de não-lidas (só ler ou responder como pessoa zera); a Central não tem aba Fila (Todas, Minhas, Mais) |
 | J5.6 | Atendente tenta ver billing/api-tokens | 403 página amigável |
 | J5.7 | Revogar atendente | perde acesso na hora (próxima navegação) |
 | J5.8 | Revogar último admin | bloqueado com explicação |

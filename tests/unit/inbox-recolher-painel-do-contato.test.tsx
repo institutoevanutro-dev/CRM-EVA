@@ -127,7 +127,8 @@ vi.mock("@/hooks/inbox/useCloseConversation", () => ({
 // As irmãs do Inbox não são o alvo e trazem fetch próprio.
 vi.mock("@/components/inbox/ConversationList", () => ({ ConversationList: () => null }));
 vi.mock("@/components/inbox/InboxFilters", () => ({ InboxFilters: () => null }));
-vi.mock("@/components/inbox/ChatThread", () => ({ ChatThread: () => null }));
+// O stub desenha um marcador: ele só existe quando a grade já tem a conversa selecionada.
+vi.mock("@/components/inbox/ChatThread", () => ({ ChatThread: () => <div data-testid="chat-thread-stub" /> }));
 vi.mock("@/components/inbox/Composer", () => ({ Composer: () => null }));
 vi.mock("@/components/inbox/ConversationHeader", () => ({ ConversationHeader: () => null }));
 vi.mock("@/components/inbox/RetentionNotice", () => ({ RetentionNotice: () => null }));
@@ -312,11 +313,10 @@ describe("Inbox: recolher o painel do contato (porte do #3043)", () => {
     const pediuResumo = () => get.mock.calls.some((c) => String(c[0] ?? "").includes("crm-summary"));
     montar(true);
     await screen.findByTestId("inbox-painel-recolhido");
-    // A conversa carregou (o painel recebe a conversa), e mesmo assim nada da ficha.
-    // O sinal de "os efeitos já rodaram" era a 1ª chamada ao `apiClient.get` — que
-    // vinha do `useAutomaticoAtivo` da grade, e ele saiu junto com a aba Fila
-    // (04/12/2026). Agora a espera é explícita; o controle positivo é o clique abaixo.
-    await new Promise((r) => setTimeout(r, 150));
+    // Sinal POSITIVO de que a conversa chegou à grade (e de que os efeitos dela
+    // já tiveram o que ler): o ChatThread só monta com a conversa selecionada.
+    // Nada de espera fixa — sob carga ela passaria sem os efeitos terem rodado.
+    await screen.findByTestId("chat-thread-stub");
     expect(pediuResumo()).toBe(false);
 
     await user.click(botaoExpandir());
