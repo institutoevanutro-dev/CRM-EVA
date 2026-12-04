@@ -269,6 +269,19 @@ describe("0455: o detalhe da Clinicorp na grade", () => {
     await pool.query("delete from calendar_clinicorp_events where organization_id = $1 and external_id = '6299'", [ORG]);
   });
 
+  it("calendar_clinicorp_crm_ids: privilégio NENHUM para authenticated e anon (só o servidor e o gatilho escrevem)", async () => {
+    // Há marca desta organização (os testes acima ligaram ids do CRM).
+    expect(
+      (await pool.query("select count(*)::int as n from calendar_clinicorp_crm_ids where organization_id = $1", [ORG])).rows[0].n,
+    ).toBeGreaterThan(0);
+    for (const ator of [usuario(DONO), usuario(DA_VIZINHA), { tipo: "anon" } as Ator]) {
+      await expect(como(ator, "select count(*) from calendar_clinicorp_crm_ids", [])).rejects.toThrow(/permission denied/);
+      await expect(
+        como(ator, "insert into calendar_clinicorp_crm_ids(organization_id, external_id) values ($1, '9999')", [ORG]),
+      ).rejects.toThrow(/permission denied/);
+    }
+  });
+
   it("a poda diária apaga o horário vencido (com o nome) e não o recente; só o service_role a chama", async () => {
     const PODA = "select public.fn_expurgar_ocupacao_da_clinicorp(30, 1000) as n";
     await pool.query(
