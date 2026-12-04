@@ -65,7 +65,7 @@ describe("copiarDaClinicorp", () => {
     db = montar();
   });
 
-  it("pede a agenda em blocos com Basic e grava só intervalo", async () => {
+  it("pede a agenda em blocos com Basic e grava o intervalo e o nome, nunca o telefone", async () => {
     const { pedidos, fetchImpl } = receptor((url) =>
       url.pathname.endsWith("/professional/list_all_professionals")
         ? json([{ id: 9001, name: "Dra. Fictícia", cpf: "00000000000", email: "dra@exemplo.test" }])
@@ -95,7 +95,8 @@ describe("copiarDaClinicorp", () => {
 
     const gravado = JSON.stringify(db.rpc.mock.calls);
     expect(gravado).toContain('"external_id":"5001"');
-    expect(gravado).not.toContain("Fictícia");
+    // 0455: o nome do paciente vai à gravação, para a grade; telefone não.
+    expect(gravado).toContain('"patient_name":"Paciente Fictícia"');
     expect(gravado).not.toContain("27999990000");
 
     expect(db.tabelas.calendar_clinicorp_professionals).toEqual([
@@ -104,8 +105,29 @@ describe("copiarDaClinicorp", () => {
     const integracao = db.tabelas.calendar_clinicorp_integrations![0]!;
     expect(integracao.last_sync_at).toBe(AGORA.toISOString());
     expect(integracao.last_sync_error).toBeNull();
-    // A cópia do passado distante some.
-    expect(db.tabelas.calendar_clinicorp_events).toEqual([]);
+    // O passado não é apagado aqui: é a poda diária (data-retention) que alcança
+    // também a clínica só de webhook.
+    expect(db.tabelas.calendar_clinicorp_events).toHaveLength(1);
+  });
+
+  it("0455: o \"Nome na Agenda\" que o gestor deu não é desfeito pela cópia; nome vazio é preenchido", async () => {
+    db.tabelas.calendar_clinicorp_professionals!.push(
+      { organization_id: ORG, professional_id: "9001", name: "Dra. Fictícia · Serra" },
+      { organization_id: ORG, professional_id: "9002", name: null },
+    );
+    const { fetchImpl } = receptor((url) =>
+      url.pathname.endsWith("/professional/list_all_professionals")
+        ? json([
+            { id: 9001, name: "Nome de Lá" },
+            { id: 9002, name: "Outra de Lá" },
+          ])
+        : json([]),
+    );
+    await copiarDaClinicorp(db.cliente as never, ORG, { agora: AGORA, fetchImpl });
+    expect(db.tabelas.calendar_clinicorp_professionals).toEqual([
+      { organization_id: ORG, professional_id: "9001", name: "Dra. Fictícia · Serra" },
+      { organization_id: ORG, professional_id: "9002", name: "Outra de Lá" },
+    ]);
   });
 
   it("com assinante (conta de grupo), manda `subscriber_id`", async () => {

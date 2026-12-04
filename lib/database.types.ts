@@ -2618,6 +2618,9 @@ export type Database = {
           ends_at: string
           external_id: string
           external_updated_at: string | null
+          patient_name: string | null
+          category_color: string | null
+          category_description: string | null
           id: string
           organization_id: string
           professional_id: string
@@ -2631,6 +2634,9 @@ export type Database = {
           ends_at: string
           external_id: string
           external_updated_at?: string | null
+          patient_name?: string | null
+          category_color?: string | null
+          category_description?: string | null
           id?: string
           organization_id: string
           professional_id: string
@@ -2644,6 +2650,9 @@ export type Database = {
           ends_at?: string
           external_id?: string
           external_updated_at?: string | null
+          patient_name?: string | null
+          category_color?: string | null
+          category_description?: string | null
           id?: string
           organization_id?: string
           professional_id?: string
@@ -2667,6 +2676,12 @@ export type Database = {
             referencedColumns: ["organization_id"]
           },
         ]
+      }
+      calendar_clinicorp_crm_ids: {
+        Row: { created_at: string; external_id: string; organization_id: string }
+        Insert: { created_at?: string; external_id: string; organization_id: string }
+        Update: { created_at?: string; external_id?: string; organization_id?: string }
+        Relationships: []
       }
       calendar_clinicorp_imported_events: {
         Row: {
@@ -8557,6 +8572,17 @@ export type Database = {
         Args: { p_org: string; p_owner: string }
         Returns: { status: string; last_sync_at: string | null }[]
       }
+      fn_agenda_clinicorp_detalhes_do_dono: {
+        Args: { p_ate: string; p_de: string; p_org: string; p_owner: string }
+        Returns: {
+          category_color: string
+          category_description: string
+          ends_at: string
+          patient_name: string
+          professional_name: string
+          starts_at: string
+        }[]
+      }
       fn_agenda_ocupacao_externa_do_dono: {
         Args: { p_org: string; p_owner: string; p_de: string; p_ate: string }
         Returns: { starts_at: string; ends_at: string; transparency: string; status: string; connection_status: string; fonte: string }[]
@@ -9008,6 +9034,10 @@ export type Database = {
       }
       fn_expurgar_nonces_de_oauth: {
         Args: { p_dias: number; p_lote?: number }
+        Returns: number
+      }
+      fn_expurgar_ocupacao_da_clinicorp: {
+        Args: { p_limite?: number; p_retencao_dias?: number }
         Returns: number
       }
       fn_gasto_de_ia_do_mes: { Args: { p_org: string }; Returns: number }

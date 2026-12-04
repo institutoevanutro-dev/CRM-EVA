@@ -28,8 +28,7 @@ import { lerAgendaDaClinicorp, lerProfissionaisDaClinicorp } from "./item";
 export const DIAS_COPIADOS = 90;
 /** O tamanho de cada pedido à Clinicorp. A API não documenta limite de período. */
 const DIAS_POR_PEDIDO = 30;
-/** A cópia do passado não serve ao motor; some depois disto. */
-const GUARDA_DO_PASSADO_DIAS = 30;
+/* O passado some pela poda diária (`fn_expurgar_ocupacao_da_clinicorp`, cron data-retention). */
 
 export const MOTIVOS = {
   credencial: "A Clinicorp recusou o Usuário API ou o Token API. Confira e salve de novo.",
@@ -147,18 +146,23 @@ export async function copiarDaClinicorp(
       gravados += Number(data ?? 0);
     }
     if (profissionais.length > 0) {
+      // O nome da Clinicorp só PREENCHE: depois que o gestor dá o "Nome na
+      // Agenda" (0455), a cópia não o desfaz a cada rodada.
       const { error } = await admin.from("calendar_clinicorp_professionals").upsert(
         profissionais.map((p) => ({ organization_id: organizationId, ...p })),
-        { onConflict: "organization_id,professional_id" },
+        { onConflict: "organization_id,professional_id", ignoreDuplicates: true },
       );
       if (error) return registrarFalha("gravacao");
+      for (const p of profissionais.filter((x) => x.name)) {
+        await admin
+          .from("calendar_clinicorp_professionals")
+          .update({ name: p.name })
+          .eq("organization_id", organizationId)
+          .eq("professional_id", p.professional_id)
+          .is("name", null);
+      }
     }
 
-    await admin
-      .from("calendar_clinicorp_events")
-      .delete()
-      .eq("organization_id", organizationId)
-      .lt("ends_at", new Date(agora.getTime() - GUARDA_DO_PASSADO_DIAS * 86_400_000).toISOString());
     await admin
       .from("calendar_clinicorp_integrations")
       .update({ last_sync_at: agora.toISOString(), last_sync_error: null, updated_at: agora.toISOString() })

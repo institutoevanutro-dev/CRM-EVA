@@ -123,6 +123,7 @@ export function useAgendamentos(recorte: RecorteDaGrade | null) {
           // Bloqueio de "Dias fora da rotina": inerte como o Google, outro rótulo.
           ...((a as { bloqueio?: true }).bloqueio ? { bloqueio: true } : {}),
           ...((a as { fonte_externa?: string }).fonte_externa === "clinicorp" ? { fonteExterna: "clinicorp" as const } : {}),
+          ...((a as { cor_externa?: string }).cor_externa ? { corExterna: (a as { cor_externa?: string }).cor_externa } : {}),
           situacao: a.situacao as Agendamento["situacao"],
           // Sem esta linha, montar o hook REGREDIRIA o conserto do "com quem":
           // a prop do servidor traz o nome, e o refetch o apagaria da grade.

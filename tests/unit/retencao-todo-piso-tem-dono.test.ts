@@ -50,6 +50,8 @@ const DONO_NO_SQL: Record<string, string> = {
   RITMO_DE_ENVIO: "fn_expurgar_ritmo_de_envio_vencido",
   COPIAS_ENVIADAS: "fn_expurgar_copias_enviadas_vencidas",
   CHECKPOINTS: "fn_expurgar_checkpoints_superados",
+  // migration 0455: a cópia da Clinicorp, que guarda o nome do paciente.
+  OCUPACAO_CLINICORP: "fn_expurgar_ocupacao_da_clinicorp",
 };
 
 /**

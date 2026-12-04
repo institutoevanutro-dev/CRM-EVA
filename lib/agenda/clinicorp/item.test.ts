@@ -33,7 +33,7 @@ const agendamento = {
 };
 
 describe("lerItemDaClinicorp", () => {
-  it("agendamento vira intervalo no fuso da clínica, e nada do paciente sai", () => {
+  it("agendamento vira intervalo no fuso da clínica; do paciente só o nome sai (0455)", () => {
     const o = lerItemDaClinicorp(agendamento, FUSO);
     expect(o).toEqual({
       external_id: "5629499534213120",
@@ -43,9 +43,12 @@ describe("lerItemDaClinicorp", () => {
       ends_at: "2026-12-02T14:30:00.000Z",
       status: "confirmed",
       external_updated_at: "2026-11-20T15:00:00.000Z",
+      patient_name: "Paciente Fictícia da Silva",
+      category_color: null,
+      category_description: null,
     });
     const texto = JSON.stringify(o);
-    for (const dado of ["Fictícia", "27999990000", "exemplo.test", "observação"]) expect(texto).not.toContain(dado);
+    for (const dado of ["27999990000", "exemplo.test", "observação"]) expect(texto).not.toContain(dado);
   });
 
   it("sem AtomicDate, o dia vem de `date` quando ela é o instante do começo", () => {
@@ -149,6 +152,9 @@ describe("lerEventoDoWebhook", () => {
     ends_at: "2026-12-03T01:30:00.000Z",
     status: "confirmed",
     external_updated_at: null,
+    patient_name: "Paciente Ficticia Webhook",
+    category_color: null,
+    category_description: null,
   };
 
   it("criado: o agendamento vem em Payload.Data", () => {
@@ -182,12 +188,44 @@ describe("lerEventoDoWebhook", () => {
     expect(JSON.stringify(o)).not.toContain("motivo");
   });
 
-  it("nada do paciente atravessa, em nenhuma das formas", () => {
+  it("do paciente só o nome atravessa, em nenhuma das formas o resto", () => {
     const formas = [{ Payload: { Data: documento } }, { Payload: { ...documento, SubAppointmentsList: [sub] } }];
     const texto = JSON.stringify(formas.map((f) => lerEventoDoWebhook(f, FUSO)));
-    for (const dado of ["Ficticia", "27900007777", "exemplo.test", "observacao", "8800001", "Recepcao"]) {
+    for (const dado of ["27900007777", "exemplo.test", "observacao", "8800001", "Recepcao"]) {
       expect(texto).not.toContain(dado);
     }
+  });
+
+  it("categoria: cor em hex (minúscula), vazia vira '' e formato estranho conta como não veio", () => {
+    const com = (extra: object) => lerEventoDoWebhook({ Payload: { ...documento, ...extra } }, FUSO);
+    expect(com({ CategoryColor: "#FFF9C4", CategoryDescription: " Revisão " })).toMatchObject({
+      category_color: "#fff9c4",
+      category_description: "Revisão",
+    });
+    expect(com({ CategoryColor: "", CategoryDescription: "" })).toMatchObject({ category_color: "", category_description: "" });
+    expect(com({ CategoryColor: "red; background:url(x)" })).toMatchObject({ category_color: null });
+    // O aviso de status não traz a cor: null, e a gravação mantém a que já sabia.
+    expect(com({})).toMatchObject({ category_color: null, category_description: null });
+  });
+
+  it("cor só com 3, 4, 6 ou 8 dígitos; corte de texto nunca parte um emoji", () => {
+    const com = (extra: object) => lerEventoDoWebhook({ Payload: { ...documento, ...extra } }, FUSO);
+    for (const ok of ["#abc", "#abcd", "#aabbcc", "#aabbccdd"]) expect(com({ CategoryColor: ok })).toMatchObject({ category_color: ok });
+    for (const ruim of ["#abcde", "#abcdeff", "#ab"]) expect(com({ CategoryColor: ruim })).toMatchObject({ category_color: null });
+    // 199 letras + emoji (2 unidades UTF-16): pelo comprimento UTF-16 o corte em
+    // 200 deixaria meio emoji; por ponto de código ele cabe inteiro.
+    const nome = `${"a".repeat(199)}😊b`;
+    const o = com({ CategoryDescription: nome });
+    const d = (o as { category_description: string }).category_description;
+    expect(Array.from(d)).toHaveLength(200);
+    expect(d.endsWith("😊")).toBe(true);
+    expect(() => JSON.parse(JSON.stringify(d))).not.toThrow();
+    expect(/[\uD800-\uDBFF](?![\uDC00-\uDFFF])/.test(d)).toBe(false);
+  });
+
+  it("\\u0000 no nome ou na descrição sai (o jsonb o recusaria e o lote inteiro cairia)", () => {
+    const o = lerEventoDoWebhook({ Payload: { ...documento, PatientName: "Paciente\u0000 Ficticia", CategoryDescription: "Rev\u0000isão" } }, FUSO);
+    expect(o).toMatchObject({ patient_name: "Paciente Ficticia", category_description: "Revisão" });
   });
 
   it("sem Payload, Payload que não é objeto ou documento ilegível: nada", () => {

@@ -62,6 +62,15 @@ describe("a cor da pessoa é uma trilha", () => {
     const suspeitas = linhas(`${COLUNAS_DA_AGENDA}
       and (a.attname like '%color%' or a.attname like '%cor\\_%' or a.attname like '%\\_cor')
       order by 1`);
-    expect(suspeitas).toEqual([]);
+    expect(suspeitas.filter((c) => !COPIA_DE_FORA.has(c))).toEqual([]);
   });
 });
+
+/**
+ * Exceção nomeada, não brecha: `category_color` é CÓPIA da cor que a clínica
+ * escolheu na Clinicorp (migration 0455), não escolha feita no CRM — não há
+ * trilha para onde converter. A grade não pinta o bloco com ela: mistura 30%
+ * com `var(--color-surface)`, que acompanha o tema. Coluna de cor ESCOLHIDA
+ * aqui continua reprovando.
+ */
+const COPIA_DE_FORA = new Set(["calendar_clinicorp_events.category_color"]);

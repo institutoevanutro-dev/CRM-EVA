@@ -4,7 +4,7 @@ import { enderecoDeRetorno, faltaParaConectarOGoogle, googleEstaConfigurado } fr
 import { lembreteDoHorarioAtual, tipoPedeConfirmacaoNoEmbed } from "@/lib/agenda/consulta";
 import { donosDaAgenda } from "@/lib/agenda/donos-da-agenda";
 import { lerBloqueiosDaGrade } from "@/lib/agenda/bloqueios-da-grade";
-import { lerOcupacaoExterna } from "@/lib/agenda/ocupacao-externa";
+import { lerOcupacaoExterna, tituloDoBlocoExterno } from "@/lib/agenda/ocupacao-externa";
 import { PROVEDOR_GOOGLE } from "@/lib/agenda/tipos";
 import { requireAuth, resolveActiveOrg } from "@/lib/auth/server";
 import { diaDeHojeNoFuso, semanaSemente } from "@/lib/agenda/semana-semente";
@@ -357,16 +357,19 @@ export default async function AgendaPage() {
          * Google" no rótulo acessível. O que faltava era alguém entregar os
          * dados: o tratamento existia e nunca recebia uma linha.
          *
-         * `titulo: "Ocupado"` é o rótulo, não o nome do evento — ver o
-         * comentário da consulta acima sobre por que o `title` não é lido.
-         * `quemSeraAtendido` fica ausente de propósito: o tipo já documenta essa
-         * ausência como o caso do Google.
+         * O título vem de `tituloDoBlocoExterno`: "Ocupado" no Google (nunca o
+         * `title` do evento — ver o comentário da consulta acima); na Clinicorp,
+         * categoria e agenda, ou "Clinicorp" / "Ocupado (Clinicorp)".
+         * `quemSeraAtendido` só existe no bloco da Clinicorp com paciente
+         * (0455); no do Google fica ausente, como o tipo documenta.
          */
         externos.map((e) => {
           return {
             id: e.id,
-            // Mesmo rótulo da rota: "Ocupado (Clinicorp)" diz a fonte, nunca o conteúdo de lá.
-            titulo: e.fonte === "clinicorp" ? "Ocupado (Clinicorp)" : "Ocupado",
+            // Mesmo título da rota (`tituloDoBlocoExterno`); da Clinicorp, com o paciente (0455).
+            titulo: tituloDoBlocoExterno(e),
+            ...(e.paciente ? { quemSeraAtendido: e.paciente } : {}),
+            ...(e.cor ? { corExterna: e.cor } : {}),
             responsavelId: e.donoId ?? "",
             comeca: e.iniciaEm,
             termina: e.terminaEm,

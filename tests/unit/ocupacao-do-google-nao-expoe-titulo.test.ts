@@ -217,7 +217,13 @@ const CAMPOS_DE_CONTEUDO_DO_EVENTO = /\b(?:title|summary|description|location)\b
  */
 // `fonte` (migration 0433) é FORMA, não conteúdo: "google" ou "clinicorp", e decide só o
 // rótulo ("Ocupado" ou "Ocupado (Clinicorp)"). Nada do compromisso de lá atravessa.
-const CAMPOS_DO_BLOCO_DA_TELA = ["id", "donoId", "iniciaEm", "terminaEm", "fonte"];
+//
+// `paciente`, `cor`, `categoria` e `profissional` (migration 0455) SÃO conteúdo, e entraram
+// por DECISÃO DE PRODUTO (André, 04/12/2026: "Pode gravar o nome do paciente também"). Só a
+// Clinicorp os tem, lidos à parte por `fn_agenda_clinicorp_detalhes_do_dono`; o bloco do
+// Google continua sem eles (medido em `agenda-clinicorp-detalhe-no-bloco.test.ts`), e a
+// ocupação que a IA lê segue só intervalo.
+const CAMPOS_DO_BLOCO_DA_TELA = ["id", "donoId", "iniciaEm", "terminaEm", "fonte", "paciente", "cor", "categoria", "profissional"];
 
 /** A interface que o módulo entrega a quem desenha, sem os comentários. */
 const DECLARACAO_DO_BLOCO = /export interface BlocoExternoDaTela \{([\s\S]*?)\n\}/;

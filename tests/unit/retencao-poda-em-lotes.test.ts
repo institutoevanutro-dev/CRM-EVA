@@ -210,7 +210,7 @@ describe("podarHistorico — o laço de lotes", () => {
       },
     };
     const r = await podarHistorico(db, {});
-    expect(r.falhas).toHaveLength(9);
+    expect(r.falhas).toHaveLength(10);
     expect(r.falhas[1]).toMatch(/^fn_expurgar_auditoria_vencida: permission denied/);
   });
 
@@ -240,6 +240,7 @@ describe("podarHistorico — o laço de lotes", () => {
         "fn_expurgar_ritmo_de_envio_vencido",
         "fn_expurgar_copias_enviadas_vencidas",
         "fn_expurgar_checkpoints_superados",
+        "fn_expurgar_ocupacao_da_clinicorp",
       ]);
       expect(r.falhas, falha).toHaveLength(1);
       expect(r.falhas[0], falha).toContain("fn_podar_fila_de_jobs");
@@ -285,6 +286,11 @@ describe("houveEfeito — as duas direções", () => {
     lotes_checkpoints: 0,
     checkpoints_tem_resto: false,
     retencao_checkpoints_dias: 180,
+    // migration 0455: a cópia da Clinicorp, com o nome do paciente.
+    ocupacao_clinicorp_apagada: 0,
+    lotes_ocupacao_clinicorp: 0,
+    ocupacao_clinicorp_tem_resto: false,
+    retencao_ocupacao_clinicorp_dias: 30,
     avisos: [] as string[],
     falhas: [] as string[],
   };
@@ -318,6 +324,10 @@ describe("houveEfeito — as duas direções", () => {
 
   it("...e apagou observação do Jev → TAMBÉM audita (migration 0350)", () => {
     expect(houveEfeito({ ...base, observacoes_jev_apagadas: 1 })).toBe(true);
+  });
+
+  it("...e apagou cópia da Clinicorp → TAMBÉM audita (migration 0455)", () => {
+    expect(houveEfeito({ ...base, ocupacao_clinicorp_apagada: 1 })).toBe(true);
   });
 });
 
@@ -421,6 +431,7 @@ describe("houveEfeito — payloads da sincronização Meta limpos", () => {
       ritmo_de_envio_apagado: 0, lotes_ritmo_de_envio: 0, ritmo_de_envio_tem_resto: false, retencao_ritmo_de_envio_dias: 0,
       copias_enviadas_apagadas: 0, lotes_copias_enviadas: 0, copias_enviadas_tem_resto: false, retencao_copias_enviadas_dias: 0,
       checkpoints_apagados: 0, lotes_checkpoints: 0, checkpoints_tem_resto: false, retencao_checkpoints_dias: 0,
+      ocupacao_clinicorp_apagada: 0, lotes_ocupacao_clinicorp: 0, ocupacao_clinicorp_tem_resto: false, retencao_ocupacao_clinicorp_dias: 0,
     };
     expect(houveEfeito(vazio)).toBe(false);
     expect(houveEfeito({ ...vazio, payloads_limpos: 3 })).toBe(true);
@@ -484,6 +495,7 @@ describe("cada rpc() da rodada fala os nomes de parâmetro que o schema declara"
       "fn_expurgar_espelho_da_agenda",
       "fn_expurgar_nonces_de_oauth",
       "fn_expurgar_observacoes_do_jev",
+      "fn_expurgar_ocupacao_da_clinicorp",
       "fn_expurgar_ritmo_de_envio_vencido",
       "fn_expurgar_telemetria_de_ia_vencida",
       "fn_podar_fila_de_jobs",
@@ -527,6 +539,7 @@ describe("o handler HTTP — uma etapa que falha não leva as outras junto", () 
       "fn_expurgar_ritmo_de_envio_vencido",
       "fn_expurgar_copias_enviadas_vencidas",
       "fn_expurgar_checkpoints_superados",
+      "fn_expurgar_ocupacao_da_clinicorp",
       "fn_verificar_cadeia_auditoria",
     ]);
     expect(limparPayloads).toHaveBeenCalledTimes(1);
