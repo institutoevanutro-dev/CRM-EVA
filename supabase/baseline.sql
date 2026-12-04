@@ -13737,22 +13737,15 @@ notify pgrst, 'reload schema';
 comment on function public.fn_mark_conversation_message is
   'Atualiza agregados da conversa: inbound incrementa unread; outbound zera (respondido).';
 
--- Corrige contadores stale: inbound desde a última resposta do atendente/IA.
-update public.conversations c
-set unread_count_for_assignee = coalesce((
-  select count(*)::integer
-  from public.messages m
-  where m.conversation_id = c.id
-    and m.direction = 'inbound'
-    and m.sent_at > coalesce(c.last_outbound_at, '-infinity'::timestamptz)
-), 0)
-where unread_count_for_assignee <> coalesce((
-  select count(*)::integer
-  from public.messages m
-  where m.conversation_id = c.id
-    and m.direction = 'inbound'
-    and m.sent_at > coalesce(c.last_outbound_at, '-infinity'::timestamptz)
-), 0);
+-- [o recálculo único da 0161 ("inbound desde `last_outbound_at`") foi retirado
+-- daqui em 03/12/2026: o `update.sh` reaplica este arquivo a cada atualização, e
+-- desde que a resposta da IA deixou de zerar as não lidas (a conversa que a IA
+-- atendeu fica não lida para a equipe olhar) a régua `last_outbound_at` — que a
+-- IA também move — zerava de novo, a cada deploy, toda conversa que a IA
+-- atendeu. O recálculo corrigia contadores de antes da 0161 e já rodou em quem
+-- atualizou desde então; não há régua de leitura no banco (`mark-read` não deixa
+-- carimbo) para refazê-lo sem errar. Vigiado por
+-- tests/unit/ia-deixa-a-conversa-nao-lida.test.ts]
 
 notify pgrst, 'reload schema';
 
