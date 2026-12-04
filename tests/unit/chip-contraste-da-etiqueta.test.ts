@@ -39,7 +39,7 @@
  *
  * Os tons saem com nome lido do `NOME_DO_TOM` da lib, para que a falha diga
  * "Âmbar" e não só
- * `#ffb224`.
+ * `#9f6700`.
  */
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -107,6 +107,54 @@ function tonsDaReproducao(nomes: Record<string, string>): string[] {
     (tom) => /^verde/i.test(nomes[tom] ?? "") || /^vermelh/i.test(nomes[tom] ?? ""),
   );
 }
+
+/**
+ * APCA (rascunho do WCAG 3), constantes da 0.0.98G: |Lc| do texto sobre o fundo.
+ *
+ * É RÉGUA DE TESTE, não de produto: quem escolhe a frente segue sendo o WCAG 2
+ * (`escolheAFrente`). Existe para pegar o tom em que o WCAG 2 escolhe o preto e
+ * o preto fica fraco, que é o defeito da #2373 e passa folgado no piso de 4,5.
+ * A conta é conferida abaixo contra as medidas da própria issue.
+ */
+function apca(texto: string, fundo: string): number {
+  const y = (hex: string) => {
+    const c = (i: number) => (parseInt(hex.slice(1 + 2 * i, 3 + 2 * i), 16) / 255) ** 2.4;
+    const v = 0.2126729 * c(0) + 0.7151522 * c(1) + 0.072175 * c(2);
+    return v > 0.022 ? v : v + (0.022 - v) ** 1.414;
+  };
+  const [yt, yb] = [y(texto), y(fundo)];
+  if (Math.abs(yb - yt) < 0.0005) return 0;
+  if (yb > yt) {
+    const v = (yb ** 0.56 - yt ** 0.57) * 1.14;
+    return v < 0.1 ? 0 : (v - 0.027) * 100;
+  }
+  const v = (yb ** 0.65 - yt ** 0.62) * 1.14;
+  return v > -0.1 ? 0 : Math.abs(v + 0.027) * 100;
+}
+
+/** Abaixo disto o texto do chip é o "quase ilegível" da #2373 (lá: 47 e 39). */
+const PISO_APCA_DO_CHIP = 60;
+
+describe("a faixa ambígua (issue #2373, lida no APCA)", () => {
+  it("a régua de teste confere com as medidas da issue", () => {
+    // Verde-água e vermelho ORIGINAIS: preto 47 e 39, branco 62 e 70.
+    for (const [tom, preto, branco] of [["#12a594", 47, 62], ["#e54d2e", 39, 70]] as const) {
+      expect(Math.abs(apca("#000000", tom) - preto), `preto sobre ${tom}`).toBeLessThan(1);
+      expect(Math.abs(apca("#ffffff", tom) - branco), `branco sobre ${tom}`).toBeLessThan(1);
+    }
+  });
+
+  it("⭐ NENHUM TOM DA PALETA cai onde o WCAG 2 escolhe uma frente fraca", () => {
+    const nomes = nomesDosTons();
+    const fora: string[] = [];
+    for (const tom of PALETA_DE_ETIQUETAS) {
+      const frente = estiloDoChip(tom)?.color ?? "#000000";
+      const lc = apca(frente, tom);
+      if (lc < PISO_APCA_DO_CHIP) fora.push(`${nomes[tom] ?? tom} (${tom}): ${frente} dá ${lc.toFixed(1)}`);
+    }
+    expect(fora, `frente abaixo de ${PISO_APCA_DO_CHIP} no APCA`).toEqual([]);
+  });
+});
 
 describe("a frente do texto do chip (issue #2373)", () => {
   it("⭐ VERDE-ÁGUA E VERMELHO SÃO TEXTO BRANCO — o defeito da #2373", () => {
@@ -185,7 +233,7 @@ describe("a frente do texto do chip (issue #2373)", () => {
     // alias de leitura, essa etiqueta seguiria com texto preto — o chip da
     // própria autora da #2373 — até alguém escolher a cor de novo.
     const fora: string[] = [];
-    for (const [antigo, novo] of [["#12a594", "#00655a"], ["#E54D2E", "#cf3716"]] as const) {
+    for (const [antigo, novo] of [["#12a594", "#2b5e50"], ["#E54D2E", "#9b3f2a"]] as const) {
       const estilo = estiloDoChip(antigo);
       if (estilo?.backgroundColor !== novo || estilo.color !== "#ffffff") {
         fora.push(`${antigo}: fundo ${String(estilo?.backgroundColor)}, frente ${String(estilo?.color)} (esperado ${novo} + #ffffff)`);

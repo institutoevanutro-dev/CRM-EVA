@@ -460,9 +460,9 @@ export function StagesSection({
                     paleta={PALETA_DE_ETAPAS}
                     rotulo={`${t("Cor da etapa")} «${etapa.name}»`}
                     disabled={ocupado}
-                    onChange={(cor) => {
-                      if (cor !== (etapa.color ?? null)) aplicar(etapa.id, { color: cor });
-                    }}
+                    // Escolher o tom que já está em uso não chega aqui: o seletor
+                    // não avisa quando nada mudou.
+                    onChange={(cor) => aplicar(etapa.id, { color: cor })}
                   />
                 </div>
 

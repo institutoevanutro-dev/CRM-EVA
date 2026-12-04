@@ -10,6 +10,8 @@
  *    na etapa anda sem mudança no negócio.
  * 4. Os diálogos do menu do card não existem fechados e montam ao abrir pelo menu.
  *    (O fork não tem "Levar para outro funil": são dois diálogos, não três.)
+ * 5. O ponto da etapa (na coluna e no "Mover para" do card) sai no tom de agora
+ *    quando o banco ainda guarda o tom vivo de antes.
  */
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, cleanup, render, screen } from "@testing-library/react";
@@ -262,5 +264,40 @@ describe("diálogos do menu do card", () => {
     await user.click(screen.getByRole("button", { name: "Ações do lead" }));
     await user.click(await screen.findByRole("menuitem", { name: "Marcar como perdido" }));
     expect(await screen.findByTestId("dialogo-perda")).toBeTruthy();
+  });
+});
+
+describe("o ponto da etapa segue o tom de agora", () => {
+  it("coluna com o tom vivo gravado antes: o ponto sai no tom fechado (o atributo segue dizendo o gravado)", () => {
+    const { container } = render(
+      coluna(etapa({ id: "s-entrada", name: "Entrada", color: "#378ADD" }), []),
+    );
+    const col = container.querySelector<HTMLElement>('[data-etapa-do-quadro="s-entrada"]')!;
+    expect(col.getAttribute("data-cor-da-etapa")).toBe("#378ADD");
+    const ponto = col.querySelector<HTMLElement>("span.h-2.w-2.rounded-full")!;
+    expect(ponto.style.backgroundColor).toBe("rgb(76, 128, 156)");
+  });
+
+  it('"Mover para" com o tom vivo gravado antes: o ponto da etapa sai no tom fechado', async () => {
+    const user = userEvent.setup();
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const lead = { id: "l-1", title: "Proposta", stage_id: "s-1" } as unknown as Lead;
+    render(
+      <QueryClientProvider client={client}>
+        <KanbanCardActions
+          lead={lead}
+          pipelineId="p-1"
+          stages={[
+            etapa({ id: "s-1", name: "Entrada", color: "#378ADD" }),
+            etapa({ id: "s-2", name: "Conversa", color: "#7F77DD" }),
+          ]}
+        />
+      </QueryClientProvider>,
+    );
+    await user.click(screen.getByRole("button", { name: "Ações do lead" }));
+    await user.click(await screen.findByRole("menuitem", { name: "Mover para" }));
+    const item = await screen.findByRole("menuitem", { name: "Conversa" });
+    const ponto = item.querySelector<HTMLElement>("span.rounded-full")!;
+    expect(ponto.style.backgroundColor).toBe("rgb(120, 88, 133)");
   });
 });

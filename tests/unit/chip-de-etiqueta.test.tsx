@@ -54,7 +54,7 @@ afterEach(() => {
 
 describe("ChipDeEtiqueta", () => {
   it("pinta a etiqueta quando o vocabulário tem cor para ela (caixa indiferente)", async () => {
-    get.mockResolvedValue({ data: [{ tag: "vip", cor: "#0091ff" }] });
+    get.mockResolvedValue({ data: [{ tag: "vip", cor: "#d9b24c" }] });
     montar(<ChipDeEtiqueta tag="VIP" />);
 
     // A rota é a da COR, não a do vocabulário pesado: trocar por
@@ -64,14 +64,13 @@ describe("ChipDeEtiqueta", () => {
 
     const chip = screen.getByText("VIP");
     await waitFor(() => expect(pintado(chip)).toContain("background-color"));
-    // O texto sai da régua, não do gosto de quem escolheu: sobre #0091ff o preto
-    // ganha (6,5 contra 3,0 do branco) — medido, e é por isso que este caso não
-    // afirma "branco sobre azul" como o olho pediria.
+    // O texto sai da régua, não do gosto de quem escolheu: sobre o amarelo
+    // (#d9b24c) o preto ganha (10,4 contra 2,0 do branco) — medido.
     expect(pintado(chip)).toContain("color:rgb(0,0,0)");
   });
 
   it("o texto vira branco quando o fundo é escuro — a régua decide, não a lista", async () => {
-    get.mockResolvedValue({ data: [{ tag: "vip", cor: "#3e63dd" }] });
+    get.mockResolvedValue({ data: [{ tag: "vip", cor: "#384876" }] });
     montar(<ChipDeEtiqueta tag="vip" />);
     await waitFor(() => expect(get).toHaveBeenCalled());
     await waitFor(() => expect(pintado(screen.getByText("vip"))).toContain("background-color"));
@@ -79,7 +78,7 @@ describe("ChipDeEtiqueta", () => {
   });
 
   it("etiqueta sem cor sai exatamente como saía antes: cinza, sem estilo inline", async () => {
-    get.mockResolvedValue({ data: [{ tag: "vip", cor: "#0091ff" }] });
+    get.mockResolvedValue({ data: [{ tag: "vip", cor: "#3676a6" }] });
     montar(<ChipDeEtiqueta tag="obra" />);
 
     const chip = screen.getByText("obra");

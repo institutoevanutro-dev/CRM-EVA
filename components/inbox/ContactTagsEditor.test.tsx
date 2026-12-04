@@ -75,7 +75,7 @@ describe("ContactTagsEditor — cor na criação (#2718)", () => {
       acao: "definir_cor",
       tag: "vip",
       destino: null,
-      cor: "#0091ff",
+      cor: "#3676a6",
     });
   });
 

@@ -50,6 +50,7 @@ const funil = (id: string, name: string, color: string | null): FunilDaLista => 
   color,
 });
 
+// O azul vivo de antes da paleta fechada: gravado assim, é pintado com o azul de agora.
 const AZUL = funil("f-azul", "Atendimento", "#378ADD");
 const SEM_COR = funil("f-sem", "Pós-venda", null);
 
@@ -65,8 +66,8 @@ describe("a lista de Funis", () => {
     render(comQuery(<FunisClient titulo="Funis" funis={[AZUL, SEM_COR]} arquivados={[]} podeGerenciar podeImportar={false} />));
 
     const colorido = screen.getByTestId("funil-f-azul");
-    expect(colorido.style.boxShadow).toBe("inset 3px 0 0 #378ADD");
-    expect(colorido.style.backgroundColor).toMatch(/^color-mix\(in srgb, (#378ADD|rgb\(55, 138, 221\))/);
+    expect(colorido.style.boxShadow).toBe("inset 3px 0 0 #4c809c");
+    expect(colorido.style.backgroundColor).toMatch(/^color-mix\(in srgb, (#4c809c|rgb\(76, 128, 156\))/);
     expect(screen.getByTestId("ponto-do-funil-f-azul").style.backgroundColor).toBeTruthy();
 
     const semCor = screen.getByTestId("funil-f-sem");
@@ -86,9 +87,17 @@ describe("a lista de Funis", () => {
     await user.click(within(popover).getByRole("button", { name: "Rosa" }));
 
     expect(mocks.editar).toHaveBeenCalledWith(
-      { id: "f-sem", patch: { color: "#D4537E" } },
+      { id: "f-sem", patch: { color: "#b15f84" } },
       expect.anything(),
     );
+  });
+
+  it("escolher o tom que já está em uso não manda PATCH", async () => {
+    const user = userEvent.setup();
+    render(comQuery(<FunisClient titulo="Funis" funis={[AZUL]} arquivados={[]} podeGerenciar podeImportar={false} />));
+    await user.click(screen.getByRole("button", { name: "Cor do funil" }));
+    await user.click(await screen.findByRole("button", { name: "Azul" }));
+    expect(mocks.editar).not.toHaveBeenCalled();
   });
 
   it("'Sem cor' tira a cor", async () => {

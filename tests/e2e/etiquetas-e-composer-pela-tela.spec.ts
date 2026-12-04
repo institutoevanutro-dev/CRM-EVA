@@ -280,7 +280,7 @@ test.describe("Etiquetas e compositor (portes de 15/10)", () => {
       .poll(async () => (await vocabulario()).find((e) => e.tag.toLowerCase() === FICA)?.cor ?? null, {
         timeout: 15_000,
       })
-      .toBe("#ab4aba");
+      .toBe("#7a4f7f");
     await captura(page, "paleta-ao-lado-da-etiqueta");
 
     await page.goto("/app/settings/tags");
@@ -293,7 +293,7 @@ test.describe("Etiquetas e compositor (portes de 15/10)", () => {
     expect(await tagsDe("contacts", contatoId)).toEqual([FICA]);
     expect(await tagsDe("conversations", conversaId)).toEqual([FICA]);
     const fica = (await vocabulario()).find((e) => e.tag.toLowerCase() === FICA);
-    expect(fica?.cor, "a cor da etiqueta que ficou sumiu junto").toBe("#ab4aba");
+    expect(fica?.cor, "a cor da etiqueta que ficou sumiu junto").toBe("#7a4f7f");
     await expect(page.locator("tr", { has: page.getByText(FICA, { exact: true }) })).toBeVisible();
     await captura(page, "excluir-uma-etiqueta-preserva-a-outra");
   });

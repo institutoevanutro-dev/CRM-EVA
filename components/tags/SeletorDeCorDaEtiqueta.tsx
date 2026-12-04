@@ -25,6 +25,7 @@ import { Button } from "@/components/ui/button";
 import { ChipDeEtiqueta } from "@/components/tags/ChipDeEtiqueta";
 import { useAuth } from "@/hooks/auth/AuthProvider";
 import { ROLE_RANK } from "@/lib/auth/types";
+import { tomDaEtapa } from "@/lib/kanban/cor-da-etapa";
 import { NOME_DO_TOM, PALETA_DE_ETIQUETAS } from "@/lib/tags/cor-da-etiqueta";
 import { useT } from "@/hooks/i18n/useT";
 import { Palette } from "@/lib/ui/icons";
@@ -53,7 +54,7 @@ interface Props {
 const PALETA_PADRAO = PALETA_DE_ETIQUETAS.map((cor) => ({ cor, nome: NOME_DO_TOM[cor] ?? cor }));
 
 export function SeletorDeCorDaEtiqueta({
-  cor,
+  cor: gravada,
   onChange,
   tag,
   disabled,
@@ -64,11 +65,21 @@ export function SeletorDeCorDaEtiqueta({
 }: Props) {
   const t = useT();
   const { activeOrg } = useAuth();
+  // A etapa e o funil gravam o hex cru: o tom vivo de antes aparece aqui como o
+  // tom de agora, no gatilho e na paleta. (A etiqueta já chega normalizada.)
+  const cor = tomDaEtapa(gravada);
   const [abertoAqui, setAbertoAqui] = useState(false);
   const aberto = abertoDeFora ?? abertoAqui;
   const setAberto = (v: boolean) => {
     setAbertoAqui(v);
     onAbertoChange?.(v);
+  };
+  // Escolher o que já está escolhido não é mudança: fecha e não avisa ninguém.
+  // Quem grava a cor numa rota não manda PATCH (nem audita) por um clique que
+  // não mudou nada — e o tom vivo gravado antes conta como o tom de agora.
+  const escolher = (nova: string | null) => {
+    if (nova === null ? cor !== null : !mesmaCor(cor, nova)) onChange(nova);
+    setAberto(false);
   };
 
   const podeDefinir =
@@ -111,10 +122,7 @@ export function SeletorDeCorDaEtiqueta({
             <button
               key={tom}
               type="button"
-              onClick={() => {
-                onChange(tom);
-                setAberto(false);
-              }}
+              onClick={() => escolher(tom)}
               aria-pressed={mesmaCor(cor, tom)}
               // O nome do tom é o rótulo acessível; a cor é reforço — a mesma
               // redundância não-cromática do painel de Settings.
@@ -134,10 +142,7 @@ export function SeletorDeCorDaEtiqueta({
             size="sm"
             variant={cor === null ? "default" : "outline"}
             aria-pressed={cor === null}
-            onClick={() => {
-              onChange(null);
-              setAberto(false);
-            }}
+            onClick={() => escolher(null)}
           >
             {t("Sem cor")}
           </Button>
@@ -153,7 +158,7 @@ export function SeletorDeCorDaEtiqueta({
   );
 }
 
-/** Hex não diferencia caixa: `#378add` gravado pela API é o tom `#378ADD`. */
+/** Hex não diferencia caixa: `#4C809C` gravado pela API é o tom `#4c809c`. */
 function mesmaCor(a: string | null, b: string): boolean {
   return a !== null && a.toLowerCase() === b.toLowerCase();
 }

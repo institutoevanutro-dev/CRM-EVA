@@ -43,13 +43,20 @@ describe("cor do funil", () => {
   });
 
   it("com cor: barra à esquerda, fundo tingido e o ponto", () => {
-    expect(estiloDoFunil("#378ADD")).toEqual({
+    expect(estiloDoFunil("#123456")).toEqual({
       linha: {
-        boxShadow: "inset 3px 0 0 #378ADD",
-        backgroundColor: `color-mix(in srgb, #378ADD ${TINTA_DO_FUNIL}%, transparent)`,
+        boxShadow: "inset 3px 0 0 #123456",
+        backgroundColor: `color-mix(in srgb, #123456 ${TINTA_DO_FUNIL}%, transparent)`,
       },
-      ponto: { backgroundColor: "#378ADD" },
+      ponto: { backgroundColor: "#123456" },
     });
+  });
+
+  it("o funil com o tom vivo gravado antes é pintado com o tom fechado", () => {
+    const fechado = PALETA_DE_FUNIS[0]!.cor;
+    expect(fechado).not.toBe("#378ADD");
+    expect(estiloDoFunil("#378ADD")).toEqual(estiloDoFunil(fechado));
+    expect(estiloDoFunil("#378add")?.ponto).toEqual({ backgroundColor: fechado });
   });
 
   it.each(Object.entries(TEMAS))(
