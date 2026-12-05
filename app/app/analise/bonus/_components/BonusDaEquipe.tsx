@@ -152,7 +152,7 @@ function LancarStories({
         <CardTitle>{t("Stories de hoje")}</CardTitle>
       </CardHeader>
       <CardContent className="flex flex-col gap-3">
-        <p className="text-2xl tabular-nums">{contagemDeHoje}</p>
+        <p className="numero-destaque">{contagemDeHoje}</p>
         {leituraErro ? (
           <p className="text-sm text-muted-foreground" data-testid="stories-sem-leitura">
             {t("Leitura automática indisponível: lance à mão.")}

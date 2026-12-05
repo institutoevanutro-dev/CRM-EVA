@@ -118,7 +118,7 @@ export function PreviewPanel({ requestId }: PreviewPanelProps) {
                         </CardTitle>
                       </CardHeader>
                       <CardContent className="px-3 pb-0">
-                        <p className="text-2xl font-semibold tabular-nums">{value}</p>
+                        <p className="numero-destaque">{value}</p>
                       </CardContent>
                     </Card>
                   ),

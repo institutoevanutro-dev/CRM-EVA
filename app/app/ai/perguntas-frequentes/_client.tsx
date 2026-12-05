@@ -305,15 +305,15 @@ function MedicaoDoPeriodo() {
       <CardContent className="grid gap-4 sm:grid-cols-3">
         <div>
           <p className="text-xs text-muted-foreground">{t("Resolvidas por resposta pronta")}</p>
-          <p className="text-2xl font-semibold" data-testid="rp-resolvidas">{data?.resolvidas_por_resposta_pronta ?? "—"}</p>
+          <p className="numero-destaque" data-testid="rp-resolvidas">{data?.resolvidas_por_resposta_pronta ?? "—"}</p>
         </div>
         <div>
           <p className="text-xs text-muted-foreground">{t("Respondidas pela IA (estimado)")}</p>
-          <p className="text-2xl font-semibold">{data?.respondidas_pela_ia ?? "—"}</p>
+          <p className="numero-destaque">{data?.respondidas_pela_ia ?? "—"}</p>
         </div>
         <div>
           <p className="text-xs text-muted-foreground">{t("Custo de IA evitado (estimado)")}</p>
-          <p className="text-2xl font-semibold">{dolar(data?.custo_evitado_estimado_cents ?? null)}</p>
+          <p className="numero-destaque">{dolar(data?.custo_evitado_estimado_cents ?? null)}</p>
           {data?.custo_incompleto && (
             <p className="text-xs text-muted-foreground">
               {t("Parte das chamadas de IA não tem preço conhecido; a estimativa fica abaixo do real.")}

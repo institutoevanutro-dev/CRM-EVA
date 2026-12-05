@@ -633,7 +633,7 @@ function Numero({ titulo, valor }: { titulo: string; valor: number }) {
   return (
     <Card className="p-4">
       <p className="text-sm text-muted-foreground">{titulo}</p>
-      <p className="text-2xl font-semibold">{valor}</p>
+      <p className="numero-destaque">{valor}</p>
     </Card>
   );
 }

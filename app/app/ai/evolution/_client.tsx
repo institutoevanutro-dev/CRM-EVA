@@ -170,7 +170,7 @@ function StatCard({
   return (
     <Card className="flex flex-col p-4">
       <p className="text-xs text-text-muted">{rotulo}</p>
-      <p className="mt-1 text-2xl font-semibold tracking-tight">{valor}</p>
+      <p className="numero-destaque mt-1">{valor}</p>
       <p className="mt-2 text-xs leading-relaxed text-text-muted">{significa}</p>
     </Card>
   );
@@ -234,9 +234,9 @@ function GraficoDiario({
         <div className="mt-4">{vazio}</div>
       ) : (
         <>
-          <p className="mt-3 text-2xl font-semibold tracking-tight">
+          <p className="numero-destaque mt-3">
             {num(total)}{" "}
-            <span className="text-xs font-normal text-text-muted">{t("no período")}</span>
+            <span className="font-sans text-xs font-normal text-text-muted">{t("no período")}</span>
           </p>
           <div className="mt-2">
             <ResponsiveContainer width="100%" height={160}>

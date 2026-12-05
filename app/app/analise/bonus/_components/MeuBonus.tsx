@@ -117,7 +117,7 @@ export function MeuBonus() {
             <CardTitle>{t("Tarefas no prazo")}</CardTitle>
           </CardHeader>
           <CardContent>
-            <p className="text-3xl tabular-nums" data-testid="percentual-tarefas">
+            <p className="numero-destaque" data-testid="percentual-tarefas">
               {percentual}
             </p>
             <p className="text-sm text-muted-foreground">
@@ -133,7 +133,7 @@ export function MeuBonus() {
             <CardTitle>{t("Faixa atual")}</CardTitle>
           </CardHeader>
           <CardContent>
-            <p className="text-3xl tabular-nums">{formatCentsBRL(p.tarefas.valorCents)}</p>
+            <p className="numero-destaque">{formatCentsBRL(p.tarefas.valorCents)}</p>
             <p className="text-sm text-muted-foreground">{t("pelas tarefas, se o mês fechasse hoje")}</p>
           </CardContent>
         </Card>
@@ -142,7 +142,7 @@ export function MeuBonus() {
             <CardTitle>{t("Total do mês até agora")}</CardTitle>
           </CardHeader>
           <CardContent>
-            <p className="text-3xl tabular-nums" data-testid="total-do-mes">
+            <p className="numero-destaque" data-testid="total-do-mes">
               {formatCentsBRL(p.totalCents)}
             </p>
             <p className="text-sm text-muted-foreground">
@@ -157,8 +157,9 @@ export function MeuBonus() {
           <CardTitle>{t("Pacientes que vieram às consultas que você marcou")}</CardTitle>
         </CardHeader>
         <CardContent className="grid gap-3 md:grid-cols-4">
+          {/* De 768 a 1023 px cada coluna tem ~143 px: os valores em reais descem para 20 px para caber. */}
           <div>
-            <p className="text-3xl tabular-nums">{p.comparecimentos.total}</p>
+            <p className="numero-destaque">{p.comparecimentos.total}</p>
             <p className="text-sm text-muted-foreground">
               {t("{m} por mensagem · {l} por ligação")
                 .replace("{m}", String(p.comparecimentos.mensagem))
@@ -166,11 +167,11 @@ export function MeuBonus() {
             </p>
           </div>
           <div>
-            <p className="text-2xl tabular-nums">{formatCentsBRL(p.comparecimentos.fixoCents)}</p>
+            <p className="numero-destaque md:max-lg:text-xl">{formatCentsBRL(p.comparecimentos.fixoCents)}</p>
             <p className="text-sm text-muted-foreground">{t("pelas consultas")}</p>
           </div>
           <div>
-            <p className="text-2xl tabular-nums">{formatCentsBRL(p.comparecimentos.faixasCents)}</p>
+            <p className="numero-destaque md:max-lg:text-xl">{formatCentsBRL(p.comparecimentos.faixasCents)}</p>
             <p className="text-sm text-muted-foreground">
               {p.comparecimentos.faixaAtingida === null
                 ? t("nenhuma faixa ainda")
@@ -178,7 +179,7 @@ export function MeuBonus() {
             </p>
           </div>
           <div>
-            <p className="text-2xl tabular-nums" data-testid="total-comparecimentos">
+            <p className="numero-destaque md:max-lg:text-xl" data-testid="total-comparecimentos">
               {formatCentsBRL(p.comparecimentos.valorCents)}
             </p>
             <p className="text-sm text-muted-foreground">{fraseDaFaixa(p.comparecimentos, t)}</p>
@@ -194,7 +195,7 @@ export function MeuBonus() {
           {d.resultados.map((r) => (
             <div key={r.chave} className="rounded-md border border-border p-3">
               <p className="text-sm font-medium">{t(ROTULO_DO_CRITERIO[r.chave])}</p>
-              <p className="text-2xl tabular-nums">{r.contagem ?? t("A lançar")}</p>
+              <p className="numero-destaque">{r.contagem ?? t("A lançar")}</p>
               <p className="text-xs text-muted-foreground">
                 {r.basica === null
                   ? t("Meta ainda não definida")
@@ -291,7 +292,7 @@ export function MeuBonus() {
 
             <section>
               <h3 className="font-medium">{t("Stories de hoje")}</h3>
-              <p className="text-2xl tabular-nums" data-testid="stories-hoje">
+              <p className="numero-destaque" data-testid="stories-hoje">
                 {d.stories_hoje.contagem} / {d.stories_hoje.meta}
               </p>
             </section>
