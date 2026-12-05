@@ -8,6 +8,12 @@ Se você roda o DeskcommCRM numa VPS, **leia a seção da versão para a qual es
 
 ## [Não lançado]
 
+## [5.59.3] — 2026-12-05
+
+### Alterado
+
+- **Os números de destaque usam a mesma letra em todas as telas** O número grande dos cartões aparecia com a letra dos títulos no Início e com a letra do texto, em outros tamanhos, em Vendas, Painel do funil, Uso de IA, Bônus e nas demais telas com cartão de número. Agora todas usam a letra do Início, em tamanho 28. Onde o cartão é estreito (o Painel do funil no celular e em telas de 1024 a 1279 px de largura, e os valores em reais do Bônus em telas de 768 a 1023 px) o número aparece em 20, para o valor não partir no meio. Vem na atualização, sem precisar fazer nada.
+
 ## [5.59.2] — 2026-12-05
 
 ### Alterado
@@ -10576,7 +10582,8 @@ Primeira versão marcada do DeskcommCRM. O projeto vinha sendo desenvolvido publ
 
 - **Node 22 é obrigatório para desenvolvimento.** A suíte de invariantes instancia o cliente do Supabase, que exige o `WebSocket` global — nativo apenas a partir do Node 22. Isso não afeta quem apenas hospeda: a VPS roda a imagem pronta.
 
-[Não lançado]: https://github.com/melgarafael/DeskcommCRM/compare/v5.59.2...HEAD
+[Não lançado]: https://github.com/melgarafael/DeskcommCRM/compare/v5.59.3...HEAD
+[5.59.3]: https://github.com/melgarafael/DeskcommCRM/compare/v5.59.2...v5.59.3
 [5.59.2]: https://github.com/melgarafael/DeskcommCRM/compare/v5.59.1...v5.59.2
 [5.59.1]: https://github.com/melgarafael/DeskcommCRM/compare/v5.59.0...v5.59.1
 [5.59.0]: https://github.com/melgarafael/DeskcommCRM/compare/v5.58.2...v5.59.0
