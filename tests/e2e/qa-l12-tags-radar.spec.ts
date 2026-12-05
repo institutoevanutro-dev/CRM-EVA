@@ -87,6 +87,8 @@ test.describe("Lote 12 — #955 o vocabulário de etiquetas", () => {
     await page.waitForURL(/\/app\/settings\/tags/);
 
     await expect(page.getByRole("heading", { name: "Etiquetas", level: 1 })).toBeVisible({ timeout: 30_000 });
+    // A lista mostra 25 por vez: acha as etiquetas desta prova pela busca, como quem usa.
+    await page.getByRole("searchbox", { name: "Buscar etiqueta" }).fill(SUFIXO);
     const linha = page.getByRole("row", { name: new RegExp(TAG_A) });
     await expect(linha).toBeVisible({ timeout: 30_000 });
     const celulas = await linha.locator("td").allInnerTexts();
@@ -104,6 +106,8 @@ test.describe("Lote 12 — #955 o vocabulário de etiquetas", () => {
   test("renomear muda contatos E a regra de automação, na mesma operação", async ({ page }) => {
     await login(page, c.users.manager!.email, c.password);
     await page.goto("/app/settings/tags");
+    // A lista mostra 25 por vez: acha as etiquetas desta prova pela busca, como quem usa.
+    await page.getByRole("searchbox", { name: "Buscar etiqueta" }).fill(SUFIXO);
     const linha = page.getByRole("row", { name: new RegExp(TAG_A) });
     await expect(linha).toBeVisible({ timeout: 60_000 });
     await linha.getByRole("button", { name: "Renomear" }).click();
@@ -138,6 +142,8 @@ test.describe("Lote 12 — #955 o vocabulário de etiquetas", () => {
   test("juntar duas etiquetas não deixa a etiqueta repetida (J24.2)", async ({ page }) => {
     await login(page, c.users.manager!.email, c.password);
     await page.goto("/app/settings/tags");
+    // A lista mostra 25 por vez: acha as etiquetas desta prova pela busca, como quem usa.
+    await page.getByRole("searchbox", { name: "Buscar etiqueta" }).fill(SUFIXO);
     const linha = page.getByRole("row", { name: new RegExp(TAG_C) });
     await expect(linha).toBeVisible({ timeout: 60_000 });
     await linha.getByRole("button", { name: "Juntar" }).click();
@@ -169,6 +175,8 @@ test.describe("Lote 12 — #955 o vocabulário de etiquetas", () => {
   test("excluir avisa quantas regras continuam escrevendo a etiqueta (J24.4)", async ({ page }) => {
     await login(page, c.users.manager!.email, c.password);
     await page.goto("/app/settings/tags");
+    // A lista mostra 25 por vez: acha as etiquetas desta prova pela busca, como quem usa.
+    await page.getByRole("searchbox", { name: "Buscar etiqueta" }).fill(SUFIXO);
     const alvo = `${TAG_A}-renomeada`;
     const linha = page.getByRole("row", { name: new RegExp(alvo) });
     await expect(linha).toBeVisible({ timeout: 60_000 });

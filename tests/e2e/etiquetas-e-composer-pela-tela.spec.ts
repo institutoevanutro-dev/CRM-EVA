@@ -284,6 +284,8 @@ test.describe("Etiquetas e compositor (portes de 15/10)", () => {
     await captura(page, "paleta-ao-lado-da-etiqueta");
 
     await page.goto("/app/settings/tags");
+    // A lista mostra 25 por vez: acha as duas pela busca, como quem usa ("1510" casa FICA e SAI).
+    await page.getByRole("searchbox", { name: "Buscar etiqueta" }).fill("1510");
     const linhaSai = page.locator("tr", { has: page.getByText(SAI, { exact: true }) });
     await expect(linhaSai).toBeVisible({ timeout: 30_000 });
     await linhaSai.getByRole("button", { name: "Excluir", exact: true }).click();
