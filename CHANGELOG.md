@@ -8,6 +8,12 @@ Se você roda o DeskcommCRM numa VPS, **leia a seção da versão para a qual es
 
 ## [Não lançado]
 
+## [5.59.5] — 2026-12-05
+
+### Alterado
+
+- **Execuções de IA e Etiquetas mostram 25 itens por vez** As duas listas abriam inteiras: até 100 execuções e todas as etiquetas da organização, uma embaixo da outra. Agora cada tela mostra 25 e um botão "Ver mais" traz as 25 seguintes. Em Etiquetas entrou uma busca em cima da lista, que procura em todas (não só nas que estão à vista) e ignora acento e maiúscula. Nada foi tirado: o resumo das execuções continua contando todas, e "Juntar" continua oferecendo todas as etiquetas como destino. Vem na atualização, sem precisar fazer nada.
+
 ## [5.59.4] — 2026-12-05
 
 ### Alterado
@@ -10588,7 +10594,8 @@ Primeira versão marcada do DeskcommCRM. O projeto vinha sendo desenvolvido publ
 
 - **Node 22 é obrigatório para desenvolvimento.** A suíte de invariantes instancia o cliente do Supabase, que exige o `WebSocket` global — nativo apenas a partir do Node 22. Isso não afeta quem apenas hospeda: a VPS roda a imagem pronta.
 
-[Não lançado]: https://github.com/melgarafael/DeskcommCRM/compare/v5.59.4...HEAD
+[Não lançado]: https://github.com/melgarafael/DeskcommCRM/compare/v5.59.5...HEAD
+[5.59.5]: https://github.com/melgarafael/DeskcommCRM/compare/v5.59.4...v5.59.5
 [5.59.4]: https://github.com/melgarafael/DeskcommCRM/compare/v5.59.3...v5.59.4
 [5.59.3]: https://github.com/melgarafael/DeskcommCRM/compare/v5.59.2...v5.59.3
 [5.59.2]: https://github.com/melgarafael/DeskcommCRM/compare/v5.59.1...v5.59.2
