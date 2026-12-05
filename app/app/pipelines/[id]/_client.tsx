@@ -354,7 +354,7 @@ export function PipelinePageClient({
               ? antigos.isLoading
                 ? t("Carregando…")
                 : t("Esconder antigos")
-              : `${t("Ver mais")} (${fechadosAntigos})`}
+              : `${t("Ver mais")} ${fechadosAntigos}`}
           </button>
         </p>
       )}

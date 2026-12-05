@@ -7,6 +7,7 @@
 import { test } from "@playwright/test";
 import { randomInt } from "node:crypto";
 
+import { buscarEtiqueta } from "./helpers/buscar-etiqueta";
 import {
   admin,
   captura,
@@ -88,9 +89,8 @@ test.describe("Lote 12 — #955 o vocabulário de etiquetas", () => {
 
     await expect(page.getByRole("heading", { name: "Etiquetas", level: 1 })).toBeVisible({ timeout: 30_000 });
     // A lista mostra 25 por vez: acha as etiquetas desta prova pela busca, como quem usa.
-    await page.getByRole("searchbox", { name: "Buscar etiqueta" }).fill(SUFIXO);
     const linha = page.getByRole("row", { name: new RegExp(TAG_A) });
-    await expect(linha).toBeVisible({ timeout: 30_000 });
+    await buscarEtiqueta(page, SUFIXO, linha, 30_000);
     const celulas = await linha.locator("td").allInnerTexts();
     registra(`#955 J24.3 · linha de ${TAG_A} = ${JSON.stringify(celulas)}`);
     // 2 contatos, 0 leads, 0 conversas, 1 regra de agente.
@@ -107,9 +107,8 @@ test.describe("Lote 12 — #955 o vocabulário de etiquetas", () => {
     await login(page, c.users.manager!.email, c.password);
     await page.goto("/app/settings/tags");
     // A lista mostra 25 por vez: acha as etiquetas desta prova pela busca, como quem usa.
-    await page.getByRole("searchbox", { name: "Buscar etiqueta" }).fill(SUFIXO);
     const linha = page.getByRole("row", { name: new RegExp(TAG_A) });
-    await expect(linha).toBeVisible({ timeout: 60_000 });
+    await buscarEtiqueta(page, SUFIXO, linha, 60_000);
     await linha.getByRole("button", { name: "Renomear" }).click();
 
     await expect(page.getByText(`Renomear ${TAG_A} para:`)).toBeVisible();
@@ -143,9 +142,8 @@ test.describe("Lote 12 — #955 o vocabulário de etiquetas", () => {
     await login(page, c.users.manager!.email, c.password);
     await page.goto("/app/settings/tags");
     // A lista mostra 25 por vez: acha as etiquetas desta prova pela busca, como quem usa.
-    await page.getByRole("searchbox", { name: "Buscar etiqueta" }).fill(SUFIXO);
     const linha = page.getByRole("row", { name: new RegExp(TAG_C) });
-    await expect(linha).toBeVisible({ timeout: 60_000 });
+    await buscarEtiqueta(page, SUFIXO, linha, 60_000);
     await linha.getByRole("button", { name: "Juntar" }).click();
     await expect(page.getByText(`Juntar ${TAG_C} em outra etiqueta existente:`)).toBeVisible();
 
@@ -176,10 +174,9 @@ test.describe("Lote 12 — #955 o vocabulário de etiquetas", () => {
     await login(page, c.users.manager!.email, c.password);
     await page.goto("/app/settings/tags");
     // A lista mostra 25 por vez: acha as etiquetas desta prova pela busca, como quem usa.
-    await page.getByRole("searchbox", { name: "Buscar etiqueta" }).fill(SUFIXO);
     const alvo = `${TAG_A}-renomeada`;
     const linha = page.getByRole("row", { name: new RegExp(alvo) });
-    await expect(linha).toBeVisible({ timeout: 60_000 });
+    await buscarEtiqueta(page, SUFIXO, linha, 60_000);
     await linha.getByRole("button", { name: "Excluir" }).click();
 
     const painel = page.locator("form").filter({ hasText: "Excluir" }).first();

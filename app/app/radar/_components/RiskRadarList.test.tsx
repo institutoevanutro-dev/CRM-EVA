@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn(), info: vi.fn() } }));
@@ -33,9 +33,10 @@ function dublarFetch() {
     const limite = Number(new URL(url, "http://x").searchParams.get("limit"));
     const corpo = {
       data: {
-        items: Array.from({ length: Math.min(limite, 3) }, (_, i) => lead(i)),
+        // A primeira leitura traz 3; a do "Ver mais" (limit=200) traz as 5.
+        items: Array.from({ length: limite >= 200 ? 5 : 3 }, (_, i) => lead(i)),
         counts: { critico: 120, em_risco: 0, em_voo: 0 },
-        total: limite >= 200 ? 3 : 120,
+        total: limite >= 200 ? 5 : 120,
         sem_proximo_passo: [{ id: "d-1", contact_id: "c-1", contact_name: "Paciente Exemplo", aberta_em: "2026-11-01T00:00:00Z", horas_aberta: 30, origem: "x" }],
         total_sem_proximo_passo: 73,
         recomecado_em: null,
@@ -66,5 +67,8 @@ describe("RiskRadarList", () => {
     expect(screen.getByRole("link", { name: "Ver compromisso" })).toHaveAttribute("href", "/app/agenda?compromisso=ap-1");
     fireEvent.click(screen.getByRole("button", { name: "Ver mais" }));
     await waitFor(() => expect(fetch).toHaveBeenCalledWith(expect.stringContaining("limit=200"), expect.anything()));
+    // O "Ver mais" some depois do clique (a lista vem inteira): o foco vai para a primeira linha que entrou.
+    await waitFor(() => expect(screen.getAllByTestId("radar-item")).toHaveLength(5));
+    expect(document.activeElement).toBe(within(screen.getAllByTestId("radar-item")[3]!).getAllByRole("link")[0]);
   });
 });

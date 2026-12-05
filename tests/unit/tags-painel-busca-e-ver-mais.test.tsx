@@ -70,6 +70,19 @@ describe("painel de Etiquetas — 25 por vez e busca", () => {
     expect(verMais()).toBeNull();
   });
 
+  it("quando o botão some, o foco vai para a primeira etiqueta que entrou", () => {
+    montar(muitas(60));
+    // Enquanto há mais para ver, o botão continua na tela e o foco fica nele.
+    verMais()!.focus();
+    fireEvent.click(verMais()!);
+    expect(document.activeElement).toBe(verMais());
+
+    // No último clique o botão some: sem isto o foco cairia no <body>.
+    fireEvent.click(verMais()!);
+    expect(verMais()).toBeNull();
+    expect(document.activeElement).toBe(linhas()[50]);
+  });
+
   it("com 25 ou menos não há botão", () => {
     montar(muitas(25));
     expect(linhas()).toHaveLength(25);
