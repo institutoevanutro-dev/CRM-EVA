@@ -13,14 +13,26 @@ vi.mock("@/hooks/pipelines/usePipelines", () => ({
 }));
 vi.mock("@/components/feedback/ApiErrorToast", () => ({ showApiError: mocks.erro }));
 
-import { CabecalhoDoFunil } from "./_cor";
+import type { PipelineRow } from "./_client";
+import { CorDoFunil, NomeDoFunil, useCorDoFunil } from "./_cor";
 
 const FUNIL = { id: "f-1", name: "Pacientes", slug: "pacientes", vocabulary: null, settings: null, color: null };
+
+/** As três peças juntas, como a linha do funil as monta: nome no resumo, seletor dentro. */
+function CabecalhoDoFunil({ pipeline }: { pipeline: PipelineRow }) {
+  const corDoFunil = useCorDoFunil(pipeline);
+  return (
+    <>
+      <NomeDoFunil pipeline={pipeline} cor={corDoFunil.cor} />
+      <CorDoFunil {...corDoFunil} />
+    </>
+  );
+}
 
 beforeEach(() => vi.clearAllMocks());
 
 /**
- * Configurações › Funis: a cor do funil se escolhe no cabeçalho de cada funil,
+ * Configurações › Funis: a cor do funil se escolhe na linha de cada funil,
  * com o mesmo seletor da etapa, e grava pela rota de funis (migration 0371).
  */
 describe("a cor do funil em Configurações › Funis", () => {

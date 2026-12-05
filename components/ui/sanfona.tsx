@@ -1,20 +1,49 @@
-import type { ReactNode } from "react";
+import type { ComponentProps, ReactNode } from "react";
 
 import { CaretDown } from "@/lib/ui/icons";
+import { cn } from "@/lib/utils";
 
 /**
- * Bloco de configuração recolhido (regra do André: cartões em sanfona).
+ * Bloco recolhido (regra do André: cartões em sanfona).
  * `<details>` nativo: abre sem JS, funciona no Safari e o conteúdo continua
  * montado, então um formulário aberto e fechado não perde o que foi digitado.
+ *
+ * `titulo` pode ser um nó (miniatura, título de seção) e `aoLado` fica antes da
+ * seta (situação, contagem). Nada que se clica entra no resumo: o resumo
+ * inteiro já é o botão de abrir.
+ *
+ * A seta gira pelo `[open]` da PRÓPRIA sanfona, e não por `group-open`: com uma
+ * sanfona dentro da outra, a de dentro giraria junto com a de fora.
  */
-export function Sanfona({ titulo, children }: { titulo: string; children: ReactNode }) {
+export function Sanfona({
+  titulo,
+  aoLado,
+  abertaDeInicio,
+  className,
+  classeDoConteudo = "space-y-2 px-2 pb-2",
+  children,
+  ...resto
+}: {
+  titulo: ReactNode;
+  aoLado?: ReactNode;
+  abertaDeInicio?: boolean;
+  classeDoConteudo?: string;
+} & Omit<ComponentProps<"details">, "title" | "open">) {
   return (
-    <details className="group max-w-3xl rounded-md border border-border">
-      <summary className="flex cursor-pointer list-none items-center justify-between gap-3 px-4 py-3 text-sm font-semibold [&::-webkit-details-marker]:hidden">
-        {titulo}
-        <CaretDown size={16} aria-hidden className="shrink-0 transition-transform group-open:rotate-180" />
+    <details
+      open={abertaDeInicio}
+      className={cn(
+        "group max-w-3xl rounded-md border border-border [&[open]>summary>[data-seta]]:rotate-180",
+        className,
+      )}
+      {...resto}
+    >
+      <summary className="flex cursor-pointer list-none items-center gap-3 px-4 py-3 text-sm font-semibold [&::-webkit-details-marker]:hidden">
+        <div className="min-w-0 flex-1">{titulo}</div>
+        {aoLado}
+        <CaretDown size={16} aria-hidden data-seta className="shrink-0 transition-transform" />
       </summary>
-      <div className="space-y-2 px-2 pb-2">{children}</div>
+      <div className={classeDoConteudo}>{children}</div>
     </details>
   );
 }
