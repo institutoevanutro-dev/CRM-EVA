@@ -1337,6 +1337,10 @@ export const DICIONARIO: Traducoes = {
   // ─── Estados e avisos que aparecem em várias telas ───
   "Carregando…": { es: "Cargando…" },
   "Ver mais": { es: "Ver más" },
+  // Painel do contato das Conversas: a linha fechada dos campos do funil ("Campos · 9 de 26 preenchidos").
+  Campos: { es: "Campos" },
+  preenchidos: { es: "completados" },
+  "não salvo": { es: "sin guardar" },
   "Ver menos": { es: "Ver menos" },
   "Esconder antigos": { es: "Ocultar antiguos" },
   "Mostrando também os ganhos e perdidos antigos.": { es: "Mostrando también los ganados y perdidos antiguos." },

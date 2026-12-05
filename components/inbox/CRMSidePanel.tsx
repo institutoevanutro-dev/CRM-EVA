@@ -17,6 +17,8 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Separator } from "@/components/ui/separator";
+import { Sanfona } from "@/components/ui/sanfona";
+import { camposVisiveis, presente } from "@/lib/schemas/mostrar-quando";
 import { Tag, Users, CalendarPlus, ArrowRight, CaretDown, CaretDoubleLeft, CaretDoubleRight } from "@/lib/ui/icons";
 import { apiClient } from "@/lib/api/client";
 import { marcarReleitura } from "@/lib/audit/releitura";
@@ -545,6 +547,17 @@ function AcoesDoNegocio({ lead, onPronto }: { lead: LeadRow; onPronto: () => voi
   );
 }
 
+/**
+ * Até quantos campos o formulário já nasce aberto. Com poucos, a linha fechada
+ * esconderia dois ou três campos e cobraria um clique para nada; com muitos,
+ * abertos eles tomam a coluna: 26 campos de prova, um embaixo do outro, medem
+ * 2.110 px numa coluna de 296.
+ */
+const CAMPOS_ABERTOS_ATE = 4;
+
+/** Quantas atividades o painel mostra antes do "Ver mais" (a rota devolve até 12). */
+const ATIVIDADES_A_VISTA = 3;
+
 function CamposDoFunil({
   leadId,
   pipelineId,
@@ -585,8 +598,32 @@ function CamposDoFunil({
     }
   }
 
+  // A conta olha o que a pessoa VÊ: campo escondido pela condição não é campo por preencher.
+  const visiveis = camposVisiveis(fieldDefs, customFields);
+  const preenchidos = visiveis.filter((campo) => presente(customFields[campo.key])).length;
+  // Fechado, o formulário segue montado com o que foi digitado. Sem este aviso
+  // daria para digitar, fechar e ir embora achando que gravou.
+  const naoSalvo = Object.keys(soChavesAlteradas(camposCarregados, customFields)).length > 0;
+
   return (
-    <div className="space-y-3">
+    <Sanfona
+      data-testid="inbox-campos-do-funil"
+      abertaDeInicio={fieldDefs.length <= CAMPOS_ABERTOS_ATE}
+      classeDoConteudo="space-y-3 px-3 pb-3"
+      // A coluna tem 296 px e a linha, 224: com o respiro e a letra de página
+      // inteira a conta ("9 de 26 preenchidos") descia para a segunda linha.
+      classeDoResumo="min-h-8 gap-2 px-3 py-2 text-xs pointer-coarse:min-h-11"
+      titulo={
+        <span className="flex flex-wrap items-baseline gap-x-1.5">
+          {t("Campos")}
+          {/* Os números ficam FORA do `t()`: frase montada não casa chave do dicionário. */}
+          <span className="text-xs font-normal text-muted-foreground">
+            {preenchidos} {t("de")} {visiveis.length} {t("preenchidos")}
+          </span>
+          {naoSalvo && <span className="text-xs font-medium text-warning-fg">{t("não salvo")}</span>}
+        </span>
+      }
+    >
       <CustomFieldsEditor
         fields={fieldDefs}
         value={customFields}
@@ -602,7 +639,71 @@ function CamposDoFunil({
       >
         {edit.isPending ? "Salvando…" : "Salvar"}
       </Button>
-    </div>
+    </Sanfona>
+  );
+}
+
+/**
+ * A Atividade mostra só o começo (varredura visual de 01/12: os 12 cartões
+ * abertos eram um quarto da altura do painel). O que responde "o que acabou de
+ * acontecer aqui?" são os últimos; o resto fica a um clique.
+ *
+ * Quem troca de contato recomeça do começo: o painel monta esta peça com o
+ * contato na `key`.
+ */
+function AtividadesDoContato({ activities, localeDaData }: { activities: ActivityRow[]; localeDaData: Locale }) {
+  const t = useT();
+  const [todas, setTodas] = useState(false);
+  const primeiraQueEntrou = useRef<HTMLLIElement | null>(null);
+  // O botão some quando tudo aparece: sem levar o foco para a primeira linha
+  // nova, quem navega pelo teclado ficaria sem lugar na tela.
+  useEffect(() => {
+    if (todas) primeiraQueEntrou.current?.focus();
+  }, [todas]);
+  const aVista = todas ? activities : activities.slice(0, ATIVIDADES_A_VISTA);
+
+  return (
+    <>
+      <ul className="mt-2 space-y-1.5">
+        {aVista.map((a, i) => (
+          <li
+            key={a.id}
+            ref={i === ATIVIDADES_A_VISTA ? primeiraQueEntrou : undefined}
+            tabIndex={i === ATIVIDADES_A_VISTA ? -1 : undefined}
+            className="rounded-md border border-border p-2 text-xs focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            {/* Rótulo do vocabulário único (activity-vocabulary), nunca o
+                tipo cru: a tela e o banco divergiram justamente por manter
+                duas listas. Marcador por ator, forma e não cor (§5). */}
+            <div className="flex items-center gap-1.5 font-medium">
+              <span
+                className={cn(
+                  "h-2 w-2 shrink-0",
+                  actorShape(a.actor_kind) === "filled" && "rounded-full bg-accent",
+                  actorShape(a.actor_kind) === "ring" &&
+                    "rounded-full border border-accent bg-surface",
+                  actorShape(a.actor_kind) === "dashed" &&
+                    "rounded-full border border-dashed border-border-strong",
+                )}
+                aria-hidden
+              />
+              {t(activityLabel(a.type, a.payload))}
+            </div>
+            {a.reason && <div className="mt-0.5 truncate text-muted-foreground">{t(a.reason)}</div>}
+            <div className="text-muted-foreground">
+              {a.performed_by_name ?? t(actorLabel(a.actor_kind))} · {shortDate(a.performed_at, localeDaData)}
+            </div>
+          </li>
+        ))}
+      </ul>
+      {activities.length > aVista.length && (
+        <div className="mt-2 flex justify-center">
+          <Button variant="outline" size="sm" onClick={() => setTodas(true)}>
+            {t("Ver mais")} {activities.length - aVista.length}
+          </Button>
+        </div>
+      )}
+    </>
   );
 }
 
@@ -1103,7 +1204,7 @@ function PainelDoContato({ conversation, onAlternarRecolhido }: Omit<Props, "rec
 
       <Separator />
 
-      <details className="group" open>
+      <details className="group" open data-testid="inbox-atividade">
         <summary className="flex cursor-pointer list-none items-center justify-between text-xs font-semibold text-text [&::-webkit-details-marker]:hidden">
           {t("Atividade")}
           <CaretDown size={12} className="text-text-muted transition-transform group-open:rotate-180" aria-hidden />
@@ -1111,33 +1212,7 @@ function PainelDoContato({ conversation, onAlternarRecolhido }: Omit<Props, "rec
         {sectionsLoading ? (
           <Skeleton className="mt-2 h-14 w-full" />
         ) : activities && activities.length > 0 ? (
-          <ul className="mt-2 space-y-1.5">
-            {activities.map((a) => (
-              <li key={a.id} className="rounded-md border border-border p-2 text-xs">
-                {/* Rótulo do vocabulário único (activity-vocabulary), nunca o
-                    tipo cru: a tela e o banco divergiram justamente por manter
-                    duas listas. Marcador por ator, forma e não cor (§5). */}
-                <div className="flex items-center gap-1.5 font-medium">
-                  <span
-                    className={cn(
-                      "h-2 w-2 shrink-0",
-                      actorShape(a.actor_kind) === "filled" && "rounded-full bg-accent",
-                      actorShape(a.actor_kind) === "ring" &&
-                        "rounded-full border border-accent bg-surface",
-                      actorShape(a.actor_kind) === "dashed" &&
-                        "rounded-full border border-dashed border-border-strong",
-                    )}
-                    aria-hidden
-                  />
-                  {t(activityLabel(a.type, a.payload))}
-                </div>
-                {a.reason && <div className="mt-0.5 truncate text-muted-foreground">{t(a.reason)}</div>}
-                <div className="text-muted-foreground">
-                  {a.performed_by_name ?? t(actorLabel(a.actor_kind))} · {shortDate(a.performed_at, localeDaData)}
-                </div>
-              </li>
-            ))}
-          </ul>
+          <AtividadesDoContato key={contactId ?? ""} activities={activities} localeDaData={localeDaData} />
         ) : (
           <SemLista vazio="Sem atividade." erro={erro} onTentarDeNovo={() => setTentativa((n) => n + 1)} />
         )}
