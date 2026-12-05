@@ -343,7 +343,7 @@ export const KanbanCard = memo(function KanbanCard({
             {/* Só o TEMPO na etapa: o "em <etapa>" repetia em todo card o
                 nome que já está no topo da coluna (achado 31). */}
             {state.showStageAge && age ? (
-              <span className="min-w-0 truncate text-[11px] tabular-nums text-text-muted" title={`${age} ${t("nesta etapa")}`}>
+              <span className="min-w-0 truncate text-xs tabular-nums text-text-muted" title={`${age} ${t("nesta etapa")}`}>
                 {age}
               </span>
             ) : null}

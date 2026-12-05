@@ -295,7 +295,7 @@ export function CalendarioDoFunil({
           {semana.map((dia) => (
             <div
               key={dia}
-              className="py-2 text-center text-[11px] font-semibold uppercase tracking-wider text-muted-foreground"
+              className="py-2 text-center text-xs font-semibold uppercase tracking-wider text-muted-foreground"
             >
               {formatar(dia, { weekday: "short" })}
             </div>
@@ -354,7 +354,7 @@ export function CalendarioDoFunil({
                     aria-label={`${total} ${t("negócios em")} ${dataLonga(dia)}`}
                     aria-expanded={aberto === dia}
                     onClick={() => setAberto(aberto === dia ? null : dia)}
-                    className="self-center rounded-full bg-primary/10 px-2 py-0.5 text-[11px] font-semibold text-primary sm:hidden"
+                    className="self-center rounded-full bg-primary/10 px-2 py-0.5 text-xs font-semibold text-primary sm:hidden"
                   >
                     {total}
                   </button>
@@ -368,7 +368,7 @@ export function CalendarioDoFunil({
                     title={`${lead.title} · ${nomeDaEtapa(lead)}`}
                     onClick={() => setDossieId(lead.id)}
                     className={cn(
-                      "w-full truncate rounded-md px-1.5 py-0.5 text-left text-[10px] font-medium transition-colors",
+                      "w-full truncate rounded-md px-1.5 py-0.5 text-left text-xs font-medium transition-colors",
                       periodo === "mes" && "hidden sm:block",
                       lead.status === "open"
                         ? "bg-primary/10 text-primary hover:bg-primary/20"
@@ -388,7 +388,7 @@ export function CalendarioDoFunil({
                     aria-expanded={aberto === dia}
                     onClick={() => setAberto(aberto === dia ? null : dia)}
                     className={cn(
-                      "pl-1 text-left text-[10px] font-semibold text-muted-foreground underline-offset-2 hover:underline",
+                      "pl-1 text-left text-xs font-semibold text-muted-foreground underline-offset-2 hover:underline",
                       periodo === "mes" && "hidden sm:block",
                     )}
                   >

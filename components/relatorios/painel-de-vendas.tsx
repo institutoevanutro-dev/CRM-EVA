@@ -257,19 +257,19 @@ export function PainelDeVendas({ periodoInicial, tz }: { periodoInicial: Periodo
                       <XAxis
                         dataKey="chave"
                         tickFormatter={rotuloDoPonto}
-                        tick={{ fontSize: 11 }}
+                        tick={{ fontSize: 12 }}
                         tickLine={false}
                         axisLine={false}
                         interval="preserveStartEnd"
                         minTickGap={16}
                       />
                       <YAxis
-                        tick={{ fontSize: 11 }}
+                        tick={{ fontSize: 12 }}
                         tickLine={false}
                         axisLine={false}
                         allowDecimals={false}
                         tickFormatter={formatarMetrica}
-                        width={metrica === "valor" ? 80 : 40}
+                        width={metrica === "valor" ? 96 : 44}
                       />
                       <Tooltip
                         formatter={(v) => [formatarMetrica(Number(v)), metrica === "valor" ? t("Valor") : t("Vendas")]}

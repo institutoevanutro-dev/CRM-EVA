@@ -196,13 +196,13 @@ export function StageColumn({
             <h2 className="flex-1 truncate text-sm font-semibold text-text">
               {stage.name}
             </h2>
-            <span className="rounded-full bg-surface px-2 py-0.5 text-[11px] font-medium tabular-nums text-text-muted">
+            <span className="rounded-full bg-surface px-2 py-0.5 text-xs font-medium tabular-nums text-text-muted">
               {selecionadosAqui > 0 ? `${selecionadosAqui}/${leads.length}` : leads.length}
             </span>
           </div>
 
           {totalCents > 0 && (
-            <div className="border-b border-border px-3 py-1.5 text-[11px] tabular-nums text-text-muted">
+            <div className="border-b border-border px-3 py-1.5 text-xs tabular-nums text-text-muted">
               {formatBRL(totalCents)}
             </div>
           )}

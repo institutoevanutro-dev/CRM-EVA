@@ -70,7 +70,7 @@ export function PreviaDaDefinicao({
             )}
             {cabecalho && <p className="mb-1 text-sm font-semibold">{cabecalho}</p>}
             {corpo && <p className="whitespace-pre-wrap text-sm leading-snug">{corpo}</p>}
-            {rodape && <p className="mt-1 text-[11px] text-muted-foreground">{rodape}</p>}
+            {rodape && <p className="mt-1 text-xs text-muted-foreground">{rodape}</p>}
 
             {botoes.filter((b) => b.texto.trim()).length > 0 && (
               <div className="mt-2 flex flex-col gap-1 border-t border-border pt-1.5">
@@ -88,7 +88,7 @@ export function PreviaDaDefinicao({
       </div>
 
       {faltando.length > 0 && (
-        <p className="text-[11px] text-destructive">
+        <p className="text-xs text-destructive">
           {t("Falta")} {faltando.map((n) => `{{${n}}}`).join(", ")} {t("no texto.")}{" "}
           {t("A numeração é sequencial e a plataforma recusa quando há buraco.")}
         </p>

@@ -255,7 +255,7 @@ function Resultados({ aoEscolher }: { aoEscolher: () => void }) {
                 <div className="min-w-0">
                   <div className="flex items-baseline gap-2">
                     <span className="truncate text-sm font-medium">{d.titulo}</span>
-                    <span className={cn("shrink-0 text-[11px] tracking-wider uppercase", apoio)}>{d.rotulo}</span>
+                    <span className={cn("shrink-0 text-xs tracking-wider uppercase", apoio)}>{d.rotulo}</span>
                   </div>
                   {d.detalhe && <p className={cn("truncate text-xs", apoio)}>{d.detalhe}</p>}
                 </div>

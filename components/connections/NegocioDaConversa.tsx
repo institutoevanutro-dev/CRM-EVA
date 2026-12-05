@@ -70,18 +70,18 @@ export function NegocioDaConversa({ channelId }: { channelId: string }) {
       </div>
       {/* Leitura que falhou não é "ligado": mostrar o padrão aqui afirmaria um estado que ninguém leu. */}
       {query.isError ? (
-        <p role="alert" className="text-[11px] text-destructive">
+        <p role="alert" className="text-xs text-destructive">
           {t("Não foi possível ler esta opção.")}
         </p>
       ) : (
-        <p className="text-[11px] text-muted-foreground">
+        <p className="text-xs text-muted-foreground">
           {ligado
             ? t("Ligado: cada conversa nova neste número abre um card no funil.")
             : t("Desligado: a conversa chega, o contato nasce, a IA atende — só o card não nasce. Criar o negócio à mão continua igual.")}
         </p>
       )}
       {erro && (
-        <p role="alert" className="text-[11px] text-destructive">
+        <p role="alert" className="text-xs text-destructive">
           {t("Não foi possível guardar esta opção.")}
         </p>
       )}
