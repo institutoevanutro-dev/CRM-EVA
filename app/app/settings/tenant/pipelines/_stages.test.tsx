@@ -764,3 +764,41 @@ describe("StagesSection — a etapa que avisa na Central (migration 0387, portad
     expect(vi.mocked(apiClient.patch).mock.calls[0]![1]).toEqual({ avisar_na_central: false });
   });
 });
+
+describe("StagesSection — a linha decide pela largura que TEM, não pela da janela", () => {
+  // As colunas fixas ocupam 682 px antes do nome. Com `sm:` (640 px da JANELA) a
+  // linha entrava em colunas com a barra lateral e as margens comendo espaço:
+  // medido na janela de 768 (seção de 622 px), a coluna do nome ficava com 0 px
+  // e "Arquivar" passava 43 px da borda. O corte é 53rem (848 px) da SEÇÃO: a
+  // janela de 1024 (seção de 878) segue em colunas, como já era. O jsdom não
+  // calcula layout; a guarda é a classe, e a medida de verdade está na
+  // descrição do PR.
+  it("a seção é o contêiner medido, e cabeçalho e linha trocam juntos, a 848 px dela", async () => {
+    montar();
+    const linha = await screen.findByTestId("etapa-e1");
+    expect(screen.getByTestId(`etapas-${PIPE}`).className).toContain("@container");
+    const cabecalho = screen.getByTestId("etapas-cabecalho");
+    expect(cabecalho.className).toContain("@[53rem]:flex");
+    expect(cabecalho.className).not.toContain("sm:");
+    // Nenhum resto do corte pela janela, no cabeçalho nem na linha.
+    expect(cabecalho.querySelectorAll('[class*="sm:"]')).toHaveLength(0);
+    expect(linha.querySelectorAll('[class*="sm:"]')).toHaveLength(0);
+  });
+
+  it("empilhada, a linha mostra o rótulo de cada controle; em colunas, quem diz é o cabeçalho", async () => {
+    montar();
+    const linha = within(await screen.findByTestId("etapa-e1"));
+    for (const texto of [ROTULO.nome, ROTULO.ordem, ROTULO.cor, ROTULO.papel, ROTULO.esfria]) {
+      expect(linha.getByText(texto).className, texto).toContain("@[53rem]:hidden");
+    }
+  });
+
+  it("empilhada, Ordem e Cor dividem uma linha; em colunas, a caixa que as junta some", async () => {
+    montar();
+    const linha = within(await screen.findByTestId("etapa-e1"));
+    const caixa = linha.getByText(ROTULO.ordem).parentElement!.parentElement!;
+    expect(caixa).toContainElement(linha.getByText(ROTULO.cor));
+    expect(caixa.className).toContain("flex");
+    expect(caixa.className).toContain("@[53rem]:contents");
+  });
+});

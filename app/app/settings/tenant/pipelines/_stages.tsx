@@ -180,16 +180,26 @@ type Arquivamento = {
  * no navegador, mas só depois de alguém rodá-la). Constante compartilhada torna
  * a divergência impossível em vez de indetectável.
  */
-// ⚠️ AS CLASSES SÃO LITERAIS INTEIRAS, com o prefixo `sm:` incluído: o Tailwind
-// varre o texto-fonte, então `sm:${...}` montado por interpolação NÃO gera CSS.
-// E o prefixo é o certo de qualquer jeito — no celular a linha empilha e largura
-// fixa espremeria os controles.
+// ⚠️ AS CLASSES SÃO LITERAIS INTEIRAS, com o prefixo `@[53rem]:` incluído: o
+// Tailwind varre o texto-fonte, então `@[53rem]:${...}` montado por interpolação
+// NÃO gera CSS. E o prefixo é o certo de qualquer jeito — empilhada, a linha com
+// largura fixa espremeria os controles.
+//
+// ⚠️ `@[53rem]:` É A LARGURA DA SEÇÃO (848 px), NÃO A DA JANELA. Medido: estas
+// colunas ocupam 682 px antes do nome (com os vãos, a borda e o respiro da
+// linha), em qualquer largura. Enquanto o corte foi `sm:` (640 px da JANELA), a
+// linha entrava em colunas com a barra lateral e as margens comendo o espaço:
+// na janela de 768 a seção tem 622 px, a coluna do nome ficava com 0 px (o campo,
+// com 26) e "Arquivar" passava 43 px da borda. Com o corte em 848 a linha só
+// entra em colunas quando sobram pelo menos 166 px para o nome; na janela de
+// 1024 (seção de 878) sobram 196, como já era. Abaixo disso ela empilha, que é o
+// formato do celular.
 const LARGURA = {
-  ordem: "sm:w-[76px]",
-  cor: "sm:w-10",
-  papel: "sm:w-56",
-  esfria: "sm:w-[108px]",
-  arquivar: "sm:w-[104px]",
+  ordem: "@[53rem]:w-[76px]",
+  cor: "@[53rem]:w-10",
+  papel: "@[53rem]:w-56",
+  esfria: "@[53rem]:w-[108px]",
+  arquivar: "@[53rem]:w-[104px]",
 } as const;
 
 /**
@@ -337,7 +347,8 @@ export function StagesSection({
   }
 
   return (
-    <div className="scroll-mt-14 space-y-4" id={ancoraDasEtapas(pipelineId)} data-testid={`etapas-${pipelineId}`}>
+    // `@container`: cabeçalho e linhas decidem pela largura DESTA seção (ver `LARGURA`).
+    <div className="@container scroll-mt-14 space-y-4" id={ancoraDasEtapas(pipelineId)} data-testid={`etapas-${pipelineId}`}>
       {/* O título "Etapas deste funil" é o resumo da sanfona, em `_client.tsx`. */}
       <div className="space-y-1">
         <p className="max-w-3xl text-sm leading-relaxed text-text-muted">
@@ -359,13 +370,13 @@ export function StagesSection({
           sobre coisa nenhuma — a dona da clínica precisa adivinhar o que cada
           controle faz. No celular a linha EMPILHA e um cabeçalho de colunas não
           alinha com nada: lá o mesmo texto vai em cima de cada controle
-          (`sm:hidden`, mesmas constantes). `aria-label` não substitui nenhum dos
+          (`@[53rem]:hidden`, mesmas constantes). `aria-label` não substitui nenhum dos
           dois — é invisível para quem enxerga. */}
       {/* `border border-transparent`: a lista abaixo tem borda de 1px, que empurra
           o conteúdo dela 1px para dentro. Sem a mesma borda aqui, cada rótulo
           fica 1px à direita do controle que nomeia — medido, não estimado. */}
       <div
-        className="hidden gap-3 border border-transparent px-4 text-xs font-medium text-text-muted sm:flex"
+        className="hidden gap-3 border border-transparent px-4 text-xs font-medium text-text-muted @[53rem]:flex"
         data-testid="etapas-cabecalho"
       >
         <span className="w-6 shrink-0" />
@@ -391,15 +402,15 @@ export function StagesSection({
               className="flex flex-col gap-3 p-4"
               data-testid={`etapa-${etapa.id}`}
             >
-              <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+              <div className="flex flex-col gap-3 @[53rem]:flex-row @[53rem]:items-center">
                 <span className="w-6 shrink-0 text-xs tabular-nums text-text-muted">
                   {i + 1}.
                 </span>
 
                 {/* No empilhado, cada controle carrega o rótulo que no desktop
-                    vive no cabeçalho — mesmas constantes, `sm:hidden`. */}
+                    vive no cabeçalho — mesmas constantes, `@[53rem]:hidden`. */}
                 <div className="min-w-0 flex-1 space-y-1">
-                  <span className="block text-xs font-medium text-text-muted sm:hidden">
+                  <span className="block text-xs font-medium text-text-muted @[53rem]:hidden">
                     {t(ROTULO.nome)}
                   </span>
                   <NomeDaEtapa
@@ -409,14 +420,18 @@ export function StagesSection({
                   />
                 </div>
 
+                {/* Empilhada, Ordem e Cor dividem uma linha (são os dois controles
+                    estreitos); em colunas a caixa some (`contents`) e cada um
+                    volta a ser uma coluna da linha. */}
+                <div className="flex gap-6 @[53rem]:contents">
                 {/* No empilhado o rótulo vai EM CIMA, como os outros dois: ao
                     lado, ele desalinhava com as setas (medido no celular:
                     rótulo em y=4893, setas em y=4883) e a linha ficava com três
                     rótulos em duas convenções diferentes. */}
                 <div
-                  className={`flex flex-col gap-1 ${LARGURA.ordem} shrink-0 sm:flex-row sm:items-center sm:justify-center sm:gap-1`}
+                  className={`flex flex-col gap-1 ${LARGURA.ordem} shrink-0 @[53rem]:flex-row @[53rem]:items-center @[53rem]:justify-center @[53rem]:gap-1`}
                 >
-                  <span className="text-xs font-medium text-text-muted sm:hidden">
+                  <span className="text-xs font-medium text-text-muted @[53rem]:hidden">
                     {t(ROTULO.ordem)}
                   </span>
                   <div className="flex items-center gap-1">
@@ -450,9 +465,9 @@ export function StagesSection({
                 {/* A cor pinta a coluna inteira no quadro. Mesmo seletor das
                     etiquetas, com a paleta das etapas; salva ao escolher. */}
                 <div
-                  className={`flex flex-col gap-1 ${LARGURA.cor} shrink-0 sm:items-center`}
+                  className={`flex flex-col gap-1 ${LARGURA.cor} shrink-0 @[53rem]:items-center`}
                 >
-                  <span className="text-xs font-medium text-text-muted sm:hidden">
+                  <span className="text-xs font-medium text-text-muted @[53rem]:hidden">
                     {t(ROTULO.cor)}
                   </span>
                   <SeletorDeCorDaEtiqueta
@@ -465,9 +480,10 @@ export function StagesSection({
                     onChange={(cor) => aplicar(etapa.id, { color: cor })}
                   />
                 </div>
+                </div>
 
-                <div className={`w-full shrink-0 space-y-1 ${LARGURA.papel} sm:space-y-0`}>
-                  <span className="block text-xs font-medium text-text-muted sm:hidden">
+                <div className={`w-full shrink-0 space-y-1 ${LARGURA.papel} @[53rem]:space-y-0`}>
+                  <span className="block text-xs font-medium text-text-muted @[53rem]:hidden">
                     {t(ROTULO.papel)}
                   </span>
                   <Select
@@ -491,8 +507,8 @@ export function StagesSection({
                   </Select>
                 </div>
 
-                <div className={`w-full shrink-0 space-y-1 ${LARGURA.esfria} sm:space-y-0`}>
-                  <span className="block text-xs font-medium text-text-muted sm:hidden">
+                <div className={`w-full shrink-0 space-y-1 ${LARGURA.esfria} @[53rem]:space-y-0`}>
+                  <span className="block text-xs font-medium text-text-muted @[53rem]:hidden">
                     {t(ROTULO.esfria)}
                   </span>
                   <EsfriamentoDaEtapa
