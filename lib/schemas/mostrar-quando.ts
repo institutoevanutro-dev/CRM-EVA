@@ -116,7 +116,7 @@ interface CondicaoLida {
 }
 
 /** `undefined`/`null`/branco/array vazio são ausência; `false` e `0` são resposta. */
-function presente(valor: unknown): boolean {
+export function presente(valor: unknown): boolean {
   if (valor === undefined || valor === null) return false;
   if (typeof valor === "string") return valor.trim().length > 0;
   if (Array.isArray(valor)) return valor.length > 0;

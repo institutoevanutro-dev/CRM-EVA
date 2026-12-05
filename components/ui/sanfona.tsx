@@ -21,6 +21,7 @@ export function Sanfona({
   abertaDeInicio,
   className,
   classeDoConteudo = "space-y-2 px-2 pb-2",
+  classeDoResumo,
   children,
   ...resto
 }: {
@@ -28,6 +29,8 @@ export function Sanfona({
   aoLado?: ReactNode;
   abertaDeInicio?: boolean;
   classeDoConteudo?: string;
+  /** Para coluna estreita (o painel do contato das Conversas): menos respiro e letra menor na linha. */
+  classeDoResumo?: string;
 } & Omit<ComponentProps<"details">, "title" | "open">) {
   return (
     <details
@@ -38,7 +41,12 @@ export function Sanfona({
       )}
       {...resto}
     >
-      <summary className="flex cursor-pointer list-none items-center gap-3 px-4 py-3 text-sm font-semibold [&::-webkit-details-marker]:hidden">
+      <summary
+        className={cn(
+          "flex cursor-pointer list-none items-center gap-3 px-4 py-3 text-sm font-semibold [&::-webkit-details-marker]:hidden",
+          classeDoResumo,
+        )}
+      >
         <div className="min-w-0 flex-1">{titulo}</div>
         {aoLado}
         <CaretDown size={16} aria-hidden data-seta className="shrink-0 transition-transform" />

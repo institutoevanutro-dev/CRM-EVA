@@ -77,7 +77,7 @@ export function CustomFieldsEditor({ fields, value, onChange, disabled, classNam
         switch (f.type) {
           case "textarea":
             return (
-              <div key={f.key} className="space-y-2 md:col-span-2">
+              <div key={f.key} className="space-y-2 md:col-span-full">
                 {labelEl}
                 <Textarea
                   id={id}
@@ -168,7 +168,7 @@ export function CustomFieldsEditor({ fields, value, onChange, disabled, classNam
           }
           case "boolean":
             return (
-              <div key={f.key} className="flex items-center justify-between gap-4 md:col-span-2">
+              <div key={f.key} className="flex items-center justify-between gap-4 md:col-span-full">
                 {labelEl}
                 <Switch
                   id={id}

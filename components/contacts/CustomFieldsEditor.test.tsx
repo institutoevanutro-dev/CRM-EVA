@@ -99,3 +99,34 @@ describe("CustomFieldsEditor — campos com mostrar_quando", () => {
     expect(screen.getByLabelText("Segmento")).toBeTruthy();
   });
 });
+
+/**
+ * CAMPO LARGO NÃO PODE CRIAR UMA SEGUNDA COLUNA.
+ *
+ * O texto longo e o sim/não ocupam a linha inteira da grade. Enquanto pediam
+ * "duas colunas" (`col-span-2`), a grade de UMA coluna do painel do contato das
+ * Conversas (`md:grid-cols-1`) ganhava uma segunda coluna de brinde, e todos os
+ * outros campos se espremiam nela: medido em 1440 px, trilhas de 31 e 192 px
+ * numa grade de 235 (0 e 223 no WebKit), com rótulo em cima de rótulo. "A linha inteira"
+ * (`col-span-full`) dá o mesmo resultado na grade de duas colunas e não cria
+ * coluna na de uma.
+ *
+ * O jsdom não calcula grade, então a guarda daqui é a classe. A medida de
+ * verdade (uma trilha só, nenhum campo em cima do outro) está no PR que trouxe
+ * este teste, em Chromium, WebKit e Safari.
+ */
+describe("CustomFieldsEditor — campo largo ocupa a linha inteira, não duas colunas", () => {
+  it.each(["textarea", "boolean"] as const)("%s", (type) => {
+    render(
+      <CustomFieldsEditor
+        fields={[{ key: "largo", label: "Campo largo", type }]}
+        value={{}}
+        onChange={vi.fn()}
+        mode="lead"
+      />,
+    );
+    const caixa = screen.getByText("Campo largo").closest("div")!;
+    expect(caixa.className).toContain("md:col-span-full");
+    expect(caixa.className).not.toContain("col-span-2");
+  });
+});
