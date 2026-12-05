@@ -49,11 +49,13 @@ import { Card } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { BarraDeFiltros, FiltroDeBusca } from "@/components/shell/BarraDeFiltros";
 import { ChipDeEtiqueta } from "@/components/tags/ChipDeEtiqueta";
 import { invalidarCoresDasEtiquetas } from "@/components/tags/CoresDasEtiquetas";
 import { cn } from "@/lib/utils";
 import { NOME_DO_TOM, PALETA_DE_ETIQUETAS, normalizarCorDeEtiqueta } from "@/lib/tags/cor-da-etiqueta";
 import { traduzir } from "@/lib/i18n/dicionario";
+import { termoSemAcento } from "@/lib/inbox/termo-de-busca";
 import type { Idioma } from "@/lib/i18n/idiomas";
 import type { AcaoDeVocabulario, LinhaDeVocabulario } from "@/lib/schemas/tags";
 
@@ -73,6 +75,14 @@ import type { AcaoDeVocabulario, LinhaDeVocabulario } from "@/lib/schemas/tags";
  * reprova.
  */
 const TETO_DA_LISTA = 500;
+
+/**
+ * Quantas etiquetas a lista mostra de cada vez. O corte é só do que está À
+ * VISTA: a busca procura em todas, e "Juntar" oferece todas como destino. Com
+ * tudo aberto a página media 6.479 px e a lista de contato interno, que vem
+ * depois, ficava lá no fim (varredura visual de 01/12).
+ */
+const POR_VEZ = 25;
 
 /**
  * O NOME DE CADA TOM DA PALETA mora em `@/lib/tags/cor-da-etiqueta`, junto da
@@ -118,6 +128,20 @@ export function PainelDeTags({ tags, idioma }: { tags: LinhaDeVocabulario[]; idi
   const [destino, setDestino] = useState("");
   const [cor, setCor] = useState<string | null>(null);
   const [ocupado, setOcupado] = useState(false);
+  const [busca, setBusca] = useState("");
+  const [aVista, setAVista] = useState(POR_VEZ);
+
+  /** Sem acento e sem caixa: quem digita "orcamento" acha "Orçamento". */
+  const achadas = useMemo(() => {
+    const termo = termoSemAcento(busca.trim());
+    return termo ? tags.filter((linha) => termoSemAcento(linha.tag).includes(termo)) : tags;
+  }, [tags, busca]);
+
+  function buscar(texto: string) {
+    setBusca(texto);
+    // Resultado novo, começo novo.
+    setAVista(POR_VEZ);
+  }
 
   const destinos = useMemo(
     () => tags.filter((linha) => linha.tag.toLowerCase() !== alvo?.tag.toLowerCase()),
@@ -256,7 +280,18 @@ export function PainelDeTags({ tags, idioma }: { tags: LinhaDeVocabulario[]; idi
 
   return (
     <div className="flex flex-col gap-4">
+      <BarraDeFiltros aoLimpar={busca ? () => buscar("") : undefined}>
+        <FiltroDeBusca
+          aria-label={t("Buscar etiqueta")}
+          placeholder={t("Buscar etiqueta")}
+          value={busca}
+          onChange={(evento) => buscar(evento.target.value)}
+        />
+      </BarraDeFiltros>
       <Card className="overflow-hidden">
+        {achadas.length === 0 ? (
+          <p className="p-6 text-sm text-muted-foreground">{t("Nenhuma etiqueta com esse texto")}</p>
+        ) : (
         <table className="w-full text-sm">
           <caption className="sr-only">{t("Etiquetas da organização e onde são usadas")}</caption>
           <thead className="bg-muted/50 text-left">
@@ -270,7 +305,7 @@ export function PainelDeTags({ tags, idioma }: { tags: LinhaDeVocabulario[]; idi
             </tr>
           </thead>
           <tbody>
-            {tags.map((linha) => (
+            {achadas.slice(0, aVista).map((linha) => (
               <tr key={linha.tag} className="border-t border-border/60">
                 <td className="p-3">
                   {/* A cor do SERVIDOR, não a do cache do chip: esta lista acabou
@@ -316,6 +351,15 @@ export function PainelDeTags({ tags, idioma }: { tags: LinhaDeVocabulario[]; idi
             ))}
           </tbody>
         </table>
+        )}
+        {achadas.length > aVista && (
+          <div className="flex justify-center border-t border-border/60 p-3">
+            {/* O número fica FORA do `t()`: frase montada não casa chave do dicionário. */}
+            <Button variant="outline" size="sm" onClick={() => setAVista((n) => n + POR_VEZ)}>
+              {t("Ver mais")} {Math.min(POR_VEZ, achadas.length - aVista)}
+            </Button>
+          </div>
+        )}
         {tags.length >= TETO_DA_LISTA && (
           <p className="border-t border-border/60 p-3 text-sm text-muted-foreground">
             {t(

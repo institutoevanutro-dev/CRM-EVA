@@ -36,6 +36,13 @@ const usd = new Intl.NumberFormat("pt-BR", {
   maximumFractionDigits: 4,
 });
 
+/**
+ * Quantas execuções a lista mostra de cada vez. O corte é só da TELA: a rota
+ * segue devolvendo as últimas 100 e o resumo conta todas. Com as 100 abertas de
+ * uma vez a página media 11.644 px (varredura visual de 01/12).
+ */
+const POR_VEZ = 25;
+
 interface Execucao {
   id: string;
   purpose: string;
@@ -69,6 +76,7 @@ export function ExecucoesDeIa() {
   const [resumo, setResumo] = useState<Resumo | null>(null);
   const [erro, setErro] = useState<string | null>(null);
   const [soErros, setSoErros] = useState(false);
+  const [aVista, setAVista] = useState(POR_VEZ);
 
   const carregar = useCallback(async () => {
     // Mesmo tratamento do painel de provedores, e pela mesma razão medida lá:
@@ -162,7 +170,11 @@ export function ExecucoesDeIa() {
         <Button
           size="sm"
           variant={soErros ? "default" : "outline"}
-          onClick={() => setSoErros((v) => !v)}
+          onClick={() => {
+            setSoErros((v) => !v);
+            // Lista nova, começo novo: sem isto "só as falhas" abriria já com 75.
+            setAVista(POR_VEZ);
+          }}
           data-testid="filtro-erros"
         >
           {soErros ? t("Mostrando só as falhas") : t("Ver só as falhas")}
@@ -177,7 +189,7 @@ export function ExecucoesDeIa() {
         </Card>
       ) : (
         <div className="space-y-2">
-          {execucoes.map((e) => (
+          {execucoes.slice(0, aVista).map((e) => (
             <Card
               key={e.id}
               className={e.status === "erro" ? "border-destructive/40 p-4" : "p-4"}
@@ -242,6 +254,14 @@ export function ExecucoesDeIa() {
               </p>
             </Card>
           ))}
+          {execucoes.length > aVista && (
+            <div className="flex justify-center pt-2">
+              {/* O número fica FORA do `t()`: frase montada não casa chave do dicionário. */}
+              <Button variant="outline" size="sm" onClick={() => setAVista((n) => n + POR_VEZ)}>
+                {t("Ver mais")} {Math.min(POR_VEZ, execucoes.length - aVista)}
+              </Button>
+            </div>
+          )}
         </div>
       )}
     </div>
