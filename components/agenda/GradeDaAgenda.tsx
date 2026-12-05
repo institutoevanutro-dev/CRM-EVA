@@ -1022,7 +1022,7 @@ function BlocoDeAgendamento({
         </span>
       </span>
       {rotulo.apoio !== null && (
-        <span className="ml-1 max-w-full truncate text-[11px] leading-3.5 tabular-nums text-text-muted">
+        <span className="ml-1 max-w-full truncate text-xs leading-3.5 tabular-nums text-text-muted">
           {rotulo.apoio}
         </span>
       )}
@@ -1101,7 +1101,7 @@ function ColunaDeHoras() {
         const hh = String(h).padStart(2, "0");
         return (
           <div key={h} className="relative border-b border-border/50 text-right" style={{ height: ALTURA_DA_HORA }}>
-            <span className="absolute right-2 top-1 text-[11px] font-medium leading-none tabular-nums text-text-muted">
+            <span className="absolute right-2 top-1 text-xs font-medium leading-none tabular-nums text-text-muted">
               {hh}:00
             </span>
           </div>
@@ -1151,7 +1151,7 @@ function FantasmaDoArraste({
         height: Math.max(pixelsDe(duracaoMin) - 2, 18),
       }}
     >
-      <span className="truncate text-[10px] font-semibold leading-4 text-text">
+      <span className="truncate text-xs font-semibold leading-4 text-text">
         {valido
           ? // "→ qui 15:00" (A8): o dia vai junto porque o arraste atravessa
             // colunas, e a hora sozinha não diz para qual dia ele foi.
@@ -1188,7 +1188,7 @@ function FantasmaDaDuracao({ proposta, fuso }: { proposta: PropostaDeDuracao; fu
     >
       <span
         className={cn(
-          "block text-[10px] font-semibold leading-4 tabular-nums text-text",
+          "block text-xs font-semibold leading-4 tabular-nums text-text",
           // O motivo da recusa QUEBRA a linha em vez de cortar: na semana a
           // coluna é estreita, e é lendo o motivo que se ajusta o gesto.
           valido ? "truncate" : "whitespace-normal break-words",
@@ -1425,7 +1425,7 @@ function VisaoDeMes({
         {semanas[0]?.slice(0, colunas).map((d) => (
           <div
             key={`cab-${d.toISOString()}`}
-            className="px-2 py-1.5 text-center text-[11px] font-semibold uppercase tracking-wide text-text-muted"
+            className="px-2 py-1.5 text-center text-xs font-semibold uppercase tracking-wide text-text-muted"
           >
             {format(d, "EEEEEE", { locale: localeDaData }).replace(".", "")}
           </div>
@@ -1564,7 +1564,7 @@ function VisaoDeMes({
                         className="h-1.5 w-1.5 shrink-0 rounded-full"
                         style={{ backgroundColor: corDaTrilha(trilha) }}
                       />
-                      <span className="truncate text-[10px] leading-4 text-text">
+                      <span className="truncate text-xs leading-4 text-text">
                         {hora} {c.quemSeraAtendido ? nomeCurto(c.quemSeraAtendido) : c.titulo}
                       </span>
                       {faltaNome ? (

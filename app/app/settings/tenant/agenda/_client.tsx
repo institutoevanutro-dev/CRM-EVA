@@ -380,7 +380,7 @@ export function LembreteDoCompromisso({ tipo, profissional }: { tipo: TipoRow; p
               {t("+ Adicionar aviso")}
             </button>
           ) : null}
-          <span className="text-[11px]">
+          <span className="text-xs">
             {t("0 dias = no próprio dia, no fuso da agenda. Aviso cujo horário já passou quando a consulta foi marcada não sai. “pede o SIM” só vale com “Pedir confirmação no lembrete” ligado.")}
           </span>
         </div>
@@ -413,7 +413,7 @@ export function LembreteDoCompromisso({ tipo, profissional }: { tipo: TipoRow; p
           data-testid={`editar-lembrete-extras-${tipo.id}`}
           className="rounded-md border border-border bg-surface-elevated p-2 text-sm text-text disabled:opacity-50"
         />
-        <span className="text-[11px] text-text-muted">
+        <span className="text-xs text-text-muted">
           {t("Opcional. Até 3, separados por vírgula. Ex.: 180 avisa de novo 3 horas antes.")}
         </span>
       </label>
@@ -430,14 +430,14 @@ export function LembreteDoCompromisso({ tipo, profissional }: { tipo: TipoRow; p
           data-testid={`editar-lembrete-texto-${tipo.id}`}
           className="rounded-md border border-border bg-surface-elevated p-2 text-sm text-text disabled:opacity-50"
         />
-        <span data-testid={`variaveis-lembrete-${tipo.id}`} className="text-[11px] text-text-muted">
+        <span data-testid={`variaveis-lembrete-${tipo.id}`} className="text-xs text-text-muted">
           {t("Deixe em branco para o texto padrão. Variáveis:")}{" "}
           {VARIAVEIS_NA_AJUDA.map((v) => `{{${v}}}`).join(" ")}
           {". "}
           {t("{{quando}} vira hoje, amanhã ou o dia da semana com a data. {{unidade}} fica vazia quando o compromisso não tem unidade.")}
         </span>
         {desconhecidas.length > 0 ? (
-          <span data-testid={`aviso-variavel-lembrete-${tipo.id}`} className="text-[11px] text-warning-fg">
+          <span data-testid={`aviso-variavel-lembrete-${tipo.id}`} className="text-xs text-warning-fg">
             {t("Variável que não existe: use só as da lista.")} {desconhecidas.join(" ")}
           </span>
         ) : null}
@@ -785,7 +785,7 @@ export function TiposDeAgendamentoClient({
                   rótulo do sistema — traduzir trocaria "Retorno" por
                   "Seguimiento" (chave existente, de outro contexto). */}
               <span className="text-sm font-medium text-text">{tipo.name}</span>
-              <span className="rounded-full border border-border px-2 py-0.5 text-[11px] text-text-muted">
+              <span className="rounded-full border border-border px-2 py-0.5 text-xs text-text-muted">
                 {t(rotuloDe(CATEGORIAS, tipo.category))}
               </span>
               {(() => {

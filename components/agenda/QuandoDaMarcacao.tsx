@@ -258,7 +258,7 @@ export function QuandoDaMarcacao({
           {semanas[0]?.map((d) => (
             <span
               key={`c-${d.toISOString()}`}
-              className="pb-1 text-[11px] font-medium uppercase tracking-wide text-text-subtle"
+              className="pb-1 text-xs font-medium uppercase tracking-wide text-text-subtle"
             >
               {format(d, "EEEEEE", { locale }).replace(".", "")}
             </span>
@@ -347,7 +347,7 @@ export function QuandoDaMarcacao({
             </p>
           ) : null}
           {fusoSuposto && fuso ? (
-            <p data-testid="fuso-suposto" className="text-[11px] text-text-subtle">
+            <p data-testid="fuso-suposto" className="text-xs text-text-subtle">
               {t("Horários no fuso")} <span className="font-mono">{fuso.replace("_", " ")}</span>.
             </p>
           ) : null}

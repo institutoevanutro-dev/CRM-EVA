@@ -133,7 +133,7 @@ export function SecaoDoDossie({
           <span>{titulo}</span>
           {/* `+` fechado, `−` aberto; quem fala a verdade para o leitor de
               tela é o `aria-expanded`. */}
-          <span aria-hidden className="ml-auto text-[10px]">
+          <span aria-hidden className="ml-auto text-xs">
             {recolhida ? "+" : "−"}
           </span>
         </button>

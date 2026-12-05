@@ -66,7 +66,7 @@ function SerieDiaria({ dias }: { dias: LinhaDoDia[] }) {
         <div key={d.data} className="flex min-w-[18px] flex-1 flex-col items-center gap-1">
           {/* O número fica escrito: o `title` só aparece com o mouse, e no
               iPhone nunca. */}
-          <span className="text-[10px] tabular-nums text-foreground">{d.quantidade}</span>
+          <span className="text-xs tabular-nums text-foreground">{d.quantidade}</span>
           <div
             className="w-full rounded-sm bg-accent/70"
             style={{ height: `${Math.max(2, (d.quantidade / teto) * 72)}px` }}
@@ -74,7 +74,7 @@ function SerieDiaria({ dias }: { dias: LinhaDoDia[] }) {
             data-dia={d.data}
             data-quantidade={d.quantidade}
           />
-          <span className="text-[10px] tabular-nums text-muted-foreground">{d.rotulo}</span>
+          <span className="text-xs tabular-nums text-muted-foreground">{d.rotulo}</span>
         </div>
       ))}
     </div>

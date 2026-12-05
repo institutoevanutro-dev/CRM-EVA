@@ -232,7 +232,7 @@ function MarcarProximoPasso({ demandaId, onPronto }: { demandaId: string; onPron
         aria-label={t("Próximo passo desta demanda")}
         data-testid="campo-proximo-passo"
         // 16px no celular (porte do #3191): com menos, o iPhone amplia a página no foco.
-        className="w-full rounded-md border border-input bg-background px-2 py-1 text-base focus:outline-hidden focus:ring-1 focus:ring-ring md:text-xs"
+        className="w-full rounded-md border border-input bg-background px-2 py-1 text-base focus:outline-hidden focus:ring-1 focus:ring-ring md:text-sm"
       />
       <div className="flex gap-1.5">
         <Button
@@ -480,12 +480,12 @@ function EtapaDoNegocio({ lead, onMovido }: { lead: LeadRow; onMovido: () => voi
         {t("Etapa do funil")}
       </label>
       <Select value={lead.stage_id} onValueChange={(v) => void escolher(v)} disabled={mover.isPending}>
-        <SelectTrigger id={`etapa-${lead.id}`} className="h-8 w-full text-xs" data-testid="inbox-etapa-select">
+        <SelectTrigger id={`etapa-${lead.id}`} className="h-8 w-full" data-testid="inbox-etapa-select">
           <SelectValue />
         </SelectTrigger>
         <SelectContent>
           {etapas.map((e) => (
-            <SelectItem key={e.id} value={e.id} className="text-xs">
+            <SelectItem key={e.id} value={e.id}>
               {e.name}
             </SelectItem>
           ))}
@@ -1016,7 +1016,7 @@ function PainelDoContato({ conversation, onAlternarRecolhido }: Omit<Props, "rec
         <Card className="mt-2 space-y-2 p-3 text-sm">
           <div className="font-medium">{displayName}</div>
           {contact?.phone_number && (
-            <div className="text-xs text-muted-foreground">{telefoneLegivel(contact.phone_number)}</div>
+            <div className="text-muted-foreground">{telefoneLegivel(contact.phone_number)}</div>
           )}
           {tags.length > 0 && (
             <div className="flex flex-wrap gap-1">
