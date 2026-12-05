@@ -8,6 +8,12 @@ Se você roda o DeskcommCRM numa VPS, **leia a seção da versão para a qual es
 
 ## [Não lançado]
 
+## [5.59.2] — 2026-12-05
+
+### Alterado
+
+- **Nenhum texto das telas fica menor que 12** Os textos que apareciam em letra de 10 e 11 no quadro do funil, na Agenda, na linha do tempo do negócio, nas Conversas e nas telas de configuração passam a aparecer em 12, o menor tamanho do sistema daqui em diante; os eixos dos gráficos também. No painel do contato, ao lado da conversa, o que se preenche (etapa do funil e próximo passo) e o telefone passam de 12 para 14, e os rótulos continuam em 12. As iniciais dentro das bolinhas de foto e o nome da clínica sob a marca, no menu, continuam do tamanho que tinham. Nomes compridos em espaço apertado, como um compromisso na visão de mês da Agenda, podem ganhar reticências um pouco antes. Vem na atualização, sem precisar fazer nada.
+
 ## [5.59.1] — 2026-12-04
 
 ### Alterado
@@ -10570,7 +10576,8 @@ Primeira versão marcada do DeskcommCRM. O projeto vinha sendo desenvolvido publ
 
 - **Node 22 é obrigatório para desenvolvimento.** A suíte de invariantes instancia o cliente do Supabase, que exige o `WebSocket` global — nativo apenas a partir do Node 22. Isso não afeta quem apenas hospeda: a VPS roda a imagem pronta.
 
-[Não lançado]: https://github.com/melgarafael/DeskcommCRM/compare/v5.59.1...HEAD
+[Não lançado]: https://github.com/melgarafael/DeskcommCRM/compare/v5.59.2...HEAD
+[5.59.2]: https://github.com/melgarafael/DeskcommCRM/compare/v5.59.1...v5.59.2
 [5.59.1]: https://github.com/melgarafael/DeskcommCRM/compare/v5.59.0...v5.59.1
 [5.59.0]: https://github.com/melgarafael/DeskcommCRM/compare/v5.58.2...v5.59.0
 [5.58.2]: https://github.com/melgarafael/DeskcommCRM/compare/v5.58.1...v5.58.2
