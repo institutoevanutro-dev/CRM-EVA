@@ -85,6 +85,15 @@ const TETO_DA_LISTA = 500;
 const POR_VEZ = 25;
 
 /**
+ * O nome da coluna, DENTRO da célula do número. Só aparece quando a tabela vira
+ * blocos (`@max-4xl`): lá o cabeçalho some, e "7 · 3 · 5 · 1" sem nome não diz
+ * nada. Na tabela larga quem nomeia é o cabeçalho, e este texto some (`@4xl:hidden`).
+ */
+function RotuloNoBloco({ children }: { children: string }) {
+  return <span className="font-normal text-muted-foreground @4xl:hidden">{children} </span>;
+}
+
+/**
  * O NOME DE CADA TOM DA PALETA mora em `@/lib/tags/cor-da-etiqueta`, junto da
  * paleta, que o seletor de criação (SeletorDeCorDaEtiqueta) também usa.
  * `tests/unit/tags-cor-de-etiqueta.test.ts` cobra que o mapa tenha EXATAMENTE
@@ -288,13 +297,19 @@ export function PainelDeTags({ tags, idioma }: { tags: LinhaDeVocabulario[]; idi
           onChange={(evento) => buscar(evento.target.value)}
         />
       </BarraDeFiltros>
-      <Card className="overflow-hidden">
+      {/* `@container`: com o CARTÃO abaixo de 896 px (celular, tablet ou janela
+          estreita) a MESMA tabela vira um bloco por etiqueta, só por CSS, como a
+          lista de Contatos. Em colunas ela pedia a largura do nome mais
+          comprido (855 px com uma frase de 59 letras) e o cartão cortava
+          contagens e botões, sem rolagem de lado. Duas marcações (tabela +
+          blocos) dobrariam cada botão na árvore. */}
+      <Card className="@container overflow-hidden">
         {achadas.length === 0 ? (
           <p className="p-6 text-sm text-muted-foreground">{t("Nenhuma etiqueta com esse texto")}</p>
         ) : (
-        <table className="w-full text-sm">
+        <table className="w-full text-sm @max-4xl:block">
           <caption className="sr-only">{t("Etiquetas da organização e onde são usadas")}</caption>
-          <thead className="bg-muted/50 text-left">
+          <thead className="bg-muted/50 text-left @max-4xl:hidden">
             <tr>
               <th className="p-3 font-medium">{t("Etiqueta")}</th>
               <th className="p-3 font-medium">{t("Contatos")}</th>
@@ -304,15 +319,24 @@ export function PainelDeTags({ tags, idioma }: { tags: LinhaDeVocabulario[]; idi
               <th className="p-3 font-medium">{t("Ações")}</th>
             </tr>
           </thead>
-          <tbody>
+          <tbody className="@max-4xl:block">
             {achadas.slice(0, aVista).map((linha) => (
-              <tr key={linha.tag} className="border-t border-border/60">
-                <td className="p-3">
+              <tr
+                key={linha.tag}
+                className="border-t border-border/60 @max-4xl:flex @max-4xl:flex-wrap @max-4xl:items-center @max-4xl:gap-x-4 @max-4xl:gap-y-2 @max-4xl:p-3 @max-4xl:first:border-t-0 @max-4xl:[&>td]:p-0"
+              >
+                <td className="p-3 @max-4xl:w-full">
                   {/* A cor do SERVIDOR, não a do cache do chip: esta lista acabou
                       de ler o vocabulário, e mostrar o que a outra leitura
                       devolveu seria a tela discordando de si mesma por alguns
                       segundos. */}
-                  <ChipDeEtiqueta tag={linha.tag} cor={linha.cor} />
+                  {/* O nome vai até 60 letras: sem quebrar, ele sozinho passa da
+                      largura de um celular. */}
+                  <ChipDeEtiqueta
+                    tag={linha.tag}
+                    cor={linha.cor}
+                    className="whitespace-normal wrap-anywhere"
+                  />
                   {!linha.no_vocabulario && (
                     // Em uso e fora do vocabulário curado: existe em algum
                     // registro sem passar por nenhuma tela de cadastro. Dar cor
@@ -323,17 +347,27 @@ export function PainelDeTags({ tags, idioma }: { tags: LinhaDeVocabulario[]; idi
                     </span>
                   )}
                 </td>
-                <td className="p-3 tabular-nums">{linha.uso_em_contatos}</td>
-                <td className="p-3 tabular-nums">{linha.uso_em_leads}</td>
-                <td className="p-3 tabular-nums">{linha.uso_em_conversas}</td>
                 <td className="p-3 tabular-nums">
+                  <RotuloNoBloco>{t("Contatos")}</RotuloNoBloco>
+                  {linha.uso_em_contatos}
+                </td>
+                <td className="p-3 tabular-nums">
+                  <RotuloNoBloco>{t("Leads")}</RotuloNoBloco>
+                  {linha.uso_em_leads}
+                </td>
+                <td className="p-3 tabular-nums">
+                  <RotuloNoBloco>{t("Conversas")}</RotuloNoBloco>
+                  {linha.uso_em_conversas}
+                </td>
+                <td className="p-3 tabular-nums">
+                  <RotuloNoBloco>{t("Regras de agente")}</RotuloNoBloco>
                   {linha.em_regras > 0 ? (
                     <span className="font-medium">{linha.em_regras}</span>
                   ) : (
                     <span className="text-muted-foreground">0</span>
                   )}
                 </td>
-                <td className="flex flex-wrap gap-2 p-3">
+                <td className="flex flex-wrap gap-2 p-3 @max-4xl:w-full @4xl:flex-nowrap">
                   <Button size="sm" variant="outline" onClick={() => abrir(linha, "definir_cor")}>
                     {t("Cor")}
                   </Button>
