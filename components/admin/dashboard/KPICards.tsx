@@ -35,7 +35,7 @@ function KPICard({ label, value, subtitle, Icon, accent, danger }: KPICardProps)
             <p className="rotulo-secao text-muted-foreground">
               {label}
             </p>
-            <p className={`text-3xl font-bold tabular-nums ${valueColor}`}>{value}</p>
+            <p className={`numero-destaque ${valueColor}`}>{value}</p>
             <p className="text-xs text-muted-foreground">{subtitle}</p>
           </div>
           <Icon className={`h-5 w-5 mt-0.5 shrink-0 ${iconColor}`} />

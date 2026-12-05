@@ -70,7 +70,7 @@ function StatCard({ label, value, warning }: { label: string; value: number; war
       "rounded-lg border p-4 flex flex-col gap-1",
       warning && value > 0 ? "border-warning-border bg-warning-bg" : "bg-card",
     ].join(" ")}>
-      <span className="text-2xl font-bold tabular-nums">{value.toLocaleString("pt-BR")}</span>
+      <span className="numero-destaque">{value.toLocaleString("pt-BR")}</span>
       <span className="text-xs text-muted-foreground leading-tight">{label}</span>
       {warning && value > 0 && (
         <Warning size={14} weight="fill" className="text-warning mt-0.5" aria-label={t("Atenção")} />

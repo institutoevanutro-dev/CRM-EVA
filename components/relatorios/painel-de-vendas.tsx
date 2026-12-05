@@ -60,7 +60,7 @@ function Cartao({ titulo, valor, detalhe, testId }: { titulo: string; valor: Rea
     <Card data-testid={testId}>
       <CardContent className="flex flex-col gap-1 p-5">
         <span className="text-sm font-medium text-text-muted">{titulo}</span>
-        <span className="text-3xl font-semibold tabular-nums">{valor}</span>
+        <span className="numero-destaque">{valor}</span>
         {detalhe ? <span className="text-xs text-text-muted">{detalhe}</span> : null}
       </CardContent>
     </Card>

@@ -62,7 +62,9 @@ function Numero({
     <Card data-numero={id}>
       <CardContent className="flex flex-col gap-1 p-3 sm:p-4">
         <span className="text-sm text-muted-foreground">{titulo}</span>
-        <span className="text-xl font-semibold tabular-nums break-words sm:text-2xl" data-valor>
+        {/* Onde o cartão é estreito (celular em 2 colunas; 4 colunas abaixo de 1280 px) o número
+            desce para 20 px: em 28, "R$ 86.400,00" partia no meio. */}
+        <span className="numero-destaque break-words max-sm:text-xl lg:max-xl:text-xl" data-valor>
           {valor}
         </span>
         {extra ? <span className="text-sm">{extra}</span> : null}
