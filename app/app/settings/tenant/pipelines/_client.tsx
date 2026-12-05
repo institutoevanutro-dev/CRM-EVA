@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Sanfona } from "@/components/ui/sanfona";
 import {
   Select,
   SelectContent,
@@ -16,6 +17,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { updatePipelineConfig } from "@/app/actions/settings/updatePipelineConfig";
+import { useAgentMapping } from "@/hooks/pipelines/useAgentMapping";
 import type { PipelineConfigPatch } from "@/lib/schemas/settings";
 import { camposDoFunil } from "@/lib/leads/campos-do-funil";
 import {
@@ -33,7 +35,7 @@ import {
 import { Plus, Trash } from "@/lib/ui/icons";
 import { AgentMappingSection, ancoraDoMapeamento } from "./_mapping";
 import { StagesSection, ancoraDasEtapas } from "./_stages";
-import { CabecalhoDoFunil } from "./_cor";
+import { CorDoFunil, NomeDoFunil, useCorDoFunil } from "./_cor";
 
 export interface PipelineRow {
   id: string;
@@ -166,24 +168,120 @@ export function PipelinesClient({
     );
   }
   return (
-    <div className="flex flex-col gap-4">
+    // Um bloco aponta para o outro por link de âncora ("conserte nas etapas").
+    // Com o bloco de destino fechado, o link não levaria a lugar nenhum: o
+    // clique abre o destino antes de o navegador rolar até ele.
+    <div
+      className="flex flex-col gap-3"
+      onClick={(e) => {
+        const link = (e.target as Element).closest('a[href^="#"]');
+        if (link) abrirAte(document.getElementById((link.getAttribute("href") ?? "").slice(1)));
+      }}
+    >
       {pipelines.map((p) => (
-        <Card key={p.id} className="space-y-6 p-6">
-          <CabecalhoDoFunil pipeline={p} />
-          {/* As ETAPAS vêm primeiro, e a ordem é a do raciocínio de quem
-              configura: primeiro o quadro existe do jeito da sua operação,
-              depois se decide o que o assistente faz com ele. Invertido, a
-              primeira coisa que o dono da clínica vê é um mapeamento sobre
-              colunas de e-commerce que ele nem sabia que dava para trocar. */}
-          <StagesSection pipelineId={p.id} ancoraMapeamento={ancoraDoMapeamento(p.id)} />
-          <div className="border-t border-border pt-6">
-            <AgentMappingSection pipelineId={p.id} ancoraEtapas={ancoraDasEtapas(p.id)} />
-          </div>
-          {podeEditarConfig && <PipelineEditor pipeline={p} />}
-        </Card>
+        <FunilEmSanfona
+          key={p.id}
+          pipeline={p}
+          podeEditarConfig={podeEditarConfig}
+          sozinho={pipelines.length === 1}
+        />
       ))}
     </div>
   );
+}
+
+/** Abre toda sanfona em volta do alvo, de dentro para fora. */
+function abrirAte(alvo: Element | null) {
+  for (let d = alvo?.closest("details"); d; d = d.parentElement?.closest("details")) d.open = true;
+}
+
+/**
+ * Os blocos de dentro do funil são linhas com um traço em cima, sem caixa: uma
+ * caixa dentro da outra tirava 34 px da linha de cada etapa, que em tela de
+ * tablet já não cabe (medido em 768 px: o nome da coluna some).
+ */
+const CLASSE_DO_BLOCO = "max-w-none rounded-none border-0 border-t [&>summary]:px-0";
+const CONTEUDO_DO_BLOCO = "pb-4";
+
+/**
+ * Um funil é uma linha fechada; dentro dele, três blocos, também fechados. Com
+ * tudo aberto, a tela de uma clínica com quatro funis media 10.989 px de altura
+ * (varredura de 01/12/2026). Um funil só já vem aberto: não há o que escolher.
+ */
+function FunilEmSanfona({
+  pipeline,
+  podeEditarConfig,
+  sozinho,
+}: {
+  pipeline: PipelineRow;
+  podeEditarConfig: boolean;
+  sozinho: boolean;
+}) {
+  const t = useT();
+  const corDoFunil = useCorDoFunil(pipeline);
+  return (
+    <Sanfona
+      data-funil={pipeline.id}
+      className="max-w-none bg-surface"
+      classeDoConteudo="px-4 pb-1"
+      abertaDeInicio={sozinho}
+      titulo={<NomeDoFunil pipeline={pipeline} cor={corDoFunil.cor} />}
+      aoLado={<ResumoDoFunil pipeline={pipeline} comCampos={podeEditarConfig} />}
+    >
+      <div className="flex flex-wrap items-center justify-between gap-3 pb-3">
+        <p className="text-xs text-muted-foreground">/{pipeline.slug}</p>
+        <CorDoFunil {...corDoFunil} />
+      </div>
+      {/* As ETAPAS vêm primeiro, e a ordem é a do raciocínio de quem
+          configura: primeiro o quadro existe do jeito da sua operação,
+          depois se decide o que o assistente faz com ele. Invertido, a
+          primeira coisa que o dono da clínica vê é um mapeamento sobre
+          colunas de e-commerce que ele nem sabia que dava para trocar. */}
+      <Sanfona
+        data-bloco="etapas"
+        className={CLASSE_DO_BLOCO}
+        classeDoConteudo={CONTEUDO_DO_BLOCO}
+        titulo={<h3>{t("Etapas deste funil")}</h3>}
+      >
+        <StagesSection pipelineId={pipeline.id} ancoraMapeamento={ancoraDoMapeamento(pipeline.id)} />
+      </Sanfona>
+      {/* "O funil do agente" seria o nome óbvio e é o errado: a página inteira
+          trata dos funis do tenant, e dois nomes iguais na mesma tela fazem o
+          dono da clínica procurar um segundo funil que não existe. O título
+          diz o que o bloco FAZ. */}
+      <Sanfona
+        data-bloco="mapeamento"
+        className={CLASSE_DO_BLOCO}
+        classeDoConteudo={CONTEUDO_DO_BLOCO}
+        titulo={<h3>{t("Para onde o card vai em cada passo")}</h3>}
+      >
+        <AgentMappingSection pipelineId={pipeline.id} ancoraEtapas={ancoraDasEtapas(pipeline.id)} />
+      </Sanfona>
+      {podeEditarConfig && (
+        <Sanfona
+          data-bloco="campos"
+          className={CLASSE_DO_BLOCO}
+          classeDoConteudo={CONTEUDO_DO_BLOCO}
+          titulo={<h3>{t("Vocabulário e campos")}</h3>}
+        >
+          <PipelineEditor pipeline={pipeline} />
+        </Sanfona>
+      )}
+    </Sanfona>
+  );
+}
+
+/** "8 etapas · 28 campos": o que a linha fechada diz do funil. */
+function ResumoDoFunil({ pipeline, comCampos }: { pipeline: PipelineRow; comCampos: boolean }) {
+  const t = useT();
+  // A MESMA leitura da seção de etapas (mesma chave): não é um pedido a mais.
+  const etapas = useAgentMapping(pipeline.id).data?.etapas.length;
+  const campos = comCampos ? camposDoFunil(pipeline.settings).length : 0;
+  const partes = [
+    etapas === undefined ? null : `${etapas} ${t(etapas === 1 ? "etapa" : "etapas")}`,
+    campos > 0 ? `${campos} ${t(campos === 1 ? "campo" : "campos")}` : null,
+  ].filter((parte) => parte !== null);
+  return <span className="shrink-0 text-xs font-normal text-muted-foreground">{partes.join(" · ")}</span>;
 }
 
 function PipelineEditor({ pipeline }: { pipeline: PipelineRow }) {
@@ -203,10 +301,11 @@ function PipelineEditor({ pipeline }: { pipeline: PipelineRow }) {
   // com `f.key` na `key`, cada letra remontava a linha e o campo perdia o foco.
   const [idsDasLinhas, setIdsDasLinhas] = useState<string[]>(() => fields.map((_, i) => `inicial-${i}`));
   const [isPending, startTransition] = useTransition();
+  const idDaLinha = (i: number) => `${idBase}-campo-${idsDasLinhas[i]}`;
 
   function handleSave() {
     const ok: CustomFieldDef[] = [];
-    for (const f of fields) {
+    for (const [i, f] of fields.entries()) {
       // O item vazio que a vírgula deixou no input segue vivo até aqui — é o
       // preço de NÃO descartá-lo durante a digitação (ver o `onChange` das
       // opções). Ele nunca foi uma opção: `customFieldSchema` exige
@@ -228,6 +327,11 @@ function PipelineEditor({ pipeline }: { pipeline: PipelineRow }) {
       const parsed = customFieldSchema.safeParse(condicao ? { ...semCondicao, mostrar_quando: condicao } : semCondicao);
       if (!parsed.success) {
         toast.error(parsed.error.issues[0]?.message ?? t("Campo inválido."));
+        // Os campos ficam em linhas fechadas: o recusado abre e vem para a tela,
+        // senão o aviso não diria qual deles é.
+        const linha = document.getElementById(idDaLinha(i));
+        abrirAte(linha);
+        linha?.scrollIntoView({ block: "nearest" });
         return;
       }
       ok.push(parsed.data);
@@ -253,9 +357,7 @@ function PipelineEditor({ pipeline }: { pipeline: PipelineRow }) {
 
 
   return (
-    <div className="space-y-4 border-t border-border pt-6">
-      <h3 className="text-sm font-semibold">{t("Vocabulário e campos")}</h3>
-
+    <div className="space-y-4">
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
         <div className="space-y-1">
           <Label htmlFor={`${idBase}-lead`} className="text-xs">Lead</Label>
@@ -322,8 +424,19 @@ function PipelineEditor({ pipeline }: { pipeline: PipelineRow }) {
         <p className="text-xs text-muted-foreground">
           {t("Aparecem no dossiê do negócio. No follow-up, você escolhe em qual campo gravar a resposta.")}
         </p>
+        {/* Cada campo é uma linha fechada (rótulo e tipo) que abre para
+            editar; o campo recém-adicionado já vem aberto. */}
         {fields.map((f, i) => (
-          <div key={idsDasLinhas[i]} className="grid gap-2 rounded-md border border-border p-2 md:grid-cols-[1fr_1fr_8rem_auto]">
+          <Sanfona
+            key={idsDasLinhas[i]}
+            id={idDaLinha(i)}
+            data-campo={f.key}
+            className="max-w-none"
+            classeDoConteudo="grid gap-2 px-4 pb-4 md:grid-cols-[1fr_1fr_8rem_auto]"
+            abertaDeInicio={idsDasLinhas[i]?.startsWith("nova-")}
+            titulo={<span className="block truncate font-normal">{f.label || f.key}</span>}
+            aoLado={<span className="shrink-0 text-xs font-normal text-muted-foreground">{f.type}</span>}
+          >
             <Input
               aria-label={`${t("Chave do campo")} ${i + 1}`}
               placeholder={t("chave (endereco)")}
@@ -525,7 +638,7 @@ function PipelineEditor({ pipeline }: { pipeline: PipelineRow }) {
                 {t("Escondido, o campo não aparece no formulário, e o valor já gravado continua no registro.")}
               </p>
             </div>
-          </div>
+          </Sanfona>
         ))}
         {fields.length < 50 && (
           <Button

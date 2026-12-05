@@ -14,7 +14,8 @@
  * e mostra as opções para TODO tipo de lista fechada — não só para `select`.
  */
 import { describe, it, expect, vi } from "vitest";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
+import { toast } from "sonner";
 
 import { customFieldSchema } from "@/lib/schemas/settings";
 
@@ -24,17 +25,31 @@ vi.mock("sonner", () => ({
 vi.mock("@/app/actions/settings/updatePipelineConfig", () => ({
   updatePipelineConfig: vi.fn(async () => ({ ok: true })),
 }));
-// As seções irmãs falam com a API; este arquivo é sobre os CAMPOS. A cor do
-// funil tem o próprio teste (app/app/settings/tenant/pipelines/_cor.test.tsx).
+// As seções irmãs falam com a API; este arquivo é sobre os CAMPOS e sobre a
+// sanfona. A cor do funil tem o próprio teste
+// (app/app/settings/tenant/pipelines/_cor.test.tsx). A seção de etapas aponta
+// para o mapeamento por um link de âncora, como a de verdade.
 vi.mock("./_stages", () => ({
-  StagesSection: () => null,
+  StagesSection: ({ ancoraMapeamento }: { ancoraMapeamento: string }) => (
+    <div id="etapas">
+      <a href={`#${ancoraMapeamento}`}>ver o mapeamento</a>
+    </div>
+  ),
   ancoraDasEtapas: () => "etapas",
 }));
 vi.mock("./_mapping", () => ({
-  AgentMappingSection: () => null,
+  AgentMappingSection: () => <div id="mapeamento" />,
   ancoraDoMapeamento: () => "mapeamento",
 }));
-vi.mock("./_cor", () => ({ CabecalhoDoFunil: () => null }));
+vi.mock("./_cor", () => ({
+  useCorDoFunil: () => ({ cor: null, mudarCor: vi.fn(), ocupado: false }),
+  NomeDoFunil: ({ pipeline }: { pipeline: { name: string } }) => <h2>{pipeline.name}</h2>,
+  CorDoFunil: () => null,
+}));
+// O resumo de cada funil conta as etapas pela mesma leitura da seção de etapas.
+vi.mock("@/hooks/pipelines/useAgentMapping", () => ({
+  useAgentMapping: () => ({ data: { etapas: [{ id: "e1" }, { id: "e2" }, { id: "e3" }] } }),
+}));
 
 // Polyfills que o Radix Select exige e o jsdom não tem.
 window.HTMLElement.prototype.scrollIntoView = vi.fn();
@@ -231,6 +246,82 @@ describe("chave do campo (item 92 do lote 8)", () => {
     fireEvent.change(chave, { target: { value: `${chave.value}y` } });
     expect(screen.getByLabelText("Chave do campo 1")).toBe(chave);
     expect(document.activeElement).toBe(chave);
+  });
+});
+
+/**
+ * A TELA ABRE DOBRADA. A varredura visual de 01/12/2026 mediu 10.989 px de
+ * altura com quatro funis, todos abertos e com todos os campos à mostra. Cada
+ * funil vira uma linha; dentro dele, três blocos; e cada campo é uma linha que
+ * abre para editar.
+ */
+describe("a tela das Etapas do funil abre dobrada", () => {
+  const funis = () => Array.from(document.querySelectorAll<HTMLDetailsElement>("details[data-funil]"));
+  const blocos = () => Array.from(document.querySelectorAll<HTMLDetailsElement>("details[data-bloco]"));
+  const campos = () => Array.from(document.querySelectorAll<HTMLDetailsElement>("details[data-campo]"));
+  const resumoDe = (linha: HTMLElement) => linha.querySelector(":scope > summary") as HTMLElement;
+
+  it("com mais de um funil, cada um é uma linha fechada que diz quantas etapas e campos tem", () => {
+    render(<PipelinesClient pipelines={[FUNIL, FUNIL_SEM_OPCOES]} podeEditarConfig />);
+
+    expect(funis().map((f) => f.open)).toEqual([false, false]);
+    const resumo = resumoDe(funis()[0]!);
+    expect(within(resumo).getByRole("heading", { name: "Tratamentos" })).toBeTruthy();
+    expect(resumo.textContent).toContain("3 etapas · 1 campo");
+  });
+
+  it("um funil só já vem aberto: não há o que escolher", () => {
+    render(<PipelinesClient pipelines={[FUNIL]} podeEditarConfig />);
+    expect(funis().map((f) => f.open)).toEqual([true]);
+  });
+
+  it("dentro do funil são três blocos fechados; quem não é admin vê dois", () => {
+    const { unmount } = render(<PipelinesClient pipelines={[FUNIL]} podeEditarConfig />);
+    expect(blocos().map((b) => b.dataset.bloco)).toEqual(["etapas", "mapeamento", "campos"]);
+    expect(blocos().map((b) => b.open)).toEqual([false, false, false]);
+    expect(blocos().map((b) => resumoDe(b).textContent)).toEqual([
+      "Etapas deste funil",
+      "Para onde o card vai em cada passo",
+      "Vocabulário e campos",
+    ]);
+    unmount();
+
+    render(<PipelinesClient pipelines={[FUNIL]} podeEditarConfig={false} />);
+    expect(blocos().map((b) => b.dataset.bloco)).toEqual(["etapas", "mapeamento"]);
+  });
+
+  it("cada campo é uma linha fechada com o rótulo e o tipo; o campo novo já vem aberto", () => {
+    render(<PipelinesClient pipelines={[FUNIL]} podeEditarConfig />);
+
+    expect(campos().map((c) => c.open)).toEqual([false]);
+    const resumo = resumoDe(campos()[0]!);
+    expect(resumo.textContent).toContain("Procedimentos de interesse");
+    expect(resumo.textContent).toContain("multiselect");
+
+    fireEvent.click(screen.getByRole("button", { name: /Adicionar campo/i, hidden: true }));
+    expect(campos().map((c) => c.open)).toEqual([false, true]);
+    // O campo novo nasce com rótulo: a linha dele já tem nome.
+    expect(resumoDe(campos()[1]!).textContent).toContain("Novo campo");
+  });
+
+  it("o link de um bloco para outro abre o bloco de destino, que estava fechado", () => {
+    render(<PipelinesClient pipelines={[FUNIL]} podeEditarConfig />);
+    const mapeamento = blocos().find((b) => b.dataset.bloco === "mapeamento")!;
+    expect(mapeamento.open).toBe(false);
+
+    fireEvent.click(screen.getByText("ver o mapeamento"));
+    expect(mapeamento.open).toBe(true);
+  });
+
+  it("campo recusado ao salvar abre a linha dele, em vez de avisar sem dizer qual", () => {
+    vi.mocked(toast.error).mockClear();
+    render(<PipelinesClient pipelines={[FUNIL]} podeEditarConfig />);
+
+    fireEvent.change(screen.getByLabelText("Rótulo do campo 1"), { target: { value: "" } });
+    fireEvent.click(screen.getByRole("button", { name: /Salvar vocabulário e campos/i, hidden: true }));
+
+    expect(toast.error).toHaveBeenCalledTimes(1);
+    expect(campos().map((c) => c.open)).toEqual([true]);
   });
 });
 

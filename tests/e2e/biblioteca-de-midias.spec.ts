@@ -19,6 +19,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { createClient } from "@supabase/supabase-js";
 
 import { carregarEnvLocal } from "../../scripts/lib/env-de-teste";
+import { abrirSanfona } from "./helpers/sanfona";
 import { abasDaTela, abrirMenuLateral } from "./utils/menu-lateral";
 
 const CREDS_PATH = path.join(process.cwd(), ".e2e-creds.json");
@@ -72,6 +73,12 @@ async function limpar(): Promise<void> {
 
 const cartao = (page: Page, titulo: string) => page.getByTestId("midia-item").filter({ hasText: titulo });
 const selo = (page: Page, titulo: string) => cartao(page, titulo).getByTestId("midia-situacao");
+
+/**
+ * A lista abre dobrada: cada mídia é uma linha fechada, e o que se mexe está
+ * dentro dela. Só a recém-criada já vem aberta.
+ */
+const abrir = (page: Page, titulo: string) => abrirSanfona(cartao(page, titulo));
 
 async function criar(page: Page, titulo: string, comPessoa: boolean): Promise<void> {
   await page.getByTestId("midia-nova").click();
@@ -127,6 +134,7 @@ test.describe("Biblioteca de mídias — o gestor cadastra, sobe, registra o ter
     const antes = await quantas();
     expect(antes).toBeGreaterThanOrEqual(1);
 
+    await abrir(page, VIDEO);
     await cartao(page, VIDEO).getByTestId("midia-editar").click();
     const marca = page.getByTestId("midia-oferecida-a-ia");
     await expect(marca).toBeChecked();
@@ -182,6 +190,7 @@ test.describe("Biblioteca de mídias — o gestor cadastra, sobe, registra o ter
     await expect(cartao(page, ANTES_DEPOIS)).toBeVisible({ timeout: 60_000 });
 
     // Editar depois de criada: o título novo aparece no cartão (o prefixo "E2E" mantém a limpeza).
+    await abrir(page, ANTES_DEPOIS);
     await cartao(page, ANTES_DEPOIS).getByTestId("midia-editar").click();
     await expect(page.getByTestId("midia-titulo")).toHaveValue(ANTES_DEPOIS);
     await page.getByTestId("midia-titulo").fill(`${ANTES_DEPOIS} (editado)`);
@@ -194,6 +203,7 @@ test.describe("Biblioteca de mídias — o gestor cadastra, sobe, registra o ter
 
     await cartao(page, ANTES_DEPOIS).getByTestId("midia-apagar").click();
     await expect(cartao(page, ANTES_DEPOIS)).toHaveCount(0, { timeout: 30_000 });
+    await abrir(page, VIDEO);
     await cartao(page, VIDEO).getByTestId("midia-apagar").click();
     await expect(cartao(page, VIDEO)).toHaveCount(0, { timeout: 30_000 });
     await captura(page, "5-lista-limpa");

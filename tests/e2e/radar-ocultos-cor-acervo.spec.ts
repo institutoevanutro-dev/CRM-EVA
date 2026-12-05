@@ -32,6 +32,7 @@ import { expect, test, type BrowserContext, type Locator, type Page } from "@pla
 import { credenciaisSupabaseDeTeste } from "../../scripts/lib/env-de-teste";
 import { lerCreds, loginComoAdmin, type CredsE2E } from "./helpers/login-admin";
 import { abrirAcoesDaConversa } from "./helpers/acoes-da-conversa";
+import { abrirSanfona } from "./helpers/sanfona";
 
 const credenciais = credenciaisSupabaseDeTeste();
 const db = createClient(credenciais.url, credenciais.serviceRole, {
@@ -318,21 +319,16 @@ test.describe("radar, ocultos, cor do funil e acervo", () => {
     await foto("11-quadro-com-cor.png");
 
     await page.goto("/app/settings/tenant/pipelines");
-    const cabecalho = tela().locator("header").filter({
-      has: page.getByRole("heading", { name: funilPadrao.nome, exact: true }),
-    });
-    await expect(cabecalho.getByRole("heading", { name: funilPadrao.nome, exact: true })).toHaveAttribute(
-      "data-cor-do-funil",
-      ROSA.hex,
-      { timeout: 30_000 },
-    );
+    // A tela abre dobrada: o nome do funil (com o ponto da cor) fica no resumo
+    // da linha, à vista; o seletor da cor, dentro dela.
+    const linhaDoFunil = tela().locator(`details[data-funil="${funilPadrao.id}"]`);
+    const nomeDoFunil = linhaDoFunil.getByRole("heading", { name: funilPadrao.nome, exact: true });
+    await expect(nomeDoFunil).toHaveAttribute("data-cor-do-funil", ROSA.hex, { timeout: 30_000 });
     await foto("12-configuracoes-com-cor.png");
-    await cabecalho.getByRole("button", { name: "Cor do funil" }).click();
+    await abrirSanfona(linhaDoFunil);
+    await linhaDoFunil.getByRole("button", { name: "Cor do funil" }).click();
     await page.getByRole("button", { name: "Sem cor" }).click();
-    await expect(cabecalho.getByRole("heading", { name: funilPadrao.nome, exact: true })).not.toHaveAttribute(
-      "data-cor-do-funil",
-      /.+/,
-    );
+    await expect(nomeDoFunil).not.toHaveAttribute("data-cor-do-funil", /.+/);
     // O ponto some na hora (otimista); quem diz que GRAVOU é o aviso. Sair
     // antes dele cancela o pedido em voo, como para qualquer pessoa.
     await expect(page.getByText("Cor do funil atualizada.")).toBeVisible();
