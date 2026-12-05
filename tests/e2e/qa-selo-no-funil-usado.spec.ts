@@ -21,6 +21,8 @@ import * as path from "node:path";
 
 import { test, expect, type Page } from "@playwright/test";
 
+import { abrirSanfona } from "./helpers/sanfona";
+
 const APP_URL = `http://localhost:${process.env.E2E_PORT ?? "3001"}`;
 const CREDS_PATH = path.join(process.cwd(), ".e2e-creds.json");
 const SAIDA = path.join(process.cwd(), "evidence", "ia-360-w4");
@@ -76,6 +78,12 @@ test.describe("QA — o selo de autoria com o funil já vivido", () => {
     await login(page);
     await page.goto(`${APP_URL}/app/settings/tenant/pipelines`);
     await page.waitForLoadState("networkidle");
+    // A tela abre dobrada, e dobrado não tem altura: a medida é da lista inteira,
+    // então todo funil é aberto, com o bloco das etapas.
+    for (const funil of await page.locator("details[data-funil]").all()) {
+      await abrirSanfona(funil);
+      await abrirSanfona(funil.locator('details[data-bloco="etapas"]'));
+    }
 
     const doAgente = page.locator('[data-autoria="ai"]');
     const doHumano = page.locator('[data-autoria="user"]');

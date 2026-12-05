@@ -245,16 +245,12 @@ export function AgentMappingSection({
 
   return (
     <div
-      className="space-y-4"
+      className="scroll-mt-14 space-y-4"
       id={ancoraDoMapeamento(pipelineId)}
       data-testid={`mapeamento-${pipelineId}`}
     >
       <div className="space-y-1">
-        {/* "O funil do agente" seria o nome óbvio e é o errado: a página inteira
-            se chama Funis e trata dos funis do tenant. Duas coisas diferentes
-            com o mesmo nome, na mesma tela, fazem o dono da clínica procurar um
-            segundo funil que não existe. O título diz o que a seção FAZ. */}
-        <h3 className="text-sm font-semibold">{t("Para onde o card vai em cada passo")}</h3>
+        {/* O título "Para onde o card vai em cada passo" é o resumo da sanfona, em `_client.tsx`. */}
         <p className="max-w-3xl text-sm leading-relaxed text-text-muted">
           {t(
             "Quando o agente avança no atendimento, o card do cliente pode andar sozinho no seu funil. Escolha para qual etapa ele vai em cada momento. Deixar em «não mover» é uma escolha válida — o card fica onde está e o agente segue trabalhando.",

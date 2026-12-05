@@ -8,6 +8,12 @@ Se você roda o DeskcommCRM numa VPS, **leia a seção da versão para a qual es
 
 ## [Não lançado]
 
+## [5.59.4] — 2026-12-05
+
+### Alterado
+
+- **A Biblioteca de mídias e as Etapas do funil abrem dobradas** As duas telas mais compridas mostravam tudo aberto ao mesmo tempo: cada mídia com os arquivos, o termo de uso e os botões; cada funil com as etapas, o mapeamento e todos os campos. Agora cada mídia é uma linha fechada (miniatura, título e situação) e cada funil é uma linha (nome, quantas etapas e quantos campos); clicar abre só o que se vai mexer. Dentro do funil ficam três blocos (etapas, para onde o card vai, vocabulário e campos), e cada campo também é uma linha que abre. Nada saiu da tela nem mudou de ordem. A mídia recém-criada e o campo novo já vêm abertos, e quando há um funil só ele vem aberto. Vem na atualização, sem precisar fazer nada.
+
 ## [5.59.3] — 2026-12-05
 
 ### Alterado
@@ -10582,7 +10588,8 @@ Primeira versão marcada do DeskcommCRM. O projeto vinha sendo desenvolvido publ
 
 - **Node 22 é obrigatório para desenvolvimento.** A suíte de invariantes instancia o cliente do Supabase, que exige o `WebSocket` global — nativo apenas a partir do Node 22. Isso não afeta quem apenas hospeda: a VPS roda a imagem pronta.
 
-[Não lançado]: https://github.com/melgarafael/DeskcommCRM/compare/v5.59.3...HEAD
+[Não lançado]: https://github.com/melgarafael/DeskcommCRM/compare/v5.59.4...HEAD
+[5.59.4]: https://github.com/melgarafael/DeskcommCRM/compare/v5.59.3...v5.59.4
 [5.59.3]: https://github.com/melgarafael/DeskcommCRM/compare/v5.59.2...v5.59.3
 [5.59.2]: https://github.com/melgarafael/DeskcommCRM/compare/v5.59.1...v5.59.2
 [5.59.1]: https://github.com/melgarafael/DeskcommCRM/compare/v5.59.0...v5.59.1

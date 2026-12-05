@@ -39,6 +39,7 @@ import * as path from "node:path";
 
 import { test, expect, type Locator, type Page } from "@playwright/test";
 import { carregarEnvLocal } from "../../scripts/lib/env-de-teste";
+import { abrirBlocoDoFunil } from "./helpers/sanfona";
 
 const APP_URL = `http://localhost:${process.env.E2E_PORT ?? "3001"}`;
 const CREDS_PATH = path.join(process.cwd(), ".e2e-creds.json");
@@ -220,6 +221,8 @@ test.describe("o agente organiza a operação e a tela conta quem foi", () => {
 
       // ---- a etapa aparece NA TELA, marcada como mudança do assistente ----
       await page.goto(`${APP_URL}/app/settings/tenant/pipelines`);
+      // A tela abre dobrada: a etapa nova está dentro do funil, no bloco das etapas.
+      await abrirBlocoDoFunil(page, "etapas", funil.id);
       const linhaDaEtapa = page.getByTestId(`etapa-${stageId}`);
       await expect(linhaDaEtapa).toBeVisible({ timeout: 15_000 });
       // O nome mora num campo editável (clique para renomear), então `toContainText`

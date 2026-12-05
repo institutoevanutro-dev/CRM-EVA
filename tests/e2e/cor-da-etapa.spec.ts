@@ -17,6 +17,7 @@ import { test, expect, type Page } from "@playwright/test";
 import { createClient } from "@supabase/supabase-js";
 
 import { PISOS, razaoDeContraste } from "../../lib/branding/contraste";
+import { abrirBlocoDoFunil } from "./helpers/sanfona";
 
 const CREDS_PATH = path.join(process.cwd(), ".e2e-creds.json");
 const EVIDENCIA = path.join(process.cwd(), ".superpowers", "evidence", "cor-da-etapa");
@@ -154,6 +155,7 @@ test.describe("cor da etapa", () => {
     await login(page);
 
     await page.goto("/app/settings/tenant/pipelines");
+    await abrirBlocoDoFunil(page, "etapas");
     const secao = page.locator('[data-testid^="etapas-"]').first();
     await expect(secao.locator('li[data-testid^="etapa-"]').first()).toBeVisible();
     const pipelineId = (await secao.getAttribute("data-testid"))!.replace(/^etapas-/, "");
@@ -161,6 +163,7 @@ test.describe("cor da etapa", () => {
     const stageId = (await linha.getAttribute("data-testid"))!.replace(/^etapa-/, "");
     await semCorNoBanco(stageId);
     await page.reload();
+    await abrirBlocoDoFunil(page, "etapas");
     const nome = await page.getByTestId(`nome-${stageId}`).inputValue();
 
     // A coluna vizinha não é tocada: é a régua de "sem cor = quadro de sempre".
@@ -179,6 +182,7 @@ test.describe("cor da etapa", () => {
 
     // A escolha voltou do servidor: reabrir mostra Rosa marcada.
     await page.reload();
+    await abrirBlocoDoFunil(page, "etapas");
     await page.getByRole("button", { name: `Cor da etapa «${nome}»` }).click();
     await expect(page.getByRole("button", { name: "Rosa", exact: true })).toHaveAttribute(
       "aria-pressed",
@@ -249,6 +253,7 @@ test.describe("cor da etapa", () => {
     // 3. Celular, tema escuro (o da clínica): o seletor cabe e funciona.
     await page.setViewportSize({ width: 375, height: 812 });
     await page.goto("/app/settings/tenant/pipelines");
+    await abrirBlocoDoFunil(page, "etapas");
     await page.getByRole("button", { name: `Cor da etapa «${nome}»` }).click();
     const larguraDaPagina = await page.evaluate(() => document.documentElement.scrollWidth);
     expect(larguraDaPagina).toBeLessThanOrEqual(375);
@@ -284,6 +289,7 @@ test.describe("cor da etapa", () => {
   test("etapa nova já nasce com cor", async ({ page }) => {
     await login(page);
     await page.goto("/app/settings/tenant/pipelines");
+    await abrirBlocoDoFunil(page, "etapas");
     const secao = page.locator('[data-testid^="etapas-"]').first();
     await expect(secao.locator('li[data-testid^="etapa-"]').first()).toBeVisible();
     const pipelineId = (await secao.getAttribute("data-testid"))!.replace(/^etapas-/, "");

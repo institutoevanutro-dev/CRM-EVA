@@ -6,10 +6,10 @@ import { toast } from "sonner";
 import { showApiError } from "@/components/feedback/ApiErrorToast";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Sanfona } from "@/components/ui/sanfona";
 import { Textarea } from "@/components/ui/textarea";
 import {
   useApagarMidia,
@@ -22,7 +22,7 @@ import {
 } from "@/hooks/ai/useMidias";
 import { useT } from "@/hooks/i18n/useT";
 import { EmptyState } from "@/components/empty/EmptyState";
-import { ImageSquare } from "@/lib/ui/icons";
+import { ImageSquare, Play } from "@/lib/ui/icons";
 import { ConfirmarNaTela } from "@/components/inbox/ConfirmarNaTela";
 import { MAX_MEDIA_BYTES } from "@/lib/messaging/media/types";
 import { LIMITE_DE_MIDIAS_NA_CONVERSA } from "@/lib/midias/esquemas";
@@ -48,6 +48,9 @@ export function BibliotecaDeMidias() {
   const criar = useCriarMidia();
   const [novo, setNovo] = React.useState<CamposEditaveis | null>(null);
   const [erroCriar, setErroCriar] = React.useState<string | null>(null);
+  // A lista abre dobrada; a mídia que acabou de nascer vem aberta, porque o
+  // passo seguinte de quem cria é subir o arquivo.
+  const [recemCriada, setRecemCriada] = React.useState<string | null>(null);
 
   if (isError)
     return (
@@ -64,13 +67,14 @@ export function BibliotecaDeMidias() {
     if (!novo) return;
     setErroCriar(null);
     try {
-      await criar.mutateAsync({
+      const criada = await criar.mutateAsync({
         title: novo.title.trim(),
         ...(novo.when.trim() ? { when_to_use: novo.when.trim() } : {}),
         tags: novo.tags.split(",").map((x) => x.trim()).filter((x) => x !== ""),
         contains_person: novo.pessoa,
         offered_to_ai: novo.ia,
       });
+      setRecemCriada(criada.data.id);
       setNovo(null);
     } catch (err) {
       setErroCriar(erroDe(err));
@@ -95,7 +99,7 @@ export function BibliotecaDeMidias() {
         <div className="flex flex-col gap-3">
           <VistasPelaIA itens={data} />
           {data.map((item) => (
-            <CartaoDaMidia key={item.id} item={item} />
+            <CartaoDaMidia key={item.id} item={item} abertaDeInicio={item.id === recemCriada} />
           ))}
         </div>
       )}
@@ -261,8 +265,17 @@ function TermoDaMidia({ item }: { item: MidiaItem }) {
   );
 }
 
-function CartaoDaMidia({ item }: { item: MidiaItem }) {
+/**
+ * Uma mídia é uma linha fechada: miniatura, título e situação. Os arquivos, o
+ * termo e os botões ficam dentro, para quem for mexer nela. Com tudo aberto, a
+ * tela de uma clínica com 34 mídias media 44.494 px de altura.
+ */
+function CartaoDaMidia({ item, abertaDeInicio }: { item: MidiaItem; abertaDeInicio: boolean }) {
   const t = useT();
+  const linha = React.useRef<HTMLDetailsElement>(null);
+  React.useEffect(() => {
+    if (abertaDeInicio) linha.current?.scrollIntoView({ block: "nearest" });
+  }, [abertaDeInicio]);
   const subir = useSubirArquivo();
   const remover = useRemoverArquivo();
   const editar = useEditarMidia();
@@ -272,6 +285,7 @@ function CartaoDaMidia({ item }: { item: MidiaItem }) {
   const [edicao, setEdicao] = React.useState<CamposEditaveis | null>(null);
   const [erroEdicao, setErroEdicao] = React.useState<string | null>(null);
   const selo = SELO[item.situacao];
+  const capa = item.variantes.find((x) => x.key === "A") ?? item.variantes[0];
 
   async function enviar(variante: "A" | "B", arquivo: File | undefined) {
     if (!arquivo) return;
@@ -329,23 +343,46 @@ function CartaoDaMidia({ item }: { item: MidiaItem }) {
   }
 
   return (
-    <Card data-testid="midia-item">
-      <CardHeader className="flex flex-row items-start justify-between gap-3">
-        <div className="flex min-w-0 flex-col gap-1">
-          <CardTitle className="text-base">{item.title}</CardTitle>
-          {item.when_to_use && <CardDescription>{item.when_to_use}</CardDescription>}
-          {item.tags.length > 0 && <p className="text-xs text-muted-foreground">{item.tags.join(", ")}</p>}
-        </div>
-        <div className="flex shrink-0 flex-col items-end gap-1">
-          <Badge data-testid="midia-situacao" variant={selo.variant}>{t(selo.texto)}</Badge>
-          {!item.offered_to_ai && (
-            <Badge data-testid="midia-fora-da-ia" variant="neutral" title={t("A IA não vê nem manda esta mídia; fluxos e respostas rápidas podem usá-la.")}>
-              {t("Fora da IA")}
-            </Badge>
-          )}
-        </div>
-      </CardHeader>
-      <CardContent className="flex flex-col gap-4">
+    <Sanfona
+      ref={linha}
+      data-testid="midia-item"
+      className="max-w-none bg-surface"
+      classeDoConteudo="flex flex-col gap-4 px-4 pb-4"
+      abertaDeInicio={abertaDeInicio}
+      titulo={
+        <span className="flex min-w-0 items-center gap-3">
+          <span className="flex size-8 shrink-0 items-center justify-center overflow-hidden rounded-md bg-muted text-muted-foreground">
+            {capa?.url && capa.mime.startsWith("image/") ? (
+              // eslint-disable-next-line @next/next/no-img-element -- URL assinada do Storage, sem otimizador
+              <img src={capa.url} alt="" loading="lazy" className="size-full object-cover" />
+            ) : capa?.mime.startsWith("video/") ? (
+              <Play size={16} aria-hidden />
+            ) : (
+              <ImageSquare size={16} aria-hidden />
+            )}
+          </span>
+          {/* Os selos descem para a linha de baixo quando o título ficaria com
+              menos de 128 px: no celular, com dois selos, ele media 26 px. */}
+          <span className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-1">
+            <span className="min-w-32 flex-1 truncate">{item.title}</span>
+            <span className="flex shrink-0 items-center gap-1">
+              {!item.offered_to_ai && (
+                <Badge data-testid="midia-fora-da-ia" variant="neutral" title={t("A IA não vê nem manda esta mídia; fluxos e respostas rápidas podem usá-la.")}>
+                  {t("Fora da IA")}
+                </Badge>
+              )}
+              <Badge data-testid="midia-situacao" variant={selo.variant}>{t(selo.texto)}</Badge>
+            </span>
+          </span>
+        </span>
+      }
+    >
+        {(item.when_to_use || item.tags.length > 0) && (
+          <div className="flex flex-col gap-1">
+            {item.when_to_use && <p className="text-sm text-muted-foreground">{item.when_to_use}</p>}
+            {item.tags.length > 0 && <p className="text-xs text-muted-foreground">{item.tags.join(", ")}</p>}
+          </div>
+        )}
         <p className="text-xs text-muted-foreground">
           {t("Arquivo A e Arquivo B são duas versões da mesma mídia: cada paciente recebe sempre a mesma. Uma só já basta.")}
         </p>
@@ -362,7 +399,7 @@ function CartaoDaMidia({ item }: { item: MidiaItem }) {
                     <video src={v.url} controls preload="metadata" className="max-h-48 rounded-md border border-border" />
                   ) : (
                     // eslint-disable-next-line @next/next/no-img-element -- URL assinada do Storage, sem otimizador
-                    <img src={v.url} alt={`${item.title} ${chave}`} className="max-h-48 rounded-md border border-border object-contain" />
+                    <img src={v.url} alt={`${item.title} ${chave}`} loading="lazy" className="max-h-48 rounded-md border border-border object-contain" />
                   ))}
                 <Input
                   id={`midia-arquivo-${chave}-${item.id}`}
@@ -417,7 +454,6 @@ function CartaoDaMidia({ item }: { item: MidiaItem }) {
             {t("Apagar mídia")}
           </Button>
         </div>
-      </CardContent>
       <Dialog open={edicao !== null} onOpenChange={(aberto) => !aberto && setEdicao(null)}>
         <DialogContent>
           <DialogHeader>
@@ -430,6 +466,6 @@ function CartaoDaMidia({ item }: { item: MidiaItem }) {
           </DialogFooter>
         </DialogContent>
       </Dialog>
-    </Card>
+    </Sanfona>
   );
 }
