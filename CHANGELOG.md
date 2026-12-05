@@ -8,6 +8,20 @@ Se você roda o DeskcommCRM numa VPS, **leia a seção da versão para a qual es
 
 ## [Não lançado]
 
+## [5.59.6] — 2026-12-05
+
+### Alterado
+
+- **Painel do contato das Conversas ficou mais curto** O painel do contato, ao lado da conversa, era uma coluna muito comprida: todos os campos do funil ficavam abertos, um embaixo do outro, e a Atividade mostrava todos os cartões. Agora os campos ficam numa linha fechada, que diz quantos estão preenchidos ("Campos · 9 de 26 preenchidos") e abre o formulário de sempre com um clique; se alguém mexer num campo e não salvar, a linha avisa "não salvo". Funil com até 4 campos continua abrindo com eles à vista. A Atividade mostra as 3 últimas e um botão "Ver mais" traz o resto. Nada foi tirado. Vem na atualização, sem precisar fazer nada.
+
+### Corrigido
+
+- **Campos do funil não ficam mais um em cima do outro no painel do contato** No painel do contato das Conversas, quando o funil tinha um campo de texto longo
+  ou de "sim/não", os outros campos se espremiam em duas colunas tortas, com um
+  rótulo em cima do outro, em janelas a partir de 768 px de largura. Agora cada
+  campo ocupa a sua linha, um embaixo do outro. Funil sem esses dois tipos de
+  campo não tinha o defeito e não muda.
+
 ## [5.59.5] — 2026-12-05
 
 ### Alterado
@@ -10594,7 +10608,8 @@ Primeira versão marcada do DeskcommCRM. O projeto vinha sendo desenvolvido publ
 
 - **Node 22 é obrigatório para desenvolvimento.** A suíte de invariantes instancia o cliente do Supabase, que exige o `WebSocket` global — nativo apenas a partir do Node 22. Isso não afeta quem apenas hospeda: a VPS roda a imagem pronta.
 
-[Não lançado]: https://github.com/melgarafael/DeskcommCRM/compare/v5.59.5...HEAD
+[Não lançado]: https://github.com/melgarafael/DeskcommCRM/compare/v5.59.6...HEAD
+[5.59.6]: https://github.com/melgarafael/DeskcommCRM/compare/v5.59.5...v5.59.6
 [5.59.5]: https://github.com/melgarafael/DeskcommCRM/compare/v5.59.4...v5.59.5
 [5.59.4]: https://github.com/melgarafael/DeskcommCRM/compare/v5.59.3...v5.59.4
 [5.59.3]: https://github.com/melgarafael/DeskcommCRM/compare/v5.59.2...v5.59.3
