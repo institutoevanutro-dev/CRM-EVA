@@ -14,18 +14,19 @@
     { "id": "dados", "label": "Banco" },
     { "id": "canal", "label": "Canal" }
   ],
-  "mainPath": ["caso", "eventos", "consumidor", "motor", "fila", "envio", "zap"],
+  "mainPath": ["caso", "eventos", "consumidor", "motor", "ritmo", "envio", "zap"],
   "nodes": [
-    { "id": "tela_equipe", "lane": "humano", "col": 1, "type": "frontend", "label": "Equipe › WhatsApp para avisos", "sublabel": "manager edita" },
+    { "id": "tela_equipe", "lane": "humano", "col": 1, "type": "frontend", "label": "Equipe › WhatsApp para avisos", "sublabel": "manager edita · Enviar teste" },
     { "id": "tela_distribuicao", "lane": "humano", "col": 2, "type": "frontend", "label": "Distribuição › Quem resolve cada assunto", "sublabel": "podeAdministrarEmpresa" },
     { "id": "tela_atendimentos", "lane": "humano", "col": 3, "type": "frontend", "label": "Casos (/app/ai/cases)", "sublabel": "Responsável · avisado às" },
-    { "id": "tela_tarefas", "lane": "humano", "col": 4, "type": "frontend", "label": "Tarefas", "sublabel": "Abrir atendimento / Abrir conversa" },
+    { "id": "tela_tarefas", "lane": "humano", "col": 4, "type": "frontend", "label": "Tarefas", "sublabel": "Abrir atendimento / Abrir conversa (agent+)" },
     { "id": "central", "lane": "humano", "col": 5, "type": "frontend", "label": "Central de avisos", "sublabel": "só o que não foi entregue" },
     { "id": "rota_zap", "lane": "borda", "col": 1, "type": "api", "label": "PATCH /api/v1/team/{id}/whatsapp-avisos", "sublabel": "audita sem o número" },
     { "id": "acao_donos", "lane": "borda", "col": 2, "type": "api", "label": "salvarResponsaveisPorAssunto", "sublabel": "server action" },
     { "id": "consumidor", "lane": "borda", "col": 3, "type": "worker", "label": "consumidor avisos-ao-responsavel", "sublabel": "case_opened/closed · aviso_criado · handoff_resolved" },
     { "id": "cron", "lane": "borda", "col": 4, "type": "worker", "label": "cron case-stale-watcher", "sublabel": "lembrete · pendentes · tarefas de handoff respondidas" },
     { "id": "ingestao", "lane": "borda", "col": 5, "type": "worker", "label": "ingestão do WhatsApp", "sublabel": "ignora o número da equipe" },
+    { "id": "rota_teste", "lane": "borda", "col": 6, "type": "api", "label": "POST /api/v1/team/{id}/whatsapp-avisos/teste", "sublabel": "só o número salvo · 3/h · audita sem o número" },
     { "id": "motor", "lane": "regra", "col": 2, "type": "service", "label": "motor.ts", "sublabel": "quem recebe · tarefa · fila · fechar" },
     { "id": "regras", "lane": "regra", "col": 3, "type": "service", "label": "regras.ts", "sublabel": "textos sem resumo · rótulos" },
     { "id": "ritmo", "lane": "regra", "col": 4, "type": "service", "label": "ritmo do número", "sublabel": "trava do canal · janela · resposta" },
@@ -33,7 +34,7 @@
     { "id": "eventos", "lane": "dados", "col": 2, "type": "database", "label": "event_log", "sublabel": "eventos que já existiam" },
     { "id": "donos", "lane": "dados", "col": 3, "type": "database", "label": "responsaveis_por_assunto + user_organizations.whatsapp_avisos" },
     { "id": "fila", "lane": "dados", "col": 4, "type": "database", "label": "avisos_ao_responsavel", "sublabel": "um por origem · sem o texto" },
-    { "id": "tarefas", "lane": "dados", "col": 5, "type": "database", "label": "crm_tasks", "sublabel": "case_id / aviso_id únicos" },
+    { "id": "tarefas", "lane": "dados", "col": 5, "type": "database", "label": "crm_tasks", "sublabel": "case_id / aviso_id únicos · título neutro" },
     { "id": "inbox", "lane": "dados", "col": 6, "type": "database", "label": "agent_inbox_items", "sublabel": "handoff · case_stale" },
     { "id": "envio", "lane": "canal", "col": 3, "type": "service", "label": "getAdapter(provider).send", "sublabel": "nunca sendMessageHandler" },
     { "id": "zap", "lane": "canal", "col": 4, "type": "external", "label": "WhatsApp do responsável" }
@@ -71,6 +72,8 @@
     { "id": "e30", "from": "cron", "to": "inbox", "label": "abre o lembrete case_stale" },
     { "id": "e31", "from": "fila", "to": "tela_tarefas", "label": "embed: origem e conversa (Abrir conversa)" },
     { "id": "e32", "from": "donos", "to": "tela_equipe", "label": "mostra o número salvo" },
-    { "id": "e33", "from": "donos", "to": "tela_distribuicao", "label": "lê os donos e o selo 'sem WhatsApp'" }
+    { "id": "e33", "from": "donos", "to": "tela_distribuicao", "label": "lê os donos e o selo 'sem WhatsApp'" },
+    { "id": "e34", "from": "tela_equipe", "to": "rota_teste", "label": "Enviar teste" },
+    { "id": "e35", "from": "rota_teste", "to": "motor", "label": "enviarTeste: número salvo, canal, janela, trava" }
   ]
 }

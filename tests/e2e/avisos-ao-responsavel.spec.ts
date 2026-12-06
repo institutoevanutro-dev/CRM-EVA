@@ -4,26 +4,29 @@ import { createServer, type Server } from "node:http";
 import { createClient } from "@supabase/supabase-js";
 import { expect, test, type Page, type TestInfo } from "@playwright/test";
 
-import { TITULO_DO_HANDOFF, tituloDaTarefaDoCaso } from "../../lib/avisos-ao-responsavel/regras";
+import { TEXTO_DO_TESTE, TITULO_DO_HANDOFF, tituloDaTarefaDoCaso } from "../../lib/avisos-ao-responsavel/regras";
 import { credenciaisSupabaseDeTeste } from "../../scripts/lib/env-de-teste";
 
 /**
  * AVISOS AO RESPONSÁVEL — pela tela (spec 2026-12-05, migration 0456).
  *
- *   1. o gerente cadastra o WhatsApp do atendente em Equipe;
+ *   1. o gerente cadastra o WhatsApp do atendente em Equipe e o confirma com
+ *      "Enviar teste" (o receptor recebe a frase fixa);
  *   2. escolhe o atendente para o assunto Clínico e como responsável padrão
  *      (que recebe o pedido de atendente) em Distribuição de atendimento;
  *   3. a IA abre um caso clínico (linha em `agent_cases`, como o motor grava;
  *      a IA não roda no e2e) e o dreno do event_log manda o WhatsApp — o
  *      RECEPTOR na porta do WAHA prova o texto que saiu;
  *   4. Atendimentos diz "Responsável: … · avisado às HHhMM";
- *   5. Tarefas mostra a tarefa com o link "Abrir atendimento";
+ *   5. Tarefas mostra a tarefa, de título neutro, para o atendente, com o link
+ *      "Abrir atendimento";
  *   6. o pedido de atendente (linha em `agent_inbox_items`, como o handoff
  *      grava) vira WhatsApp, sai da Central e Tarefas mostra "Abrir conversa" —
  *      o link que depende do embed `avisos_ao_responsavel(...)` a partir de
  *      `crm_tasks`, aqui contra o PostgREST de verdade;
  *   7. o atendente responde "ok" pelo webhook de produção, e o número dele não
- *      vira contato;
+ *      vira contato nem mensagem — e, como controle, a mensagem do PACIENTE pelo
+ *      mesmo webhook chega à conversa (senão o verde mediria o vazio);
  *   8. o caso resolvido fecha a tarefa.
  *
  * Organização própria, criada aqui e apagada no fim. Receptor como em
@@ -202,6 +205,16 @@ test("o caso clínico e o pedido de atendente viram tarefa e WhatsApp para quem 
       await expect(page.getByText("WhatsApp salvo.")).toBeVisible();
       await expect(page.getByText("WhatsApp para avisos: (27) 99000-1401")).toBeVisible();
       await evidencia(page, info, "1-whatsapp-para-avisos");
+
+      // "Enviar teste" vai ao número SALVO, pelo número da clínica.
+      await page.getByRole("button", { name: `WhatsApp para avisos: ${ATENDENTE}` }).click();
+      await page.getByRole("dialog").getByRole("button", { name: "Enviar teste" }).click();
+      await expect(page.getByText("Mensagem de teste enviada. Confira no celular.")).toBeVisible();
+      expect(paraOAtendente(receptor)).toEqual([TEXTO_DO_TESTE]);
+      await evidencia(page, info, "1-enviar-teste");
+      await page.keyboard.press("Escape");
+      // Daqui em diante o receptor conta só os avisos.
+      receptor.envios.length = 0;
     });
 
     await test.step("2 · escolhe o atendente para o assunto Clínico e como responsável padrão", async () => {
@@ -257,6 +270,7 @@ test("o caso clínico e o pedido de atendente viram tarefa e WhatsApp para quem 
       const linha = page.getByTestId("linha-da-tarefa").filter({ hasText: TAREFA_DO_CASO });
       await expect(linha).toBeVisible();
       await expect(linha).not.toContainText(TITULO);
+      await expect(linha.getByTestId("responsavel-da-tarefa")).toContainText(ATENDENTE);
       const origem = linha.getByTestId("origem-da-tarefa");
       await expect(origem).toHaveText("Abrir atendimento");
       await expect(origem).toHaveAttribute("href", `/app/ai/cases?caso=${caso}`);
@@ -328,6 +342,44 @@ test("o caso clínico e o pedido de atendente viram tarefa e WhatsApp para quem 
         .eq("organization_id", f.org)
         .like("phone_number", "%990001401");
       expect(count, "o número de aviso da equipe virou contato").toBe(0);
+      const { count: doAtendente } = await db
+        .from("messages")
+        .select("id", { count: "exact", head: true })
+        .eq("organization_id", f.org)
+        .eq("direction", "inbound")
+        .eq("body", "ok");
+      expect(doAtendente, "o 'ok' da equipe virou mensagem").toBe(0);
+
+      // Controle positivo: o MESMO webhook, com o número do paciente, entra.
+      const doPaciente = `Ainda preciso da receita ${randomUUID().slice(0, 8)}`;
+      const rp = await page.request.post(`/api/v1/webhooks/waha/${f.webhookToken}`, {
+        data: {
+          event: "message",
+          session: f.sessao,
+          payload: {
+            id: `e2e-avisos-${randomUUID()}`,
+            from: "5527990009901@c.us",
+            fromMe: false,
+            body: doPaciente,
+            timestamp: Math.floor(Date.now() / 1000),
+            _data: { notifyName: "Otávio" },
+          },
+        },
+      });
+      expect(rp.status(), await rp.text()).toBe(200);
+      await expect
+        .poll(
+          async () => {
+            const { data } = await db
+              .from("messages")
+              .select("conversation_id")
+              .eq("organization_id", f.org)
+              .eq("body", doPaciente);
+            return (data as Array<{ conversation_id: string }> | null)?.map((m) => m.conversation_id) ?? [];
+          },
+          { timeout: 30_000, intervals: [500, 1_000, 2_000] },
+        )
+        .toEqual([f.conversa]);
     });
 
     await test.step("8 · o caso resolvido fecha a tarefa", async () => {

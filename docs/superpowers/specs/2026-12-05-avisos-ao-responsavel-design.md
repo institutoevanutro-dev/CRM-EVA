@@ -32,8 +32,10 @@ Ninguém é avisado no celular de forma confiável, e a Central acumula coisa qu
 1. A IA abre o caso (`open_human_case` ou um dos fail-safes) como hoje.
 2. O CRM escolhe o responsável: o dono do **assunto** do caso; sem dono, o **responsável padrão**; sem nenhum, ninguém
    (o caso fica como hoje).
-3. Grava o responsável no caso e cria uma **tarefa** para ele: título do caso, prazo de 24 h, ligada ao contato, ao
-   negócio (se houver) e ao caso.
+3. Grava o responsável no caso e cria uma **tarefa** para ele: título neutro "Atendimento para você (<assunto>)",
+   prazo de 24 h, ligada ao contato, ao negócio (se houver) e ao caso. **Não** o título do caso (revisão final, A1):
+   `crm_tasks` é lida por quase todo papel e o caso só por quem vê a conversa (RLS de `agent_cases`, migration 0319);
+   o título fica no caso e no WhatsApp do próprio responsável.
 4. Manda o WhatsApp, pelo número da clínica em que o paciente falou:
 
    ```
@@ -59,7 +61,10 @@ Ninguém é avisado no celular de forma confiável, e a Central acumula coisa qu
 ### 2. Paciente pede atendente (handoff)
 
 Tudo o que acontece hoje continua (conversa na fila, aviso do handoff ao cliente). Além disso, o responsável padrão
-recebe tarefa + WhatsApp:
+recebe tarefa + WhatsApp — ou, se a conversa já está atribuída a alguém que atende, essa pessoa (revisão final, A5).
+Quando quem passou para pessoa foi alguém da EQUIPE (o "passar para pessoa" do atendimento, que grava o título fixo
+`TITULO_DO_PEDIDO_DA_EQUIPE`), não há tarefa nem WhatsApp: a pessoa já sabe, e o pedido fica só na Central. O contato
+e a conversa vêm do próprio item da Central, nunca do payload do evento:
 
 ```
 Um paciente pediu para falar com uma pessoa
@@ -114,7 +119,10 @@ paciente com esse número.
 ## Telas
 
 - **Configurações › Equipe:** campo "WhatsApp para avisos" em cada pessoa (admin e gestor editam). Texto de ajuda com
-  a consequência do item 6.
+  a consequência do item 6. Botão **"Enviar teste"** (revisão final, A2): manda uma frase fixa, sem dado de paciente,
+  ao número JÁ salvo (`POST /api/v1/team/{user_id}/whatsapp-avisos/teste`, corpo vazio, 3 por hora por membro,
+  auditado sem o número), pelo mesmo caminho do motor. Para papel que não atende, o diálogo diz que ali só dá para
+  apagar o número.
 - **Configurações › Distribuição de atendimento**, ao lado do lembrete de caso parado: bloco **"Quem resolve cada
   assunto"**, uma linha por assunto com o seletor de pessoa, mais a linha "Pedido de atendente e o que não tiver dono"
   (responsável padrão). Ao lado de cada pessoa sem WhatsApp cadastrado: "sem WhatsApp: não recebe aviso no celular".

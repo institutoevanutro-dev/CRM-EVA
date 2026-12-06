@@ -56,8 +56,11 @@ Ao finalizar um epic:
 
    **O que o CI NÃO vê** — fica com você e com a revisão, e é onde moram os defeitos caros:
 
-   - RLS habilitada e policy `tenant_isolation_<tabela>_all` se você criou tabela tenant-aware
-     (o teste de isolamento cobre uma lista fixa de tabelas; a sua nova não entra sozinha)
+   - RLS habilitada se você criou tabela tenant-aware, com a policy no formato de quem escreve
+     nela (a sessão: leitura + escrita com `fn_role_at_least`; só o servidor: `revoke all` e só
+     `tenant_isolation_<tabela>_select`), mais a `mfa_provada` — regra completa no `CLAUDE.md`,
+     seção Multi-tenancy. A tabela nova entra em `TABLES` (`tests/invariants/rls-isolation.test.ts`)
+     ou em `PROVA_PROPRIA` (`tests/invariants/rls-completude-varredura.test.ts`)
    - Audit log emitido se há mutação relevante
    - Rate limit aplicado se a rota é pública
    - Zod validando todo input externo

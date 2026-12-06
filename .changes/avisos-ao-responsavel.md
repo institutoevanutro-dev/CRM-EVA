@@ -17,6 +17,14 @@ Sem ninguém configurado, o resto não muda.
 
 ## Requer atenção
 
-O passo "Avisar a equipe" dos follow-ups não cria mais aviso na Central. Se a
-sua equipe dependia dele, cadastre em Equipe o "WhatsApp para avisos" de quem
-atende e escolha os responsáveis em Configurações › Distribuição de atendimento.
+O passo "Avisar a equipe" dos follow-ups deixou de existir, e **nada o substitui**:
+ele não cria mais aviso na Central. Nos fluxos que o usam, o passo
+aparece como "Avisar a equipe (desativado)" e só avança para o próximo. Os
+avisos desse tipo que estavam abertos na Central são resolvidos sozinhos na
+atualização. A atualização não pede nada no servidor.
+
+A novidade é outra coisa e é opcional: para a pessoa de cada assunto receber a
+tarefa e o WhatsApp, cadastre em Equipe o "WhatsApp para avisos" de quem
+atende (o botão "Enviar teste" confirma o número) e escolha os responsáveis em
+Configurações › Distribuição de atendimento, dentro da sanfona "Quando uma
+pessoa responde o cliente".
