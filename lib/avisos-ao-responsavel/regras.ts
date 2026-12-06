@@ -9,6 +9,7 @@
  */
 
 import { REFERENCIAS_DE_AVISO } from "@/lib/ai/inbox-destino";
+import { ehIdentificadorTecnico } from "@/lib/contacts/rotulo-do-contato";
 
 /** O responsável padrão: pedido de atendente e todo assunto sem dono. */
 export const ASSUNTO_PADRAO = "padrao";
@@ -56,23 +57,29 @@ export function statusDaTarefaPeloDesfecho(status: string): "done" | "cancelled"
   return null;
 }
 
+/** Só o primeiro nome, e só se for nome: telefone, id técnico ou emoji viram "sem nome". */
 export function primeiroNome(nome: string | null | undefined): string {
-  return (nome ?? "").trim().split(/\s+/)[0] || "sem nome";
+  const v = (nome ?? "").trim();
+  const p = ehIdentificadorTecnico(v) ? "" : (v.split(/\s+/)[0] ?? "");
+  return /\p{L}/u.test(p) ? p : "sem nome";
 }
 
+/** Conta por code point: o corte nunca parte emoji ao meio. */
 export function encurtar(texto: string, max = 30): string {
   const limpo = texto.trim();
-  if (limpo.length <= max) return limpo;
-  const corte = limpo.slice(0, max);
+  const letras = Array.from(limpo);
+  if (letras.length <= max) return limpo;
+  const corte = letras.slice(0, max);
   const espaco = corte.lastIndexOf(" ");
-  return `${(espaco > 0 ? corte.slice(0, espaco) : corte).replace(/[\s,.;:-]+$/, "")}…`;
+  return `${(espaco > 0 ? corte.slice(0, espaco) : corte).join("").replace(/[\s,.;:-]+$/, "")}…`;
 }
 
+/** Arredonda as horas primeiro; entrada inválida ou negativa conta como agora. */
 export function haQuantoTempo(horas: number): string {
-  const dias = Math.floor(horas / 24);
-  if (dias >= 1) return dias === 1 ? "há um dia" : `há ${dias} dias`;
-  const h = Math.max(1, Math.round(horas));
-  return h === 1 ? "há uma hora" : `há ${h} horas`;
+  const h = Number.isFinite(horas) && horas > 0 ? Math.round(horas) : 0;
+  if (h < 24) return h <= 1 ? "há uma hora" : `há ${h} horas`;
+  const d = Math.round(h / 24);
+  return d === 1 ? "há um dia" : `há ${d} dias`;
 }
 
 function semBarraNoFim(urlDoApp: string): string {

@@ -84,9 +84,24 @@ describe("os textos do WhatsApp (spec, ao pé da letra)", () => {
     expect(primeiroNome("   ")).toBe("sem nome");
   });
 
+  it("primeiro nome nunca vaza telefone nem identificador técnico", () => {
+    for (const v of ["5527999998888", "+5527999998888", "543134@lid", "Contato 543134", "🌸"]) {
+      expect(primeiroNome(v)).toBe("sem nome");
+    }
+    expect(primeiroNome("Cliente Anonimizado #12")).toBe("Cliente");
+  });
+
   it("encurtar corta na palavra e não mexe no que já é curto", () => {
     expect(encurtar("Pedido de receita e exames laboratoriais")).toBe("Pedido de receita e exames…");
     expect(encurtar("Curto")).toBe("Curto");
+  });
+
+  it("encurtar não parte emoji ao meio", () => {
+    const saida = encurtar("🌸".repeat(40));
+    expect(saida).toBe(`${"🌸".repeat(30)}…`);
+    expect(saida).not.toMatch(/[\uD800-\uDBFF](?![\uDC00-\uDFFF])/);
+    // Limite ímpar: contando por unidade UTF-16, o corte cairia no meio do par.
+    expect(encurtar("🌸".repeat(40), 31)).not.toMatch(/[\uD800-\uDBFF](?![\uDC00-\uDFFF])/);
   });
 
   it("há quanto tempo", () => {
@@ -94,6 +109,17 @@ describe("os textos do WhatsApp (spec, ao pé da letra)", () => {
     expect(haQuantoTempo(5)).toBe("há 5 horas");
     expect(haQuantoTempo(24)).toBe("há um dia");
     expect(haQuantoTempo(49)).toBe("há 2 dias");
+  });
+
+  it("há quanto tempo: arredonda coerente e aguenta entrada inválida", () => {
+    expect(haQuantoTempo(23.5)).toBe("há um dia");
+    expect(haQuantoTempo(47)).toBe("há 2 dias");
+    expect(haQuantoTempo(NaN)).toBe(haQuantoTempo(0));
+    expect(haQuantoTempo(-3)).toBe(haQuantoTempo(0));
+    expect(haQuantoTempo(0)).toBe("há uma hora");
+    expect(haQuantoTempo(1)).toBe("há uma hora");
+    expect(haQuantoTempo(23)).toBe("há 23 horas");
+    expect(haQuantoTempo(48)).toBe("há 2 dias");
   });
 
   it("os links valem com e sem barra no fim da URL do CRM", () => {
