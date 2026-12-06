@@ -518,6 +518,7 @@ export type Database = {
           lead_id: string | null
           opened_at: string
           organization_id: string
+          responsavel_user_id: string | null
           source: string
           status: string
           summary: string
@@ -538,6 +539,7 @@ export type Database = {
           lead_id?: string | null
           opened_at?: string
           organization_id: string
+          responsavel_user_id?: string | null
           source?: string
           status?: string
           summary: string
@@ -558,6 +560,7 @@ export type Database = {
           lead_id?: string | null
           opened_at?: string
           organization_id?: string
+          responsavel_user_id?: string | null
           source?: string
           status?: string
           summary?: string
@@ -7933,6 +7936,7 @@ export type Database = {
           role: string
           updated_at: string
           user_id: string
+          whatsapp_avisos: string | null
         }
         Insert: {
           interface_settings?: Json
@@ -7947,6 +7951,7 @@ export type Database = {
           role: string
           updated_at?: string
           user_id: string
+          whatsapp_avisos?: string | null
         }
         Update: {
           interface_settings?: Json
@@ -7961,6 +7966,7 @@ export type Database = {
           role?: string
           updated_at?: string
           user_id?: string
+          whatsapp_avisos?: string | null
         }
         Relationships: [
           {

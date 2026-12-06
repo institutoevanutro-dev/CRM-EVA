@@ -393,6 +393,20 @@ const PARES: Array<{
     arquivo: "lib/leads/codigo-de-clique-google.ts",
     simbolo: "TipoDeClique",
   },
+  {
+    tabela: "avisos_ao_responsavel",
+    coluna: "origem",
+    // lib/avisos-ao-responsavel/regras.ts → ORIGENS_DO_AVISO. Nasce com o par, migration 0456.
+    arquivo: "lib/avisos-ao-responsavel/regras.ts",
+    simbolo: "ORIGENS_DO_AVISO",
+  },
+  {
+    tabela: "avisos_ao_responsavel",
+    coluna: "status",
+    // lib/avisos-ao-responsavel/regras.ts → SITUACOES_DO_AVISO. Nasce com o par, migration 0456.
+    arquivo: "lib/avisos-ao-responsavel/regras.ts",
+    simbolo: "SITUACOES_DO_AVISO",
+  },
 ];
 
 /** Tira um nível de parênteses externos, se ele envolver a expressão inteira. */

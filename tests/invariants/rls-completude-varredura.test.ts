@@ -278,6 +278,8 @@ const PROVA_PROPRIA: readonly Excecao[] = [
   { tabela: "bonus_programas", razao: "tests/invariants/bonus-da-equipe.test.ts — \"programa: só o aprovador lê\": o aprovador lê, o admin participante e o admin de outra organização leem 0, e sessão nenhuma escreve (nem o aprovador)" },
   { tabela: "bonus_fila_itens", razao: "tests/invariants/bonus-da-equipe.test.ts — \"fila: cada um lê a sua; o aprovador lê todas\": a pessoa A não vê o item da B, o admin de outra organização lê 0, e a pessoa não registra ligação pela REST" },
   { tabela: "bonus_stories_dia", razao: "tests/invariants/bonus-da-equipe.test.ts — \"stories: a organização lê, ninguém escreve pela sessão\": participante lê, outra organização lê 0, e o aprovador não escreve pela sessão" },
+  { tabela: "responsaveis_por_assunto", razao: "tests/invariants/avisos-ao-responsavel-schema.test.ts — \"cada organização só lê as próprias linhas\": `set local role authenticated` com JWT de administrador desta organização lê só as linhas dela, nenhuma da outra (0456); authenticated só tem SELECT e o INSERT dá `permission denied`; quem escreve é o servidor" },
+  { tabela: "avisos_ao_responsavel", razao: "tests/invariants/avisos-ao-responsavel-schema.test.ts — \"cada organização só lê as próprias linhas\": `set local role authenticated` com JWT de administrador desta organização lê só as linhas dela, nenhuma da outra (0456); o UPDATE de authenticated dá `permission denied` e anon não lê; quem escreve é o servidor" },
 ];
 
 /**
