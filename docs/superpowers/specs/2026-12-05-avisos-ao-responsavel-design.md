@@ -117,9 +117,9 @@ paciente com esse número.
   a consequência do item 6.
 - **Configurações › Distribuição de atendimento**, ao lado do lembrete de caso parado: bloco **"Quem resolve cada
   assunto"**, uma linha por assunto com o seletor de pessoa, mais a linha "Pedido de atendente e o que não tiver dono"
-  (responsável padrão). Ao lado de cada pessoa sem WhatsApp cadastrado: "sem WhatsApp: o aviso fica na Central".
-- **Atendimentos:** a linha do caso mostra o responsável e se o WhatsApp foi entregue ("avisado às 14h02" / "aviso na
-  Central: sem WhatsApp").
+  (responsável padrão). Ao lado de cada pessoa sem WhatsApp cadastrado: "sem WhatsApp: não recebe aviso no celular".
+- **Atendimentos:** a linha do caso mostra o responsável e se o WhatsApp foi entregue ("avisado às 14h02" / "não avisado:
+  sem WhatsApp").
 - **Tarefas:** a tarefa gerada tem o link "Abrir atendimento" (ou "Abrir conversa", no handoff).
 
 ## Assunto novo: Clínico
@@ -181,7 +181,8 @@ Toda função nova em `public` revoga `execute` de `public` e de `anon` (as duas
 - **Pela tela, em ambiente fresco:** cadastrar o WhatsApp de uma pessoa, escolher responsáveis, simular um caso aberto
   e ver a tarefa, a linha "avisado" e a mensagem chegando num receptor HTTP de verdade no lugar do WAHA; com o
   WhatsApp vazio, ver o aviso ficar na Central.
-- **Fragmento em `.changes/`:** `capacidade_nova`. Nas clínicas nada muda até alguém preencher os campos.
+- **Fragmento em `.changes/`:** `exige_acao` (o passo "Avisar a equipe" deixa de avisar), com o bloco "Requer atenção".
+  Fora isso, nas clínicas nada muda até alguém preencher os campos.
 
 ## Sistema vivo
 

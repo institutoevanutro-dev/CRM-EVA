@@ -25,7 +25,7 @@ Valem para toda tarefa. Os textos entre aspas são da spec, copiados ao pé da l
 - **Janela:** "O envio passa pelas mesmas portas de ritmo do canal (1 mensagem a cada 1,2 s + variação; janela do canal, hoje 7h–22h). Fora da janela, o aviso espera e sai na abertura da janela. A tarefa é criada na hora, sempre."
 - **Ingestão:** "Os dois caminhos da ingestão ignoram os números de WhatsApp de aviso da equipe da organização." O texto de ajuda da tela diz que quem cadastrar o próprio número não consegue mais testar a clínica como paciente com ele.
 - **Passo "Avisar a equipe":** sai da paleta; fluxos publicados não quebram (o tipo é aceito e só avança); no editor aparece "Avisar a equipe (desativado)"; os avisos abertos desse tipo são resolvidos uma vez, na atualização.
-- **Rótulos de tela:** "WhatsApp para avisos", "Quem resolve cada assunto", "Pedido de atendente e o que não tiver dono", "sem WhatsApp: o aviso fica na Central", "Responsável: <nome>", "avisado às 14h02", "Abrir atendimento" / "Abrir conversa".
+- **Rótulos de tela:** "WhatsApp para avisos", "Quem resolve cada assunto", "Pedido de atendente e o que não tiver dono", "sem WhatsApp: não recebe aviso no celular", "Responsável: <nome>", "avisado às 14h02", "Abrir atendimento" / "Abrir conversa".
 - **Assunto novo:** `clinico` = "Clínico"; a frase para a IA é "receita, pedido ou resultado de exame, dúvida sobre sintoma, doença ou tratamento". O fail-safe de afirmação clínica abre o caso já como Clínico.
 - **Envio:** **nunca** `sendMessageHandler`, porque ele cria conversa e mensagem.
 - **Doutrina do repo** (CLAUDE.md): tripla de migration (arquivo + apêndice idempotente no `baseline.sql` + linha no MANIFEST). Policy `tenant_isolation_<tabela>_all` via `fn_user_org_ids()`. Revogar `execute` de `public` e `anon` em toda função nova. Service role filtra `organization_id` à mão em toda query. Trigger nunca faz HTTP. Toda mutação é auditada (cron só quando houve efeito). Zod em toda entrada externa. Texto de tela passa por `t()` e ganha entrada em espanhol em `lib/i18n/dicionario.ts` (chave duplicada é erro de TS). Vocabulário aberto usa constante compartilhada. **Nenhum nome de provider fora de `lib/channels/` e `lib/waha/`** (`pnpm lint:channels`): fale com o canal por `getAdapter`, `capabilitiesOf`, `resolveSessionRef` e `CHANNEL_SESSION_REF_COLUMNS`. Nada de `console.log`.
@@ -74,7 +74,7 @@ Valem para toda tarefa. Os textos entre aspas são da spec, copiados ao pé da l
     - `team.whatsapp_avisos_changed`: o metadata diz só `preenchido`, nunca o número;
     - `ai.responsaveis_por_assunto_configurados`;
     - `ai.aviso_ao_responsavel_entregue`.
-16. **Decisão do plano:** o fragmento é `capacidade_nova`, como a spec manda. Veja a contradição com `docs/doctrine/versionamento.md` no Self-Review.
+16. **Decisão da Memória central (06/12), sobre a contradição do Self-Review:** vale a doutrina — o fragmento é `exige_acao`, com o bloco `## Requer atenção`, porque o passo "Avisar a equipe" deixa de avisar. O rótulo da tela de Distribuição virou "sem WhatsApp: não recebe aviso no celular", verdadeiro para caso novo, pedido de atendente e lembrete.
 17. **Decisão do plano:** a tarefa nasce com `priority='high'`, `status='pending'`, `due_date=agora+24h`, `assigned_to`=responsável, `created_by=null`, `case_id` ou `aviso_id`, `lead_id` do caso e `contact_id` da conversa. Os dois ids são relidos filtrando a organização.
 18. **Decisão do plano:** se a origem já terminou quando o aviso ia sair (caso fechado, aviso da Central resolvido), o aviso termina `falhou` com erro `origem_encerrada` e nada é enviado. Atendimentos não mostra rótulo para esse estado.
 19. **Decisão do plano:** pode ser responsável qualquer membro não revogado com papel `agent`, `manager` ou `admin`, a mesma régua de `loadChannelRoutingSettings`. A restrição por número segue `loadEligibleAttendants`: sem policy não há restrição, e policy sem ninguém não deixa ninguém.
@@ -4496,7 +4496,7 @@ export function ResponsaveisPorAssunto({
                 </SelectContent>
               </Select>
               {escolhido && !escolhido.temWhatsApp ? (
-                <p className="text-xs text-muted-foreground">{t("sem WhatsApp: o aviso fica na Central")}</p>
+                <p className="text-xs text-muted-foreground">{t("sem WhatsApp: não recebe aviso no celular")}</p>
               ) : null}
             </div>
           );
@@ -4558,7 +4558,7 @@ Em `lib/i18n/dicionario.ts`, antes do `};` final (depois das entradas da Task 7)
     es: "Cuando la IA abre una atención, la persona del asunto recibe la tarea y el aviso en el WhatsApp de la clínica.",
   },
   "Pedido de atendente e o que não tiver dono": { es: "Pedido de agente y lo que no tenga responsable" },
-  "sem WhatsApp: o aviso fica na Central": { es: "sin WhatsApp: el aviso queda en la Central" },
+  "sem WhatsApp: não recebe aviso no celular": { es: "sin WhatsApp: no recibe aviso en el celular" },
   "Não foi possível salvar os responsáveis.": { es: "No se pudieron guardar los responsables." },
 ```
 
@@ -5302,7 +5302,7 @@ Crie `.changes/avisos-ao-responsavel.md`:
 
 ```markdown
 ---
-impacto: capacidade_nova
+impacto: exige_acao
 secao: adicionado
 titulo: Cada assunto tem um responsável, que recebe a tarefa e um WhatsApp
 ---
@@ -5316,10 +5316,16 @@ WhatsApp da clínica, dentro da janela de envio do número. O pedido de atendent
 e o lembrete de caso parado também chegam pelo WhatsApp, e o que foi entregue
 sai da Central. O passo "Avisar a equipe" dos follow-ups foi desativado: os
 fluxos que o usam continuam funcionando, e ele só avança para o próximo passo.
-Sem ninguém configurado, nada muda.
+Sem ninguém configurado, o resto não muda.
+
+## Requer atenção
+
+O passo "Avisar a equipe" dos follow-ups não cria mais aviso na Central. Se a
+sua equipe dependia dele, cadastre em Equipe o "WhatsApp para avisos" de quem
+atende e escolha os responsáveis em Configurações › Distribuição de atendimento.
 ```
 
-Confira: `pnpm release:conferir` deve listar o fragmento como `capacidade_nova` sem erro de forma.
+Confira: `pnpm release:conferir` deve listar o fragmento como `exige_acao` sem erro de forma.
 
 Crie `docs/architecture/avisos-ao-responsavel.architecture.json`:
 
@@ -5534,7 +5540,7 @@ Nenhum item da spec ficou sem tarefa.
 5. LGPD → Task 4, "o WhatsApp nunca leva o resumo nem o bloqueio"; Task 1, "o título da tarefa acompanha o do caso"; Task 10, passo 3.
 
 **5. Contradições achadas na spec** (decididas acima; ficam para o André confirmar)
-- O exemplo "aviso na Central: sem WhatsApp" de Atendimentos contradiz a §4 ("caso novo não tem aviso na Central"). A tela diz o estado real (Decisão 7). O rótulo "sem WhatsApp: o aviso fica na Central" da tela de Distribuição ficou como a spec pede, mas só é verdade para o pedido de atendente e o lembrete.
+- O exemplo "aviso na Central: sem WhatsApp" de Atendimentos contradiz a §4 ("caso novo não tem aviso na Central"). A tela diz o estado real (Decisão 7). O rótulo "sem WhatsApp: não recebe aviso no celular" da tela de Distribuição ficou como a spec pede, mas só é verdade para o pedido de atendente e o lembrete.
 - `capacidade_nova` contradiz `docs/doctrine/versionamento.md`: o passo "Avisar a equipe" deixa de avisar, e algo que existia e some pede `exige_acao` (Decisão 16).
 - A spec fecha a tarefa do handoff "na primeira mensagem da equipe", mas não existe evento drenável disso; fecha em até 1 h pela varredura (Decisão 4).
 - As colunas que a spec dá a `avisos_ao_responsavel` não bastam para a fila (conversa, próxima tentativa, unicidade) (Decisão 2).
