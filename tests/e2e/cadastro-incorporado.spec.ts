@@ -28,6 +28,7 @@ import * as path from "node:path";
 
 import { expect, test, type Page } from "@playwright/test";
 
+import { abrirAssuntosDaCentral } from "./helpers/central-de-avisos";
 import { lerCreds, loginComoAdmin, type CredsE2E } from "./helpers/login-admin";
 
 const EVIDENCIA = path.join(process.cwd(), ".superpowers", "evidence", "cadastro-incorporado");
@@ -260,6 +261,7 @@ test("[P0] desconectar pelo celular abre o aviso na Central e reconectar o fecha
   const caiu = await page.request.get("/api/v1/channels/official").then((r) => r.json());
   expect(caiu.data.status).toBe("FAILED");
   await page.goto("/app/ai/inbox");
+  await abrirAssuntosDaCentral(page);
   await expect(aviso.first()).toBeVisible();
   await page.screenshot({ path: path.join(EVIDENCIA, "desconectado.png"), fullPage: true });
 
@@ -268,6 +270,7 @@ test("[P0] desconectar pelo celular abre o aviso na Central e reconectar o fecha
   expect(voltou.data.status).toBe("WORKING");
   await expect(async () => {
     await page.goto("/app/ai/inbox");
+    await abrirAssuntosDaCentral(page);
     await expect(aviso).toHaveCount(0, { timeout: 3_000 });
   }).toPass({ timeout: 30_000 });
 });

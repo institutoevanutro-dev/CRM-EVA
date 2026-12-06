@@ -10,7 +10,7 @@
  * docs/superpowers/specs/2026-10-17-inicio-por-pessoa.md. O que mudou em
  * 2026-11-11 está em docs/superpowers/specs/2026-11-11-inicio-claro.md.
  */
-import { KIND_LABEL } from "@/lib/ai/agent-inbox-copy";
+import { KIND_LABEL, type AgentInboxSeverity } from "@/lib/ai/agent-inbox-copy";
 import { roleAtLeast } from "@/lib/auth/types";
 import { rotuloDoContato } from "@/lib/contacts/rotulo-do-contato";
 import { tagDeIdioma } from "@/lib/i18n/datas";
@@ -203,6 +203,55 @@ export function agruparAvisos(
     .sort((a, b) => b.total - a.total || a.kind.localeCompare(b.kind));
   const grupos = comAssunto.slice(0, maximo);
   return { grupos, outros: kinds.length - grupos.reduce((s, g) => s + g.total, 0) };
+}
+
+/** Um assunto da Central, como a rota o entrega em `groups`. A frase (`label`) é traduzida na tela. */
+export interface AssuntoDaCentral {
+  kind: string;
+  label: string;
+  total: number;
+  severity: AgentInboxSeverity;
+  oldest_at: string;
+  /** O mais novo, como veio do banco: é o corte que o "Resolver os N" manda de volta. */
+  newest_at: string;
+}
+
+const PESO_DA_GRAVIDADE: Record<string, number> = { info: 0, warn: 1, critical: 2 };
+const peso = (gravidade: string) => PESO_DA_GRAVIDADE[gravidade] ?? 0;
+
+/**
+ * A Central inteira, um assunto por linha. Aqui TODO aviso cai num grupo:
+ * `other` e o tipo que este build não conhece também têm linha (no Início eles
+ * somam em "outros", mas na Central cada aviso precisa de um lugar onde ser
+ * aberto). O grupo leva a pior gravidade dos seus avisos e as datas do mais
+ * antigo e do mais novo. Ordem: o mais grave, depois o maior, e o nome do tipo no empate.
+ */
+export function assuntosDaCentral(
+  linhas: Array<{ kind: string; severity: string; created_at: string }>,
+): AssuntoDaCentral[] {
+  const porKind = new Map<string, AssuntoDaCentral>();
+  for (const l of linhas) {
+    const g = porKind.get(l.kind);
+    if (!g) {
+      porKind.set(l.kind, {
+        kind: l.kind,
+        label: rotuloDoAssunto(l.kind) ?? (l.kind === "other" ? "Outros avisos do sistema" : KIND_LABEL.other),
+        total: 1,
+        severity: l.severity as AgentInboxSeverity,
+        oldest_at: l.created_at,
+        newest_at: l.created_at,
+      });
+      continue;
+    }
+    g.total += 1;
+    if (peso(l.severity) > peso(g.severity)) g.severity = l.severity as AgentInboxSeverity;
+    if (Date.parse(l.created_at) < Date.parse(g.oldest_at)) g.oldest_at = l.created_at;
+    // Empate no milissegundo fica com a primeira: a leitura vem da mais nova para a mais antiga.
+    if (Date.parse(l.created_at) > Date.parse(g.newest_at)) g.newest_at = l.created_at;
+  }
+  return [...porKind.values()].sort(
+    (a, b) => peso(b.severity) - peso(a.severity) || b.total - a.total || a.kind.localeCompare(b.kind),
+  );
 }
 
 export async function avisosAbertos(db: Db, ctx: ContextoDoInicio): Promise<Avisos> {

@@ -659,6 +659,7 @@ jobs:
         busca-na-conversa.spec.ts
         etapa-pela-conversa.spec.ts
         central-avisos-resolver-em-lote.spec.ts
+        central-avisos-por-assunto.spec.ts
         inbox-busca-e-filtros-dizem-a-verdade.spec.ts
         entrar-com-evalink.spec.ts
         funil-arquivado-volta-pela-tela.spec.ts

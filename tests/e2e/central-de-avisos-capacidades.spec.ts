@@ -28,6 +28,8 @@ import * as path from "node:path";
 
 import { expect, test, type Page } from "@playwright/test";
 
+import { abrirAssuntosDaCentral } from "./helpers/central-de-avisos";
+
 const CREDS_PATH = path.join(process.cwd(), ".e2e-creds.json");
 const EVIDENCIA = path.join(process.cwd(), ".superpowers/evidence/ia-360-w3");
 
@@ -73,10 +75,11 @@ test.describe("Central de avisos — o atendimento que saiu sem as ferramentas",
 
     // (2) A SEVERIDADE. Atender sem as capacidades configuradas não é recado
     // informativo: o cliente foi atendido a menos e ninguém decidiu isso.
+    // O rótulo e a gravidade ficam na linha do ASSUNTO; os avisos, dentro dela.
     const cartao = page
-      .getByTestId("inbox-item")
-      .filter({ hasText: "Um atendimento saiu sem as ferramentas" })
-      .first();
+      .getByTestId("inbox-assunto")
+      .filter({ hasText: "Um atendimento saiu sem as ferramentas" });
+    await abrirAssuntosDaCentral(page);
     await expect(cartao.getByText("crítico", { exact: false }).first()).toBeVisible();
 
     // (3) O MOTIVO TÉCNICO no corpo — quem for investigar precisa dele, e ele
@@ -107,12 +110,12 @@ test.describe("Central de avisos — o atendimento que saiu sem as ferramentas",
     await expect(aviso).toBeVisible({ timeout: 30_000 });
 
     const cartao = page
-      .getByTestId("inbox-item")
-      .filter({ hasText: "Um atendimento saiu sem as ferramentas" })
-      .first();
+      .getByTestId("inbox-assunto")
+      .filter({ hasText: "Um atendimento saiu sem as ferramentas" });
+    await abrirAssuntosDaCentral(page);
     // O rótulo é lido da tela, não inventado: se ele mudar, o teste reprova —
     // é a palavra que o atendente vê.
-    await cartao.getByRole("button", { name: /Marcar resolvido/i }).click();
+    await cartao.getByRole("button", { name: "Marcar resolvido", exact: true }).click();
 
     await expect(
       page.getByText("Um atendimento saiu sem as ferramentas que você ligou"),
