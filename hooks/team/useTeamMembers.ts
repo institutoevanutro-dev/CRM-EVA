@@ -5,6 +5,8 @@ import { apiClient } from "@/lib/api/client";
 
 export interface TeamMember {
   interface_settings?: InterfaceSettings;
+  /** Dígitos com DDI (migration 0456). Só manager+ lê esta lista. */
+  whatsapp_avisos?: string | null;
   user_id: string;
   role: string;
   invited_at: string | null;

@@ -44,10 +44,13 @@ import {
 import { ROLES, type Role } from "@/lib/schemas/team";
 import { ROTULO_DO_PAPEL } from "@/lib/auth/types";
 import { DotsThree } from "@/lib/ui/icons";
+import { telefoneLegivel } from "@/lib/channels/phone-variants";
+import { WhatsAppDeAvisosDialog } from "./WhatsAppDeAvisosDialog";
 
 interface Props {
   currentUserId: string;
   canManage: boolean;
+  podeEditarAvisos?: boolean;
 }
 
 /** No celular ficam membro, papel, status e ações — o "⋯" não sai da tela. */
@@ -57,7 +60,7 @@ function rotuloDoPapel(role: string): string {
   return (ROTULO_DO_PAPEL as Record<string, string>)[role] ?? role;
 }
 
-export function TeamMembersClient({ currentUserId, canManage }: Props) {
+export function TeamMembersClient({ currentUserId, canManage, podeEditarAvisos = false }: Props) {
   const tagDoIdioma = useTagDeIdioma();
   const t = useT();
   const { data, isLoading, isError } = useTeamMembers();
@@ -67,6 +70,7 @@ export function TeamMembersClient({ currentUserId, canManage }: Props) {
 
   const [interfaceMember, setInterfaceMember] = useState<TeamMember | null>(null);
   const [revokeDialog, setRevokeDialog] = useState<TeamMember | null>(null);
+  const [avisosMember, setAvisosMember] = useState<TeamMember | null>(null);
 
   if (isLoading) {
     return <p className="text-sm text-muted-foreground">{t("Carregando…")}</p>;
@@ -101,6 +105,20 @@ export function TeamMembersClient({ currentUserId, canManage }: Props) {
                     {m.full_name ?? m.email ?? m.user_id.slice(0, 8)}
                   </div>
                   {m.email ? <div className="text-xs text-muted-foreground">{m.email}</div> : null}
+                  {podeEditarAvisos && !m.revoked_at ? (
+                    <Button
+                      variant="link"
+                      size="sm"
+                      className="h-auto p-0 text-xs"
+                      data-testid="whatsapp-avisos"
+                      aria-label={`${t("WhatsApp para avisos")}: ${m.full_name ?? m.email ?? m.user_id}`}
+                      onClick={() => setAvisosMember(m)}
+                    >
+                      {m.whatsapp_avisos
+                        ? `${t("WhatsApp para avisos")}: ${telefoneLegivel(`+${m.whatsapp_avisos}`)}`
+                        : t("Sem WhatsApp para avisos")}
+                    </Button>
+                  ) : null}
                 </TableCell>
                 <TableCell>
                   {canManage && m.user_id !== currentUserId ? (
@@ -229,6 +247,13 @@ export function TeamMembersClient({ currentUserId, canManage }: Props) {
           key={interfaceMember.user_id}
           member={interfaceMember}
           onClose={() => setInterfaceMember(null)}
+        />
+      )}
+      {avisosMember && (
+        <WhatsAppDeAvisosDialog
+          key={avisosMember.user_id}
+          member={avisosMember}
+          onClose={() => setAvisosMember(null)}
         />
       )}
       <Dialog open={!!revokeDialog} onOpenChange={(o) => !o && setRevokeDialog(null)}>

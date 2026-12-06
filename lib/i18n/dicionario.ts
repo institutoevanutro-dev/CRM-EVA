@@ -13184,6 +13184,24 @@ export const DICIONARIO: Traducoes = {
     {
       es: "Este paso fue desactivado y solo avanza al siguiente. Los avisos de atención ahora van al responsable de cada asunto, por WhatsApp: configúralo en Distribución de atención.",
     },
+  // Avisos ao responsável (spec 2026-12-05) — telas de configuração.
+  "WhatsApp para avisos": { es: "WhatsApp para avisos" },
+  "Sem WhatsApp para avisos": { es: "Sin WhatsApp para avisos" },
+  "Celular que recebe os avisos de atendimento pelo WhatsApp da clínica. Quem cadastrar o próprio número não consegue mais testar a clínica como paciente com ele: as mensagens desse número deixam de entrar no CRM.":
+    {
+      es: "Celular que recibe los avisos de atención por el WhatsApp de la clínica. Quien registre su propio número ya no podrá probar la clínica como paciente con él: los mensajes de ese número dejan de entrar en el CRM.",
+    },
+  "WhatsApp salvo.": { es: "WhatsApp guardado." },
+  "Não foi possível salvar o WhatsApp. Confira o número com DDD.": {
+    es: "No se pudo guardar el WhatsApp. Revisa el número con el código de área.",
+  },
+  "Quem resolve cada assunto": { es: "Quién resuelve cada asunto" },
+  "Quando a IA abre um atendimento, a pessoa do assunto recebe a tarefa e o aviso no WhatsApp da clínica.": {
+    es: "Cuando la IA abre una atención, la persona del asunto recibe la tarea y el aviso en el WhatsApp de la clínica.",
+  },
+  "Pedido de atendente e o que não tiver dono": { es: "Pedido de agente y lo que no tenga responsable" },
+  "sem WhatsApp: não recebe aviso no celular": { es: "sin WhatsApp: no recibe aviso en el celular" },
+  "Não foi possível salvar os responsáveis.": { es: "No se pudieron guardar los responsables." },
 };
 
 /**

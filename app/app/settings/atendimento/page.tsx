@@ -41,6 +41,7 @@ import { CadastroDeFichaVazia } from "./_cadastroDeFichaVazia";
 import { ExtracaoSilenciosa } from "./_extracaoSilenciosa";
 import { TelefoneDeFichaVazia } from "./_telefoneDeFichaVazia";
 import { LembreteDeCasoParado } from "./_lembrete-caso-parado";
+import { ResponsaveisPorAssunto } from "./_responsaveis-por-assunto";
 import { traduzir } from "@/lib/i18n/dicionario";
 import { Sanfona } from "@/components/ui/sanfona";
 import { CabecalhoDaPagina } from "@/components/shell/CabecalhoDaPagina";
@@ -74,6 +75,21 @@ export default async function AtendimentoSettingsPage() {
   const routing = routingConfigSchema.catch(routingConfigSchema.parse({})).parse(settings.routing ?? {});
   const idioma = user.idioma;
   const channels = await loadChannelRoutingSettings(supabase, activeOrg.orgId);
+  // Avisos ao responsável (spec 2026-12-05). `authenticated` lê as duas pela RLS.
+  const [{ data: donos, error: erroDosDonos }, { data: zaps }] = await Promise.all([
+    supabase.from("responsaveis_por_assunto").select("assunto, user_id").eq("organization_id", activeOrg.orgId),
+    supabase
+      .from("user_organizations")
+      .select("user_id, whatsapp_avisos")
+      .eq("organization_id", activeOrg.orgId)
+      .is("revoked_at", null),
+  ]);
+  const comWhatsApp = new Set((zaps ?? []).filter((z) => z.whatsapp_avisos).map((z) => String(z.user_id)));
+  // Dono que deixou de atender (revogado, virou viewer) o motor já ignora: aqui
+  // aparece como "Ninguém", e salvar apaga a linha morta. Mostrá-lo como valor
+  // fora da lista deixava o Select em branco e o Salvar recusado.
+  const atendem = new Set(channels.members.map((m) => m.id));
+  const donosAtivos = (donos ?? []).filter((d) => atendem.has(String(d.user_id)));
   const assinatura = configAssinatura(data?.settings);
   // #2593: a opção lida pela MESMA régua que o servidor aplica
   // (`telefoneDeFichaVaziaLigado`): a tela não pode mostrar ligado o que o
@@ -121,6 +137,13 @@ export default async function AtendimentoSettingsPage() {
                   intervaloHoras: data.lembrete_caso_intervalo_horas,
                   teto: data.lembrete_caso_teto,
                 }}
+              />
+            ) : null}
+            {/* Sem a leitura dos donos, "Salvar" gravaria "Ninguém" por cima de todos. */}
+            {!erroDosDonos && podeAdministrarEmpresa(user, activeOrg) ? (
+              <ResponsaveisPorAssunto
+                inicial={Object.fromEntries(donosAtivos.map((d) => [String(d.assunto), String(d.user_id)]))}
+                membros={channels.members.map((m) => ({ ...m, temWhatsApp: comWhatsApp.has(m.id) }))}
               />
             ) : null}
           </Sanfona>
