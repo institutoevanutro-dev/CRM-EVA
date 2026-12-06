@@ -6,7 +6,7 @@
  */
 import { describe, expect, it } from "vitest";
 
-import { describeNodeConfig, NODE_VISUAL_LIST } from "./nodeVisuals";
+import { describeNodeConfig, NODE_VISUAL_LIST, NODOS_DA_PALETA } from "./nodeVisuals";
 
 describe("describeNodeConfig — nó final", () => {
   it.each([
@@ -51,5 +51,16 @@ describe("describeNodeConfig — nó de condição", () => {
     });
     expect(texto).toBe("2 regras · uma saída por regra");
     expect(texto).not.toMatch(/\bE\b|\bOU\b/);
+  });
+});
+
+describe("Avisar a equipe desativado (spec 2026-12-05)", () => {
+  it("sai da paleta, mas o fluxo antigo ainda desenha a caixa, marcada como desativada", () => {
+    expect(NODOS_DA_PALETA.map((v) => v.type)).not.toContain("notify_team");
+    expect(NODE_VISUAL_LIST.map((v) => v.type)).toContain("notify_team");
+    expect(NODE_VISUAL_LIST.find((v) => v.type === "notify_team")!.paletteLabel).toBe("Avisar a equipe (desativado)");
+    expect(describeNodeConfig("notify_team", { texto: "Paciente sumiu" })).toBe(
+      "desativado: só avança para o próximo passo",
+    );
   });
 });

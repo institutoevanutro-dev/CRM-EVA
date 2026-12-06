@@ -13188,6 +13188,13 @@ export const DICIONARIO: Traducoes = {
   "Não foi possível ler os modelos deste número. Tente de novo.": { es: "No fue posible leer las plantillas de este número. Inténtalo de nuevo." },
   // Avisos ao responsável (spec 2026-12-05) — assunto novo.
   "Clínico": { es: "Clínico" },
+  // Avisos ao responsável (spec 2026-12-05) — "Avisar a equipe" desativado.
+  "Avisar a equipe (desativado)": { es: "Avisar al equipo (desactivado)" },
+  "desativado: só avança para o próximo passo": { es: "desactivado: solo avanza al siguiente paso" },
+  "Este passo foi desativado e só avança para o próximo. Os avisos de atendimento agora vão ao responsável de cada assunto, pelo WhatsApp: configure em Distribuição de atendimento.":
+    {
+      es: "Este paso fue desactivado y solo avanza al siguiente. Los avisos de atención ahora van al responsable de cada asunto, por WhatsApp: configúralo en Distribución de atención.",
+    },
 };
 
 /**

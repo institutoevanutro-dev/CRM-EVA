@@ -1040,8 +1040,8 @@ export function processNode(input: {
       // ou etiqueta) é o motor ao aplicar o `advance`, guardado pelo
       // idempotency_key do evento do passo — replay do tick não escreve duas
       // vezes. Nenhuma mensagem sai daqui. Portado do projeto original
-      // (DeskcommCRM, PR #2181 de @webtecnica). `notify_team` é a mesma
-      // passagem: quem abre o aviso na Central é o motor, sob a mesma trava.
+      // (DeskcommCRM, PR #2181 de @webtecnica). `notify_team` está desativado
+      // (spec 2026-12-05): é a mesma passagem, e o motor não escreve nada.
       const edge = selectEdge(edges, node.id, { type: "always" });
       if (!edge) return { kind: "fail", error: `${node.type} node "${node.id}" has no outbound edge` };
       return { kind: "advance", next_node_id: edge.target, next_eval_at: clock() };

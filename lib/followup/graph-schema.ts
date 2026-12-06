@@ -398,11 +398,10 @@ export const editLeadTagConfigSchema = z.strictObject({
 export const TEXTO_DO_AVISO_MAX = 140;
 
 /**
- * Nó `notify_team` — abre um item na Central (`agent_inbox_items`, kind
- * `followup_notify_team`) apontando para a conversa do contato, e segue pela
- * aresta única. Nada sai para o cliente. Texto vazio é rascunho; o publish
- * recusa (`texto_do_aviso_ausente`). O texto é escrito por quem monta o fluxo
- * e vai para a tela bloqueada do celular: não interpola dado do cliente.
+ * Nó `notify_team` — DESATIVADO (spec 2026-12-05, avisos ao responsável). O
+ * tipo continua aceito para os fluxos publicados não quebrarem: a caixa só
+ * segue pela aresta única, sem abrir aviso e sem enviar nada. O texto antigo é
+ * guardado e ninguém mais o lê; o teto continua para o grafo antigo validar.
  */
 export const notifyTeamConfigSchema = z.strictObject({
   texto: z.string().max(TEXTO_DO_AVISO_MAX, `Texto muito longo: máximo de ${TEXTO_DO_AVISO_MAX} caracteres.`),

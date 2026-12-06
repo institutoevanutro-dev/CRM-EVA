@@ -106,8 +106,8 @@ export async function pushDoAvisoDaCentral(
       href: CENTRAL,
     };
   }
-  // A caixa "Avisar a equipe" do follow-up: o título é o texto da caixa, que
-  // quem montou o fluxo escreveu (sem dado de cliente — `engine.ts`, `avisarEquipe`).
+  // A caixa "Avisar a equipe" do follow-up (desativada em 2026-12-05): só
+  // sobram os avisos antigos, cujo título é o texto que quem montou o fluxo escreveu.
   if (item.kind === "followup_notify_team") {
     return {
       title: item.title,

@@ -4,7 +4,7 @@ import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import type { NodeType } from "@/lib/followup/graph-schema";
 import { useT } from "@/hooks/i18n/useT";
-import { NODE_VISUAL_LIST } from "./nodes/nodeVisuals";
+import { NODOS_DA_PALETA } from "./nodes/nodeVisuals";
 
 interface Props {
   onAdd: (type: NodeType) => void;
@@ -30,7 +30,7 @@ export function NodePalette({ onAdd, variant = "desktop" }: Props) {
       <h2 className="rotulo-secao px-1 pb-1 text-text-muted">
         {t("Adicionar bloco")}
       </h2>
-      {NODE_VISUAL_LIST.map((visual) => {
+      {NODOS_DA_PALETA.map((visual) => {
         const Icon = visual.icon;
         return (
           <Button

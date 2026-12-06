@@ -1,21 +1,18 @@
 /**
- * A caixa "Avisar a equipe" (`notify_team`) do follow-up.
+ * A caixa "Avisar a equipe" (`notify_team`) do follow-up — DESATIVADA
+ * (spec 2026-12-05, avisos ao responsável).
  *
- * O que se mede:
- *  1. o nó parseia, segue pela aresta `always` no mesmo tick e pede o aviso
- *     uma vez, com organização, contato e conversa da inscrição;
- *  2. replay do passo (evento já gravado) não abre o aviso de novo;
- *  3. nenhum envio ao cliente: nenhum job de turno é enfileirado;
- *  4. o adaptador de produção grava `followup_notify_team` filtrando a
- *     organização, aponta para a conversa (sem conversa, o contato) e não
- *     abre aviso para contato anonimizado;
- *  5. o grafo aceita o texto e recusa acima de 140; o publish recusa sem texto;
- *  6. o aviso pede gente: som na Central e push no celular com o texto da caixa;
- *  7. o histórico legível diz que avisou a equipe.
+ * Quem recebe o atendimento agora é o responsável do assunto, pelo WhatsApp
+ * (`lib/avisos-ao-responsavel/`). Fluxo publicado com a caixa não quebra:
+ *  1. o nó parseia e segue pela aresta `always`, sem abrir aviso e sem enviar nada;
+ *  2. o adaptador de produção não tem mais `avisarEquipe`;
+ *  3. o grafo ainda aceita o texto (fluxo antigo) e o publish não o exige mais;
+ *  4. os avisos antigos do kind continuam com som e push, e o histórico antigo
+ *     continua legível.
  */
 import { describe, expect, it, vi } from "vitest";
 
-import { createSupabaseAdminClient, runFollowupTick, type AdminClient, type AvisoParaEquipe } from "@/lib/followup/engine";
+import { createSupabaseAdminClient, runFollowupTick, type AdminClient } from "@/lib/followup/engine";
 import { descreveEvento, resumoDoNo } from "@/lib/followup/eventos-legiveis";
 import { flowGraphSchema, type FlowGraph } from "@/lib/followup/graph-schema";
 import type { EnrollmentRow } from "@/lib/followup/node-handlers";
@@ -29,7 +26,7 @@ const CONTATO = "22222222-2222-4222-8222-222222222222";
 const CONVERSA = "33333333-3333-4333-8333-333333333333";
 const TEXTO = "Paciente não respondeu ao pós-consulta do dia 15";
 
-function enrollment(conversation_id: string | null = CONVERSA): EnrollmentRow {
+function enrollment(): EnrollmentRow {
   const agora = new Date().toISOString();
   return {
     id: "e1",
@@ -37,7 +34,7 @@ function enrollment(conversation_id: string | null = CONVERSA): EnrollmentRow {
     pointer_id: "p1",
     version_id: "v1",
     contact_id: CONTATO,
-    conversation_id,
+    conversation_id: CONVERSA,
     current_node_id: "aviso",
     status: "active",
     next_eval_at: agora,
@@ -69,8 +66,7 @@ function grafo(texto = TEXTO): FlowGraph {
   };
 }
 
-function cenario(replay = false) {
-  const avisos: AvisoParaEquipe[] = [];
+function cenario() {
   const eventos: Array<Record<string, unknown>> = [];
   const patches: Array<Record<string, unknown>> = [];
   const enqueueJob = vi.fn(async () => {});
@@ -82,64 +78,51 @@ function cenario(replay = false) {
     loadEnrollmentEvents: async () => [],
     insertEnrollmentEvent: async (e) => {
       eventos.push(e as unknown as Record<string, unknown>);
-      return { inserted: !replay };
+      return { inserted: true };
     },
     updateEnrollment: async (_id, _org, patch) => {
       patches.push(patch as Record<string, unknown>);
-    },
-    avisarEquipe: async (item) => {
-      avisos.push(item);
     },
     loadLastInboundBody: async () => null,
     loadFlowPointerName: async () => null,
     insertDeadInboxItem: async () => {},
     persistirRespostaFollowup: async () => {},
   };
-  return { deps: { db, clock: () => new Date("2026-11-10T12:00:00Z"), enqueueJob }, avisos, eventos, patches, enqueueJob };
+  return { deps: { db, clock: () => new Date("2026-11-10T12:00:00Z"), enqueueJob }, eventos, patches, enqueueJob };
 }
 
-describe("motor: a caixa avisa uma vez e segue", () => {
-  it("abre o aviso com organização, contato e conversa e segue pela aresta always", async () => {
+describe("motor: a caixa desativada só avança", () => {
+  it("segue pela aresta always, sem carimbo de aviso e sem enviar nada ao cliente", async () => {
     const c = cenario();
     const r = await runFollowupTick(c.deps);
     expect(r).toMatchObject({ failed: 0, advanced: 1 });
-    expect(c.avisos).toEqual([
-      {
-        organization_id: ORG,
-        contact_id: CONTATO,
-        conversation_id: CONVERSA,
-        enrollment_id: "e1",
-        node_id: "aviso",
-        rotulo: "Avisar dia 15",
-        texto: TEXTO,
-      },
-    ]);
     expect(c.patches[0]).toMatchObject({ current_node_id: "fim", status: "active", steps_taken: 5 });
-    expect(c.eventos[0]).toMatchObject({
-      node_id: "aviso",
-      event_type: "node_advanced",
-      idempotency_key: "aviso:4",
-      payload: { next_node_id: "fim", aviso_equipe: true },
-    });
-  });
-
-  it("não envia nada ao cliente: nenhum turno é enfileirado", async () => {
-    const c = cenario();
-    await runFollowupTick(c.deps);
+    expect(c.eventos[0]).toMatchObject({ node_id: "aviso", event_type: "node_advanced", payload: { next_node_id: "fim" } });
+    expect(c.eventos[0]!.payload).not.toHaveProperty("aviso_equipe");
     expect(c.enqueueJob).not.toHaveBeenCalled();
   });
 
-  it("replay do passo (evento já gravado) não abre o aviso de novo", async () => {
-    const c = cenario(true);
-    await runFollowupTick(c.deps);
-    expect(c.avisos).toEqual([]);
+  it("o adaptador de produção não abre mais aviso na Central", () => {
+    expect("avisarEquipe" in createSupabaseAdminClient({} as never)).toBe(false);
   });
 });
 
-// ─── Adaptador de produção ──────────────────────────────────────────────────
+describe("grafo e publish: fluxo antigo continua válido", () => {
+  it("o grafo ainda aceita o texto guardado, até 140 caracteres", () => {
+    expect(flowGraphSchema.safeParse(grafo()).success).toBe(true);
+    expect(flowGraphSchema.safeParse(grafo("x".repeat(141))).success).toBe(false);
+  });
+
+  it("o publish não exige mais o texto", () => {
+    expect(validateFlowForPublish(grafo(""))).toEqual({ ok: true });
+    expect(validateFlowForPublish(grafo())).toEqual({ ok: true });
+  });
+});
+
+// ─── Os avisos antigos do kind ───────────────────────────────────────────────
 
 type Linha = Record<string, unknown>;
-function cliente(tabelas: Record<string, Linha[]>, inserts: Array<{ tabela: string; linha: Linha }>) {
+function cliente(tabelas: Record<string, Linha[]>) {
   return {
     from(tabela: string) {
       const filtros: Array<[string, unknown]> = [];
@@ -151,82 +134,14 @@ function cliente(tabelas: Record<string, Linha[]>, inserts: Array<{ tabela: stri
           data: (tabelas[tabela] ?? []).find((l) => filtros.every(([c, v]) => l[c] === v)) ?? null,
           error: null,
         }),
-        insert: async (linha: Linha) => {
-          inserts.push({ tabela, linha });
-          return { error: null };
-        },
       };
       return q;
     },
   };
 }
 
-const item = (conversation_id: string | null = CONVERSA): AvisoParaEquipe => ({
-  organization_id: ORG,
-  contact_id: CONTATO,
-  conversation_id,
-  enrollment_id: "e1",
-  node_id: "aviso",
-  rotulo: "Avisar dia 15",
-  texto: `  ${TEXTO}  `,
-});
-
-describe("adaptador: grava o aviso na Central", () => {
-  it("grava followup_notify_team da organização apontando para a conversa", async () => {
-    const inserts: Array<{ tabela: string; linha: Linha }> = [];
-    const tabelas = { contacts: [{ id: CONTATO, organization_id: ORG, is_anonymized: false }] };
-    await createSupabaseAdminClient(cliente(tabelas, inserts) as never).avisarEquipe!(item());
-    expect(inserts).toEqual([
-      {
-        tabela: "agent_inbox_items",
-        linha: expect.objectContaining({
-          organization_id: ORG,
-          kind: "followup_notify_team",
-          title: TEXTO,
-          ref_kind: "conversation",
-          ref_id: CONVERSA,
-        }),
-      },
-    ]);
-  });
-
-  it("sem conversa na inscrição, aponta para o contato", async () => {
-    const inserts: Array<{ tabela: string; linha: Linha }> = [];
-    const tabelas = { contacts: [{ id: CONTATO, organization_id: ORG, is_anonymized: false }] };
-    await createSupabaseAdminClient(cliente(tabelas, inserts) as never).avisarEquipe!(item(null));
-    expect(inserts[0]?.linha).toMatchObject({ ref_kind: "contact", ref_id: CONTATO });
-  });
-
-  it("contato anonimizado, ou de outra organização, não vira aviso", async () => {
-    const inserts: Array<{ tabela: string; linha: Linha }> = [];
-    const anonimizado = { contacts: [{ id: CONTATO, organization_id: ORG, is_anonymized: true }] };
-    await createSupabaseAdminClient(cliente(anonimizado, inserts) as never).avisarEquipe!(item());
-    const deOutra = { contacts: [{ id: CONTATO, organization_id: OUTRA_ORG, is_anonymized: false }] };
-    await createSupabaseAdminClient(cliente(deOutra, inserts) as never).avisarEquipe!(item());
-    expect(inserts).toEqual([]);
-  });
-});
-
-describe("grafo e publish: o texto é obrigatório e curto", () => {
-  it("o grafo aceita o texto e recusa acima de 140 caracteres", () => {
-    expect(flowGraphSchema.safeParse(grafo()).success).toBe(true);
-    expect(flowGraphSchema.safeParse(grafo("x".repeat(140))).success).toBe(true);
-    expect(flowGraphSchema.safeParse(grafo("x".repeat(141))).success).toBe(false);
-  });
-
-  it("o publish recusa a caixa sem texto (ou só com espaços) e aceita com texto", () => {
-    const codigos = (g: FlowGraph) => {
-      const r = validateFlowForPublish(g);
-      return r.ok ? [] : r.errors.map((e) => e.code);
-    };
-    expect(codigos(grafo(""))).toEqual(["texto_do_aviso_ausente"]);
-    expect(codigos(grafo("   "))).toEqual(["texto_do_aviso_ausente"]);
-    expect(validateFlowForPublish(grafo())).toEqual({ ok: true });
-  });
-});
-
-describe("o aviso pede gente", () => {
-  it("toca o som de pessoa na Central", () => {
+describe("os avisos antigos ainda pedem gente", () => {
+  it("tocam o som de pessoa na Central", () => {
     expect(somDoAviso({ kind: "followup_notify_team", ref_kind: "conversation" })).toBe("pessoa");
   });
 
@@ -237,17 +152,15 @@ describe("o aviso pede gente", () => {
       ],
       organizations: [{ id: ORG, locale: "pt-BR" }],
     };
-    const push = await pushDoAvisoDaCentral(cliente(tabelas, []) as never, ORG, "i1");
+    const push = await pushDoAvisoDaCentral(cliente(tabelas) as never, ORG, "i1");
     expect(push).toMatchObject({ title: TEXTO, tag: "aviso:i1", href: `/app/inbox/${CONVERSA}` });
-    // A organização do id manda: o mesmo aviso lido por outra organização não existe.
-    expect(await pushDoAvisoDaCentral(cliente(tabelas, []) as never, OUTRA_ORG, "i1")).toBeNull();
+    expect(await pushDoAvisoDaCentral(cliente(tabelas) as never, OUTRA_ORG, "i1")).toBeNull();
   });
 });
 
 describe("histórico legível", () => {
-  it("o passo diz que avisou a equipe, e o nó resume o texto", () => {
+  it("o passo antigo continua dizendo que avisou a equipe", () => {
     const no = resumoDoNo(grafo().nodes[1]!);
-    expect(no.resumo).toContain(TEXTO);
     const ev = descreveEvento(
       { event_type: "node_advanced", node_id: "aviso", payload: { next_node_id: "fim", aviso_equipe: true }, created_at: "" } as never,
       { aviso: no },
