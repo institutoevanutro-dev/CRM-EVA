@@ -134,24 +134,27 @@ describe("Tarefas: de onde a tarefa veio", () => {
     aoApagar: vi.fn(),
     nomeDoResponsavel: () => null,
     mostrarNegocio: false,
+    papel: "agent",
   };
+  const tarefasComOrigem = () => [
+    tarefa({ id: "t-caso", case_id: "case-1" }),
+    tarefa({ id: "t-handoff", aviso_id: "i1", avisos_ao_responsavel: [{ origem: "handoff", conversation_id: "conv-9" }] }),
+    tarefa({ id: "t-comum", title: "Ligar para o fornecedor" }),
+  ];
 
   it("a do caso abre o atendimento; a do pedido de atendente abre a conversa; a comum não tem link", () => {
-    render(
-      <ListaDeTarefas
-        {...base}
-        tarefas={[
-          tarefa({ id: "t-caso", case_id: "case-1" }),
-          tarefa({ id: "t-handoff", aviso_id: "i1", avisos_ao_responsavel: [{ origem: "handoff", conversation_id: "conv-9" }] }),
-          tarefa({ id: "t-comum", title: "Ligar para o fornecedor" }),
-        ]}
-      />,
-    );
+    render(<ListaDeTarefas {...base} tarefas={tarefasComOrigem()} />);
     // A lista agrupa por prazo: a ordem das linhas não é contrato deste teste.
     const links = screen.getAllByTestId("origem-da-tarefa");
     expect(links.map((l) => `${l.textContent} → ${l.getAttribute("href")}`).sort()).toEqual([
       "Abrir atendimento → /app/ai/cases?caso=case-1",
       "Abrir conversa → /app/inbox/conv-9",
     ]);
+  });
+
+  it("quem só lê (viewer) vê as tarefas, mas sem link para tela que não abre", () => {
+    render(<ListaDeTarefas {...base} papel="viewer" tarefas={tarefasComOrigem()} />);
+    expect(screen.getAllByTestId("linha-da-tarefa")).toHaveLength(3);
+    expect(screen.queryByTestId("origem-da-tarefa")).not.toBeInTheDocument();
   });
 });

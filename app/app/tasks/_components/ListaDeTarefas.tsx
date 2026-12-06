@@ -33,6 +33,11 @@ interface Props {
   mostrarNegocio?: boolean;
   /** Dentro do dossiê do negócio: sem a moldura de cada faixa, que o painel estreito não comporta. */
   compacta?: boolean;
+  /**
+   * Papel de quem vê, na organização ativa. Decide o link "de onde veio"
+   * (`linkDaTarefa`): sem papel, nenhum link — falha fechada.
+   */
+  papel?: string | null;
 }
 
 const SEGUNDOS_PARA_DESARMAR = 5;
@@ -58,10 +63,12 @@ function Linha({
   aoApagar,
   responsavel,
   mostrarNegocio,
+  papel,
 }: {
   tarefa: Tarefa;
   responsavel: string | null;
   mostrarNegocio: boolean;
+  papel: string | null;
   podeEditar: boolean;
   aoAlternarConcluida: (t: Tarefa) => Promise<unknown>;
   aoEditar: (t: Tarefa) => void;
@@ -84,7 +91,7 @@ function Linha({
 
   const encerrada = estaEncerrada(tarefa);
   const atrasada = estaAtrasada(tarefa);
-  const origem = linkDaTarefa(tarefa);
+  const origem = linkDaTarefa(tarefa, papel);
 
   const rotuloDaPrioridade: Record<PrioridadeDaTarefa, string> = {
     low: t("Baixa"),
@@ -281,6 +288,7 @@ export function ListaDeTarefas({
   nomeDoResponsavel,
   mostrarNegocio = true,
   compacta = false,
+  papel = null,
 }: Props) {
   const t = useT();
   const grupos = agrupaPorPrazo(tarefas);
@@ -328,6 +336,7 @@ export function ListaDeTarefas({
                 aoApagar={aoApagar}
                 responsavel={nomeDoResponsavel(tarefa.assigned_to)}
                 mostrarNegocio={mostrarNegocio}
+                papel={papel}
               />
             ))}
           </div>

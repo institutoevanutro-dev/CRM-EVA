@@ -5,7 +5,9 @@ import { DICIONARIO } from "@/lib/i18n/dicionario";
 import {
   ASSUNTO_PADRAO,
   ERRO_CANAL_DESCONECTADO,
+  ERRO_CANAL_SEM_SUPORTE,
   ERRO_ENVIO_INCERTO,
+  ERRO_EXPIRADO,
   ERRO_NUMERO_SEM_WHATSAPP,
   ERRO_ORIGEM_ENCERRADA,
   TITULO_DO_HANDOFF,
@@ -176,6 +178,15 @@ describe("rótulo da entrega em Atendimentos", () => {
     );
   });
 
+  it("canal que não envia aviso e aviso expirado dizem a verdade (o expirado pode ter saído)", () => {
+    expect(rotuloDaEntrega({ status: "falhou", enviado_em: null, erro: ERRO_CANAL_SEM_SUPORTE })?.chave).toBe(
+      "não avisado: este canal não envia avisos",
+    );
+    expect(rotuloDaEntrega({ status: "falhou", enviado_em: null, erro: ERRO_EXPIRADO })?.chave).toBe(
+      "aviso não confirmado: expirou na fila",
+    );
+  });
+
   it("todo rótulo tem espanhol (a tela passa a chave por t() dinâmico, que a varredura de i18n não lê)", () => {
     const entregas = [
       { status: "enviado", enviado_em: null, erro: null },
@@ -184,6 +195,8 @@ describe("rótulo da entrega em Atendimentos", () => {
       { status: "falhou", enviado_em: null, erro: ERRO_CANAL_DESCONECTADO },
       { status: "falhou", enviado_em: null, erro: ERRO_ENVIO_INCERTO },
       { status: "falhou", enviado_em: null, erro: ERRO_NUMERO_SEM_WHATSAPP },
+      { status: "falhou", enviado_em: null, erro: ERRO_CANAL_SEM_SUPORTE },
+      { status: "falhou", enviado_em: null, erro: ERRO_EXPIRADO },
     ] as const;
     for (const e of entregas) {
       const chave = rotuloDaEntrega(e)!.chave;
@@ -198,16 +211,21 @@ describe("rótulo da entrega em Atendimentos", () => {
 });
 
 describe("de onde a tarefa veio", () => {
+  const doPedido = { case_id: null, avisos_ao_responsavel: [{ origem: "handoff", conversation_id: "v1" }] };
   it("a tarefa do caso abre o atendimento", () => {
-    expect(linkDaTarefa({ case_id: "c1" })).toEqual({ href: "/app/ai/cases?caso=c1", rotulo: "Abrir atendimento" });
+    expect(linkDaTarefa({ case_id: "c1" }, "agent")).toEqual({ href: "/app/ai/cases?caso=c1", rotulo: "Abrir atendimento" });
   });
   it("a tarefa do pedido de atendente abre a conversa", () => {
-    expect(
-      linkDaTarefa({ case_id: null, avisos_ao_responsavel: [{ origem: "handoff", conversation_id: "v1" }] }),
-    ).toEqual({ href: "/app/inbox/v1", rotulo: "Abrir conversa" });
+    expect(linkDaTarefa(doPedido, "manager")).toEqual({ href: "/app/inbox/v1", rotulo: "Abrir conversa" });
   });
   it("tarefa solta não ganha link", () => {
-    expect(linkDaTarefa({ case_id: null, avisos_ao_responsavel: [] })).toBeNull();
-    expect(linkDaTarefa({})).toBeNull();
+    expect(linkDaTarefa({ case_id: null, avisos_ao_responsavel: [] }, "admin")).toBeNull();
+    expect(linkDaTarefa({}, "admin")).toBeNull();
+  });
+  it("quem não abre casos nem conversas (viewer, provider, papel desconhecido) não ganha o link", () => {
+    for (const papel of ["viewer", "provider", null, undefined, "inventado"]) {
+      expect(linkDaTarefa({ case_id: "c1" }, papel)).toBeNull();
+      expect(linkDaTarefa(doPedido, papel)).toBeNull();
+    }
   });
 });

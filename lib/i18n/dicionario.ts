@@ -13245,6 +13245,8 @@ export const DICIONARIO: Traducoes = {
   "não avisado: o WhatsApp falhou": { es: "no avisado: falló el WhatsApp" },
   "aviso talvez enviado: o WhatsApp não confirmou": { es: "aviso quizás enviado: el WhatsApp no lo confirmó" },
   "não avisado: o número não tem WhatsApp": { es: "no avisado: el número no tiene WhatsApp" },
+  "não avisado: este canal não envia avisos": { es: "no avisado: este canal no envía avisos" },
+  "aviso não confirmado: expirou na fila": { es: "aviso no confirmado: expiró en la cola" },
 };
 
 /**

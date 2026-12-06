@@ -10,6 +10,7 @@
 
 import { REFERENCIAS_DE_AVISO } from "@/lib/ai/inbox-destino";
 import { ApiErrorCodes } from "@/lib/api/errors";
+import { roleAtLeast } from "@/lib/auth/types";
 import { ehIdentificadorTecnico } from "@/lib/contacts/rotulo-do-contato";
 
 /** O responsável padrão: pedido de atendente e todo assunto sem dono. */
@@ -191,20 +192,33 @@ export function rotuloDaEntrega(e: EntregaDoAviso | null): { chave: string; hora
       if (e.erro === ERRO_ENVIO_INCERTO) return { chave: "aviso talvez enviado: o WhatsApp não confirmou", hora: null };
       // O número existe na equipe, mas não tem conta no WhatsApp (≠ `sem_whatsapp`: sem número cadastrado).
       if (e.erro === ERRO_NUMERO_SEM_WHATSAPP) return { chave: "não avisado: o número não tem WhatsApp", hora: null };
+      // A conversa é de um canal que não manda aviso (ex.: Instagram): nada saiu.
+      if (e.erro === ERRO_CANAL_SEM_SUPORTE) return { chave: "não avisado: este canal não envia avisos", hora: null };
+      // Saiu da fila por tempo. Inclui o aviso reservado por um worker que morreu
+      // no meio do envio — então PODE ter saído; o rótulo não promete que não.
+      if (e.erro === ERRO_EXPIRADO) return { chave: "aviso não confirmado: expirou na fila", hora: null };
       return { chave: "não avisado: o WhatsApp falhou", hora: null };
   }
 }
 
-/** O link "de onde veio" da tela de Tarefas. Os rótulos são chaves do dicionário. */
-export function linkDaTarefa(t: {
-  case_id?: string | null;
-  avisos_ao_responsavel?: ReadonlyArray<{ origem: string; conversation_id: string | null }> | null;
-}): { href: string; rotulo: string } | null {
+/**
+ * O link "de onde veio" da tela de Tarefas. Os rótulos são chaves do dicionário.
+ * Só aparece para quem tem o papel do destino (`REFERENCIAS_DE_AVISO[...].papel`,
+ * a mesma régua da Central): a tarefa é lida por quase todo papel, e um link que
+ * dá em tela proibida não serve a ninguém. Papel desconhecido = sem link.
+ */
+export function linkDaTarefa(
+  t: {
+    case_id?: string | null;
+    avisos_ao_responsavel?: ReadonlyArray<{ origem: string; conversation_id: string | null }> | null;
+  },
+  papel: string | null | undefined,
+): { href: string; rotulo: string } | null {
   if (t.case_id) {
-    return { href: REFERENCIAS_DE_AVISO.agent_case.href(t.case_id), rotulo: REFERENCIAS_DE_AVISO.agent_case.rotulo };
+    const alvo = REFERENCIAS_DE_AVISO.agent_case;
+    return roleAtLeast(papel, alvo.papel) ? { href: alvo.href(t.case_id), rotulo: alvo.rotulo } : null;
   }
   const conversa = t.avisos_ao_responsavel?.find((a) => a.origem === "handoff" && a.conversation_id)?.conversation_id;
-  return conversa
-    ? { href: REFERENCIAS_DE_AVISO.conversation.href(conversa), rotulo: REFERENCIAS_DE_AVISO.conversation.rotulo }
-    : null;
+  const alvo = REFERENCIAS_DE_AVISO.conversation;
+  return conversa && roleAtLeast(papel, alvo.papel) ? { href: alvo.href(conversa), rotulo: alvo.rotulo } : null;
 }
