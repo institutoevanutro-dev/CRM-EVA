@@ -76,7 +76,7 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ user_id: s
     case "sem_canal":
       return fail("canal_de_avisos_indisponivel", t("Nenhum WhatsApp da clínica conectado para enviar o teste."), 409, { requestId });
     case "adiado":
-      return fail("fora_da_janela_de_envio", t("O WhatsApp da clínica está fora do horário de envio agora. Tente mais tarde."), 409, { requestId });
+      return fail("fora_da_janela_de_envio", t("O WhatsApp da clínica não pode enviar agora (horário ou ritmo do número). Tente mais tarde."), 409, { requestId });
     case "falhou":
       return r.erro === ERRO_NUMERO_SEM_WHATSAPP
         ? fail("numero_sem_whatsapp", t("Este número não tem WhatsApp."), 422, { requestId })

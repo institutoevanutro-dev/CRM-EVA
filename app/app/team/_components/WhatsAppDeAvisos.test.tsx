@@ -123,7 +123,7 @@ describe("WhatsApp para avisos", () => {
     for (const [erro, frase] of [
       [new ApiError(429, "rate_limited", undefined, "r1"), "Já foram três testes nesta hora. Tente mais tarde."],
       [new ApiError(422, "numero_sem_whatsapp", undefined, "r2"), "Este número não tem WhatsApp."],
-      [new ApiError(409, "fora_da_janela_de_envio", undefined, "r3"), "O WhatsApp da clínica está fora do horário de envio agora. Tente mais tarde."],
+      [new ApiError(409, "fora_da_janela_de_envio", undefined, "r3"), "O WhatsApp da clínica não pode enviar agora (horário ou ritmo do número). Tente mais tarde."],
     ] as const) {
       vi.mocked(apiClient.post).mockRejectedValueOnce(erro);
       await user.click(await screen.findByRole("button", { name: "WhatsApp para avisos: Erick" }));

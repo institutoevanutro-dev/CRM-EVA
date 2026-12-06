@@ -13228,8 +13228,8 @@ export const DICIONARIO: Traducoes = {
   "Nenhum WhatsApp da clínica conectado para enviar o teste.": {
     es: "No hay ningún WhatsApp de la clínica conectado para enviar la prueba.",
   },
-  "O WhatsApp da clínica está fora do horário de envio agora. Tente mais tarde.": {
-    es: "El WhatsApp de la clínica está fuera del horario de envío ahora. Inténtalo más tarde.",
+  "O WhatsApp da clínica não pode enviar agora (horário ou ritmo do número). Tente mais tarde.": {
+    es: "El WhatsApp de la clínica no puede enviar ahora (horario o ritmo del número). Inténtalo más tarde.",
   },
   "O WhatsApp não confirmou o envio. Confira no celular antes de tentar de novo.": {
     es: "El WhatsApp no confirmó el envío. Revisa el celular antes de intentarlo de nuevo.",

@@ -68,7 +68,7 @@ export function WhatsAppDeAvisosDialog({ member, onClose }: { member: TeamMember
               : code === "canal_de_avisos_indisponivel"
                 ? t("Nenhum WhatsApp da clínica conectado para enviar o teste.")
                 : code === "fora_da_janela_de_envio"
-                  ? t("O WhatsApp da clínica está fora do horário de envio agora. Tente mais tarde.")
+                  ? t("O WhatsApp da clínica não pode enviar agora (horário ou ritmo do número). Tente mais tarde.")
                   : code === "envio_nao_confirmado"
                     ? t("O WhatsApp não confirmou o envio. Confira no celular antes de tentar de novo.")
                     : code === "membro_nao_atende"
