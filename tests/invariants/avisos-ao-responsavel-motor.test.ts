@@ -12,6 +12,7 @@ import pg from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import {
+  ESPERA_MAXIMA_NO_ENVIO_MS,
   entregar,
   esvaziarAvisosPendentes,
   processarCasoAberto,
@@ -35,6 +36,7 @@ const OUTRA = randomUUID();
 const ERICK = randomUUID();
 const PADRAO = randomUUID();
 const SEM_ZAP = randomUUID();
+const SAIU = randomUUID();
 const DA_OUTRA = randomUUID();
 const CANAL = randomUUID();
 const CANAL_RESTRITO = randomUUID();
@@ -52,7 +54,9 @@ interface Envio {
   texto: string;
 }
 
-function deps(opcoes: { ritmo?: DecisaoDeRitmo; envio?: ResultadoDoEnvio; agora?: Date } = {}) {
+function deps(
+  opcoes: { ritmo?: DecisaoDeRitmo; envio?: ResultadoDoEnvio; lanca?: Error; agora?: Date } = {},
+) {
   const envios: Envio[] = [];
   const registros: string[] = [];
   const d: DepsDoAviso = {
@@ -69,6 +73,7 @@ function deps(opcoes: { ritmo?: DecisaoDeRitmo; envio?: ResultadoDoEnvio; agora?
     },
     enviar: async (org, canal, digitos, texto) => {
       envios.push({ org, canal, digitos, texto });
+      if (opcoes.lanca) throw opcoes.lanca;
       return opcoes.envio ?? { ok: true };
     },
     registro: {
@@ -143,12 +148,22 @@ async function avisoDa(origemId: string) {
     tentativas: number;
     responsavel_user_id: string | null;
     tarefa_id: string | null;
+    proxima_tentativa_em: Date;
   }>(
-    `select id, status, erro, tentativas, responsavel_user_id, tarefa_id
+    `select id, status, erro, tentativas, responsavel_user_id, tarefa_id, proxima_tentativa_em
        from avisos_ao_responsavel where organization_id = $1 and origem_id = $2`,
     [ORG, origemId],
   );
   return rows;
+}
+
+async function itemDeLembrete(caseId: string): Promise<string> {
+  const { rows } = await pool.query<{ id: string }>(
+    `insert into agent_inbox_items(organization_id, kind, severity, title, ref_kind, ref_id)
+     values ($1, 'case_stale', 'warn', 'Atendimento parado', 'agent_case', $2) returning id`,
+    [ORG, caseId],
+  );
+  return rows[0]!.id;
 }
 
 async function tarefasDo(coluna: "case_id" | "aviso_id", id: string) {
@@ -183,6 +198,7 @@ beforeAll(async () => {
     [PADRAO, ORG, ZAP_PADRAO],
     [SEM_ZAP, ORG, null],
     [DA_OUTRA, OUTRA, "5527990001209"],
+    [SAIU, ORG, "5527990001203"],
   ];
   for (const [uid, org, zap] of membros) {
     await pool.query("insert into auth.users(id,email) values($1,$2)", [uid, `${uid}@motor.test`]);
@@ -192,6 +208,11 @@ beforeAll(async () => {
       [uid, org, zap],
     );
   }
+  // SAIU: era da equipe e foi removido (o vínculo fica, revogado).
+  await pool.query(
+    "update user_organizations set revoked_at = now() where user_id = $1 and organization_id = $2",
+    [SAIU, ORG],
+  );
   const canais: Array<[string, string]> = [
     [CANAL, "WORKING"],
     [CANAL_RESTRITO, "WORKING"],
@@ -451,16 +472,8 @@ describe("avisos ao responsável — motor", () => {
       "update agent_cases set espera_desde = now() - interval '49 hours' where id = $1",
       [id],
     );
-    const lembrete = async () =>
-      (
-        await pool.query<{ id: string }>(
-          `insert into agent_inbox_items(organization_id, kind, severity, title, ref_kind, ref_id)
-           values ($1, 'case_stale', 'warn', 'Atendimento parado', 'agent_case', $2) returning id`,
-          [ORG, id],
-        )
-      ).rows[0]!.id;
-    await lembrete();
-    const segundo = await lembrete();
+    await itemDeLembrete(id);
+    const segundo = await itemDeLembrete(id);
     const { d, envios } = deps();
 
     expect(await processarLembrete(d, ORG, segundo, id)).toBe("registrado");
@@ -494,5 +507,129 @@ describe("avisos ao responsável — motor", () => {
 
     expect((await avisoDa(id))[0]).toMatchObject({ status: "falhou", erro: "origem_encerrada" });
     expect(depois.envios).toHaveLength(0);
+  });
+
+  it("envio que lança é incerto: falhou/envio_incerto, a Central fica aberta e nada se repete", async () => {
+    const { contato, conversa: cv } = await conversa();
+    const item = await avisoDeHandoff(contato, cv);
+    const agora = new Date();
+    const lanca = deps({ agora, lanca: new Error("timeout para 5527990001201") });
+
+    expect(await processarHandoff(lanca.d, ORG, item, contato)).toBe("registrado");
+
+    expect(lanca.envios).toHaveLength(1);
+    expect(await tarefasDo("aviso_id", item)).toHaveLength(1);
+    expect((await avisoDa(item))[0]).toMatchObject({ status: "falhou", erro: "envio_incerto" });
+    expect(await statusDoItem(item)).toBe("open");
+
+    const depois = deps({ agora: new Date(agora.getTime() + 2 * 3_600_000) });
+    await esvaziarAvisosPendentes(depois.d);
+    expect(depois.envios.filter((e) => e.texto.includes(cv))).toHaveLength(0);
+  });
+
+  it("recusa definitiva do canal termina falhou e não se repete", async () => {
+    const { contato, conversa: cv } = await conversa();
+    const item = await avisoDeHandoff(contato, cv);
+    const agora = new Date();
+    const recusa = deps({ agora, envio: { ok: false, erro: "numero_invalido", definitivo: true } });
+
+    await processarHandoff(recusa.d, ORG, item, contato);
+
+    expect((await avisoDa(item))[0]).toMatchObject({ status: "falhou", erro: "numero_invalido" });
+    expect(await statusDoItem(item)).toBe("open");
+    const depois = deps({ agora: new Date(agora.getTime() + 2 * 3_600_000) });
+    await esvaziarAvisosPendentes(depois.d);
+    expect(depois.envios.filter((e) => e.texto.includes(cv))).toHaveLength(0);
+  });
+
+  it("código de erro com número de telefone dentro vira envio_falhou", async () => {
+    const { conversa: cv } = await conversa();
+    const id = await caso(cv);
+    const { d } = deps({
+      envio: { ok: false, erro: "nao_tem_whatsapp:5527990001201", definitivo: true },
+    });
+    await processarCasoAberto(d, ORG, id);
+    expect((await avisoDa(id))[0]).toMatchObject({ status: "falhou", erro: "envio_falhou" });
+  });
+
+  it("canal caído com a janela fechada (21h30): nenhuma tentativa gasta, o aviso espera a abertura", async () => {
+    const { conversa: cv } = await conversa(CANAL_CAIDO);
+    const id = await caso(cv);
+    const noite = new Date();
+    const abertura = new Date(noite.getTime() + 9.5 * 3_600_000);
+    const fechado = deps({ agora: noite, ritmo: { liberado: false, proximaEm: abertura } });
+
+    await processarCasoAberto(fechado.d, ORG, id);
+
+    const [aviso] = await avisoDa(id);
+    expect(aviso).toMatchObject({ status: "pendente", tentativas: 0, erro: null });
+    expect(aviso!.proxima_tentativa_em.getTime()).toBe(abertura.getTime());
+  });
+
+  it("espera do ritmo acima do teto remarca o aviso sem enviar", async () => {
+    const { conversa: cv } = await conversa();
+    const id = await caso(cv);
+    const agora = new Date();
+    const esperaMs = ESPERA_MAXIMA_NO_ENVIO_MS + 1_000;
+    const lento = deps({ agora, ritmo: { liberado: true, esperaMs } });
+
+    await processarCasoAberto(lento.d, ORG, id);
+
+    expect(lento.envios).toHaveLength(0);
+    const [aviso] = await avisoDa(id);
+    expect(aviso).toMatchObject({ status: "pendente", tentativas: 0 });
+    expect(aviso!.proxima_tentativa_em.getTime()).toBe(agora.getTime() + esperaMs);
+  });
+
+  it("entregar com outra organização devolve ocupado e não envia", async () => {
+    const { conversa: cv } = await conversa();
+    const id = await caso(cv);
+    const espera = deps({ ritmo: { liberado: false, proximaEm: new Date(Date.now() + 60_000) } });
+    await processarCasoAberto(espera.d, ORG, id);
+    const [aviso] = await avisoDa(id);
+
+    const intrusa = deps({ agora: new Date(Date.now() + 120_000) });
+    expect(await entregar(intrusa.d, OUTRA, aviso!.id)).toBe("ocupado");
+
+    expect(intrusa.envios).toHaveLength(0);
+    expect((await avisoDa(id))[0]).toMatchObject({ status: "pendente", tentativas: 0 });
+  });
+
+  it("a tarefa do pedido de atendente vence em 24 h", async () => {
+    const { contato, conversa: cv } = await conversa();
+    const item = await avisoDeHandoff(contato, cv);
+    const agora = new Date();
+    await processarHandoff(deps({ agora }).d, ORG, item, contato);
+
+    const { rows } = await pool.query<{ due_date: Date }>(
+      "select due_date from crm_tasks where organization_id = $1 and aviso_id = $2",
+      [ORG, item],
+    );
+    expect(rows[0]!.due_date.getTime()).toBe(agora.getTime() + 24 * 3_600_000);
+  });
+
+  it("lembrete de caso cujo responsável saiu da equipe vai para o dono do assunto", async () => {
+    const { conversa: cv } = await conversa();
+    const id = await caso(cv);
+    await pool.query("update agent_cases set responsavel_user_id = $2 where id = $1", [id, SAIU]);
+    const item = await itemDeLembrete(id);
+    const { d, envios } = deps();
+
+    expect(await processarLembrete(d, ORG, item, id)).toBe("registrado");
+
+    expect(envios.map((e) => e.digitos)).toEqual([ZAP_ERICK]);
+    expect((await avisoDa(item))[0]!.responsavel_user_id).toBe(ERICK);
+  });
+
+  it("lembrete de um caso não serve a outro caso", async () => {
+    const um = await caso((await conversa()).conversa);
+    const outro = await caso((await conversa()).conversa);
+    const item = await itemDeLembrete(um);
+    const { d, envios } = deps();
+
+    expect(await processarLembrete(d, ORG, item, outro)).not.toBe("registrado");
+
+    expect(await avisoDa(item)).toHaveLength(0);
+    expect(envios).toHaveLength(0);
   });
 });

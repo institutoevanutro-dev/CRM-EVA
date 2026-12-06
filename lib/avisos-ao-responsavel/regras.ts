@@ -32,6 +32,10 @@ export const PRAZO_DA_TAREFA_HORAS = 24;
 export const ERRO_ORIGEM_ENCERRADA = "origem_encerrada";
 export const ERRO_CANAL_SEM_SUPORTE = "canal_sem_suporte";
 export const ERRO_CANAL_DESCONECTADO = "canal_desconectado";
+/** O canal devolveu erro sem forma de código (ou com número dentro): não se grava o texto dele. */
+export const ERRO_ENVIO_FALHOU = "envio_falhou";
+/** O envio lançou: pode ter saído. Não se repete — envio em dobro é pior que não-envio. */
+export const ERRO_ENVIO_INCERTO = "envio_incerto";
 
 /**
  * Quem recebe: o dono do assunto; sem dono, ou dono que não enxerga o número,

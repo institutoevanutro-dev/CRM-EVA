@@ -34,6 +34,8 @@ import {
   ASSUNTO_PADRAO,
   ERRO_CANAL_DESCONECTADO,
   ERRO_CANAL_SEM_SUPORTE,
+  ERRO_ENVIO_FALHOU,
+  ERRO_ENVIO_INCERTO,
   ERRO_ORIGEM_ENCERRADA,
   PRAZO_DA_TAREFA_HORAS,
   TITULO_DO_HANDOFF,
@@ -108,9 +110,12 @@ export const TENTATIVAS_MAXIMAS = 3;
 /** Espera do throttle até este tamanho acontece no próprio processo; acima, o aviso é reagendado. */
 export const ESPERA_MAXIMA_NO_ENVIO_MS = 5_000;
 const UMA_HORA_MS = 3_600_000;
-/** O que fica em `erro` quando o adapter devolve texto livre (CHECK `avisos_ao_responsavel_erro_codigo`). */
-const ERRO_ENVIO_FALHOU = "envio_falhou";
+/** A forma do CHECK `avisos_ao_responsavel_erro_codigo`. */
 const FORMA_DO_CODIGO = /^[a-z0-9_.:-]{1,64}$/;
+/** 6+ dígitos seguidos é telefone ou id do provedor, não código. */
+const TEM_NUMERO = /\d{6,}/;
+/** Membro ativo desta organização com papel de atender (alias `uo`). */
+const MEMBRO_QUE_ATENDE = "uo.revoked_at is null and uo.role in ('agent', 'manager', 'admin')";
 
 export type ResultadoDaAbertura =
   "registrado" | "origem_encerrada" | "sem_conversa" | "sem_responsavel";
@@ -128,7 +133,9 @@ interface AvisoReservado {
 }
 
 type CanalDaConversa =
-  { tipo: "pronto"; id: string; canal: CanalDoAviso } | { tipo: "sem_suporte" } | { tipo: "caido" };
+  | { tipo: "pronto"; id: string; canal: CanalDoAviso }
+  | { tipo: "sem_suporte" }
+  | { tipo: "caido"; id: string };
 
 // ---------------------------------------------------------------- abrir
 
@@ -254,11 +261,16 @@ export async function processarLembrete(
     channel_session_id: string;
     tarefa_id: string | null;
   }>(
-    `select i.status as item_status, i.kind as item_kind, c.status, c.kind, c.responsavel_user_id,
+    `select i.status as item_status, i.kind as item_kind, c.status, c.kind,
+            -- quem saiu da equipe não segura o caso: cai na escolha do dono
+            (select uo.user_id from user_organizations uo
+              where uo.organization_id = c.organization_id and uo.user_id = c.responsavel_user_id
+                and ${MEMBRO_QUE_ATENDE}) as responsavel_user_id,
             c.conversation_id, cv.channel_session_id,
             (select t.id from crm_tasks t where t.organization_id = $1 and t.case_id = c.id) as tarefa_id
        from agent_inbox_items i
        join agent_cases c on c.organization_id = i.organization_id and c.id = $3
+                         and i.ref_kind = 'agent_case' and i.ref_id = c.id
        join conversations cv on cv.organization_id = c.organization_id and cv.id = c.conversation_id
       where i.organization_id = $1 and i.id = $2`,
     [org, itemId, caseId],
@@ -324,26 +336,46 @@ export async function entregar(
 
   const canal = await canalDaConversa(deps.db, org, aviso.conversation_id);
   if (canal.tipo === "sem_suporte") return encerrar(deps.db, org, aviso.id, ERRO_CANAL_SEM_SUPORTE);
-  if (canal.tipo === "caido") return falhar(deps.db, org, aviso.id, ERRO_CANAL_DESCONECTADO, agora);
 
   const passo = await deps.ritmo.comTrava(org, canal.id, async (porta) => {
-    const ritmo = await porta.decidir(agora);
+    const naTrava = deps.agora();
+    // A janela vem antes do canal caído: fora dela não se gasta tentativa.
+    const ritmo = await porta.decidir(naTrava);
     if (!ritmo.liberado) return { tipo: "adiar" as const, quando: ritmo.proximaEm };
+    if (canal.tipo === "caido") return { tipo: "caido" as const };
     if (ritmo.esperaMs > ESPERA_MAXIMA_NO_ENVIO_MS) {
-      return { tipo: "adiar" as const, quando: new Date(agora.getTime() + ritmo.esperaMs) };
+      return { tipo: "adiar" as const, quando: new Date(naTrava.getTime() + ritmo.esperaMs) };
     }
     if (ritmo.esperaMs > 0) await deps.esperar(ritmo.esperaMs);
-    const envio = await deps.enviar(org, canal.canal, digitos, texto);
+    let envio: ResultadoDoEnvio;
+    try {
+      envio = await deps.enviar(org, canal.canal, digitos, texto);
+    } catch (err) {
+      // Desfecho incerto: pode ter saído. Envio em dobro é pior que não-envio
+      // (a regra de recover-stuck-messages), então termina sem repetir.
+      logger.warn("[avisos-ao-responsavel] envio lançou; não será repetido", {
+        aviso_id: aviso.id,
+        organization_id: org,
+        error: err instanceof Error ? err.name : "desconhecido",
+      });
+      envio = { ok: false, erro: ERRO_ENVIO_INCERTO, definitivo: true };
+    }
     const enviadoEm = deps.agora();
     if (envio.ok) await porta.registrar(enviadoEm);
     return { tipo: "tentou" as const, envio, enviadoEm };
   });
   if (passo.tipo === "adiar") return adiar(deps.db, org, aviso.id, passo.quando);
+  if (passo.tipo === "caido") {
+    return falhar(deps.db, org, aviso.id, ERRO_CANAL_DESCONECTADO, agora);
+  }
 
   const { envio, enviadoEm } = passo;
   if (!envio.ok) {
     // Só código vai ao banco: texto do provedor pode trazer o número ou o corpo.
-    const erro = FORMA_DO_CODIGO.test(envio.erro) ? envio.erro : ERRO_ENVIO_FALHOU;
+    const erro =
+      FORMA_DO_CODIGO.test(envio.erro) && !TEM_NUMERO.test(envio.erro)
+        ? envio.erro
+        : ERRO_ENVIO_FALHOU;
     return envio.definitivo
       ? encerrar(deps.db, org, aviso.id, erro)
       : falhar(deps.db, org, aviso.id, erro, agora);
@@ -393,7 +425,7 @@ export async function esvaziarAvisosPendentes(
       logger.warn("[avisos-ao-responsavel] entrega falhou na rodada", {
         aviso_id: r.id,
         organization_id: r.organization_id,
-        error: err instanceof Error ? err.message.slice(0, 200) : "erro desconhecido",
+        error: err instanceof Error ? err.name : "desconhecido",
       });
     }
   }
@@ -414,7 +446,7 @@ async function escolherDono(
        from responsaveis_por_assunto r
        join user_organizations uo
          on uo.organization_id = r.organization_id and uo.user_id = r.user_id
-        and uo.revoked_at is null and uo.role in ('agent', 'manager', 'admin')
+        and ${MEMBRO_QUE_ATENDE}
       where r.organization_id = $1 and r.assunto = any($2::text[])`,
     [org, [assunto, ASSUNTO_PADRAO]],
   );
@@ -641,7 +673,7 @@ async function canalDaConversa(
   const provider = linha.provider as ChannelProvider;
   const caps = capabilitiesOf(provider);
   if (!caps.canSend || !caps.iaResponde || caps.requiresTemplates) return { tipo: "sem_suporte" };
-  if (linha.arquivado || linha.status !== "WORKING") return { tipo: "caido" };
+  if (linha.arquivado || linha.status !== "WORKING") return { tipo: "caido", id: linha.id };
   try {
     return {
       tipo: "pronto",
