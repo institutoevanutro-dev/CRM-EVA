@@ -1,6 +1,7 @@
 "use client";
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { apiClient } from "@/lib/api/client";
+import type { EntregaDoAviso } from "@/lib/avisos-ao-responsavel/regras";
 import type { ChamadoDaLista } from "@/lib/escalacao/chamados";
 
 /** Espelha o CHECK de agent_cases.status (migration 0066, spec 15 §7). */
@@ -45,6 +46,9 @@ export type CaseHumanAction = "resolved" | "need_lead_info" | "escalate";
  */
 export interface CaseListItem extends ChamadoDaLista {
   status: CaseStatus;
+  /** Avisos ao responsável (spec 2026-12-05): anexados pela rota da lista. */
+  responsavel_nome?: string | null;
+  entrega?: EntregaDoAviso | null;
 }
 
 export interface CaseListData {

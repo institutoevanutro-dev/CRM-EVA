@@ -6,6 +6,7 @@ import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { useTagDeIdioma } from "@/hooks/i18n/useLocaleDeData";
 import { useT } from "@/hooks/i18n/useT";
+import { linkDaTarefa } from "@/lib/avisos-ao-responsavel/regras";
 import {
   agrupaPorPrazo,
   estaAtrasada,
@@ -83,6 +84,7 @@ function Linha({
 
   const encerrada = estaEncerrada(tarefa);
   const atrasada = estaAtrasada(tarefa);
+  const origem = linkDaTarefa(tarefa);
 
   const rotuloDaPrioridade: Record<PrioridadeDaTarefa, string> = {
     low: t("Baixa"),
@@ -178,6 +180,15 @@ function Linha({
             >
               <Kanban size={12} aria-hidden className="shrink-0" />
               <span className="truncate">{tarefa.lead.title}</span>
+            </Link>
+          ) : null}
+          {origem ? (
+            <Link
+              href={origem.href}
+              data-testid="origem-da-tarefa"
+              className="rounded-md text-muted-foreground hover:text-foreground hover:underline focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              {t(origem.rotulo)}
             </Link>
           ) : null}
         </div>

@@ -13217,6 +13217,13 @@ export const DICIONARIO: Traducoes = {
   "Dúvida": { es: "Duda" },
   "Pagamento": { es: "Pago" },
   "Acesso ou cadastro": { es: "Acceso o registro" },
+  // Avisos ao responsável (spec 2026-12-05) — Atendimentos.
+  "avisado às {hora}": { es: "avisado a las {hora}" },
+  "não avisado: sem WhatsApp": { es: "no avisado: sin WhatsApp" },
+  "aviso na fila do WhatsApp": { es: "aviso en la cola de WhatsApp" },
+  "não avisado: o WhatsApp falhou": { es: "no avisado: falló el WhatsApp" },
+  "aviso talvez enviado: o WhatsApp não confirmou": { es: "aviso quizás enviado: el WhatsApp no lo confirmó" },
+  "não avisado: o número não tem WhatsApp": { es: "no avisado: el número no tiene WhatsApp" },
 };
 
 /**

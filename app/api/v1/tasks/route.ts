@@ -43,7 +43,8 @@ export const dynamic = "force-dynamic";
 const COLUNAS =
   // `lead:crm_leads(id, title)` é o negócio embutido para a lista dizer de quem é a
   // tarefa. Vem pela sessão: negócio que a RLS de `crm_leads` esconde chega `null`.
-  "id, organization_id, title, description, due_date, priority, status, lead_id, contact_id, assigned_to, created_by, created_at, updated_at, lead:crm_leads(id, title)";
+  // `avisos_ao_responsavel` (pela FK `tarefa_id`) dá o link "de onde veio" (migration 0456).
+  "id, organization_id, title, description, due_date, priority, status, lead_id, contact_id, assigned_to, created_by, created_at, updated_at, lead:crm_leads(id, title), case_id, aviso_id, avisos_ao_responsavel(origem, conversation_id)";
 
 const criacaoSchema = z.object({
   title: z.string().trim().min(1).max(255),
@@ -101,7 +102,9 @@ export async function GET(req: NextRequest): Promise<Response> {
   let query = supabase
     .from("crm_tasks")
     .select(COLUNAS)
-    .eq("organization_id", authz.org.orgId);
+    .eq("organization_id", authz.org.orgId)
+    // O embutido também só desta organização (sem `!inner`: filtra o embutido, não a tarefa).
+    .eq("avisos_ao_responsavel.organization_id", authz.org.orgId);
   query = encerradas
     ? query.order("updated_at", { ascending: false })
     : query.order("due_date", { ascending: true, nullsFirst: false }).order("created_at", { ascending: false });

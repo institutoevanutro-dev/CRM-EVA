@@ -233,6 +233,8 @@ describe("/api/v1/tasks — o negócio embutido e a tarefa que a sessão não en
     expect(consultas[0]?.select).toContain("lead:crm_leads(id, title)");
     expect(consultas[0]?.filtros).toEqual([
       ["eq", "organization_id", ORG],
+      // O aviso embutido (de onde a tarefa veio) também só desta organização.
+      ["eq", "avisos_ao_responsavel.organization_id", ORG],
       ["eq", "lead_id", LEAD],
     ]);
   });

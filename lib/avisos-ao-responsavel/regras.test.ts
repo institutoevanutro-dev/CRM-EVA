@@ -1,8 +1,12 @@
 import { describe, expect, it } from "vitest";
 
+import { DICIONARIO } from "@/lib/i18n/dicionario";
+
 import {
   ASSUNTO_PADRAO,
   ERRO_CANAL_DESCONECTADO,
+  ERRO_ENVIO_INCERTO,
+  ERRO_NUMERO_SEM_WHATSAPP,
   ERRO_ORIGEM_ENCERRADA,
   TITULO_DO_HANDOFF,
   encurtar,
@@ -148,6 +152,33 @@ describe("rótulo da entrega em Atendimentos", () => {
     expect(rotuloDaEntrega({ status: "falhou", enviado_em: null, erro: ERRO_CANAL_DESCONECTADO })?.chave).toBe(
       "não avisado: o WhatsApp falhou",
     );
+  });
+
+  it("envio incerto não diz 'falhou': a mensagem pode ter saído", () => {
+    expect(rotuloDaEntrega({ status: "falhou", enviado_em: null, erro: ERRO_ENVIO_INCERTO })?.chave).toBe(
+      "aviso talvez enviado: o WhatsApp não confirmou",
+    );
+  });
+
+  it("número sem conta no WhatsApp é diferente de pessoa sem número cadastrado", () => {
+    expect(rotuloDaEntrega({ status: "falhou", enviado_em: null, erro: ERRO_NUMERO_SEM_WHATSAPP })?.chave).toBe(
+      "não avisado: o número não tem WhatsApp",
+    );
+  });
+
+  it("todo rótulo tem espanhol (a tela passa a chave por t() dinâmico, que a varredura de i18n não lê)", () => {
+    const entregas = [
+      { status: "enviado", enviado_em: null, erro: null },
+      { status: "sem_whatsapp", enviado_em: null, erro: null },
+      { status: "pendente", enviado_em: null, erro: null },
+      { status: "falhou", enviado_em: null, erro: ERRO_CANAL_DESCONECTADO },
+      { status: "falhou", enviado_em: null, erro: ERRO_ENVIO_INCERTO },
+      { status: "falhou", enviado_em: null, erro: ERRO_NUMERO_SEM_WHATSAPP },
+    ] as const;
+    for (const e of entregas) {
+      const chave = rotuloDaEntrega(e)!.chave;
+      expect(DICIONARIO[chave]?.es, `'${chave}' sem espanhol`).toBeTruthy();
+    }
   });
 
   it("origem encerrada e caso sem aviso não têm rótulo", () => {

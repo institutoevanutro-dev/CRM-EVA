@@ -154,7 +154,12 @@ export function rotuloDaEntrega(e: EntregaDoAviso | null): { chave: string; hora
     case "pendente":
       return { chave: "aviso na fila do WhatsApp", hora: null };
     case "falhou":
-      return e.erro === ERRO_ORIGEM_ENCERRADA ? null : { chave: "não avisado: o WhatsApp falhou", hora: null };
+      if (e.erro === ERRO_ORIGEM_ENCERRADA) return null;
+      // O WAHA não respondeu: a mensagem PODE ter saído (e não se reenvia).
+      if (e.erro === ERRO_ENVIO_INCERTO) return { chave: "aviso talvez enviado: o WhatsApp não confirmou", hora: null };
+      // O número existe na equipe, mas não tem conta no WhatsApp (≠ `sem_whatsapp`: sem número cadastrado).
+      if (e.erro === ERRO_NUMERO_SEM_WHATSAPP) return { chave: "não avisado: o número não tem WhatsApp", hora: null };
+      return { chave: "não avisado: o WhatsApp falhou", hora: null };
   }
 }
 

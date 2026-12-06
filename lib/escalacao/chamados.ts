@@ -38,6 +38,11 @@ export interface ChamadoDaLista {
   conversation_id: string;
   contact_name: string | null;
   contact_phone: string | null;
+  /**
+   * Quem ficou com o caso (avisos ao responsável, migration 0456). Opcional no
+   * tipo só para os fixtures antigos; `achatarContato` sempre o preenche.
+   */
+  responsavel_user_id?: string | null;
 }
 
 export interface EventoDoChamado {
@@ -57,11 +62,11 @@ export interface ChamadoDetalhado extends ChamadoDaLista {
 }
 
 const COLUNAS_LISTA =
-  "id, title, summary, blocker, status, kind, opened_at, conversation_id, " +
+  "id, title, summary, blocker, status, kind, opened_at, conversation_id, responsavel_user_id, " +
   "conversations:conversation_id(contacts:contact_id(name, phone_number))";
 
 const COLUNAS_DETALHE =
-  "id, title, summary, blocker, status, kind, source, opened_at, closed_at, conversation_id, " +
+  "id, title, summary, blocker, status, kind, source, opened_at, closed_at, conversation_id, responsavel_user_id, " +
   "conversations:conversation_id(contacts:contact_id(name, phone_number))";
 
 interface LinhaComContato {
@@ -73,6 +78,7 @@ interface LinhaComContato {
   kind: string | null;
   opened_at: string;
   conversation_id: string;
+  responsavel_user_id?: string | null;
   source?: string;
   closed_at?: string | null;
   conversations: { contacts: { name: string | null; phone_number: string | null } | null } | null;
@@ -94,6 +100,7 @@ function achatarContato(r: LinhaComContato): ChamadoDaLista {
     conversation_id: r.conversation_id,
     contact_name: r.conversations?.contacts?.name ?? null,
     contact_phone: r.conversations?.contacts?.phone_number ?? null,
+    responsavel_user_id: r.responsavel_user_id ?? null,
   };
 }
 
