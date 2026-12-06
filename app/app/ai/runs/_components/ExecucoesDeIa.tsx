@@ -21,6 +21,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { useT } from "@/hooks/i18n/useT";
+import { useFocoNaPrimeiraNova } from "@/hooks/ui/useFocoNaPrimeiraNova";
 import { CabecalhoDaPagina } from "@/components/shell/CabecalhoDaPagina";
 
 /**
@@ -77,6 +78,7 @@ export function ExecucoesDeIa() {
   const [erro, setErro] = useState<string | null>(null);
   const [soErros, setSoErros] = useState(false);
   const [aVista, setAVista] = useState(POR_VEZ);
+  const [linhasRef, pedirFoco] = useFocoNaPrimeiraNova<HTMLDivElement>();
 
   const carregar = useCallback(async () => {
     // Mesmo tratamento do painel de provedores, e pela mesma razão medida lá:
@@ -188,7 +190,7 @@ export function ExecucoesDeIa() {
             : t("Nenhuma execução ainda. Assim que o agente atender alguém, aparece aqui.")}
         </Card>
       ) : (
-        <div className="space-y-2">
+        <div className="space-y-2" ref={linhasRef}>
           {execucoes.slice(0, aVista).map((e) => (
             <Card
               key={e.id}
@@ -257,7 +259,15 @@ export function ExecucoesDeIa() {
           {execucoes.length > aVista && (
             <div className="flex justify-center pt-2">
               {/* O número fica FORA do `t()`: frase montada não casa chave do dicionário. */}
-              <Button variant="outline" size="sm" onClick={() => setAVista((n) => n + POR_VEZ)}>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => {
+                  // Último clique: o botão some, e o foco vai para a primeira execução que entra.
+                  if (execucoes.length - aVista <= POR_VEZ) pedirFoco(aVista);
+                  setAVista((n) => n + POR_VEZ);
+                }}
+              >
                 {t("Ver mais")} {Math.min(POR_VEZ, execucoes.length - aVista)}
               </Button>
             </div>

@@ -620,7 +620,11 @@ function CamposDoFunil({
           <span className="text-xs font-normal text-muted-foreground">
             {preenchidos} {t("de")} {visiveis.length} {t("preenchidos")}
           </span>
-          {naoSalvo && <span className="text-xs font-medium text-warning-fg">{t("não salvo")}</span>}
+          {/* A região fica na tela mesmo vazia: leitor de tela só anuncia o
+              texto que ENTRA numa região viva que já existia. */}
+          <span aria-live="polite" className="text-xs font-medium text-warning-fg">
+            {naoSalvo ? t("não salvo") : null}
+          </span>
         </span>
       }
     >
@@ -631,13 +635,10 @@ function CamposDoFunil({
         mode="lead"
         className="gap-3 md:grid-cols-1"
       />
-      <Button
-        size="sm"
-        className="h-7 w-full text-xs"
-        disabled={edit.isPending}
-        onClick={() => void salvar()}
-      >
-        {edit.isPending ? "Salvando…" : "Salvar"}
+      {/* Sem `h-7`: ele vencia a altura de toque do botão pequeno e o Salvar
+          media 28 px na folha do celular. */}
+      <Button size="sm" className="w-full" disabled={edit.isPending} onClick={() => void salvar()}>
+        {edit.isPending ? t("Salvando…") : t("Salvar")}
       </Button>
     </Sanfona>
   );

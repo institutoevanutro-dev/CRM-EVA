@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useClaimConversation } from "@/hooks/inbox/useClaimConversation";
 import { LIMITE_MAXIMO_DO_RADAR, useAtRiskLeads, type AtRiskLead } from "@/hooks/leads/useAtRiskLeads";
+import { useFocoNaPrimeiraNova } from "@/hooks/ui/useFocoNaPrimeiraNova";
 import type { RiskBucket } from "@/lib/leads/risk-radar";
 import {
   ArrowRight,
@@ -56,6 +57,10 @@ export function RiskRadarList() {
   const [limite, setLimite] = useState(50);
   const { data, isLoading, isError, refetch } = useAtRiskLeads(limite);
   const [verTodas, setVerTodas] = useState(false);
+  // O "Ver mais" do radar pede a lista inteira e some: o foco vai para a linha
+  // que abre a primeira demanda nova, quando a resposta chegar.
+  const [semPassoRef, pedirFocoSemPasso] = useFocoNaPrimeiraNova<HTMLUListElement>(":scope > li > a");
+  const [listaRef, pedirFocoDaLista] = useFocoNaPrimeiraNova<HTMLUListElement>(":scope > li > a");
 
   if (isLoading) {
     return (
@@ -125,7 +130,7 @@ export function RiskRadarList() {
               "Ninguém marcou o que acontece a seguir. Cada uma é alguém esperando sem que nada esteja combinado.",
             )}
           </p>
-          <ul className="flex flex-col gap-1">
+          <ul className="flex flex-col gap-1" ref={semPassoRef}>
             {(verTodas ? semPasso : semPasso.slice(0, PRIMEIRAS_PENDENCIAS)).map((d) => (
               <li key={d.id}>
                 {/* A linha abre o contato (item 195): era só texto. */}
@@ -149,7 +154,18 @@ export function RiskRadarList() {
             </button>
           ) : null}
           {verTodas && totalSemPasso > semPasso.length ? (
-            <MostrandoDe mostrando={semPasso.length} total={totalSemPasso} onVerMais={podeVerMais ? () => setLimite(LIMITE_MAXIMO_DO_RADAR) : undefined} />
+            <MostrandoDe
+              mostrando={semPasso.length}
+              total={totalSemPasso}
+              onVerMais={
+                podeVerMais
+                  ? () => {
+                      pedirFocoSemPasso(semPasso.length);
+                      setLimite(LIMITE_MAXIMO_DO_RADAR);
+                    }
+                  : undefined
+              }
+            />
           ) : null}
         </section>
       ) : null}
@@ -166,7 +182,7 @@ export function RiskRadarList() {
         </Badge>
       </div>
 
-      <ul className="divide-y divide-border rounded-lg border border-border">
+      <ul className="divide-y divide-border rounded-lg border border-border" ref={listaRef}>
         {data.items.map((lead) => (
           <RadarRow key={lead.id} lead={lead} />
         ))}
@@ -176,7 +192,14 @@ export function RiskRadarList() {
         <MostrandoDe
           mostrando={data.items.length}
           total={data.total}
-          onVerMais={podeVerMais ? () => setLimite(LIMITE_MAXIMO_DO_RADAR) : undefined}
+          onVerMais={
+            podeVerMais
+              ? () => {
+                  pedirFocoDaLista(data.items.length);
+                  setLimite(LIMITE_MAXIMO_DO_RADAR);
+                }
+              : undefined
+          }
         />
       ) : null}
     </div>

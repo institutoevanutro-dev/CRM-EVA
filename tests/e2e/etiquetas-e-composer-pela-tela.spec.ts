@@ -38,6 +38,7 @@ import { createClient } from "@supabase/supabase-js";
 
 import { carregarEnvLocal } from "../../scripts/lib/env-de-teste";
 import { abrirPainelDoContato } from "./helpers/acoes-da-conversa";
+import { buscarEtiqueta } from "./helpers/buscar-etiqueta";
 
 const CREDS_PATH = path.join(process.cwd(), ".e2e-creds.json");
 const EVIDENCIA = path.join(process.cwd(), ".superpowers/evidence/etiquetas-e-composer");
@@ -285,9 +286,8 @@ test.describe("Etiquetas e compositor (portes de 15/10)", () => {
 
     await page.goto("/app/settings/tags");
     // A lista mostra 25 por vez: acha as duas pela busca, como quem usa ("1510" casa FICA e SAI).
-    await page.getByRole("searchbox", { name: "Buscar etiqueta" }).fill("1510");
     const linhaSai = page.locator("tr", { has: page.getByText(SAI, { exact: true }) });
-    await expect(linhaSai).toBeVisible({ timeout: 30_000 });
+    await buscarEtiqueta(page, "1510", linhaSai, 30_000);
     await linhaSai.getByRole("button", { name: "Excluir", exact: true }).click();
     await page.getByRole("button", { name: "Confirmar", exact: true }).click();
     await expect(linhaSai).toHaveCount(0, { timeout: 15_000 });

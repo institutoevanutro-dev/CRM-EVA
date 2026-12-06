@@ -43,7 +43,11 @@ vi.mock("./_mapping", () => ({
 }));
 vi.mock("./_cor", () => ({
   useCorDoFunil: () => ({ cor: null, mudarCor: vi.fn(), ocupado: false }),
-  NomeDoFunil: ({ pipeline }: { pipeline: { name: string } }) => <h2>{pipeline.name}</h2>,
+  NomeDoFunil: ({ pipeline }: { pipeline: { name: string } }) => (
+    <span role="heading" aria-level={2}>
+      {pipeline.name}
+    </span>
+  ),
   CorDoFunil: () => null,
 }));
 // O resumo de cada funil conta as etapas pela mesma leitura da seção de etapas.
@@ -109,7 +113,8 @@ describe("um campo multiselect já gravado", () => {
     const seletor = screen.getByLabelText(/Tipo do campo 1/i);
     // O texto do gatilho do Radix é o rótulo do item casado. Vazio = nenhum
     // `SelectItem` bateu com o `value`, que é exatamente o defeito.
-    expect(seletor.textContent?.trim()).toBe("multiselect");
+    // E o rótulo é o nome que a pessoa lê, não o valor gravado ("multiselect").
+    expect(seletor.textContent?.trim()).toBe("Várias opções");
   });
 
   it("deixa editar as opções — sem isso o campo fica só de leitura", () => {
@@ -270,6 +275,15 @@ describe("a tela das Etapas do funil abre dobrada", () => {
     expect(resumo.textContent).toContain("3 etapas · 1 campo");
   });
 
+  it("nenhum resumo leva elemento de bloco, e os títulos dos blocos seguem sendo títulos", () => {
+    render(<PipelinesClient pipelines={[FUNIL]} podeEditarConfig />);
+
+    expect(document.querySelectorAll("summary :is(div, p, h1, h2, h3, h4, h5, h6)")).toHaveLength(0);
+    for (const nome of ["Etapas deste funil", "Para onde o card vai em cada passo", "Vocabulário e campos"]) {
+      expect(screen.getByRole("heading", { name: nome, level: 3 }).closest("summary")).not.toBeNull();
+    }
+  });
+
   it("um funil só já vem aberto: não há o que escolher", () => {
     render(<PipelinesClient pipelines={[FUNIL]} podeEditarConfig />);
     expect(funis().map((f) => f.open)).toEqual([true]);
@@ -296,7 +310,8 @@ describe("a tela das Etapas do funil abre dobrada", () => {
     expect(campos().map((c) => c.open)).toEqual([false]);
     const resumo = resumoDe(campos()[0]!);
     expect(resumo.textContent).toContain("Procedimentos de interesse");
-    expect(resumo.textContent).toContain("multiselect");
+    expect(resumo.textContent).toContain("Várias opções");
+    expect(resumo.textContent).not.toContain("multiselect");
 
     fireEvent.click(screen.getByRole("button", { name: /Adicionar campo/i, hidden: true }));
     expect(campos().map((c) => c.open)).toEqual([false, true]);

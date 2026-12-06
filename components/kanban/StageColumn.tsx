@@ -2,6 +2,7 @@
 import { Droppable } from "@hello-pangea/dnd";
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { useT } from "@/hooks/i18n/useT";
+import { useFocoNaPrimeiraNova } from "@/hooks/ui/useFocoNaPrimeiraNova";
 import { cn } from "@/lib/utils";
 import type { Lead } from "@/lib/types/leads";
 import type { Stage } from "@/lib/kanban/types";
@@ -97,6 +98,9 @@ export function StageColumn({
     [leads, limitada, necessario],
   );
   const escondidos = leads.length - mostrados.length;
+  // A ref do foco vai na coluna, e não no corpo: o corpo já tem a ref do arraste,
+  // e juntar as duas numa função criava uma nova a cada desenho.
+  const [colunaRef, pedirFoco] = useFocoNaPrimeiraNova<HTMLDivElement>("[data-cards-da-etapa] > *");
 
   // A ordem e a seleção chegam ao `aoSelecionar` por ref: com elas nas
   // dependências, marcar ou mover um card trocava a função que todos os cards
@@ -136,6 +140,7 @@ export function StageColumn({
 
   return (
     <div
+      ref={colunaRef}
       className="flex min-h-full w-80 shrink-0 flex-col rounded-lg border border-border bg-surface-muted/40"
       style={tingida?.coluna}
       data-etapa-do-quadro={stage.id}
@@ -214,6 +219,7 @@ export function StageColumn({
           <div
             ref={provided.innerRef}
             {...provided.droppableProps}
+            data-cards-da-etapa
             className={cn(
               "flex flex-1 flex-col gap-2 rounded-b-lg p-2 transition-colors",
               snapshot.isDraggingOver && "bg-accent-soft/60 ring-2 ring-inset ring-accent/40",
@@ -240,12 +246,16 @@ export function StageColumn({
             {escondidos > 0 && (
               <button
                 type="button"
-                onClick={() => setLimite((n) => n + CARDS_POR_VEZ)}
+                onClick={() => {
+                  // Último clique: o botão some, e o foco vai para o primeiro card que entra.
+                  if (escondidos <= CARDS_POR_VEZ) pedirFoco(mostrados.length);
+                  setLimite((n) => n + CARDS_POR_VEZ);
+                }}
                 className="rounded-md border border-dashed border-border py-1.5 text-xs font-medium text-text-muted hover:bg-surface hover:text-text"
                 data-testid="mostrar-mais-da-coluna"
                 title={`${mostrados.length} / ${leads.length}`}
               >
-                {t("Mostrar mais")} {Math.min(CARDS_POR_VEZ, escondidos)}
+                {t("Ver mais")} {Math.min(CARDS_POR_VEZ, escondidos)}
               </button>
             )}
             {leads.length === 0 && !snapshot.isDraggingOver && (

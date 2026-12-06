@@ -52,6 +52,7 @@ import { Label } from "@/components/ui/label";
 import { BarraDeFiltros, FiltroDeBusca } from "@/components/shell/BarraDeFiltros";
 import { ChipDeEtiqueta } from "@/components/tags/ChipDeEtiqueta";
 import { invalidarCoresDasEtiquetas } from "@/components/tags/CoresDasEtiquetas";
+import { useFocoNaPrimeiraNova } from "@/hooks/ui/useFocoNaPrimeiraNova";
 import { cn } from "@/lib/utils";
 import { NOME_DO_TOM, PALETA_DE_ETIQUETAS, normalizarCorDeEtiqueta } from "@/lib/tags/cor-da-etiqueta";
 import { traduzir } from "@/lib/i18n/dicionario";
@@ -139,6 +140,7 @@ export function PainelDeTags({ tags, idioma }: { tags: LinhaDeVocabulario[]; idi
   const [ocupado, setOcupado] = useState(false);
   const [busca, setBusca] = useState("");
   const [aVista, setAVista] = useState(POR_VEZ);
+  const [linhasRef, pedirFoco] = useFocoNaPrimeiraNova<HTMLTableSectionElement>();
 
   /** Sem acento e sem caixa: quem digita "orcamento" acha "Orçamento". */
   const achadas = useMemo(() => {
@@ -319,7 +321,7 @@ export function PainelDeTags({ tags, idioma }: { tags: LinhaDeVocabulario[]; idi
               <th className="p-3 font-medium">{t("Ações")}</th>
             </tr>
           </thead>
-          <tbody className="@max-4xl:block">
+          <tbody ref={linhasRef} className="@max-4xl:block">
             {achadas.slice(0, aVista).map((linha) => (
               <tr
                 key={linha.tag}
@@ -389,7 +391,15 @@ export function PainelDeTags({ tags, idioma }: { tags: LinhaDeVocabulario[]; idi
         {achadas.length > aVista && (
           <div className="flex justify-center border-t border-border/60 p-3">
             {/* O número fica FORA do `t()`: frase montada não casa chave do dicionário. */}
-            <Button variant="outline" size="sm" onClick={() => setAVista((n) => n + POR_VEZ)}>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => {
+                // Último clique: o botão some, e o foco vai para a primeira linha que entra.
+                if (achadas.length - aVista <= POR_VEZ) pedirFoco(aVista);
+                setAVista((n) => n + POR_VEZ);
+              }}
+            >
               {t("Ver mais")} {Math.min(POR_VEZ, achadas.length - aVista)}
             </Button>
           </div>
