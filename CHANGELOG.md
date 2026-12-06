@@ -8,6 +8,12 @@ Se você roda o DeskcommCRM numa VPS, **leia a seção da versão para a qual es
 
 ## [Não lançado]
 
+## [5.60.0] — 2026-12-06
+
+### Alterado
+
+- **Central de avisos mostra um assunto por linha** A Central era uma lista corrida: com muitos avisos abertos, o mesmo assunto se repetia dezenas de vezes, cada um com o seu botão. Agora cada assunto ocupa uma linha, com a gravidade, quantos avisos tem e desde quando; um clique abre os avisos dele, 10 de cada vez, com "Ver mais". Dentro do assunto cada aviso mostra a própria gravidade, e há um botão novo que resolve todos os avisos daquele assunto de uma vez, depois de confirmar. Os botões de lote (o do assunto e o "Marcar todos resolvidos") fecham o que a tela mostrava: um aviso que chega enquanto você decide continua aberto, e os resolvidos em lote passam a guardar a data em que foram resolvidos. Quem tem até 20 avisos abertos continua vendo tudo aberto, como antes. Quando o número da aba (os abertos da organização) é maior que o do sino e do Início (os que chegam a você), uma frase em cima da lista mostra a conta. O sino passou a mostrar o número de verdade até 999, em vez de parar em "99+". Nada foi tirado: "Marcar todos resolvidos" e a aba Resolvidos continuam lá. Vem na atualização, sem precisar fazer nada.
+
 ## [5.59.9] — 2026-12-06
 
 ### Corrigido
@@ -10663,7 +10669,8 @@ Primeira versão marcada do DeskcommCRM. O projeto vinha sendo desenvolvido publ
 
 - **Node 22 é obrigatório para desenvolvimento.** A suíte de invariantes instancia o cliente do Supabase, que exige o `WebSocket` global — nativo apenas a partir do Node 22. Isso não afeta quem apenas hospeda: a VPS roda a imagem pronta.
 
-[Não lançado]: https://github.com/melgarafael/DeskcommCRM/compare/v5.59.9...HEAD
+[Não lançado]: https://github.com/melgarafael/DeskcommCRM/compare/v5.60.0...HEAD
+[5.60.0]: https://github.com/melgarafael/DeskcommCRM/compare/v5.59.9...v5.60.0
 [5.59.9]: https://github.com/melgarafael/DeskcommCRM/compare/v5.59.8...v5.59.9
 [5.59.8]: https://github.com/melgarafael/DeskcommCRM/compare/v5.59.7...v5.59.8
 [5.59.7]: https://github.com/melgarafael/DeskcommCRM/compare/v5.59.6...v5.59.7
