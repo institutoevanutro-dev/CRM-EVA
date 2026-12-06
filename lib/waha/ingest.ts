@@ -15,6 +15,7 @@ import { lancarFalhaDeIngestao } from "@/lib/waha/falha-transitoria";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { audit } from "@/lib/audit";
+import { ehNumeroDeAvisoDaEquipe } from "@/lib/avisos-ao-responsavel/numero-da-equipe";
 import { sincronizarSaudeDaConexao } from "@/lib/channels/health";
 import { marcarConversaComMensagem } from "@/lib/channels/marcar-conversa";
 import { aplicarEfeitosPosEntrada } from "@/lib/channels/pos-entrada";
@@ -795,6 +796,12 @@ async function handleInbound(
     return;
   }
 
+  // O "ok" de quem recebe os avisos ao responsável não é paciente: não vira
+  // contato, conversa nem turno da IA (spec 2026-12-05). Na dúvida, passa.
+  if (await ehNumeroDeAvisoDaEquipe(admin, session.organization_id, parsed.phone ?? telefoneAlternativoDe(p))) {
+    return;
+  }
+
   const contactId = await upsertContact(
     admin,
     session.organization_id,
@@ -1104,6 +1111,12 @@ async function handleOutboundFromUserPhone(
   // duplicata desta guarda, descartando calado justamente o caso que se quer ver.
   if (!ehEnderecavel(parsed)) {
     await avisarChatNaoReconhecido(admin, session.organization_id, session.id, chatId, "outbound");
+    return;
+  }
+
+  // O eco do aviso que a clínica mandou à equipe (e o que alguém digitar no
+  // celular da clínica para esse número) não é conversa com paciente.
+  if (await ehNumeroDeAvisoDaEquipe(admin, session.organization_id, parsed.phone ?? telefoneAlternativoDe(p))) {
     return;
   }
 
