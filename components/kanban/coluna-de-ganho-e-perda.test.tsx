@@ -27,6 +27,8 @@ const h = vi.hoisted(() => ({
   horas: new Map<string, number | null>(),
   arrastandoPorCima: [] as Array<(v: boolean) => void>,
   montados: { perda: 0, editar: 0 },
+  // A mesma função a cada desenho, como a do Droppable de verdade.
+  refDoArraste: vi.fn(),
 }));
 
 vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (s: string) => s }));
@@ -43,7 +45,7 @@ vi.mock("@hello-pangea/dnd", async () => {
       return (
         <>
           {children(
-            { innerRef: () => {}, droppableProps: {}, placeholder: null },
+            { innerRef: h.refDoArraste, droppableProps: {}, placeholder: null },
             { isDraggingOver: over },
           )}
         </>
@@ -123,6 +125,7 @@ beforeEach(() => {
   h.renders.clear();
   h.arrastandoPorCima.length = 0;
   h.montados = { perda: 0, editar: 0 };
+  h.refDoArraste.mockClear();
 });
 afterEach(cleanup);
 
@@ -145,6 +148,15 @@ describe("ganho e perda de 50 em 50", () => {
     expect(screen.queryByTestId("mostrar-mais-da-coluna")).toBeNull();
     // O botão sumiu: o foco vai para o primeiro card que entrou, e não para o <body>.
     expect(document.activeElement).toBe(screen.getAllByTestId("card")[100]);
+  });
+
+  it("redesenhar a coluna não desliga e religa a ref do arraste", () => {
+    render(coluna(etapa({ is_lost: true }), negocios(3, "s-perdido")));
+    expect(h.refDoArraste).toHaveBeenCalledTimes(1);
+    h.refDoArraste.mockClear();
+    // O arraste passando por cima redesenha o corpo da coluna.
+    act(() => h.arrastandoPorCima[0]!(true));
+    expect(h.refDoArraste).not.toHaveBeenCalled();
   });
 
   it("selecionar a etapa marca a coluna inteira, não só os mostrados", async () => {

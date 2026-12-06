@@ -83,6 +83,17 @@ describe("painel de Etiquetas — 25 por vez e busca", () => {
     expect(document.activeElement).toBe(linhas()[50]);
   });
 
+  it("o foco só vai para a lista se ficou sem dono: quem está na busca continua na busca", () => {
+    montar(muitas(30));
+    // O `fireEvent.click` aciona o botão sem mexer no foco, que segue na busca.
+    // (Num navegador o clique do mouse tira o foco de lá; o que se guarda aqui é
+    // a regra: foco que tem dono não é levado.)
+    busca().focus();
+    fireEvent.click(verMais()!);
+    expect(verMais()).toBeNull();
+    expect(document.activeElement).toBe(busca());
+  });
+
   it("com 25 ou menos não há botão", () => {
     montar(muitas(25));
     expect(linhas()).toHaveLength(25);

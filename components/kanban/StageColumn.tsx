@@ -98,7 +98,9 @@ export function StageColumn({
     [leads, limitada, necessario],
   );
   const escondidos = leads.length - mostrados.length;
-  const [cardsRef, pedirFoco] = useFocoNaPrimeiraNova<HTMLDivElement>();
+  // A ref do foco vai na coluna, e não no corpo: o corpo já tem a ref do arraste,
+  // e juntar as duas numa função criava uma nova a cada desenho.
+  const [colunaRef, pedirFoco] = useFocoNaPrimeiraNova<HTMLDivElement>("[data-cards-da-etapa] > *");
 
   // A ordem e a seleção chegam ao `aoSelecionar` por ref: com elas nas
   // dependências, marcar ou mover um card trocava a função que todos os cards
@@ -138,6 +140,7 @@ export function StageColumn({
 
   return (
     <div
+      ref={colunaRef}
       className="flex min-h-full w-80 shrink-0 flex-col rounded-lg border border-border bg-surface-muted/40"
       style={tingida?.coluna}
       data-etapa-do-quadro={stage.id}
@@ -214,11 +217,9 @@ export function StageColumn({
       <Droppable droppableId={stage.id} type="LEAD">
         {(provided, snapshot) => (
           <div
-            ref={(no) => {
-              provided.innerRef(no);
-              cardsRef.current = no;
-            }}
+            ref={provided.innerRef}
             {...provided.droppableProps}
+            data-cards-da-etapa
             className={cn(
               "flex flex-1 flex-col gap-2 rounded-b-lg p-2 transition-colors",
               snapshot.isDraggingOver && "bg-accent-soft/60 ring-2 ring-inset ring-accent/40",
