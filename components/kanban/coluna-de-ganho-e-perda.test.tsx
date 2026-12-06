@@ -1,7 +1,7 @@
 /**
  * Funil rápido, a COLUNA e o menu do card (porte do #4801 do original). Mede:
  *
- * 1. Colunas de ganho e perda desenham 50 cards e um "Mostrar mais"; o contador
+ * 1. Colunas de ganho e perda desenham 50 cards e um "Ver mais"; o contador
  *    segue o total; as abertas desenham todos.
  * 2. O card do dossiê aberto (`?lead=`) aparece mesmo além do corte, e continua
  *    na tela quando o dossiê fecha.
@@ -134,15 +134,17 @@ describe("ganho e perda de 50 em 50", () => {
     expect(screen.getAllByTestId("card")).toHaveLength(50);
     expect(screen.getByText("120")).toBeTruthy(); // o contador da coluna é o total
     const botao = screen.getByTestId("mostrar-mais-da-coluna");
-    expect(botao.textContent).toBe("Mostrar mais 50");
+    expect(botao.textContent).toBe("Ver mais 50");
 
     await user.click(botao);
     expect(screen.getAllByTestId("card")).toHaveLength(100);
-    expect(screen.getByTestId("mostrar-mais-da-coluna").textContent).toBe("Mostrar mais 20");
+    expect(screen.getByTestId("mostrar-mais-da-coluna").textContent).toBe("Ver mais 20");
 
     await user.click(screen.getByTestId("mostrar-mais-da-coluna"));
     expect(screen.getAllByTestId("card")).toHaveLength(120);
     expect(screen.queryByTestId("mostrar-mais-da-coluna")).toBeNull();
+    // O botão sumiu: o foco vai para o primeiro card que entrou, e não para o <body>.
+    expect(document.activeElement).toBe(screen.getAllByTestId("card")[100]);
   });
 
   it("selecionar a etapa marca a coluna inteira, não só os mostrados", async () => {

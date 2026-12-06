@@ -1,7 +1,7 @@
 "use client";
 
 import { useT } from "@/hooks/i18n/useT";
-import { useId, useState, useTransition } from "react";
+import { type ReactNode, useId, useState, useTransition } from "react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
@@ -65,6 +65,24 @@ export interface PipelineRow {
  * nasce oferecido aqui.
  */
 export const TIPOS_DE_CAMPO = customFieldSchema.shape.type.options;
+
+/**
+ * O nome de cada tipo NA TELA. O valor gravado ("text", "select") é do schema;
+ * quem configura o funil lê português. `Record` de propósito: tipo novo no
+ * schema sem nome aqui não compila.
+ */
+const NOME_DO_TIPO: Record<(typeof TIPOS_DE_CAMPO)[number], string> = {
+  text: "Texto",
+  textarea: "Texto longo",
+  number: "Número",
+  date: "Data",
+  select: "Uma opção",
+  multiselect: "Várias opções",
+  boolean: "Sim ou não",
+  email: "E-mail",
+  phone: "Telefone",
+  url: "Link",
+};
 
 /** Tipos cujo valor sai de uma lista fechada — são os que mostram o campo de opções. */
 /**
@@ -241,7 +259,7 @@ function FunilEmSanfona({
         data-bloco="etapas"
         className={CLASSE_DO_BLOCO}
         classeDoConteudo={CONTEUDO_DO_BLOCO}
-        titulo={<h3>{t("Etapas deste funil")}</h3>}
+        titulo={<TituloDoBloco>{t("Etapas deste funil")}</TituloDoBloco>}
       >
         <StagesSection pipelineId={pipeline.id} ancoraMapeamento={ancoraDoMapeamento(pipeline.id)} />
       </Sanfona>
@@ -253,7 +271,7 @@ function FunilEmSanfona({
         data-bloco="mapeamento"
         className={CLASSE_DO_BLOCO}
         classeDoConteudo={CONTEUDO_DO_BLOCO}
-        titulo={<h3>{t("Para onde o card vai em cada passo")}</h3>}
+        titulo={<TituloDoBloco>{t("Para onde o card vai em cada passo")}</TituloDoBloco>}
       >
         <AgentMappingSection pipelineId={pipeline.id} ancoraEtapas={ancoraDasEtapas(pipeline.id)} />
       </Sanfona>
@@ -262,12 +280,21 @@ function FunilEmSanfona({
           data-bloco="campos"
           className={CLASSE_DO_BLOCO}
           classeDoConteudo={CONTEUDO_DO_BLOCO}
-          titulo={<h3>{t("Vocabulário e campos")}</h3>}
+          titulo={<TituloDoBloco>{t("Vocabulário e campos")}</TituloDoBloco>}
         >
           <PipelineEditor pipeline={pipeline} />
         </Sanfona>
       )}
     </Sanfona>
+  );
+}
+
+/** Título de nível 3 que cabe no resumo da sanfona, onde `<h3>` não pode entrar. */
+function TituloDoBloco({ children }: { children: ReactNode }) {
+  return (
+    <span role="heading" aria-level={3}>
+      {children}
+    </span>
   );
 }
 
@@ -435,7 +462,7 @@ function PipelineEditor({ pipeline }: { pipeline: PipelineRow }) {
             classeDoConteudo="grid gap-2 px-4 pb-4 md:grid-cols-[1fr_1fr_8rem_auto]"
             abertaDeInicio={idsDasLinhas[i]?.startsWith("nova-")}
             titulo={<span className="block truncate font-normal">{f.label || f.key}</span>}
-            aoLado={<span className="shrink-0 text-xs font-normal text-muted-foreground">{f.type}</span>}
+            aoLado={<span className="shrink-0 text-xs font-normal text-muted-foreground">{t(NOME_DO_TIPO[f.type])}</span>}
           >
             <Input
               aria-label={`${t("Chave do campo")} ${i + 1}`}
@@ -471,7 +498,7 @@ function PipelineEditor({ pipeline }: { pipeline: PipelineRow }) {
               <SelectContent>
                 {TIPOS_DE_CAMPO.map((tipo) => (
                   <SelectItem key={tipo} value={tipo}>
-                    {tipo}
+                    {t(NOME_DO_TIPO[tipo])}
                   </SelectItem>
                 ))}
               </SelectContent>

@@ -36,6 +36,12 @@ beforeEach(() => vi.clearAllMocks());
  * com o mesmo seletor da etapa, e grava pela rota de funis (migration 0371).
  */
 describe("a cor do funil em Configurações › Funis", () => {
+  it("o nome é título de nível 2 sem ser bloco: ele mora dentro do resumo da linha", () => {
+    render(<CabecalhoDoFunil pipeline={FUNIL} />);
+
+    expect(screen.getByRole("heading", { name: "Pacientes", level: 2 }).tagName).toBe("SPAN");
+  });
+
   it("escolher um tom grava pelo PATCH do funil e mostra o ponto na hora", async () => {
     const user = userEvent.setup();
     render(<CabecalhoDoFunil pipeline={FUNIL} />);

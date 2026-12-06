@@ -51,6 +51,24 @@ describe("soChavesAlteradas — só o que a pessoa alterou", () => {
     expect(payload).toHaveProperty("entrega", "15 dias");
   });
 
+  it("digitar e apagar num campo que estava vazio NÃO é alteração", () => {
+    // A caixa devolve "" (texto) ou [] (várias opções) onde não havia nada: a
+    // pessoa vê o mesmo campo vazio, e o painel avisava "não salvo" à toa.
+    expect(soChavesAlteradas(CARREGADO, { ...CARREGADO, entrega: "" })).toEqual({});
+    expect(soChavesAlteradas(CARREGADO, { ...CARREGADO, entrega: "   " })).toEqual({});
+    expect(soChavesAlteradas(CARREGADO, { ...CARREGADO, interesses: [] })).toEqual({});
+    expect(soChavesAlteradas({ ...CARREGADO, entrega: null }, { ...CARREGADO, entrega: "" })).toEqual({});
+  });
+
+  it("'não' e zero onde não havia resposta SÃO alteração: são resposta, não vazio", () => {
+    expect(soChavesAlteradas(CARREGADO, { ...CARREGADO, aceita: false })).toEqual({ aceita: false });
+    expect(soChavesAlteradas(CARREGADO, { ...CARREGADO, parcelas: 0 })).toEqual({ parcelas: 0 });
+  });
+
+  it("desmarcar todas as opções que estavam marcadas é transmitido", () => {
+    expect(soChavesAlteradas({ interesses: ["a"] }, { interesses: [] })).toEqual({ interesses: [] });
+  });
+
   it("sem nenhuma alteração o payload é vazio", () => {
     expect(soChavesAlteradas(CARREGADO, { ...CARREGADO })).toEqual({});
     expect(soChavesAlteradas(undefined, undefined)).toEqual({});

@@ -10,7 +10,9 @@ import { cn } from "@/lib/utils";
  *
  * `titulo` pode ser um nó (miniatura, título de seção) e `aoLado` fica antes da
  * seta (situação, contagem). Nada que se clica entra no resumo: o resumo
- * inteiro já é o botão de abrir.
+ * inteiro já é o botão de abrir. E nada de bloco (`div`, `p`, `h2`): o
+ * `<summary>` só aceita conteúdo de frase. Título de seção entra como
+ * `<span role="heading" aria-level={n}>`.
  *
  * A seta gira pelo `[open]` da PRÓPRIA sanfona, e não por `group-open`: com uma
  * sanfona dentro da outra, a de dentro giraria junto com a de fora.
@@ -47,7 +49,7 @@ export function Sanfona({
           classeDoResumo,
         )}
       >
-        <div className="min-w-0 flex-1">{titulo}</div>
+        <span className="block min-w-0 flex-1">{titulo}</span>
         {aoLado}
         <CaretDown size={16} aria-hidden data-seta className="shrink-0 transition-transform" />
       </summary>

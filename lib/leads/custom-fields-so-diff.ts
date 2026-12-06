@@ -18,9 +18,17 @@
  * entram no diff. `undefined`, que o JSON não carrega, vira `null` justamente
  * para a limpeza não sumir no caminho até o banco.
  *
+ * VAZIO POR VAZIO NÃO É ALTERAÇÃO: digitar e apagar num campo que nunca teve
+ * valor deixa `""` (ou `[]`, nas várias opções) onde havia nada. A pessoa vê o
+ * mesmo campo vazio; tratar isso como diferença fazia o painel avisar "não
+ * salvo" à toa e mandava um `""` que ninguém pediu. A régua de "vazio" é a
+ * MESMA da conta de preenchidos (`presente`): `false` e `0` são resposta.
+ *
  * Função pura de propósito: é ela que o teste unitário ensaia, e os dois
  * componentes são só quem a chama.
  */
+import { presente } from "@/lib/schemas/mostrar-quando";
+
 export function soChavesAlteradas(
   carregado: Record<string, unknown> | null | undefined,
   atual: Record<string, unknown> | null | undefined,
@@ -38,9 +46,9 @@ export function soChavesAlteradas(
   return saida;
 }
 
-/** `null` e `undefined` são o mesmo estado aqui: "não preenchido". */
+/** `null`, `undefined`, texto em branco e lista vazia são o mesmo estado aqui: "não preenchido". */
 function ausente(v: unknown): boolean {
-  return v === null || v === undefined;
+  return !presente(v);
 }
 
 function ehObjeto(v: unknown): v is Record<string, unknown> {

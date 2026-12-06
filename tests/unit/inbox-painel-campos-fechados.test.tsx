@@ -169,6 +169,43 @@ describe("painel do contato — campos do funil numa linha fechada", () => {
     await waitFor(() => expect(patch).toHaveBeenCalled());
     await waitFor(() => expect(resumo(linha)).not.toContain("não salvo"));
   });
+
+  it("digitar e apagar num campo vazio não avisa 'não salvo' (o campo voltou a ser o que era)", async () => {
+    get.mockResolvedValue(resposta([negocio(campos(6), { c0: "a" })]));
+    montar();
+    const linha = await linhaDosCampos();
+    linha.open = true;
+    const campo = within(linha).getByLabelText("Campo 2");
+    await userEvent.type(campo, "novo");
+    expect(resumo(linha)).toContain("não salvo");
+    await userEvent.clear(campo);
+    expect(resumo(linha)).not.toContain("não salvo");
+    expect(resumo(linha)).toContain("1 de 6 preenchidos");
+  });
+
+  it("o aviso mora numa região viva que já está na tela: leitor de tela anuncia quando ele aparece", async () => {
+    get.mockResolvedValue(resposta([negocio(campos(6), { c0: "a" })]));
+    montar();
+    const linha = await linhaDosCampos();
+    linha.open = true;
+    // A região existe ANTES do aviso: região que nasce junto com o texto não é anunciada.
+    const regiao = linha.querySelector("summary [aria-live]") as HTMLElement;
+    expect(regiao).not.toBeNull();
+    expect(regiao.getAttribute("aria-live")).toBe("polite");
+    expect(regiao.textContent).toBe("");
+    await userEvent.type(within(linha).getByLabelText("Campo 2"), "novo");
+    expect(regiao.textContent).toBe("não salvo");
+  });
+
+  it("o Salvar dos campos não trava a altura em 28 px: vale a altura de toque do botão pequeno", async () => {
+    get.mockResolvedValue(resposta([negocio(campos(6), { c0: "a" })]));
+    montar();
+    const linha = await linhaDosCampos();
+    linha.open = true;
+    const salvar = within(linha).getByRole("button", { name: "Salvar" });
+    expect(salvar.className).not.toMatch(/(^|\s)h-7(\s|$)/);
+    expect(salvar.className).toMatch(/(^|\s)h-11(\s|$)/);
+  });
 });
 
 describe("painel do contato — Atividade mostra as 3 últimas", () => {

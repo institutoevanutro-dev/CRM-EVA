@@ -78,6 +78,17 @@ describe("Execuções de IA — 25 por vez", () => {
     expect(verMais()).toBeNull();
   });
 
+  it("quando o botão some, o foco vai para a primeira execução que entrou", async () => {
+    servir(60);
+    render(<ExecucoesDeIa />);
+    await waitFor(() => expect(linhas()).toBe(25));
+
+    fireEvent.click(verMais()!);
+    fireEvent.click(verMais()!);
+    expect(verMais()).toBeNull();
+    expect(document.activeElement).toBe(document.querySelectorAll('[data-testid^="execucao-"]')[50]);
+  });
+
   it("com 25 ou menos não há botão", async () => {
     servir(25);
     render(<ExecucoesDeIa />);

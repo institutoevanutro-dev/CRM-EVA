@@ -47,10 +47,16 @@ export function useCorDoFunil(pipeline: PipelineRow) {
 export function NomeDoFunil({ pipeline, cor }: { pipeline: PipelineRow; cor: string | null }) {
   const estilo = estiloDoFunil(cor);
   return (
-    <h2 className="flex items-center gap-2 text-base font-semibold" data-cor-do-funil={cor ?? undefined}>
+    // `span` com papel de título, e não `<h2>`: ele mora no resumo da sanfona, que só aceita conteúdo de frase.
+    <span
+      role="heading"
+      aria-level={2}
+      className="flex items-center gap-2 text-base font-semibold"
+      data-cor-do-funil={cor ?? undefined}
+    >
       {estilo ? <span aria-hidden className="size-2.5 shrink-0 rounded-full" style={estilo.ponto} /> : null}
       <span className="truncate">{pipeline.name}</span>
-    </h2>
+    </span>
   );
 }
 
