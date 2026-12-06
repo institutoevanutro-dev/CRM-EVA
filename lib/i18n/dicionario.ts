@@ -13186,6 +13186,8 @@ export const DICIONARIO: Traducoes = {
   "Sai como o modelo aprovado": { es: "Sale como la plantilla aprobada" },
   "Escolha o modelo inteiro: nome e idioma.": { es: "Elige la plantilla completa: nombre e idioma." },
   "Não foi possível ler os modelos deste número. Tente de novo.": { es: "No fue posible leer las plantillas de este número. Inténtalo de nuevo." },
+  // Avisos ao responsável (spec 2026-12-05) — assunto novo.
+  "Clínico": { es: "Clínico" },
 };
 
 /**

@@ -1,6 +1,6 @@
 import { extrairObjetoJsonDoTexto } from '@/lib/agent-engine/texto/extrair-json-do-texto';
 import { setExecutionAgentOperation } from '@/lib/atendimento/fronteira-server';
-import { TIPOS_DE_CASO, TIPOS_DE_CASO_PARA_A_IA } from "@/lib/ai/case-copy";
+import { TIPOS_DE_CASO, TIPOS_DE_CASO_PARA_A_IA, type TipoDeCaso } from "@/lib/ai/case-copy";
 import { DEFAULT_CHANNEL_PROVIDER } from '@/lib/channels/capabilities';
 import { applyPreviewPolicy, previewGateContext, type TurnPreview } from './preview';
 import { emOrdemDeEscrita } from './fila-de-envio';
@@ -4698,6 +4698,8 @@ async function executarTurnoDoAgente(
                   blocker:
                     'Aberto automaticamente: o assistente insistiu numa afirmação clínica ' +
                     '(diagnóstico, remédio, promessa de resultado ou câncer) e o envio foi barrado.',
+                  // Já nasce no assunto Clínico: o dono do assunto recebe o aviso (spec 2026-12-05).
+                  kind: 'clinico' satisfies TipoDeCaso,
                   source: 'guardrail_autofallback',
                   contextSnapshot: buildCaseContextSnapshot(),
                 },

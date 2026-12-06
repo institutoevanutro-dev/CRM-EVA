@@ -195,6 +195,12 @@ describe("fiação do gate — a escolha da organização chega ao send_message"
     expect(FONTE_INBOUND).not.toMatch(/enforceClinicalClaim:\s*false/);
   });
 
+  it("o fail-safe de afirmação clínica abre o caso já como Clínico", () => {
+    const corpo = corpoDoExecute("send_message: tool({", "update_lead_state: tool({");
+    const bloco = corpo.slice(corpo.indexOf("chain.code === 'clinical_claim'"));
+    expect(bloco.slice(0, bloco.indexOf("internal_vocabulary_leak"))).toMatch(/kind:\s*'clinico'/);
+  });
+
   it("o teto do fail-safe deixa ao menos UMA chance de reescrita", () => {
     expect(MAX_VETOS_DE_AFIRMACAO_CLINICA).toBeGreaterThanOrEqual(2);
   });
