@@ -52,9 +52,11 @@ import type { NextRequest } from "next/server";
 
 import { ok, fail } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
+import { rodadaDeHoraEmHora } from "@/lib/avisos-ao-responsavel/handler";
 import { env } from "@/lib/env";
 import { logger } from "@/lib/logger";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { codigoDaFalha } from "@/lib/supabase/em-lotes";
 
 export const dynamic = "force-dynamic";
 
@@ -97,12 +99,11 @@ async function handle(req: NextRequest): Promise<Response> {
     p_limite: LIMITE_DA_VARREDURA,
   });
 
-  if (error) {
-    logger.error("[case-stale-watcher] consulta falhou", { error: error.message, requestId });
-    return fail("internal_error", "Falha ao buscar casos parados.", 500, { requestId });
-  }
+  // A consulta dos lembretes falhar NÃO pula a rodada dos avisos ao
+  // responsável lá embaixo: são independentes. O 500 sai depois dela.
+  if (error) logger.error("[case-stale-watcher] consulta falhou", { error: codigoDaFalha(error), requestId });
 
-  const casos = (data ?? []) as CasoVencido[];
+  const casos = error ? [] : ((data ?? []) as CasoVencido[]);
   let avisados = 0;
   let jaAvisados = 0;
 
@@ -192,8 +193,30 @@ async function handle(req: NextRequest): Promise<Response> {
     });
   }
 
+  // A mesma rodada de hora em hora entrega os avisos ao responsável que
+  // esperavam a janela ou uma nova tentativa, e fecha as tarefas de pedido de
+  // atendente que a equipe já respondeu (Decisão do plano 4). Quem audita é o
+  // `registro` do motor, item a item, só quando houve efeito. Quebrar aqui não
+  // derruba o lembrete, que já foi gravado acima.
+  let avisosAoResponsavel: Awaited<ReturnType<typeof rodadaDeHoraEmHora>> | null = null;
+  try {
+    avisosAoResponsavel = await rodadaDeHoraEmHora();
+  } catch (err) {
+    logger.error("[case-stale-watcher] rodada dos avisos ao responsável falhou", {
+      error: err instanceof Error ? err.name : "desconhecido",
+      requestId,
+    });
+  }
+
+  if (error) return fail("internal_error", "Falha ao buscar casos parados.", 500, { requestId });
+
   return ok(
-    { examinados: casos.length, avisados, ja_avisados: jaAvisados },
+    {
+      examinados: casos.length,
+      avisados,
+      ja_avisados: jaAvisados,
+      avisos_ao_responsavel: avisosAoResponsavel,
+    },
     { requestId },
   );
 }

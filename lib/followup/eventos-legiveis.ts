@@ -201,12 +201,8 @@ export function resumoDoNo(node: FlowNode): NoDoDossie {
       };
     }
     case "notify_team":
-      return {
-        ...base,
-        resumo: node.config.texto.trim()
-          ? `avisa a equipe na Central: "${node.config.texto.trim()}" — sem mensagem ao cliente`
-          : "avisa a equipe na Central, ainda sem texto — sem mensagem ao cliente",
-      };
+      // Desativado em 2026-12-05: o passo só avança pela aresta `always`.
+      return { ...base, resumo: "desativado: só avança para o próximo passo" };
     case "end":
       return { ...base, resumo: `encerra — ${DESFECHO[node.config.outcome] ?? node.config.outcome}` };
   }

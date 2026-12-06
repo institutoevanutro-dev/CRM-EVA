@@ -13,8 +13,13 @@ import { NextRequest } from "next/server";
 vi.mock("@/lib/env", () => ({ env: { INTERNAL_SECRET: "segredo", INTERNAL_CRON_SECRET: "" } }));
 vi.mock("@/lib/audit", () => ({ audit: vi.fn(async () => undefined) }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: vi.fn() }));
+vi.mock("@/lib/avisos-ao-responsavel/handler", () => ({
+  rodadaDeHoraEmHora: vi.fn(async () => ({ tentados: 2, enviados: 1, tarefas_fechadas: 1 })),
+}));
 
 import { audit } from "@/lib/audit";
+import { rodadaDeHoraEmHora } from "@/lib/avisos-ao-responsavel/handler";
+import { logger } from "@/lib/logger";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 const ORG = "11111111-1111-4111-8111-111111111111";
@@ -26,11 +31,16 @@ interface Capturado {
   updates: Array<Record<string, unknown>>;
 }
 
-function admin(casos: Array<Record<string, unknown>>, jaTemAviso: boolean, cap: Capturado) {
+function admin(
+  casos: Array<Record<string, unknown>>,
+  jaTemAviso: boolean,
+  cap: Capturado,
+  erroDaConsulta: { message: string; code?: string } | null = null,
+) {
   return {
     rpc: async (nome: string, args: unknown) => {
       cap.rpc.push({ nome, args });
-      return { data: casos, error: null };
+      return erroDaConsulta ? { data: null, error: erroDaConsulta } : { data: casos, error: null };
     },
     from(tabela: string) {
       if (tabela === "agent_cases") {
@@ -187,5 +197,36 @@ describe("case-stale-watcher", () => {
     const { POST } = await import("./route");
     expect((await POST(new NextRequest("http://localhost/x"))).status).toBe(403);
     expect(createAdminClient).not.toHaveBeenCalled();
+  });
+
+  it("a mesma rodada entrega os avisos pendentes e fecha as tarefas de pedido de atendente respondidas", async () => {
+    vi.mocked(createAdminClient).mockReturnValue(admin([], false, vazio()) as never);
+    const { POST } = await import("./route");
+    const corpo = await (await POST(req())).json();
+    expect(rodadaDeHoraEmHora).toHaveBeenCalledTimes(1);
+    expect(corpo.data.avisos_ao_responsavel).toEqual({ tentados: 2, enviados: 1, tarefas_fechadas: 1 });
+  });
+
+  it("a consulta dos lembretes que falha não pula a rodada dos avisos; o 500 sai depois, e o log leva só o código", async () => {
+    const erro = vi.spyOn(logger, "error").mockImplementation(() => undefined);
+    vi.mocked(createAdminClient).mockReturnValue(
+      admin([], false, vazio(), { message: "texto do banco com 5527990001234", code: "57014" }) as never,
+    );
+    const { POST } = await import("./route");
+    const r = await POST(req());
+    expect(r.status).toBe(500);
+    expect(rodadaDeHoraEmHora).toHaveBeenCalledTimes(1);
+    expect(JSON.stringify(erro.mock.calls)).not.toContain("5527990001234");
+    expect(erro.mock.calls[0]![1]).toMatchObject({ error: "57014" });
+    erro.mockRestore();
+  });
+
+  it("a rodada dos avisos quebrada não derruba a do lembrete", async () => {
+    vi.mocked(rodadaDeHoraEmHora).mockRejectedValueOnce(new Error("banco fora"));
+    vi.mocked(createAdminClient).mockReturnValue(admin([], false, vazio()) as never);
+    const { POST } = await import("./route");
+    const r = await POST(req());
+    expect(r.status).toBe(200);
+    expect((await r.json()).data.avisos_ao_responsavel).toBeNull();
   });
 });

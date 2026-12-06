@@ -133,12 +133,7 @@ export function NodeConfigPanel({ node, onChange, onDelete, ramosLigados }: Prop
             onChange={(config) => onChange({ config })}
           />
         )}
-        {type === "notify_team" && (
-          <NotifyTeamForm
-            config={node.data.config as ConfigOf<"notify_team">}
-            onChange={(config) => onChange({ config })}
-          />
-        )}
+        {type === "notify_team" && <NotifyTeamForm />}
         {type === "end" && (
           <EndForm config={node.data.config as ConfigOf<"end">} onChange={(config) => onChange({ config })} />
         )}

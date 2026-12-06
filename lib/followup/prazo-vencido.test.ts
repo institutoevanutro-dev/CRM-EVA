@@ -89,7 +89,6 @@ function motor(inicio: Date, g = grafo()) {
     insertDeadInboxItem: async () => undefined,
     persistirRespostaFollowup: async () => undefined,
     editarTagDoLead: async () => void efeitos.push("tag"),
-    avisarEquipe: async () => void efeitos.push("aviso"),
   } as unknown as AdminClient;
 
   /** O que o worker de envio faria: fecha o turno com `action_sent` e avança. */

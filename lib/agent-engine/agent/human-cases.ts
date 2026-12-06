@@ -73,8 +73,9 @@ export const openHumanCaseInputSchema = z.strictObject({
   blocker: z.string().min(1).max(1_000),
   /**
    * Do que o caso trata. OPCIONAL e com default: um modelo antigo, um clone com
-   * prompt diferente ou o fail-safe do guardrail continuam abrindo caso sem ele,
-   * e o caso cai em `outro` em vez de ser recusado. Classificação é conveniência
+   * prompt diferente ou o fail-safe do `case_promise` continuam abrindo caso sem
+   * ele, e o caso cai em `outro` em vez de ser recusado (o fail-safe de afirmação
+   * clínica é a exceção: nasce `clinico`). Classificação é conveniência
    * de triagem — nunca pode ser motivo para o pedido do cliente não chegar.
    */
   kind: z.enum(TIPOS_DE_CASO_KEYS).optional(),
@@ -217,8 +218,9 @@ export function instrucaoDePedidoNoCasoAberto(): string {
  *     equipe com a informação. Uma nota ali ficaria num caso cuja bola está com o
  *     cliente, e ninguém da equipe a leria.
  *
- * EXCEÇÃO, `kind` = `outro`: é o "não se encaixa", e o fail-safe do gate sempre
- * abre sem `kind`. Deduplicar por ele esconderia, por exemplo, um comprovante
+ * EXCEÇÃO, `kind` = `outro`: é o "não se encaixa", e os fail-safes dos gates
+ * abrem sem `kind` (cai em `outro`), exceto o de afirmação clínica, que nasce
+ * `clinico`. Deduplicar por `outro` esconderia, por exemplo, um comprovante
  * classificado como `outro` dentro de um caso sem relação. Ali só conta como
  * duplicado um caso aberto `outro` com o MESMO título (o retry da mesma pendência).
  *

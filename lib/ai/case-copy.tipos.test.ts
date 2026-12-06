@@ -63,6 +63,14 @@ describe("vocabulário de assunto do caso", () => {
     expect(tipoDeCasoLabel("agendamento")).toBe(TIPOS_DE_CASO.agendamento);
   });
 
+  it("Clínico existe, com a frase que a IA lê (spec 2026-12-05)", () => {
+    expect(TIPOS_DE_CASO.clinico).toBe("Clínico");
+    expect(TIPOS_DE_CASO_PARA_A_IA.clinico).toBe(
+      "receita, pedido ou resultado de exame, dúvida sobre sintoma, doença ou tratamento",
+    );
+    expect(tipoDeCasoLabel("clinico")).toBe("Clínico");
+  });
+
   it("a lista é curta — muitas categorias produzem classificação inconsistente", () => {
     // Não é preciosismo: o detalhe já mora em `title`/`summary`. Uma lista longa
     // faria o modelo escolher diferente para o mesmo pedido em dias diferentes,

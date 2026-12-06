@@ -63,6 +63,12 @@ export interface Tarefa {
    * só chega a essa pessoa por ser a responsável; ver a migration 0359).
    */
   lead?: NegocioDaTarefa | null;
+  /** Avisos ao responsável (migration 0456): o caso que gerou a tarefa. */
+  case_id?: string | null;
+  /** O aviso da Central (pedido de atendente) que gerou a tarefa. */
+  aviso_id?: string | null;
+  /** Embutido pela rota: de onde o link "Abrir conversa" sai. */
+  avisos_ao_responsavel?: Array<{ origem: string; conversation_id: string | null }> | null;
 }
 
 export interface NovaTarefa {

@@ -23,10 +23,13 @@ type FiltroDeSituacao = "aberto" | SituacaoDaTarefa;
 
 export function TarefasClient({
   podeEditar,
+  papel,
   usuarioId,
   minhasDeInicio = false,
 }: {
   podeEditar: boolean;
+  /** Papel na organização ativa: decide o link "de onde veio" de cada tarefa. */
+  papel: string | null;
   usuarioId: string;
   minhasDeInicio?: boolean;
 }) {
@@ -204,6 +207,7 @@ export function TarefasClient({
               aoEditar={abrirEdicao}
               aoApagar={(tarefa) => apagarTarefa(tarefa.id)}
               nomeDoResponsavel={rotuloDoResponsavel}
+              papel={papel}
             />
           </div>
         </>

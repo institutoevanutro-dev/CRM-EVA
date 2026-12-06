@@ -23,6 +23,7 @@ import { z } from "zod";
 import { ID, INSTANTE, lerCursorJson } from "@/lib/api/filtro-postgrest";
 import { ok, fail } from "@/lib/api/wrappers";
 import { requireRole } from "@/lib/auth/require-role";
+import { anexarEntregas } from "@/lib/avisos-ao-responsavel/na-lista";
 import { listarChamados, type PontoDaLista } from "@/lib/escalacao/chamados";
 import { createClient } from "@/lib/supabase/server";
 import { traduzir } from "@/lib/i18n/dicionario";
@@ -80,15 +81,14 @@ export async function GET(req: NextRequest): Promise<Response> {
   }
 
   try {
+    const supabase = await createClient();
     if (parsed.data.status === "open") {
-      const { chamados, abertos } = await listarChamados(await createClient(), org.orgId, {
-        estado: "abertos",
-      });
-      return ok({ cases: chamados, open_count: abertos }, { requestId });
+      const { chamados, abertos } = await listarChamados(supabase, org.orgId, { estado: "abertos" });
+      return ok({ cases: await anexarEntregas(supabase, org.orgId, chamados), open_count: abertos }, { requestId });
     }
 
     // Um a mais que a página: é ele que diz se existe a próxima.
-    const { chamados, abertos } = await listarChamados(await createClient(), org.orgId, {
+    const { chamados, abertos } = await listarChamados(supabase, org.orgId, {
       estado: "fechados",
       limite: LIMITE_DE_CONCLUIDOS + 1,
       depoisDe,
@@ -97,7 +97,7 @@ export async function GET(req: NextRequest): Promise<Response> {
     const pagina = temMais ? chamados.slice(0, LIMITE_DE_CONCLUIDOS) : chamados;
     const ultimo = pagina.at(-1);
     return ok(
-      { cases: pagina, open_count: abertos },
+      { cases: await anexarEntregas(supabase, org.orgId, pagina), open_count: abertos },
       {
         requestId,
         meta: { cursor: temMais && ultimo ? codificarPonto(ultimo) : null, has_more: temMais },

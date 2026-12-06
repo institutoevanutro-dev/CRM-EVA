@@ -1,3 +1,4 @@
+import { ApiErrorCodes } from "@/lib/api/errors";
 import { ApiError } from "@/lib/api/types";
 import { createHash } from "node:crypto";
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -251,7 +252,7 @@ export function supabaseSendLedger(db: SupabaseClient): LedgerStore {
 export const ERRO_FORA_DAS_24H = "fora_das_24h_do_instagram";
 /** `messages.error_code` quando o check-exists respondeu que nenhuma grafia do
  * telefone tem WhatsApp (`resolveCanonicalCusChatId`, porte do original #5298). */
-export const ERRO_NUMERO_SEM_WHATSAPP = "numero_sem_whatsapp";
+export const ERRO_NUMERO_SEM_WHATSAPP = ApiErrorCodes.numero_sem_whatsapp;
 /** O passo do fluxo que esbarra nele é PULADO e o fluxo segue, como nas 24h do
  * Instagram: repetir dá a mesma recusa, e um falso negativo da consulta custa
  * um passo, não a sequência inteira. */

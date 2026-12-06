@@ -66,7 +66,7 @@ export default async function TeamPage({
           <TabsTrigger value="attendants">{t("Atendimento")}</TabsTrigger>
         </TabsList>
         <TabsContent value="members" className="mt-4 flex flex-col gap-8">
-          <TeamMembersClient currentUserId={user.id} canManage={isAdmin} />
+          <TeamMembersClient currentUserId={user.id} canManage={isAdmin} podeEditarAvisos={isManager} />
           {/*
             Convites pendentes vivem AQUI, na mesma aba de quem já entrou —
             antes só apareciam numa lista efêmera dentro do modal "Convidar

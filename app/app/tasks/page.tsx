@@ -41,6 +41,11 @@ export default async function TarefasPage({
   const { assigned_to } = await searchParams;
 
   return (
-    <TarefasClient podeEditar={podeEditar} usuarioId={user.id} minhasDeInicio={assigned_to === "me"} />
+    <TarefasClient
+      podeEditar={podeEditar}
+      papel={activeOrg.role}
+      usuarioId={user.id}
+      minhasDeInicio={assigned_to === "me"}
+    />
   );
 }

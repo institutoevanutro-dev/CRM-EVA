@@ -3050,3 +3050,22 @@ Pedido da Ilha Odonto: no número oficial, texto livre só chega a quem escreveu
 | J45.7 `[P1]` | O modelo é pausado pela Meta depois de salvo | "Preparar" recusa com a frase e a campanha fica em rascunho | UNIT |
 
 **O que esta jornada NÃO tem:** prova pela tela num build local, envio real à Meta e modelo com imagem.
+
+## J46 — Avisos ao responsável pelo WhatsApp `[P1]` (2026-12-05)
+
+Pedido do André: o atendimento que a IA abre tem de ter DONO, e o dono tem de ficar sabendo sem abrir o CRM. Migration 0456. Spec `docs/superpowers/specs/2026-12-05-avisos-ao-responsavel-design.md`. Prova pela tela: `tests/e2e/avisos-ao-responsavel.spec.ts` (banco do `baseline.sql`, `next build` + `next start`, receptor na porta do WAHA).
+
+| Caso | O que a pessoa faz | Resultado esperado | Situação |
+|---|---|---|---|
+| J46.1 `[P1]` | Em Equipe, cadastra o WhatsApp de uma pessoa e clica "Enviar teste" | "WhatsApp salvo." e a linha mostra "WhatsApp para avisos: (27) 99000-1401"; o teste diz "Mensagem de teste enviada. Confira no celular." e a frase fixa chega ao número salvo | PROVADO NA TELA (receptor) |
+| J46.2 `[P1]` | Em Distribuição de atendimento, escolhe a pessoa do assunto Clínico e o responsável padrão | "Responsáveis salvos." | PROVADO NA TELA |
+| J46.3 `[P0]` | A IA abre um caso clínico | A pessoa recebe as quatro linhas pelo número da clínica, sem resumo nem bloqueio | PROVADO NA TELA (receptor) |
+| J46.4 `[P1]` | Abre Casos | "Responsável: … · avisado às HHhMM" | PROVADO NA TELA |
+| J46.5 `[P1]` | Abre Tarefas | A tarefa do caso, de título neutro "Atendimento para você (Clínico)" (nunca o título do caso), atribuída ao atendente, com "Abrir atendimento" | PROVADO NA TELA |
+| J46.6 `[P1]` | Um paciente pede para falar com uma pessoa | O responsável padrão recebe três linhas pelo WhatsApp e Tarefas mostra a tarefa com "Abrir conversa" (link que vem do PostgREST, pelo embed de `avisos_ao_responsavel`); o pedido sair da Central é conferido no banco | PROVADO NA TELA (receptor) + E2E (dreno + banco) |
+| J46.7 `[P1]` | A pessoa responde "ok" | O número dela não vira contato nem mensagem; a mensagem do paciente pelo mesmo webhook chega à conversa (controle positivo) | E2E (webhook + banco) |
+| J46.8 `[P1]` | O caso é resolvido | A tarefa fecha | E2E (dreno + banco) |
+| J46.9 `[P1]` | Fora da janela, sem número, número caído, 3 falhas | O aviso espera ou fica na Central | INVARIANTE (`avisos-ao-responsavel-motor`) |
+| J46.10 `[P1]` | Uma pessoa da equipe clica "passar para pessoa" num caso; ou a IA pede pessoa numa conversa já atribuída | O pedido da equipe não vira tarefa nem WhatsApp (fica na Central); o da IA vai a quem já tem a conversa | INVARIANTE (`avisos-ao-responsavel-motor`) |
+
+**O que esta jornada NÃO tem:** WhatsApp real (o receptor faz o papel do WAHA), Safari de verdade, a IA abrindo o caso e pedindo a pessoa (a spec grava as linhas que o motor da IA gravaria), o lembrete de caso parado pela tela e o fechamento da tarefa do pedido de atendente (cobertos nos invariantes `avisos-ao-responsavel-motor` e `avisos-ao-responsavel-fechamento`).

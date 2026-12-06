@@ -20,6 +20,8 @@ interface Props {
   podeEditar: boolean;
   /** O dossiê aberto. Fechado, a consulta não sai. */
   aberto: boolean;
+  /** Papel na organização ativa: decide o link "de onde veio" de cada tarefa. Sem ele, sem link. */
+  papel?: string | null;
 }
 
 /**
@@ -37,7 +39,7 @@ interface Props {
  * tela de Tarefas, para a régua de prazo, a confirmação de apagar e o campo de
  * responsável não divergirem entre os dois lugares.
  */
-export function TarefasDoNegocio({ leadId, contactId, podeEditar, aberto }: Props) {
+export function TarefasDoNegocio({ leadId, contactId, podeEditar, aberto, papel = null }: Props) {
   const t = useT();
   const usuario = useUser();
   const [formAberto, setFormAberto] = useState(false);
@@ -127,6 +129,7 @@ export function TarefasDoNegocio({ leadId, contactId, podeEditar, aberto }: Prop
           nomeDoResponsavel={(userId) => (membros ? nomeDoResponsavel(membros, userId) : null)}
           mostrarNegocio={false}
           compacta
+          papel={papel}
         />
       )}
 

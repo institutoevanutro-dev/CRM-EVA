@@ -37,6 +37,7 @@ import {
 } from "@/lib/agent-engine/agent/human-cases";
 import { performHumanHandoff } from "@/lib/agent-engine/agent/human-handoff";
 import { avisarLeadDoCrm } from "@/lib/ai/handoff/aviso-ao-lead";
+import { TITULO_DO_PEDIDO_DA_EQUIPE } from "@/lib/avisos-ao-responsavel/regras";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 import { getRequestPool } from "@/lib/agent-engine/db/request-pool";
@@ -181,6 +182,9 @@ export async function POST(req: NextRequest, { params }: RouteParams): Promise<R
       {
         reason: body,
         conversationSummary: buildCaseSummary(caseRow),
+        // Marca o aviso como aberto por PESSOA: os avisos ao responsável não
+        // criam tarefa nem WhatsApp para ele — quem passou já está aqui.
+        inboxTitle: TITULO_DO_PEDIDO_DA_EQUIPE,
         avisoAoLead: aviso,
         log: createLogger(),
       },

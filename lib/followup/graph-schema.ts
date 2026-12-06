@@ -19,9 +19,8 @@ export const NODE_TYPES = [
   // (DeskcommCRM, PR #2181 de @webtecnica).
   'move_lead',
   'edit_lead_tag',
-  // Também não fala com o cliente: abre um aviso na Central (com push no
-  // celular) para alguém da equipe agir — ex.: mandar um áudio a quem não
-  // respondeu ao pós-consulta.
+  // Desativado em 2026-12-05: aceito para os fluxos antigos, só avança pela
+  // aresta `always` — não abre aviso nem fala com o cliente.
   'notify_team',
   'end',
 ] as const;
@@ -398,11 +397,10 @@ export const editLeadTagConfigSchema = z.strictObject({
 export const TEXTO_DO_AVISO_MAX = 140;
 
 /**
- * Nó `notify_team` — abre um item na Central (`agent_inbox_items`, kind
- * `followup_notify_team`) apontando para a conversa do contato, e segue pela
- * aresta única. Nada sai para o cliente. Texto vazio é rascunho; o publish
- * recusa (`texto_do_aviso_ausente`). O texto é escrito por quem monta o fluxo
- * e vai para a tela bloqueada do celular: não interpola dado do cliente.
+ * Nó `notify_team` — DESATIVADO (spec 2026-12-05, avisos ao responsável). O
+ * tipo continua aceito para os fluxos publicados não quebrarem: a caixa só
+ * segue pela aresta única, sem abrir aviso e sem enviar nada. O texto antigo é
+ * guardado e ninguém mais o lê; o teto continua para o grafo antigo validar.
  */
 export const notifyTeamConfigSchema = z.strictObject({
   texto: z.string().max(TEXTO_DO_AVISO_MAX, `Texto muito longo: máximo de ${TEXTO_DO_AVISO_MAX} caracteres.`),
@@ -506,7 +504,7 @@ export const flowNodeSchema = z.discriminatedUnion('type', [
     }),
     config: editLeadTagConfigSchema,
   }),
-  // Ação sem mensagem: avisa a equipe na Central
+  // Desativado em 2026-12-05: aceito para os fluxos antigos, só avança
   z.strictObject({
     id: z.string().min(1),
     type: z.literal('notify_team'),

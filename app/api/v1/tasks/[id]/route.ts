@@ -31,7 +31,8 @@ export const dynamic = "force-dynamic";
 const COLUNAS =
   // `lead:crm_leads(id, title)` é o negócio embutido para a lista dizer de quem é a
   // tarefa. Vem pela sessão: negócio que a RLS de `crm_leads` esconde chega `null`.
-  "id, organization_id, title, description, due_date, priority, status, lead_id, contact_id, assigned_to, created_by, created_at, updated_at, lead:crm_leads(id, title)";
+  // `avisos_ao_responsavel` (pela FK `tarefa_id`) dá o link "de onde veio" (migration 0456).
+  "id, organization_id, title, description, due_date, priority, status, lead_id, contact_id, assigned_to, created_by, created_at, updated_at, lead:crm_leads(id, title), case_id, aviso_id, avisos_ao_responsavel(origem, conversation_id)";
 
 const edicaoSchema = z
   .object({
