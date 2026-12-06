@@ -317,8 +317,9 @@ test("configura responsáveis por canal e o cron distribui sem misturar números
     expect(southWaiting.data.assigned_to_user_id).toBeNull();
 
     await page.goto("/app/ai/inbox");
+    // Nos abertos o tipo do aviso é a linha do ASSUNTO, com o aviso dentro.
     const notice = page
-      .getByTestId("inbox-item")
+      .getByTestId("inbox-assunto")
       .filter({ hasText: "Conversa aguardando responsável" });
     await expect(notice).toContainText("Confira os responsáveis do canal");
     await page.screenshot({
@@ -357,7 +358,9 @@ test("configura responsáveis por canal e o cron distribui sem misturar números
     await page.goto("/app/ai/inbox");
     await expect(notice).toHaveCount(0);
     await page.getByRole("tab", { name: "Resolvidos", exact: true }).click();
-    await expect(notice).toBeVisible();
+    await expect(
+      page.getByTestId("inbox-item").filter({ hasText: "Conversa aguardando responsável" }),
+    ).toBeVisible();
     await page.screenshot({
       path: `${evidence}/task10-routing-reset-resolved.png`,
       fullPage: true,

@@ -8,8 +8,10 @@ vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (s: string) => s }));
 vi.mock("@/hooks/i18n/useLocaleDeData", () => ({ useLocaleDeData: () => undefined }));
 const mutate = vi.fn();
 const item: AgentInboxItem = { id: "aviso", kind: "handoff", severity: "warn", title: "Atendimento aguardando", body: null, ref_kind: "conversation", ref_id: "ref", status: "open", created_at: new Date().toISOString(), destination: { estado: "disponivel", href: "/app/inbox/ref", rotulo: "Abrir conversa" } };
+// A aba de abertos mostra um assunto por linha; com um aviso só, ele já vem aberto.
+const groups = [{ kind: "handoff", label: "Paciente pediu para falar com uma pessoa", total: 1, severity: "warn" as const, oldest_at: item.created_at }];
 function dados(value = item) {
-  vi.mocked(useAgentInbox).mockReturnValue({ data: { items: [value], open_count: 1 }, isLoading: false } as ReturnType<typeof useAgentInbox>);
+  vi.mocked(useAgentInbox).mockReturnValue({ data: { items: [value], open_count: 1, groups }, isLoading: false } as ReturnType<typeof useAgentInbox>);
 }
 beforeEach(() => { vi.clearAllMocks(); dados(); vi.mocked(useUpdateInboxItem).mockReturnValue({ mutate, isPending: false } as unknown as ReturnType<typeof useUpdateInboxItem>); vi.mocked(useResolveAllInboxItems).mockReturnValue({ mutate: vi.fn(), isPending: false } as unknown as ReturnType<typeof useResolveAllInboxItems>); });
 describe("Central: navegação separada da resolução", () => {
@@ -43,7 +45,7 @@ describe("Central: navegação separada da resolução", () => {
     expect(refetch).toHaveBeenCalledOnce();
   });
   it("falha de refetch conserva itens carregados com aviso de desatualização", () => {
-    vi.mocked(useAgentInbox).mockReturnValue({ data: { items: [item], open_count: 1 }, isError: true, isLoading: false, refetch: vi.fn() } as unknown as ReturnType<typeof useAgentInbox>);
+    vi.mocked(useAgentInbox).mockReturnValue({ data: { items: [item], open_count: 1, groups }, isError: true, isLoading: false, refetch: vi.fn() } as unknown as ReturnType<typeof useAgentInbox>);
     render(<AgentInboxList canResolve />);
     expect(screen.getByText(item.title)).toBeVisible();
     expect(screen.getByRole("alert")).toHaveTextContent("pode estar desatualizada");
@@ -57,7 +59,7 @@ describe("Central: navegação separada da resolução", () => {
     expect(screen.getByRole("button", { name: "Marcar resolvido" })).toBeEnabled();
   });
   it.each([401, 403])("refetch %i retira dados e ações autorizadas anteriormente", status => {
-    vi.mocked(useAgentInbox).mockReturnValue({ data: { items: [item], open_count: 1 }, isError: true, error: new ApiError(status, "forbidden", undefined, "req"), isLoading: false, refetch: vi.fn() } as unknown as ReturnType<typeof useAgentInbox>);
+    vi.mocked(useAgentInbox).mockReturnValue({ data: { items: [item], open_count: 1, groups }, isError: true, error: new ApiError(status, "forbidden", undefined, "req"), isLoading: false, refetch: vi.fn() } as unknown as ReturnType<typeof useAgentInbox>);
     render(<AgentInboxList canResolve />);
     expect(screen.getByRole("alert")).toHaveTextContent("Seu acesso aos avisos não está disponível");
     expect(screen.queryByRole("link")).toBeNull();

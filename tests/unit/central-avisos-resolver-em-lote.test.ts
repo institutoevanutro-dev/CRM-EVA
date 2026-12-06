@@ -25,8 +25,9 @@
  * `lib/audit/index.ts`; aqui ele fica preso.
  */
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { NextRequest } from "next/server";
 
-import { POST } from "@/app/api/v1/ai/inbox/resolve-all/route";
+import { POST as rota } from "@/app/api/v1/ai/inbox/resolve-all/route";
 import { audit } from "@/lib/audit";
 import { requireRole } from "@/lib/auth/require-role";
 import { requireSupportWrite } from "@/lib/impersonate/support";
@@ -44,8 +45,13 @@ const ATOR = "22222222-2222-4222-8222-222222222222";
 interface Linha {
   id: string;
   organization_id: string;
+  kind: string;
   status: "open" | "ack" | "resolved";
 }
+
+/** Sem corpo é o "Marcar todos resolvidos"; com `{ kind }`, o lote de um assunto. */
+const POST = (corpo?: string) =>
+  rota(new NextRequest("http://localhost/api/v1/ai/inbox/resolve-all", { method: "POST", body: corpo }));
 
 let tabela: Linha[];
 let erroDoBanco: { message: string } | null;
@@ -85,10 +91,10 @@ beforeEach(() => {
   vi.clearAllMocks();
   erroDoBanco = null;
   tabela = [
-    { id: "a1", organization_id: ORG, status: "open" },
-    { id: "a2", organization_id: ORG, status: "open" },
-    { id: "a3", organization_id: ORG, status: "resolved" },
-    { id: "b1", organization_id: OUTRA_ORG, status: "open" },
+    { id: "a1", organization_id: ORG, kind: "handoff", status: "open" },
+    { id: "a2", organization_id: ORG, kind: "job_dead", status: "open" },
+    { id: "a3", organization_id: ORG, kind: "handoff", status: "resolved" },
+    { id: "b1", organization_id: OUTRA_ORG, kind: "handoff", status: "open" },
   ];
   vi.mocked(requireSupportWrite).mockResolvedValue(null);
   vi.mocked(requireRole).mockResolvedValue({
@@ -114,6 +120,34 @@ describe("POST /api/v1/ai/inbox/resolve-all", () => {
     ).toEqual(["b1"]);
     // A linha já resolvida não entra na conta: `status = 'open'` é predicado, não enfeite.
     expect(tabela.find((l) => l.id === "a3")!.status).toBe("resolved");
+  });
+
+  it("com `kind`, fecha só os abertos daquele assunto — os outros assuntos e a organização vizinha ficam", async () => {
+    const resposta = await POST(JSON.stringify({ kind: "handoff" }));
+
+    expect(resposta.status).toBe(200);
+    expect((await resposta.json()).data).toEqual({ resolved_count: 1 });
+    expect(abertosDe(ORG), "o lote de um assunto fechou aviso de outro assunto").toEqual(["a2"]);
+    expect(abertosDe(OUTRA_ORG)).toEqual(["b1"]);
+    expect(audit).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ metadata: { status: "resolved", bulk: true, count: 1, kind: "handoff" } }),
+    );
+  });
+
+  // O perigo deste corpo é o ERRO VIRAR "TODOS": um recorte que a rota não
+  // entende não pode cair no lote sem recorte, que fecha a clínica inteira.
+  it.each([
+    ["chave desconhecida", JSON.stringify({ kinds: ["handoff"] }), 422],
+    ["tipo que não é texto", JSON.stringify({ kind: 5 }), 422],
+    ["tipo sem cara de tipo", JSON.stringify({ kind: "handoff; drop" }), 422],
+    ["JSON quebrado", '{"kind":"handoff"', 400],
+  ])("recorte inválido (%s) é recusado e não fecha nada", async (_nome, corpo, status) => {
+    const resposta = await POST(corpo);
+
+    expect(resposta.status).toBe(status);
+    expect(createAdminClient).not.toHaveBeenCalled();
+    expect(audit).not.toHaveBeenCalled();
+    expect(abertosDe(ORG)).toEqual(["a1", "a2"]);
   });
 
   it("audita UMA vez, com a contagem, sem resource_id e correlacionado ao X-Request-Id", async () => {

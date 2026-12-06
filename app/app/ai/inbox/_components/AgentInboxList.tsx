@@ -18,6 +18,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Sanfona } from "@/components/ui/sanfona";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
@@ -30,13 +31,27 @@ import {
 import { kindLabel, SEVERITY_LABEL, type AgentInboxSeverity } from "@/lib/ai/agent-inbox-copy";
 import { Bell, Check } from "@/lib/ui/icons";
 import { useT } from "@/hooks/i18n/useT";
+import { useFocoNaPrimeiraNova } from "@/hooks/ui/useFocoNaPrimeiraNova";
 import { ApiError } from "@/lib/api/types";
+import type { AssuntoDaCentral } from "@/lib/inicio/meu-dia";
 
 const SEVERITY_VARIANT: Record<AgentInboxSeverity, "info" | "warning" | "error"> = {
   info: "info",
   warn: "warning",
   critical: "error",
 };
+
+/**
+ * Até aqui a Central inteira cabe em poucas telas, e esconder atrapalharia mais
+ * do que ajuda: os assuntos já vêm abertos. Acima disso cada assunto é uma linha
+ * fechada (medido numa clínica com 421 abertos: 50 avisos soltos davam 6.825 px,
+ * e um mesmo título se repetia 44 vezes).
+ */
+const ABRE_SOZINHA_ATE = 20;
+/** Quantos avisos um assunto mostra ao abrir; o "Ver mais" soma `AVISOS_POR_PAGINA`. */
+const AVISOS_POR_ASSUNTO = 10;
+
+type Atualizar = (args: { id: string; status: "open" | "resolved" }) => void;
 
 export function AgentInboxList({ canResolve }: { canResolve: boolean }) {
   const t = useT();
@@ -106,6 +121,17 @@ export function AgentInboxList({ canResolve }: { canResolve: boolean }) {
           "Marcar todos resolvidos" não deixaria rastro nenhum quando errasse. */}
       {resolveAll.isError ? <p role="alert" className="text-sm text-destructive">{t("Não foi possível resolver todos os avisos. Confira a lista e tente novamente.")}</p> : null}
 
+      {/* O Início e o sino contam o que chega à pessoa; a aba conta a clínica.
+          A frase só aparece quando os dois números diferem. */}
+      {tab === "open" && data && data.my_open_count != null && data.my_open_count < data.open_count ? (
+        <p data-testid="inbox-numeros" className="text-xs text-muted-foreground">
+          {t("Abertos na clínica: {total} · Para você: {meus} · De outras pessoas da equipe: {outros}")
+            .replace("{total}", String(data.open_count))
+            .replace("{meus}", String(data.my_open_count))
+            .replace("{outros}", String(data.open_count - data.my_open_count))}
+        </p>
+      ) : null}
+
       {isLoading ? (
         <div className="space-y-2">
           <Skeleton className="h-16 w-full" />
@@ -123,6 +149,22 @@ export function AgentInboxList({ canResolve }: { canResolve: boolean }) {
               : t("Avisos que você marcar como resolvidos ficam aqui.")}
           </p>
         </div>
+      ) : tab === "open" ? (
+        // Um assunto por linha. A lista de cada um só é buscada quando ele abre.
+        <div className="space-y-2">
+          {(data.groups ?? []).map((assunto) => (
+            <LinhaDoAssunto
+              key={assunto.kind}
+              assunto={assunto}
+              abertoDeInicio={data.open_count <= ABRE_SOZINHA_ATE}
+              canResolve={canResolve}
+              pending={update.isPending}
+              onToggle={update.mutate}
+              resolvendoLote={resolveAll.isPending}
+              onResolverTodos={() => resolveAll.mutate(assunto.kind)}
+            />
+          ))}
+        </div>
       ) : (
         <>
           <ul className="divide-y divide-border rounded-lg border border-border">
@@ -138,9 +180,8 @@ export function AgentInboxList({ canResolve }: { canResolve: boolean }) {
           </ul>
           <RodapeDaLista
             mostrando={data.items.length}
-            total={tab === "open" ? data.open_count : null}
+            total={null}
             podeVerMais={data.items.length >= limite && limite < LIMITE_DA_ROTA}
-            carregando={isFetching}
             onVerMais={() => setLimite((l) => Math.min(l + AVISOS_POR_PAGINA, LIMITE_DA_ROTA))}
           />
         </>
@@ -149,21 +190,166 @@ export function AgentInboxList({ canResolve }: { canResolve: boolean }) {
   );
 }
 
+/** A linha de um assunto: gravidade, frase, quantos e desde quando. Aberta, mostra os avisos dele. */
+function LinhaDoAssunto({
+  assunto,
+  abertoDeInicio,
+  ...lista
+}: {
+  assunto: AssuntoDaCentral;
+  abertoDeInicio: boolean;
+  canResolve: boolean;
+  pending: boolean;
+  onToggle: Atualizar;
+  resolvendoLote: boolean;
+  onResolverTodos: () => void;
+}) {
+  const t = useT();
+  const localeDaData = useLocaleDeData();
+  // O valor de chegada vale uma vez: se a conta cruzar o limite com a tela
+  // aberta, nenhum assunto fecha debaixo da mão de quem está lendo.
+  const [deInicio] = useState(abertoDeInicio);
+  const [aberto, setAberto] = useState(abertoDeInicio);
+  const haQuanto = formatDistanceToNowStrict(new Date(assunto.oldest_at), {
+    addSuffix: true,
+    locale: localeDaData,
+  });
+  return (
+    <Sanfona
+      data-testid="inbox-assunto"
+      className="max-w-none"
+      classeDoConteudo="px-4 pb-3"
+      abertaDeInicio={deInicio}
+      onToggle={(e) => setAberto(e.currentTarget.open)}
+      titulo={
+        <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
+          <Badge variant={SEVERITY_VARIANT[assunto.severity]} className="w-24 shrink-0 justify-center">
+            {t(SEVERITY_LABEL[assunto.severity])}
+          </Badge>
+          <span className="min-w-0 break-words">{t(assunto.label)}</span>
+        </span>
+      }
+      aoLado={
+        <span className="shrink-0 text-xs font-normal text-muted-foreground">
+          <span className="tabular-nums">{assunto.total}</span>
+          <span className="hidden sm:inline">
+            {" · "}
+            {assunto.total === 1 ? haQuanto : `${t("o mais antigo")} ${haQuanto}`}
+          </span>
+        </span>
+      }
+    >
+      {aberto ? <AvisosDoAssunto assunto={assunto} {...lista} /> : null}
+    </Sanfona>
+  );
+}
+
+function AvisosDoAssunto({
+  assunto,
+  canResolve,
+  pending,
+  onToggle,
+  resolvendoLote,
+  onResolverTodos,
+}: {
+  assunto: AssuntoDaCentral;
+  canResolve: boolean;
+  pending: boolean;
+  onToggle: Atualizar;
+  resolvendoLote: boolean;
+  onResolverTodos: () => void;
+}) {
+  const t = useT();
+  const [limite, setLimite] = useState(AVISOS_POR_ASSUNTO);
+  const { data, isLoading, isError, isFetching, refetch } = useAgentInbox("open", limite, assunto.kind);
+  const [listaRef, pedirFoco] = useFocoNaPrimeiraNova<HTMLUListElement>();
+
+  if (isLoading) return <Skeleton className="h-16 w-full" />;
+  if (!data) {
+    return isError ? (
+      <div role="alert" className="flex flex-wrap items-center gap-3 text-sm">
+        <p className="min-w-0 flex-1">{t("Não foi possível carregar os avisos. Tente novamente.")}</p>
+        <Button variant="outline" size="sm" disabled={isFetching} onClick={() => void refetch()}>
+          {t("Tentar novamente")}
+        </Button>
+      </div>
+    ) : null;
+  }
+  const itens = data.items;
+  const teto = Math.min(assunto.total, LIMITE_DA_ROTA);
+  return (
+    <div className="space-y-3">
+      {canResolve && assunto.total > 1 ? (
+        // Fecha TODOS os abertos do assunto (não só os da tela): a confirmação diz quantos.
+        <div className="flex justify-end">
+          <AlertDialog>
+            <AlertDialogTrigger asChild>
+              <Button size="sm" variant="outline" disabled={resolvendoLote}>
+                <Check size={14} aria-hidden />
+                {t("Resolver os {n} deste assunto").replace("{n}", String(assunto.total))}
+              </Button>
+            </AlertDialogTrigger>
+            <AlertDialogContent>
+              <AlertDialogHeader>
+                <AlertDialogTitle>
+                  {t("Marcar {n} avisos como resolvidos?").replace("{n}", String(assunto.total))}
+                </AlertDialogTitle>
+                <AlertDialogDescription>
+                  {t("Todos os avisos deste assunto saem da lista, inclusive os que não aparecem na tela.")}
+                </AlertDialogDescription>
+              </AlertDialogHeader>
+              <AlertDialogFooter>
+                <AlertDialogCancel>{t("Cancelar")}</AlertDialogCancel>
+                <AlertDialogAction onClick={onResolverTodos}>{t("Marcar resolvidos")}</AlertDialogAction>
+              </AlertDialogFooter>
+            </AlertDialogContent>
+          </AlertDialog>
+        </div>
+      ) : null}
+      <ul ref={listaRef} className="divide-y divide-border rounded-lg border border-border">
+        {itens.map((item) => (
+          <InboxRow
+            key={item.id}
+            item={item}
+            noAssunto
+            canResolve={canResolve}
+            pending={pending}
+            onToggle={(status) => onToggle({ id: item.id, status })}
+          />
+        ))}
+      </ul>
+      <RodapeDaLista
+        mostrando={itens.length}
+        total={assunto.total}
+        podeVerMais={itens.length < assunto.total && limite < LIMITE_DA_ROTA}
+        onVerMais={() => {
+          // Último clique: o botão some, e o foco vai para o primeiro aviso que entrar.
+          // Nos outros o botão continua na tela, com o foco de quem clicou.
+          if (limite + AVISOS_POR_PAGINA >= teto) pedirFoco(itens.length);
+          setLimite((l) => Math.min(l + AVISOS_POR_PAGINA, LIMITE_DA_ROTA));
+        }}
+      />
+    </div>
+  );
+}
+
 /** Teto do `limit` em `app/api/v1/ai/inbox/route.ts`. */
 const LIMITE_DA_ROTA = 200;
 
-/** "50 de 144" e "Ver mais": a aba conta todos os abertos, a lista traz um pedaço. */
+/**
+ * "10 de 60" e "Ver mais": o assunto conta todos os seus abertos, a lista traz um pedaço.
+ * O botão não desliga enquanto a lista é lida: a leitura se repete a cada 30 s,
+ * e botão desligado solta o foco de quem está nele.
+ */
 function RodapeDaLista({
   mostrando,
   total,
   podeVerMais,
-  carregando,
   onVerMais,
 }: {
   mostrando: number;
   total: number | null;
   podeVerMais: boolean;
-  carregando: boolean;
   onVerMais: () => void;
 }) {
   const t = useT();
@@ -177,7 +363,7 @@ function RodapeDaLista({
         </span>
       ) : null}
       {podeVerMais ? (
-        <Button size="sm" variant="outline" disabled={carregando} onClick={onVerMais}>
+        <Button size="sm" variant="outline" onClick={onVerMais}>
           {t("Ver mais")}
         </Button>
       ) : null}
@@ -187,11 +373,14 @@ function RodapeDaLista({
 
 function InboxRow({
   item,
+  noAssunto,
   canResolve,
   pending,
   onToggle,
 }: {
   item: AgentInboxItem;
+  /** Dentro da linha de um assunto: a gravidade e a frase do tipo já estão escritas em cima. */
+  noAssunto?: boolean;
   canResolve: boolean;
   pending: boolean;
   onToggle: (status: "open" | "resolved") => void;
@@ -205,9 +394,11 @@ function InboxRow({
   return (
     <li className="flex flex-wrap items-start gap-3 px-4 py-3" data-testid="inbox-item">
       {/* Largura fixa: com o selo do tamanho da palavra, os títulos ficavam desalinhados. */}
-      <Badge variant={SEVERITY_VARIANT[item.severity]} className="mt-0.5 w-24 shrink-0 justify-center">
-        {t(SEVERITY_LABEL[item.severity])}
-      </Badge>
+      {noAssunto ? null : (
+        <Badge variant={SEVERITY_VARIANT[item.severity]} className="mt-0.5 w-24 shrink-0 justify-center">
+          {t(SEVERITY_LABEL[item.severity])}
+        </Badge>
+      )}
       <div className="min-w-0 flex-1 basis-48 break-words">
         {/* TÍTULO E CORPO SAEM COMO VIERAM — nunca por t().
             São LINHAS de `agent_inbox_items`, escritas pelo runtime no momento do
@@ -221,7 +412,7 @@ function InboxRow({
             orientação e rótulo do destino. */}
         <p className="text-sm font-medium">{item.title}</p>
         <p className="text-xs text-muted-foreground">
-          {kindLabel(item.kind, t)} · {when}
+          {noAssunto ? when : `${kindLabel(item.kind, t)} · ${when}`}
         </p>
         {item.body ? <p className="mt-1 text-xs text-muted-foreground">{item.body}</p> : null}
         {item.destination.orientacao ? <p className="mt-2 text-xs text-muted-foreground">{t(item.destination.orientacao)}</p> : null}
