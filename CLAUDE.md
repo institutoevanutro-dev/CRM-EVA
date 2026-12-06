@@ -39,10 +39,15 @@ DeskcommCRM é um sistema operacional de vendas open source com agentes de IA na
 
 ### Multi-tenancy
 - `organization_id uuid not null references organizations(id) on delete cascade` em **toda** tabela tenant-aware
-- RLS policy `tenant_isolation_<tabela>_all` aplicada via helper `fn_user_org_ids()`
+- RLS ligada em toda tabela tenant-aware, com o tenant resolvido pelo helper `fn_user_org_ids()`. O **formato da policy depende de quem escreve** na tabela:
+  - **a sessão escreve** (o PostgREST, com o JWT do usuário): uma policy de leitura (`_select`) e uma de escrita (`_write`/`_all`, ou uma por operação: `_insert`, `_update`, `_delete`) **com `fn_role_at_least`**. A `tenant_isolation_<tabela>_all` só-tenancy é legado: tabela NOVA com policy `ALL` sem papel reprova `tests/invariants/rbac-config-ia-canais.test.ts` ("nenhuma tabela NOVA entra com policy ALL só-tenancy");
+  - **só o servidor escreve** (service role, que ignora RLS): só `tenant_isolation_<tabela>_select` para `authenticated`, com `grant select` e nada de escrita (molde: `job_queue`, e `responsaveis_por_assunto`/`avisos_ao_responsavel` na migration 0456);
+  - nos dois casos a restritiva `mfa_provada` nasce junto com a tabela: o laço da migration 0301 só a pôs nas tabelas que já tinham policy permissiva.
+
+  Este item dizia "`tenant_isolation_<tabela>_all`" para toda tabela, e era falso para a maioria. Para ver o formato em vigor sem confiar nesta linha: `grep -oiE 'create policy "?[a-z0-9_]+"? on (public\.)?[a-z0-9_]+' supabase/baseline.sql | grep -i <tabela>`
 - Service role bypassa RLS — handlers que usam admin client **DEVEM** filtrar `organization_id` manualmente, resolvido de fonte confiável (cookie/JWT/webhook secret/path token), **NUNCA do body**
 - Toda query que cruza tabelas tenant-aware filtra `organization_id` explicitamente
-- Teste de isolamento (cria 2 tenants, verifica não-vazamento) é obrigatório no CI antes de merge
+- Teste de isolamento (cria 2 tenants, verifica não-vazamento) é obrigatório no CI antes de merge. Toda tabela com `organization_id` entra em `TABLES` de `tests/invariants/rls-isolation.test.ts` ou em `PROVA_PROPRIA` de `tests/invariants/rls-completude-varredura.test.ts`, que deriva a lista do catálogo e reprova a que faltar
 
 ### Idempotência & event sourcing leve
 - Mensagens WhatsApp e eventos externos: `unique (organization_id, external_id)` + captura `code === '23505'` no INSERT

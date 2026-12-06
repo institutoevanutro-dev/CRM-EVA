@@ -689,7 +689,7 @@ Tabela exaustiva pra cada tela P0. Use isso como checklist antes de codar.
 | `/app/ai/knowledge/sources` | app | `useKnowledgeSources(agentId)` | `useUploadPolicy` (file upload via signed URL), `useReindexSource`, `useDeleteSource` | `org-{org_id}-rag-status` | `knowledge.uploaded`, `knowledge.indexed`, `knowledge.failed` | n/a |
 | `/app/lgpd/requests` | app | `useLgpdRequests(filters)` | `useRegistrarPedidoLgpd` (`POST /api/v1/lgpd/requests`, pedido registrado pela equipe) | `org-{org_id}-lgpd` | n/a | `j/k` navigate |
 | `/app/lgpd/requests/[id]` | app | `useLgpdRequest(id)`, `useDataPreview(id)` | `useApproveExport`, `useApproveRedact`, `useRejectRequest`, `useMarcarPedidoEntregue` (`POST /api/v1/lgpd/requests/[id]/deliver`) | `org-{org_id}-lgpd` (filter `id=eq.{id}`) | `lgpd.export_generated`, `lgpd.redact_applied`, `lgpd.request_rejected` | n/a |
-| `/app/team` | app | `useTeamMembers()` inclui `interface_settings`; convites carregam a escolha assinada | convite, papel, revogação, reenvio e `PATCH /api/v1/team/:user_id/interface` | `user_organizations` via hook realtime autenticado | `member.invited`, `member.role_changed`, `member.revoked`; interface: n/a (audit `team.interface_changed`) | n/a |
+| `/app/team` | app | `useTeamMembers()` inclui `interface_settings` e `whatsapp_avisos`; convites carregam a escolha assinada | convite, papel, revogação, reenvio, `PATCH /api/v1/team/:user_id/interface` e `PATCH /api/v1/team/:user_id/whatsapp-avisos` (manager+; só papel que atende recebe número, vazio apaga — migration 0456) | `user_organizations` via hook realtime autenticado | `member.invited`, `member.role_changed`, `member.revoked`; interface: n/a (audit `team.interface_changed`); WhatsApp para avisos: n/a (audit `team.whatsapp_avisos_changed`, sem o número) | n/a |
 | `/app/audit` | app | `useAuditLog(filters)` (cursor pagination) | n/a | n/a | n/a | `j/k` navigate rows, `Enter` abrir detalhe |
 | `/app/settings/tenant` | app | `useTenant()` | `useUpdateTenant`, `useUpdateBranding` | n/a | `org.updated` | n/a |
 | `/admin` | super-admin | RSC: `requirePlatformAdmin()`, alertas e estado da instalação | ações administrativas autorizadas | `presence-platform` + `platform-alerts` | n/a (auditoria própria da ação) | `Cmd+K` search |
@@ -942,7 +942,7 @@ As query keys específicas dos tiers seguintes vivem dentro de um `QueryClient` 
 
 | Hook | Signature | Cache key | Invalidation |
 |---|---|---|---|
-| `useTeamMembers` | `() => Query<Member[]>` (inclui `interface_settings`) | `['team']` | mutations + realtime/foco |
+| `useTeamMembers` | `() => Query<Member[]>` (inclui `interface_settings` e `whatsapp_avisos`, dígitos com DDI) | `['team']` | mutations + realtime/foco |
 | `useInvitations` | `() => Query<Invite[]>` (inclui interface assinada) | `['invitations']` | em mutations |
 | `useInviteMember` | `() => Mutation` | append | — |
 | `useUpdateRole` | `(userId) => Mutation` | patch | — |
