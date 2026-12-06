@@ -4,6 +4,7 @@ import { fakeDb } from "./fake-db.test-helper";
 import {
   agendaDeHoje,
   agruparAvisos,
+  assuntosDaCentral,
   avisoChegaAQuem,
   avisosAbertos,
   escopoDoAviso,
@@ -176,6 +177,46 @@ describe("agruparAvisos — separados por assunto", () => {
   it("toda frase de assunto tem espanhol: a tela a traduz por t(rotulo), que o guarda de i18n não enxerga", () => {
     // O rótulo viaja pelo JSON da rota, então `tests/unit/i18n-espanhol-cobre-a-tela` não o alcança.
     for (const frase of Object.values(ROTULO_DO_ASSUNTO)) expect(DICIONARIO[frase]?.es, frase).toBeTruthy();
+  });
+});
+
+describe("assuntosDaCentral — a Central inteira, um assunto por linha", () => {
+  const a = (kind: string, severity: string, created_at: string) => ({ kind, severity, created_at });
+
+  it("um assunto por tipo, com o total, a pior gravidade e o aviso mais antigo; o crítico sobe, depois o maior", () => {
+    const r = assuntosDaCentral([
+      a("handoff", "warn", "2026-12-06T10:00:00Z"),
+      a("handoff", "warn", "2026-11-27T08:00:00Z"),
+      a("handoff", "info", "2026-12-05T10:00:00Z"),
+      a("job_dead", "warn", "2026-12-04T10:00:00Z"),
+      a("job_dead", "critical", "2026-12-06T09:00:00Z"),
+      a("followup_dead", "warn", "2026-12-02T10:00:00Z"),
+      a("case_stale", "warn", "2026-12-01T10:00:00Z"),
+    ]);
+    expect(r).toEqual([
+      { kind: "job_dead", label: "Uma tarefa do assistente falhou e parou de tentar", total: 2, severity: "critical", oldest_at: "2026-12-04T10:00:00Z" },
+      { kind: "handoff", label: "Paciente pediu para falar com uma pessoa", total: 3, severity: "warn", oldest_at: "2026-11-27T08:00:00Z" },
+      // Empate em 1: a ordem do nome do tipo desempata, sempre igual.
+      { kind: "case_stale", label: "Atendimentos parados, esperando decisão", total: 1, severity: "warn", oldest_at: "2026-12-01T10:00:00Z" },
+      { kind: "followup_dead", label: "Mensagens de acompanhamento que pararam", total: 1, severity: "warn", oldest_at: "2026-12-02T10:00:00Z" },
+    ]);
+  });
+
+  it("aqui nenhum aviso some da soma: `other` e o tipo que este build não conhece também têm linha", () => {
+    // No Início eles somam em "outros"; na Central cada aviso precisa de um lugar onde ser aberto.
+    const r = assuntosDaCentral([
+      a("other", "warn", "2026-12-01T10:00:00Z"),
+      a("tipo_que_este_build_nao_conhece", "warn", "2026-12-02T10:00:00Z"),
+    ]);
+    expect(r.map((g) => [g.kind, g.label])).toEqual([
+      ["other", "Outros avisos do sistema"],
+      ["tipo_que_este_build_nao_conhece", "Aviso do assistente"],
+    ]);
+    for (const g of r) expect(DICIONARIO[g.label]?.es, g.label).toBeTruthy();
+  });
+
+  it("sem aviso, nenhuma linha", () => {
+    expect(assuntosDaCentral([])).toEqual([]);
   });
 });
 

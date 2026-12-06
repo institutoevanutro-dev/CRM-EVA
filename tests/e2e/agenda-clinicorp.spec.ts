@@ -11,6 +11,7 @@ import { gerarXlsx } from "../../lib/importador-de-clinicas/xlsx";
 
 import { irParaASemanaSeguinte } from "./helpers/agenda-semana-integra";
 import { escolherProfissionalEProcedimento } from "./helpers/marcacao-simples";
+import { abrirAssuntosDaCentral } from "./helpers/central-de-avisos";
 import { esperarAgenda } from "./helpers/tela-agenda";
 
 /**
@@ -821,6 +822,7 @@ test("marcar também na Clinicorp: a consulta marcada pela tela vai para lá, e 
         const { data } = await db.from("calendar_appointments").select("status, clinicorp_appointment_id").eq("id", outra.id).single();
         expect(data).toEqual({ status: expect.stringMatching(/pending|confirmed/), clinicorp_appointment_id: null });
         await page.goto("/app/ai/inbox");
+        await abrirAssuntosDaCentral(page);
         const aviso = page.getByText("Lance esta consulta na Clinicorp à mão").first();
         await expect(aviso).toBeVisible({ timeout: 20_000 });
         expect(await page.content()).not.toContain("recusado pelo receptor");

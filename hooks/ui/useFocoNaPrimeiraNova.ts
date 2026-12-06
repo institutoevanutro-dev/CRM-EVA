@@ -6,8 +6,8 @@ import { useEffect, useRef } from "react";
  * navega pelo teclado: o Tab seguinte recomeça do topo da página. Devolve
  * `[listaRef, pedirFoco]`: a ref vai no elemento que contém as linhas, e
  * `pedirFoco(i)` vai no clique que faz o botão sumir. A linha `i` recebe o foco no
- * primeiro desenho em que a lista existe (na hora, ou quando o servidor
- * responder), e um pedido vale uma vez.
+ * primeiro desenho em que ELA existe (na hora, ou quando o servidor responder —
+ * com as linhas de antes ainda na tela, o pedido espera), e um pedido vale uma vez.
  *
  * Só recebe o foco quem ficou sem ele. Se nesse desenho o foco já é de outro
  * elemento, o pedido é esquecido: a lista pode voltar bem depois do clique (o
@@ -26,9 +26,10 @@ export function useFocoNaPrimeiraNova<L extends HTMLElement>(linhas = ":scope > 
   useEffect(() => {
     if (pedido.current === null || !lista.current) return;
     const linha = lista.current.querySelectorAll<HTMLElement>(linhas)[pedido.current];
+    if (!linha) return;
     pedido.current = null;
     const comFoco = document.activeElement;
-    if (!linha || (comFoco && comFoco !== document.body)) return;
+    if (comFoco && comFoco !== document.body) return;
     if (linha.tabIndex < 0) linha.tabIndex = -1;
     linha.focus();
   });

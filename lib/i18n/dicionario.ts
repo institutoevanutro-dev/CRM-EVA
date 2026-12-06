@@ -3075,6 +3075,14 @@ export const DICIONARIO: Traducoes = {
   },
   "Marcar resolvidos": { es: "Marcar resueltos" },
   "Mostrando {n} de {total}": { es: "Mostrando {n} de {total}" },
+  "Abertos na clínica: {total} · Para você: {meus} · De outras pessoas da equipe: {outros}": {
+    es: "Abiertos en la clínica: {total} · Para ti: {meus} · De otras personas del equipo: {outros}",
+  },
+  "o mais antigo": { es: "el más antiguo" },
+  "Resolver os {n} deste assunto": { es: "Resolver los {n} de este asunto" },
+  "Todos os avisos deste assunto saem da lista, inclusive os que não aparecem na tela.": {
+    es: "Todos los avisos de este asunto salen de la lista, incluso los que no aparecen en la pantalla.",
+  },
   "Não foi possível resolver todos os avisos. Confira a lista e tente novamente.": {
     es: "No se pudieron resolver todos los avisos. Revisa la lista e inténtalo de nuevo.",
   },
