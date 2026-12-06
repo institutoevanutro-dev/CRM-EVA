@@ -45,7 +45,7 @@ import {
   type PortaDoRitmo,
   type ResultadoDoEnvio,
 } from "./motor";
-import { ERRO_ENVIO_INCERTO } from "./regras";
+import { ERRO_ENVIO_INCERTO, ERRO_NUMERO_SEM_WHATSAPP } from "./regras";
 
 export const CHAVE_DOS_AVISOS = "avisos-ao-responsavel";
 export const EVENTOS_DOS_AVISOS = [
@@ -133,7 +133,10 @@ async function comTravaDoNumero<T>(
     });
   } catch (err) {
     await client.query("rollback").catch(() => undefined);
-    client.release();
+    // Descartada, nunca devolvida ao pool: consulta que estoura o query_timeout
+    // rejeita sem destruir o socket, e o cliente voltaria com a transação aberta
+    // (mesma regra do runBeforeSend, #2506).
+    client.release(err instanceof Error ? err : true);
     throw err;
   }
   // Depois da ação o envio pode ter saído. O commit só guarda a linha do ritmo:
@@ -204,6 +207,11 @@ export async function enviarPeloCanal(
     await adapter.send({ organizationId: org, sessionRef: canal.sessionRef, to, kind: "text", body: texto });
     return { ok: true };
   } catch (err) {
+    // O canal recusou ANTES de enviar (a pessoa não tem conta): não-entrega certa.
+    if (err instanceof Error && err.message === ERRO_NUMERO_SEM_WHATSAPP) {
+      logger.warn("[avisos-ao-responsavel] número da equipe sem WhatsApp", { organization_id: org, error: err.name });
+      return { ok: false, erro: ERRO_NUMERO_SEM_WHATSAPP, definitivo: true };
+    }
     // INCERTO: o provedor pode ter entregue e só a resposta falhou. Envio em
     // dobro é pior que não-envio (regra do recover-stuck-messages). Só o nome
     // do erro: a mensagem do provedor pode trazer o telefone.

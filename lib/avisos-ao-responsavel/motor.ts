@@ -112,6 +112,10 @@ export const TENTATIVAS_MAXIMAS = 3;
 /** Espera do throttle até este tamanho acontece no próprio processo; acima, o aviso é reagendado. */
 export const ESPERA_MAXIMA_NO_ENVIO_MS = 5_000;
 const UMA_HORA_MS = 3_600_000;
+/** Pendente há mais que isto sai da fila (`expirado`): cobre o domingo fechado (sábado 22h → segunda 7h). */
+const EXPIRA_EM_HORAS = 48;
+/** A reserva curta, contra dois envios do mesmo aviso (o dreno e o cron podem chegar juntos). */
+const RESERVA_MS = 10 * 60_000;
 /** A forma do CHECK `avisos_ao_responsavel_erro_codigo`. */
 const FORMA_DO_CODIGO = /^[a-z0-9_.:-]{1,64}$/;
 /** 6+ dígitos seguidos é telefone ou id do provedor, não código. */
@@ -339,6 +343,12 @@ export async function entregar(
   const canal = await canalDaConversa(deps.db, org, aviso.conversation_id);
   if (canal.tipo === "sem_suporte") return encerrar(deps.db, org, aviso.id, ERRO_CANAL_SEM_SUPORTE);
 
+  // A reserva passa da expiração ANTES do envio: um envio bom cujo `enviado` se
+  // perca não sai de novo (a expiração o encerra antes). Todo desfecho abaixo
+  // remarca. Fica fora da trava porque lá dentro só se fala pela conexão dela:
+  // tomar outra do pool com a trava na mão pode esgotá-lo com quem espera a
+  // mesma trava. E a trava só lança antes do envio — então volta a reserva curta.
+  await adiar(deps.db, org, aviso.id, new Date(agora.getTime() + (EXPIRA_EM_HORAS + 1) * UMA_HORA_MS));
   const passo = await deps.ritmo.comTrava(org, canal.id, async (porta) => {
     const naTrava = deps.agora();
     // A janela vem antes do canal caído: fora dela não se gasta tentativa.
@@ -377,6 +387,9 @@ export async function entregar(
       }
     }
     return { tipo: "tentou" as const, envio, enviadoEm };
+  }).catch(async (err: unknown) => {
+    await adiar(deps.db, org, aviso.id, new Date(agora.getTime() + RESERVA_MS));
+    throw err;
   });
   if (passo.tipo === "adiar") return adiar(deps.db, org, aviso.id, passo.quando);
   if (passo.tipo === "caido") {
@@ -425,11 +438,11 @@ export async function esvaziarAvisosPendentes(
 ): Promise<{ tentados: number; enviados: number }> {
   const agora = deps.agora().toISOString();
   // Rede de segurança: canal arquivado ou ritmo ilegível adiam sem gastar
-  // tentativa, para sempre. Com 24 h o aviso sai da fila; o item da Central
+  // tentativa, para sempre. Com 48 h o aviso sai da fila; o item da Central
   // segue aberto (ela só resolve quando o WhatsApp sai).
   const expirados = await deps.db.query(
     `update avisos_ao_responsavel set status = 'falhou', erro = $2, updated_at = now()
-      where status = 'pendente' and created_at < $1::timestamptz - interval '24 hours'`,
+      where status = 'pendente' and created_at < $1::timestamptz - interval '${EXPIRA_EM_HORAS} hours'`,
     [agora, ERRO_EXPIRADO],
   );
   if (expirados.rowCount) {
@@ -484,19 +497,30 @@ export async function fecharTarefaDoCaso(
   return rows.length;
 }
 
-/** `ai.handoff_resolved`: a conversa voltou para a IA, e a tarefa do pedido de atendente fecha. */
+/**
+ * `ai.handoff_resolved`: a conversa voltou para a IA, e a tarefa do pedido de
+ * atendente fecha. O aviso ainda `pendente` daquela tarefa morre no mesmo
+ * statement: avisar de um pedido já atendido é ruído.
+ */
 export async function fecharTarefasDoHandoff(
   deps: DepsDoAviso,
   org: string,
   conversationId: string,
 ): Promise<number> {
   const { rows } = await deps.db.query<TarefaGravada>(
-    `update crm_tasks set status = 'done'
-      where organization_id = $1 and status in ('pending', 'in_progress')
-        and id in (select tarefa_id from avisos_ao_responsavel
-                    where organization_id = $1 and origem = 'handoff' and conversation_id = $2)
-     returning ${COLUNAS_DA_TAREFA}`,
-    [org, conversationId],
+    `with fechadas as (
+       update crm_tasks set status = 'done'
+        where organization_id = $1 and status in ('pending', 'in_progress')
+          and id in (select tarefa_id from avisos_ao_responsavel
+                      where organization_id = $1 and origem = 'handoff' and conversation_id = $2)
+       returning ${COLUNAS_DA_TAREFA}
+     ), avisos as (
+       update avisos_ao_responsavel a set status = 'falhou', erro = $3, updated_at = now()
+         from fechadas f
+        where a.organization_id = $1 and a.tarefa_id = f.id and a.origem = 'handoff' and a.status = 'pendente'
+     )
+     select * from fechadas`,
+    [org, conversationId, ERRO_ORIGEM_ENCERRADA],
   );
   for (const tarefa of rows) await deps.registro.tarefaFechada(org, tarefa, "done");
   return rows.length;
@@ -508,22 +532,32 @@ export async function fecharTarefasDoHandoff(
  * autor humano (`sent_by_user_id`) ou digitada no celular da clínica
  * (`sent_via` 'user'/'external_device'). A IA e o paciente não contam. Não há
  * evento drenável de "primeira mensagem" (Decisão do plano 4), por isso a
- * varredura. Todas as organizações, cada uma casando só consigo mesma.
+ * varredura. Todas as organizações, cada uma casando só consigo mesma. O aviso
+ * ainda `pendente` da tarefa fechada morre junto, como em `fecharTarefasDoHandoff`.
  */
 export async function fecharTarefasDeHandoffRespondidas(deps: DepsDoAviso): Promise<number> {
   const { rows } = await deps.db.query<TarefaGravada & { organization_id: string }>(
-    `update crm_tasks t set status = 'done'
-      where t.status in ('pending', 'in_progress')
-        and exists (
-          select 1 from avisos_ao_responsavel a
-           where a.organization_id = t.organization_id and a.tarefa_id = t.id
-             and a.origem = 'handoff' and a.conversation_id is not null
-             and exists (
-               select 1 from messages m
-                where m.organization_id = a.organization_id and m.conversation_id = a.conversation_id
-                  and m.direction = 'outbound' and m.created_at > a.created_at
-                  and (m.sent_by_user_id is not null or m.sent_via in ('user', 'external_device'))))
-     returning organization_id, ${COLUNAS_DA_TAREFA}`,
+    `with fechadas as (
+       update crm_tasks t set status = 'done'
+        where t.status in ('pending', 'in_progress')
+          and exists (
+            select 1 from avisos_ao_responsavel a
+             where a.organization_id = t.organization_id and a.tarefa_id = t.id
+               and a.origem = 'handoff' and a.conversation_id is not null
+               and exists (
+                 select 1 from messages m
+                  where m.organization_id = a.organization_id and m.conversation_id = a.conversation_id
+                    and m.direction = 'outbound' and m.created_at > a.created_at
+                    and (m.sent_by_user_id is not null or m.sent_via in ('user', 'external_device'))))
+       returning organization_id, ${COLUNAS_DA_TAREFA}
+     ), avisos as (
+       update avisos_ao_responsavel a set status = 'falhou', erro = $1, updated_at = now()
+         from fechadas f
+        where a.organization_id = f.organization_id and a.tarefa_id = f.id
+          and a.origem = 'handoff' and a.status = 'pendente'
+     )
+     select * from fechadas`,
+    [ERRO_ORIGEM_ENCERRADA],
   );
   for (const { organization_id, ...tarefa } of rows) {
     await deps.registro.tarefaFechada(organization_id, tarefa, "done");

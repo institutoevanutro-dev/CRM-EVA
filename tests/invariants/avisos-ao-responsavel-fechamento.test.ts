@@ -28,7 +28,8 @@ import {
   type DecisaoDeRitmo,
   type DepsDoAviso,
 } from "@/lib/avisos-ao-responsavel/motor";
-import { ERRO_EXPIRADO } from "@/lib/avisos-ao-responsavel/regras";
+import { ERRO_EXPIRADO, ERRO_ORIGEM_ENCERRADA } from "@/lib/avisos-ao-responsavel/regras";
+import type { Queryable } from "@/lib/agent-engine/queue/queue";
 
 const pool = new pg.Pool({
   connectionString: `postgresql://postgres:postgres@127.0.0.1:${process.env.TEST_DB_PORT ?? 54329}/postgres`,
@@ -41,22 +42,26 @@ const OUTRA = randomUUID();
 const DONO = randomUUID();
 const CANAL = randomUUID();
 
-function deps(o: { ritmo?: DecisaoDeRitmo; registrarLanca?: boolean } = {}) {
+function deps(
+  o: { ritmo?: DecisaoDeRitmo; registrarLanca?: boolean; travaLanca?: boolean; db?: Queryable; adiantarMs?: number } = {},
+) {
   const registros: string[] = [];
   const envios: string[] = [];
   const d: DepsDoAviso = {
-    db: pool,
-    agora: () => new Date(),
+    db: o.db ?? pool,
+    agora: () => new Date(Date.now() + (o.adiantarMs ?? 0)),
     urlDoApp: "https://crm.clinica.test",
     esperar: async () => {},
     ritmo: {
-      comTrava: async (_org, _canalId, acao) =>
-        acao({
+      comTrava: async (_org, _canalId, acao) => {
+        if (o.travaLanca) throw new Error("trava fora");
+        return acao({
           decidir: async () => o.ritmo ?? { liberado: true, esperaMs: 0 },
           registrar: async () => {
             if (o.registrarLanca) throw new Error("ledger fora");
           },
-        }),
+        });
+      },
     },
     enviar: async (_org, _canal, _digitos, texto) => {
       envios.push(texto);
@@ -102,7 +107,7 @@ async function casoComTarefa(
   return { caso: rows[0]!.id, conversa: cv };
 }
 
-async function handoffComTarefa(): Promise<{ contato: string; conversa: string; item: string }> {
+async function handoffComTarefa(d: DepsDoAviso = deps().d): Promise<{ contato: string; conversa: string; item: string }> {
   const { contato, conversa: cv } = await conversa();
   await pool.query("update conversations set last_handoff_at = now() where id = $1", [cv]);
   const { rows } = await pool.query<{ id: string }>(
@@ -110,7 +115,7 @@ async function handoffComTarefa(): Promise<{ contato: string; conversa: string; 
      values ($1, 'handoff', 'critical', 'Pediu uma pessoa', 'contact', $2) returning id`,
     [ORG, contato],
   );
-  await processarHandoff(deps().d, ORG, rows[0]!.id, contato);
+  await processarHandoff(d, ORG, rows[0]!.id, contato);
   return { contato, conversa: cv, item: rows[0]!.id };
 }
 
@@ -122,12 +127,26 @@ async function statusDaTarefa(coluna: "case_id" | "aviso_id", id: string): Promi
   return rows[0]!.status;
 }
 
-async function avisoDoCaso(caso: string) {
-  const { rows } = await pool.query<{ id: string; status: string; erro: string | null }>(
-    "select id, status, erro from avisos_ao_responsavel where organization_id = $1 and origem_id = $2",
-    [ORG, caso],
+async function avisoDoCaso(origemId: string) {
+  const { rows } = await pool.query<{ id: string; status: string; erro: string | null; proxima_tentativa_em: Date }>(
+    `select id, status, erro, proxima_tentativa_em from avisos_ao_responsavel
+      where organization_id = $1 and origem_id = $2`,
+    [ORG, origemId],
   );
   return rows[0]!;
+}
+
+const UMA_HORA = 3_600_000;
+const janelaFechada = () => deps({ ritmo: { liberado: false, proximaEm: new Date(Date.now() + UMA_HORA) } }).d;
+
+/** Deixa o aviso vencido agora (sai da espera da janela). */
+async function vencer(origemId: string, idadeHoras = 0) {
+  await pool.query(
+    `update avisos_ao_responsavel
+        set created_at = now() - make_interval(hours => $3), proxima_tentativa_em = now() - interval '1 minute'
+      where organization_id = $1 and origem_id = $2`,
+    [ORG, origemId, idadeHoras],
+  );
 }
 
 async function mensagem(contato: string, cv: string, m: { direction: string; sent_via: string; sent_by_user_id: string | null }) {
@@ -234,20 +253,14 @@ describe("avisos ao responsável — redes da entrega", () => {
     expect(envios.filter((t) => t.includes(titulo))).toHaveLength(1);
   });
 
-  it("aviso pendente há mais de 24 h expira sem sair; o de 23 h segue o caminho normal", async () => {
-    const fechado = deps({ ritmo: { liberado: false, proximaEm: new Date(Date.now() + 3_600_000) } }).d;
-    const velho = await casoComTarefa(fechado, "Aviso fictício de 25 horas");
-    const novo = await casoComTarefa(fechado, "Aviso fictício de 23 horas");
+  it("aviso pendente há mais de 48 h expira sem sair; o de 47 h segue o caminho normal", async () => {
+    const velho = await casoComTarefa(janelaFechada(), "Aviso fictício de 49 horas");
+    const novo = await casoComTarefa(janelaFechada(), "Aviso fictício de 47 horas");
     for (const [caso, horas] of [
-      [velho.caso, 25],
-      [novo.caso, 23],
+      [velho.caso, 49],
+      [novo.caso, 47],
     ] as const) {
-      await pool.query(
-        `update avisos_ao_responsavel
-            set created_at = now() - make_interval(hours => $3), proxima_tentativa_em = now() - interval '1 minute'
-          where organization_id = $1 and origem_id = $2`,
-        [ORG, caso, horas],
-      );
+      await vencer(caso, horas);
       expect((await avisoDoCaso(caso)).status).toBe("pendente");
     }
 
@@ -255,8 +268,67 @@ describe("avisos ao responsável — redes da entrega", () => {
     await esvaziarAvisosPendentes(d);
 
     expect(await avisoDoCaso(velho.caso)).toMatchObject({ status: "falhou", erro: ERRO_EXPIRADO });
-    expect(envios.some((t) => t.includes("25 horas"))).toBe(false);
+    expect(envios.some((t) => t.includes("49 horas"))).toBe(false);
     expect((await avisoDoCaso(novo.caso)).status).toBe("enviado");
-    expect(envios.filter((t) => t.includes("23 horas"))).toHaveLength(1);
+    expect(envios.filter((t) => t.includes("47 horas"))).toHaveLength(1);
+  });
+
+  it("envio bom com o 'enviado' perdido: a rodada seguinte, 2 h depois, não envia de novo", async () => {
+    const titulo = "Retorno do exame fictício B";
+    const { caso } = await casoComTarefa(janelaFechada(), titulo);
+    await vencer(caso);
+    const aviso = await avisoDoCaso(caso);
+
+    const db: Queryable = {
+      query: (async (text: string, values?: unknown[]) => {
+        if (text.includes("status = 'enviado'")) throw new Error("update perdido");
+        return pool.query(text, values);
+      }) as Queryable["query"],
+    };
+    const falho = deps({ db });
+    await expect(entregar(falho.d, ORG, aviso.id)).rejects.toThrow("update perdido");
+    expect(falho.envios.filter((t) => t.includes(titulo))).toHaveLength(1);
+
+    const depois = deps({ adiantarMs: 2 * UMA_HORA });
+    await esvaziarAvisosPendentes(depois.d);
+    expect(depois.envios.filter((t) => t.includes(titulo))).toHaveLength(0);
+  });
+
+  it("trava que falha antes do envio devolve o aviso à fila em 10 min, não em 49 h", async () => {
+    const { caso } = await casoComTarefa(janelaFechada(), "Retorno do exame fictício C");
+    await vencer(caso);
+    const aviso = await avisoDoCaso(caso);
+
+    await expect(entregar(deps({ travaLanca: true }).d, ORG, aviso.id)).rejects.toThrow("trava fora");
+    const depois = await avisoDoCaso(caso);
+    expect(depois.status).toBe("pendente");
+    expect(depois.proxima_tentativa_em.getTime()).toBeLessThanOrEqual(Date.now() + 11 * 60_000);
+  });
+
+  it("handoff fechado não avisa: pedido adiado + equipe responde → a rodada fecha a tarefa e o aviso não sai", async () => {
+    const { contato, conversa: cv, item } = await handoffComTarefa(janelaFechada());
+    expect((await avisoDoCaso(item)).status).toBe("pendente");
+    await vencer(item);
+    await mensagem(contato, cv, { direction: "outbound", sent_via: "user", sent_by_user_id: DONO });
+
+    const { d, envios } = deps();
+    await fecharTarefasDeHandoffRespondidas(d);
+    await esvaziarAvisosPendentes(d);
+
+    expect(await statusDaTarefa("aviso_id", item)).toBe("done");
+    expect(await avisoDoCaso(item)).toMatchObject({ status: "falhou", erro: ERRO_ORIGEM_ENCERRADA });
+    expect(envios.some((t) => t.includes(cv))).toBe(false);
+  });
+
+  it("handoff fechado não avisa: pedido adiado + conversa devolvida à IA → o aviso não sai", async () => {
+    const { conversa: cv, item } = await handoffComTarefa(janelaFechada());
+    await vencer(item);
+
+    const { d, envios } = deps();
+    expect(await fecharTarefasDoHandoff(d, ORG, cv)).toBe(1);
+    await esvaziarAvisosPendentes(d);
+
+    expect(await avisoDoCaso(item)).toMatchObject({ status: "falhou", erro: ERRO_ORIGEM_ENCERRADA });
+    expect(envios.some((t) => t.includes(cv))).toBe(false);
   });
 });

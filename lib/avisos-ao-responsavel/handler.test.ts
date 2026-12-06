@@ -149,6 +149,19 @@ describe("enviarPeloCanal — fala com o canal só pela costura de lib/channels"
     expect(JSON.stringify(warn.mock.calls)).not.toContain("5527990001201");
     warn.mockRestore();
   });
+
+  it("número da pessoa sem conta no WhatsApp é não-entrega certa (lançado antes do envio), não incerta", async () => {
+    const { logger } = await import("@/lib/logger");
+    const warn = vi.spyOn(logger, "warn").mockImplementation(() => undefined as never);
+    adaptador({ envio: async () => Promise.reject(new Error("numero_sem_whatsapp")) });
+    expect(await enviarPeloCanal(ORG, canal, "5527990001201", "oi")).toEqual({
+      ok: false,
+      erro: "numero_sem_whatsapp",
+      definitivo: true,
+    });
+    expect(JSON.stringify(warn.mock.calls)).not.toContain("5527990001201");
+    warn.mockRestore();
+  });
 });
 
 describe("a trava do número em produção", () => {
@@ -174,6 +187,8 @@ describe("a trava do número em produção", () => {
     ).rejects.toThrow("antes do envio");
     expect(query).toHaveBeenCalledWith("rollback");
     expect(release).toHaveBeenCalledTimes(1);
+    // Descartada, não devolvida ao pool (#2506): a conexão pode estar com a transação aberta.
+    expect(release.mock.calls[0]![0]).toBeInstanceOf(Error);
   });
 });
 
