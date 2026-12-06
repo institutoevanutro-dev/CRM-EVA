@@ -18,7 +18,7 @@ import { randomUUID } from "node:crypto";
 import { mkdirSync } from "node:fs";
 
 import { createClient } from "@supabase/supabase-js";
-import { test, expect, type Page, type TestInfo } from "@playwright/test";
+import { test, expect, type Page, type Route, type TestInfo } from "@playwright/test";
 
 import { credenciaisSupabaseDeTeste } from "../../scripts/lib/env-de-teste";
 
@@ -167,6 +167,15 @@ test("130 abertos: assuntos fechados, sino com três algarismos, e o lote fecha 
   await tarefas.locator("summary").click();
 
   // Um pedido chega DEPOIS da leitura da tela: o botão ainda diz 26.
+  // As releituras ficam presas daqui até a confirmação. Sem isto a prova dependeria
+  // de a releitura de 30 s não cair neste intervalo: numa máquina lenta a tela
+  // releria, mostraria 27, e o botão que a prova procura não existiria.
+  const presas: Route[] = [];
+  let prender = true;
+  await page.route(/\/api\/v1\/ai\/inbox(\?|$)/, (route) => {
+    if (prender) presas.push(route);
+    else void route.fallback();
+  });
   await gravar("agent_inbox_items", {
     organization_id: orgs[0],
     kind: "handoff",
@@ -178,6 +187,9 @@ test("130 abertos: assuntos fechados, sino com três algarismos, e o lote fecha 
   const confirmacao = page.getByRole("alertdialog");
   await expect(confirmacao).toContainText(`Marcar ${PEDIDOS} avisos como resolvidos?`);
   await confirmacao.getByRole("button", { name: "Marcar resolvidos" }).click();
+  prender = false;
+  // A leitura que a página já desistiu de esperar não tem para onde continuar.
+  await Promise.all(presas.map((route) => route.continue().catch(() => {})));
 
   // A tela relê: do assunto sobra o pedido que ela não tinha mostrado, e o sino acompanha.
   await expect(pedidos.getByTestId("inbox-item")).toHaveCount(1, { timeout: 30_000 });
