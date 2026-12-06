@@ -24,9 +24,12 @@ const ASSUNTOS = [ASSUNTO_PADRAO, ...Object.keys(TIPOS_DE_CASO)] as const;
 export function ResponsaveisPorAssunto({
   inicial,
   membros,
+  donoSaiu = [],
 }: {
   inicial: Record<string, string | null>;
   membros: Array<{ id: string; name: string; temWhatsApp: boolean }>;
+  /** Assuntos cujo dono gravado não atende mais (o motor já o ignora). Sem nome. */
+  donoSaiu?: string[];
 }) {
   const t = useT();
   const [valor, setValor] = useState<Record<string, string | null>>(inicial);
@@ -57,7 +60,9 @@ export function ResponsaveisPorAssunto({
     <Card className="space-y-3 p-4" data-testid="responsaveis-por-assunto">
       <h2 className="text-sm font-medium">{t("Quem resolve cada assunto")}</h2>
       <p className="text-xs text-muted-foreground">
-        {t("Quando a IA abre um atendimento, a pessoa do assunto recebe a tarefa e o aviso no WhatsApp da clínica.")}
+        {t(
+          "Quando a IA abre um atendimento, a pessoa do assunto recebe a tarefa e um aviso no WhatsApp dela, enviado pelo número da clínica.",
+        )}
       </p>
       <div className="space-y-3">
         {ASSUNTOS.map((assunto) => {
@@ -83,6 +88,13 @@ export function ResponsaveisPorAssunto({
               </Select>
               {escolhido && !escolhido.temWhatsApp ? (
                 <p className="text-xs text-muted-foreground">{t("sem WhatsApp: não recebe aviso no celular")}</p>
+              ) : null}
+              {!valor[assunto] && donoSaiu.includes(assunto) ? (
+                <p className="text-xs text-muted-foreground">
+                  {assunto === ASSUNTO_PADRAO
+                    ? t("A pessoa escolhida antes não atende mais; ninguém recebe estes avisos.")
+                    : t("A pessoa escolhida antes não atende mais; este assunto vai para o padrão.")}
+                </p>
               ) : null}
             </div>
           );

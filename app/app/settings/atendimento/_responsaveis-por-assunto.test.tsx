@@ -12,6 +12,8 @@ vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (s: string) => s }));
 vi.mock("sonner", () => ({ toast: { error: vi.fn(), success: vi.fn() } }));
 
 import { toast } from "sonner";
+import { TIPOS_DE_CASO } from "@/lib/ai/case-copy";
+import { DICIONARIO } from "@/lib/i18n/dicionario";
 import { ResponsaveisPorAssunto } from "./_responsaveis-por-assunto";
 
 window.HTMLElement.prototype.scrollIntoView = vi.fn();
@@ -51,5 +53,19 @@ describe("ResponsaveisPorAssunto", () => {
       { assunto: "clinico", user_id: ERICK },
       { assunto: "outro", user_id: null },
     ]);
+  });
+
+  it("o dono que não atende mais aparece como Ninguém, com o aviso e sem nome", () => {
+    render(<ResponsaveisPorAssunto inicial={{}} membros={[]} donoSaiu={["clinico", "padrao"]} />);
+    expect(screen.getByText("A pessoa escolhida antes não atende mais; este assunto vai para o padrão.")).toBeInTheDocument();
+    expect(screen.getByText("A pessoa escolhida antes não atende mais; ninguém recebe estes avisos.")).toBeInTheDocument();
+  });
+
+  // O cartão passa os rótulos por t() com chave DINÂMICA, que o guarda de i18n
+  // (varredura do AST) não enxerga: assunto novo sem espanhol reprova aqui.
+  it("todo rótulo de assunto tem espanhol", () => {
+    for (const rotulo of [...Object.values(TIPOS_DE_CASO), "Pedido de atendente e o que não tiver dono"]) {
+      expect(DICIONARIO[rotulo]?.es, rotulo).toBeTruthy();
+    }
   });
 });

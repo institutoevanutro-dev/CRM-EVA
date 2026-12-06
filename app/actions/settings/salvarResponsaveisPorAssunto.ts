@@ -8,7 +8,7 @@ import { TIPOS_DE_CASO } from "@/lib/ai/case-copy";
 import { audit } from "@/lib/audit";
 import { podeAdministrarEmpresa } from "@/lib/auth/pode-administrar-empresa";
 import { loadAuthUser, mfaEmDivida, resolveActiveOrg } from "@/lib/auth/server";
-import { ASSUNTO_PADRAO } from "@/lib/avisos-ao-responsavel/regras";
+import { ASSUNTO_PADRAO, PAPEIS_QUE_RECEBEM_AVISO } from "@/lib/avisos-ao-responsavel/regras";
 import { ipDoCliente } from "@/lib/http/ip-do-cliente";
 import { supportWriteError } from "@/lib/impersonate/support";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -55,7 +55,7 @@ export async function salvarResponsaveisPorAssunto(
       .select("user_id")
       .eq("organization_id", org)
       .is("revoked_at", null)
-      .in("role", ["agent", "manager", "admin"])
+      .in("role", [...PAPEIS_QUE_RECEBEM_AVISO])
       .in("user_id", escolhidos);
     if (error) return { ok: false, error: "internal_error" };
     if ((data ?? []).length !== escolhidos.length) return { ok: false, error: "validation_failed" };

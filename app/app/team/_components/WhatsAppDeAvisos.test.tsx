@@ -15,6 +15,7 @@ vi.mock("@/lib/api/client", () => ({
 vi.mock("sonner", () => ({ toast: { error: vi.fn(), warning: vi.fn(), info: vi.fn(), success: vi.fn() } }));
 
 import { apiClient } from "@/lib/api/client";
+import { ApiError } from "@/lib/api/types";
 import { toast } from "sonner";
 import { TeamMembersClient } from "./TeamMembersClient";
 
@@ -81,5 +82,35 @@ describe("WhatsApp para avisos", () => {
     renderizar(false);
     expect(await screen.findByText("erick@exemplo.test")).toBeInTheDocument();
     expect(screen.queryByTestId("whatsapp-avisos")).not.toBeInTheDocument();
+  });
+
+  it("quem não atende não ganha botão; se já tem número, o botão fica para tirar", async () => {
+    const base = { invited_at: null, revoked_at: null, last_sign_in_at: null, accepted_at: "2026-01-03T00:00:00Z", created_at: "2026-01-03T00:00:00Z" };
+    vi.mocked(apiClient.get).mockResolvedValue({
+      data: [
+        { ...base, user_id: GERENTE, role: "viewer", email: "leitor@exemplo.test", full_name: "Leitor", whatsapp_avisos: null },
+        { ...base, user_id: ERICK, role: "provider", email: "prestador@exemplo.test", full_name: "Prestador", whatsapp_avisos: "5527990002201" },
+      ],
+    });
+    renderizar(true);
+    expect(await screen.findByRole("button", { name: "WhatsApp para avisos: Prestador" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "WhatsApp para avisos: Leitor" })).not.toBeInTheDocument();
+  });
+
+  it("o erro diz a causa: papel que não atende e pessoa que saiu da equipe", async () => {
+    vi.mocked(apiClient.get).mockResolvedValue({ data: membros(null) });
+    const user = userEvent.setup();
+    renderizar(true);
+    for (const [erro, frase] of [
+      [new ApiError(422, "membro_nao_atende", undefined, "r1"), "Só quem atende (atendente, gerente ou administrador) recebe avisos. Mude o papel da pessoa antes de cadastrar o número."],
+      [new ApiError(404, "not_found", undefined, "r2"), "Esta pessoa não está mais na equipe."],
+    ] as const) {
+      vi.mocked(apiClient.patch).mockRejectedValueOnce(erro);
+      await user.click(await screen.findByRole("button", { name: "WhatsApp para avisos: Erick" }));
+      await user.type(screen.getByRole("textbox"), "(27) 99000-2201");
+      await user.click(screen.getByRole("button", { name: "Salvar" }));
+      await waitFor(() => expect(toast.error).toHaveBeenCalledWith(frase));
+      await user.keyboard("{Escape}");
+    }
   });
 });

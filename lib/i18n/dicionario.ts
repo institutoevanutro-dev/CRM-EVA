@@ -13196,12 +13196,27 @@ export const DICIONARIO: Traducoes = {
     es: "No se pudo guardar el WhatsApp. Revisa el número con el código de área.",
   },
   "Quem resolve cada assunto": { es: "Quién resuelve cada asunto" },
-  "Quando a IA abre um atendimento, a pessoa do assunto recebe a tarefa e o aviso no WhatsApp da clínica.": {
-    es: "Cuando la IA abre una atención, la persona del asunto recibe la tarea y el aviso en el WhatsApp de la clínica.",
+  "Quando a IA abre um atendimento, a pessoa do assunto recebe a tarefa e um aviso no WhatsApp dela, enviado pelo número da clínica.": {
+    es: "Cuando la IA abre una atención, la persona del asunto recibe la tarea y un aviso en su WhatsApp, enviado desde el número de la clínica.",
   },
   "Pedido de atendente e o que não tiver dono": { es: "Pedido de agente y lo que no tenga responsable" },
   "sem WhatsApp: não recebe aviso no celular": { es: "sin WhatsApp: no recibe aviso en el celular" },
   "Não foi possível salvar os responsáveis.": { es: "No se pudieron guardar los responsables." },
+  "A pessoa escolhida antes não atende mais; este assunto vai para o padrão.": {
+    es: "La persona elegida antes ya no atiende; este asunto va al responsable predeterminado.",
+  },
+  "A pessoa escolhida antes não atende mais; ninguém recebe estes avisos.": {
+    es: "La persona elegida antes ya no atiende; nadie recibe estos avisos.",
+  },
+  "Só quem atende (atendente, gerente ou administrador) recebe avisos. Mude o papel da pessoa antes de cadastrar o número.":
+    {
+      es: "Solo quien atiende (agente, gerente o administrador) recibe avisos. Cambia el rol de la persona antes de registrar el número.",
+    },
+  "Esta pessoa não está mais na equipe.": { es: "Esta persona ya no está en el equipo." },
+  // Rótulos de TIPOS_DE_CASO que faltavam (o cartão os passa por t() com chave dinâmica).
+  "Dúvida": { es: "Duda" },
+  "Pagamento": { es: "Pago" },
+  "Acesso ou cadastro": { es: "Acceso o registro" },
 };
 
 /**

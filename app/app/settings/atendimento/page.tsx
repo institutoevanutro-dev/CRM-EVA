@@ -76,7 +76,7 @@ export default async function AtendimentoSettingsPage() {
   const idioma = user.idioma;
   const channels = await loadChannelRoutingSettings(supabase, activeOrg.orgId);
   // Avisos ao responsável (spec 2026-12-05). `authenticated` lê as duas pela RLS.
-  const [{ data: donos, error: erroDosDonos }, { data: zaps }] = await Promise.all([
+  const [{ data: donos, error: erroDosDonos }, { data: zaps, error: erroDosZaps }] = await Promise.all([
     supabase.from("responsaveis_por_assunto").select("assunto, user_id").eq("organization_id", activeOrg.orgId),
     supabase
       .from("user_organizations")
@@ -86,10 +86,11 @@ export default async function AtendimentoSettingsPage() {
   ]);
   const comWhatsApp = new Set((zaps ?? []).filter((z) => z.whatsapp_avisos).map((z) => String(z.user_id)));
   // Dono que deixou de atender (revogado, virou viewer) o motor já ignora: aqui
-  // aparece como "Ninguém", e salvar apaga a linha morta. Mostrá-lo como valor
-  // fora da lista deixava o Select em branco e o Salvar recusado.
+  // aparece como "Ninguém" com um aviso embaixo, e salvar apaga a linha morta.
+  // Mostrá-lo como valor fora da lista deixava o Select em branco e o Salvar recusado.
   const atendem = new Set(channels.members.map((m) => m.id));
   const donosAtivos = (donos ?? []).filter((d) => atendem.has(String(d.user_id)));
+  const donoSaiu = (donos ?? []).filter((d) => !atendem.has(String(d.user_id))).map((d) => String(d.assunto));
   const assinatura = configAssinatura(data?.settings);
   // #2593: a opção lida pela MESMA régua que o servidor aplica
   // (`telefoneDeFichaVaziaLigado`): a tela não pode mostrar ligado o que o
@@ -139,12 +140,18 @@ export default async function AtendimentoSettingsPage() {
                 }}
               />
             ) : null}
-            {/* Sem a leitura dos donos, "Salvar" gravaria "Ninguém" por cima de todos. */}
-            {!erroDosDonos && podeAdministrarEmpresa(user, activeOrg) ? (
-              <ResponsaveisPorAssunto
-                inicial={Object.fromEntries(donosAtivos.map((d) => [String(d.assunto), String(d.user_id)]))}
-                membros={channels.members.map((m) => ({ ...m, temWhatsApp: comWhatsApp.has(m.id) }))}
-              />
+            {/* Sem a leitura dos donos, "Salvar" gravaria "Ninguém" por cima de todos;
+                sem a dos números, o selo "sem WhatsApp" mentiria. */}
+            {podeAdministrarEmpresa(user, activeOrg) ? (
+              erroDosDonos || erroDosZaps ? (
+                <ErroDeLeitura texto={traduzir("Não foi possível carregar a configuração. Recarregue a página antes de mudar algo.", idioma)} />
+              ) : (
+                <ResponsaveisPorAssunto
+                  inicial={Object.fromEntries(donosAtivos.map((d) => [String(d.assunto), String(d.user_id)]))}
+                  membros={channels.members.map((m) => ({ ...m, temWhatsApp: comWhatsApp.has(m.id) }))}
+                  donoSaiu={donoSaiu}
+                />
+              )
             ) : null}
           </Sanfona>
           <Sanfona titulo={traduzir("Responsáveis por número", idioma)}>

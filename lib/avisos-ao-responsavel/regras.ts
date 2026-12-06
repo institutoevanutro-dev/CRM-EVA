@@ -14,6 +14,16 @@ import { ehIdentificadorTecnico } from "@/lib/contacts/rotulo-do-contato";
 /** O responsável padrão: pedido de atendente e todo assunto sem dono. */
 export const ASSUNTO_PADRAO = "padrao";
 
+/**
+ * Quem atende e por isso pode receber aviso: a mesma lista de `MEMBRO_QUE_ATENDE`
+ * (motor) e de `loadChannelRoutingSettings`. Número de aviso de outro papel não
+ * recebe nada, e a ingestão (numero-da-equipe) ainda descartaria as mensagens dele.
+ */
+export const PAPEIS_QUE_RECEBEM_AVISO = ["agent", "manager", "admin"] as const;
+export function recebeAviso(role: string): boolean {
+  return (PAPEIS_QUE_RECEBEM_AVISO as readonly string[]).includes(role);
+}
+
 /** CHECK `avisos_ao_responsavel_origem_check`. */
 export const ORIGENS_DO_AVISO = ["caso", "handoff", "lembrete"] as const;
 export type OrigemDoAviso = (typeof ORIGENS_DO_AVISO)[number];

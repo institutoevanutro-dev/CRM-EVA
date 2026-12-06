@@ -45,6 +45,7 @@ import { ROLES, type Role } from "@/lib/schemas/team";
 import { ROTULO_DO_PAPEL } from "@/lib/auth/types";
 import { DotsThree } from "@/lib/ui/icons";
 import { telefoneLegivel } from "@/lib/channels/phone-variants";
+import { recebeAviso } from "@/lib/avisos-ao-responsavel/regras";
 import { WhatsAppDeAvisosDialog } from "./WhatsAppDeAvisosDialog";
 
 interface Props {
@@ -105,7 +106,8 @@ export function TeamMembersClient({ currentUserId, canManage, podeEditarAvisos =
                     {m.full_name ?? m.email ?? m.user_id.slice(0, 8)}
                   </div>
                   {m.email ? <div className="text-xs text-muted-foreground">{m.email}</div> : null}
-                  {podeEditarAvisos && !m.revoked_at ? (
+                  {/* Quem não atende não recebe aviso; o botão só fica para tirar um número já salvo. */}
+                  {podeEditarAvisos && !m.revoked_at && (recebeAviso(m.role) || m.whatsapp_avisos) ? (
                     <Button
                       variant="link"
                       size="sm"
