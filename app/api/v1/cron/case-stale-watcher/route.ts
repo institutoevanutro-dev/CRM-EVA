@@ -52,6 +52,7 @@ import type { NextRequest } from "next/server";
 
 import { ok, fail } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
+import { rodadaDeHoraEmHora } from "@/lib/avisos-ao-responsavel/handler";
 import { env } from "@/lib/env";
 import { logger } from "@/lib/logger";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -192,8 +193,28 @@ async function handle(req: NextRequest): Promise<Response> {
     });
   }
 
+  // A mesma rodada de hora em hora entrega os avisos ao responsável que
+  // esperavam a janela ou uma nova tentativa, e fecha as tarefas de pedido de
+  // atendente que a equipe já respondeu (Decisão do plano 4). Quem audita é o
+  // `registro` do motor, item a item, só quando houve efeito. Quebrar aqui não
+  // derruba o lembrete, que já foi gravado acima.
+  let avisosAoResponsavel: Awaited<ReturnType<typeof rodadaDeHoraEmHora>> | null = null;
+  try {
+    avisosAoResponsavel = await rodadaDeHoraEmHora();
+  } catch (err) {
+    logger.error("[case-stale-watcher] rodada dos avisos ao responsável falhou", {
+      error: err instanceof Error ? err.message.slice(0, 200) : "erro desconhecido",
+      requestId,
+    });
+  }
+
   return ok(
-    { examinados: casos.length, avisados, ja_avisados: jaAvisados },
+    {
+      examinados: casos.length,
+      avisados,
+      ja_avisados: jaAvisados,
+      avisos_ao_responsavel: avisosAoResponsavel,
+    },
     { requestId },
   );
 }

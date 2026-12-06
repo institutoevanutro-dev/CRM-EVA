@@ -29,6 +29,7 @@ import { conversaoDeAgendamentoHandler } from "@/lib/conversoes/agendamento.hand
 import { conversaoDeSinalPagoHandler } from "@/lib/conversoes/sinal-pago.handler";
 import { supervisaoAcionamentoHumanoHandler } from "@/lib/supervisao/acionamento-humano.handler";
 import { clinicorpSincroniaHandler } from "@/lib/agenda/clinicorp/sincronia.handler";
+import { avisosAoResponsavelHandler } from "@/lib/avisos-ao-responsavel/handler";
 import { registerHandler } from "@/lib/event-log/dispatcher";
 
 let _registered = false;
@@ -79,5 +80,8 @@ export function ensureHandlersRegistered(): void {
   // Marcar também na Clinicorp (migration 0446): rede de terceiro, por isso no fim.
   // Consome só `agenda.clinicorp_sincronizar`, que o gatilho do agendamento grava.
   registerHandler(clinicorpSincroniaHandler);
+  // Avisos ao responsável (migration 0456): tarefa + WhatsApp a quem resolve o
+  // assunto. Por último: manda mensagem pela rede, como a Clinicorp acima.
+  registerHandler(avisosAoResponsavelHandler);
   _registered = true;
 }

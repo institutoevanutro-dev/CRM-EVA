@@ -36,6 +36,7 @@ import {
   ERRO_CANAL_SEM_SUPORTE,
   ERRO_ENVIO_FALHOU,
   ERRO_ENVIO_INCERTO,
+  ERRO_EXPIRADO,
   ERRO_ORIGEM_ENCERRADA,
   PRAZO_DA_TAREFA_HORAS,
   TITULO_DO_HANDOFF,
@@ -43,6 +44,7 @@ import {
   linkDaConversa,
   linkDoCaso,
   primeiroNome,
+  statusDaTarefaPeloDesfecho,
   textoDoCasoNovo,
   textoDoHandoff,
   textoDoLembrete,
@@ -361,7 +363,19 @@ export async function entregar(
       envio = { ok: false, erro: ERRO_ENVIO_INCERTO, definitivo: true };
     }
     const enviadoEm = deps.agora();
-    if (envio.ok) await porta.registrar(enviadoEm);
+    if (envio.ok) {
+      try {
+        await porta.registrar(enviadoEm);
+      } catch (err) {
+        // O envio JÁ aconteceu: a linha do ritmo que não gravou não pode
+        // devolver o aviso à fila, ou ele sairia em dobro.
+        logger.warn("[avisos-ao-responsavel] ritmo não registrado após envio", {
+          aviso_id: aviso.id,
+          organization_id: org,
+          error: err instanceof Error ? err.name : "desconhecido",
+        });
+      }
+    }
     return { tipo: "tentou" as const, envio, enviadoEm };
   });
   if (passo.tipo === "adiar") return adiar(deps.db, org, aviso.id, passo.quando);
@@ -409,12 +423,25 @@ export async function esvaziarAvisosPendentes(
   deps: DepsDoAviso,
   limite = 50,
 ): Promise<{ tentados: number; enviados: number }> {
+  const agora = deps.agora().toISOString();
+  // Rede de segurança: canal arquivado ou ritmo ilegível adiam sem gastar
+  // tentativa, para sempre. Com 24 h o aviso sai da fila; o item da Central
+  // segue aberto (ela só resolve quando o WhatsApp sai).
+  const expirados = await deps.db.query(
+    `update avisos_ao_responsavel set status = 'falhou', erro = $2, updated_at = now()
+      where status = 'pendente' and created_at < $1::timestamptz - interval '24 hours'`,
+    [agora, ERRO_EXPIRADO],
+  );
+  if (expirados.rowCount) {
+    logger.warn("[avisos-ao-responsavel] avisos expirados na fila", { expirados: expirados.rowCount });
+  }
+
   const { rows } = await deps.db.query<{ organization_id: string; id: string }>(
     `select organization_id, id from avisos_ao_responsavel
       where status = 'pendente' and proxima_tentativa_em <= $1::timestamptz
       order by proxima_tentativa_em
       limit $2`,
-    [deps.agora().toISOString(), limite],
+    [agora, limite],
   );
   let enviados = 0;
   for (const r of rows) {
@@ -430,6 +457,78 @@ export async function esvaziarAvisosPendentes(
     }
   }
   return { tentados: rows.length, enviados };
+}
+
+// ---------------------------------------------------------------- fechar
+
+/**
+ * `ai.case_closed`: a tarefa do caso acompanha o desfecho (Decisão do plano 4).
+ * Só fecha tarefa ainda aberta. O caminho inverso não existe de propósito:
+ * concluir a tarefa na tela de Tarefas NÃO fecha o caso.
+ */
+export async function fecharTarefaDoCaso(
+  deps: DepsDoAviso,
+  org: string,
+  caseId: string,
+  statusDoCaso: string,
+): Promise<number> {
+  const novo = statusDaTarefaPeloDesfecho(statusDoCaso);
+  if (!novo) return 0;
+  const { rows } = await deps.db.query<TarefaGravada>(
+    `update crm_tasks set status = $3
+      where organization_id = $1 and case_id = $2 and status in ('pending', 'in_progress')
+     returning ${COLUNAS_DA_TAREFA}`,
+    [org, caseId, novo],
+  );
+  for (const tarefa of rows) await deps.registro.tarefaFechada(org, tarefa, novo);
+  return rows.length;
+}
+
+/** `ai.handoff_resolved`: a conversa voltou para a IA, e a tarefa do pedido de atendente fecha. */
+export async function fecharTarefasDoHandoff(
+  deps: DepsDoAviso,
+  org: string,
+  conversationId: string,
+): Promise<number> {
+  const { rows } = await deps.db.query<TarefaGravada>(
+    `update crm_tasks set status = 'done'
+      where organization_id = $1 and status in ('pending', 'in_progress')
+        and id in (select tarefa_id from avisos_ao_responsavel
+                    where organization_id = $1 and origem = 'handoff' and conversation_id = $2)
+     returning ${COLUNAS_DA_TAREFA}`,
+    [org, conversationId],
+  );
+  for (const tarefa of rows) await deps.registro.tarefaFechada(org, tarefa, "done");
+  return rows.length;
+}
+
+/**
+ * A rodada de hora em hora: fecha a tarefa do pedido de atendente quando a
+ * EQUIPE já escreveu ao paciente depois do aviso — mensagem `outbound` com
+ * autor humano (`sent_by_user_id`) ou digitada no celular da clínica
+ * (`sent_via` 'user'/'external_device'). A IA e o paciente não contam. Não há
+ * evento drenável de "primeira mensagem" (Decisão do plano 4), por isso a
+ * varredura. Todas as organizações, cada uma casando só consigo mesma.
+ */
+export async function fecharTarefasDeHandoffRespondidas(deps: DepsDoAviso): Promise<number> {
+  const { rows } = await deps.db.query<TarefaGravada & { organization_id: string }>(
+    `update crm_tasks t set status = 'done'
+      where t.status in ('pending', 'in_progress')
+        and exists (
+          select 1 from avisos_ao_responsavel a
+           where a.organization_id = t.organization_id and a.tarefa_id = t.id
+             and a.origem = 'handoff' and a.conversation_id is not null
+             and exists (
+               select 1 from messages m
+                where m.organization_id = a.organization_id and m.conversation_id = a.conversation_id
+                  and m.direction = 'outbound' and m.created_at > a.created_at
+                  and (m.sent_by_user_id is not null or m.sent_via in ('user', 'external_device'))))
+     returning organization_id, ${COLUNAS_DA_TAREFA}`,
+  );
+  for (const { organization_id, ...tarefa } of rows) {
+    await deps.registro.tarefaFechada(organization_id, tarefa, "done");
+  }
+  return rows.length;
 }
 
 // ---------------------------------------------------------------- internos

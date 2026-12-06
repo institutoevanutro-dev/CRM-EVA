@@ -36,6 +36,8 @@ export const ERRO_CANAL_DESCONECTADO = "canal_desconectado";
 export const ERRO_ENVIO_FALHOU = "envio_falhou";
 /** O envio lançou: pode ter saído. Não se repete — envio em dobro é pior que não-envio. */
 export const ERRO_ENVIO_INCERTO = "envio_incerto";
+/** Pendente há mais de 24 h (canal arquivado, ritmo ilegível): sai da fila; a Central segue aberta. */
+export const ERRO_EXPIRADO = "expirado";
 
 /**
  * Quem recebe: o dono do assunto; sem dono, ou dono que não enxerga o número,

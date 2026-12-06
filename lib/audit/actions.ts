@@ -944,6 +944,11 @@ export const AUDIT_ACTIONS = [
   // "Pausar a IA" do Início: a IA da organização inteira para e volta (lib/ai/pausa-geral.ts).
   "ai.organization_paused",
   "ai.organization_resumed",
+  // Avisos ao responsável (migration 0456, spec 2026-12-05). O metadata do
+  // primeiro diz só `preenchido`, nunca o número.
+  "team.whatsapp_avisos_changed",
+  "ai.responsaveis_por_assunto_configurados",
+  "ai.aviso_ao_responsavel_entregue",
 ] as const;
 
 /** Um código de auditoria. Derivado de `AUDIT_ACTIONS` — não redigite a lista. */
