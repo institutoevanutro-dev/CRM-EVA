@@ -8,6 +8,20 @@ Se você roda o DeskcommCRM numa VPS, **leia a seção da versão para a qual es
 
 ## [Não lançado]
 
+## [5.59.9] — 2026-12-06
+
+### Corrigido
+
+- **O "Ver mais" do Radar não tira mais o foco de quem já está em outro lugar** Quando o "Ver mais" some, porque a lista chegou ao fim, o foco do teclado vai
+  para a primeira linha que entrou. Agora isso só acontece se o foco ficou sem
+  dono.
+
+  No Radar, se o pedido da lista inteira falhava e a lista voltava sozinha depois,
+  o foco pulava para ela, mesmo com a pessoa já em outro ponto da tela. Nas outras
+  listas (Etiquetas, Execuções de IA e quadro) nada muda no uso.
+
+  Vem na atualização, sem precisar fazer nada.
+
 ## [5.59.8] — 2026-12-06
 
 ### Corrigido
@@ -10649,7 +10663,8 @@ Primeira versão marcada do DeskcommCRM. O projeto vinha sendo desenvolvido publ
 
 - **Node 22 é obrigatório para desenvolvimento.** A suíte de invariantes instancia o cliente do Supabase, que exige o `WebSocket` global — nativo apenas a partir do Node 22. Isso não afeta quem apenas hospeda: a VPS roda a imagem pronta.
 
-[Não lançado]: https://github.com/melgarafael/DeskcommCRM/compare/v5.59.8...HEAD
+[Não lançado]: https://github.com/melgarafael/DeskcommCRM/compare/v5.59.9...HEAD
+[5.59.9]: https://github.com/melgarafael/DeskcommCRM/compare/v5.59.8...v5.59.9
 [5.59.8]: https://github.com/melgarafael/DeskcommCRM/compare/v5.59.7...v5.59.8
 [5.59.7]: https://github.com/melgarafael/DeskcommCRM/compare/v5.59.6...v5.59.7
 [5.59.6]: https://github.com/melgarafael/DeskcommCRM/compare/v5.59.5...v5.59.6
