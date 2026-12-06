@@ -4705,17 +4705,6 @@ export const DICIONARIO: Traducoes = {
   "move o card para outra etapa do funil": { es: "mueve la tarjeta a otra etapa del embudo" },
   "sem etapa de destino": { es: "sin etapa de destino" },
   "sem etiqueta escolhida": { es: "sin etiqueta elegida" },
-  // Caixa "Avisar a equipe" do follow-up (aviso na Central + push)
-  "sem texto do aviso": { es: "sin texto del aviso" },
-  "Texto do aviso": { es: "Texto del aviso" },
-  "ex.: Paciente não respondeu ao pós-consulta do dia 15": {
-    es: "ej.: El paciente no respondió al seguimiento del día 15",
-  },
-  "Escreva o texto do aviso.": { es: "Escribe el texto del aviso." },
-  "Abre um aviso na Central com link para a conversa e avisa no celular quem ligou o push. Nada é enviado ao cliente. Não escreva dados do cliente: o texto aparece na tela bloqueada.":
-    {
-      es: "Abre un aviso en la Central con enlace a la conversación y avisa en el celular a quien activó el push. No se envía nada al cliente. No escribas datos del cliente: el texto aparece en la pantalla bloqueada.",
-    },
   "Avisou a equipe na Central": { es: "Avisó al equipo en la Central" },
   "Um fluxo de follow-up pediu a atenção da equipe": { es: "Un flujo de seguimiento pidió la atención del equipo" },
   "Abra a conversa e fale com o cliente, como o fluxo pediu.": {
@@ -13197,6 +13186,78 @@ export const DICIONARIO: Traducoes = {
   "Sai como o modelo aprovado": { es: "Sale como la plantilla aprobada" },
   "Escolha o modelo inteiro: nome e idioma.": { es: "Elige la plantilla completa: nombre e idioma." },
   "Não foi possível ler os modelos deste número. Tente de novo.": { es: "No fue posible leer las plantillas de este número. Inténtalo de nuevo." },
+  // Avisos ao responsável (spec 2026-12-05) — assunto novo.
+  "Clínico": { es: "Clínico" },
+  // Avisos ao responsável (spec 2026-12-05) — "Avisar a equipe" desativado.
+  "Avisar a equipe (desativado)": { es: "Avisar al equipo (desactivado)" },
+  "desativado: só avança para o próximo passo": { es: "desactivado: solo avanza al siguiente paso" },
+  "Este passo foi desativado e só avança para o próximo. Os avisos de atendimento agora vão ao responsável de cada assunto, pelo WhatsApp: configure em Distribuição de atendimento.":
+    {
+      es: "Este paso fue desactivado y solo avanza al siguiente. Los avisos de atención ahora van al responsable de cada asunto, por WhatsApp: configúralo en Distribución de atención.",
+    },
+  // Avisos ao responsável (spec 2026-12-05) — telas de configuração.
+  "WhatsApp para avisos": { es: "WhatsApp para avisos" },
+  "Sem WhatsApp para avisos": { es: "Sin WhatsApp para avisos" },
+  "Celular que recebe os avisos de atendimento pelo WhatsApp da clínica. Quem cadastrar o próprio número não consegue mais testar a clínica como paciente com ele: as mensagens desse número deixam de entrar no CRM.":
+    {
+      es: "Celular que recibe los avisos de atención por el WhatsApp de la clínica. Quien registre su propio número ya no podrá probar la clínica como paciente con él: los mensajes de ese número dejan de entrar en el CRM.",
+    },
+  "WhatsApp salvo.": { es: "WhatsApp guardado." },
+  "Não foi possível salvar o WhatsApp. Confira o número com DDD.": {
+    es: "No se pudo guardar el WhatsApp. Revisa el número con el código de área.",
+  },
+  "Quem resolve cada assunto": { es: "Quién resuelve cada asunto" },
+  "Quando a IA abre um atendimento, a pessoa do assunto recebe a tarefa e um aviso no WhatsApp dela, enviado pelo número da clínica.": {
+    es: "Cuando la IA abre una atención, la persona del asunto recibe la tarea y un aviso en su WhatsApp, enviado desde el número de la clínica.",
+  },
+  "Pedido de atendente e o que não tiver dono": { es: "Pedido de agente y lo que no tenga responsable" },
+  "sem WhatsApp: não recebe aviso no celular": { es: "sin WhatsApp: no recibe aviso en el celular" },
+  "Não foi possível salvar os responsáveis.": { es: "No se pudieron guardar los responsables." },
+  "A pessoa escolhida antes não atende mais; este assunto vai para o padrão.": {
+    es: "La persona elegida antes ya no atiende; este asunto va al responsable predeterminado.",
+  },
+  "A pessoa escolhida antes não atende mais; ninguém recebe estes avisos.": {
+    es: "La persona elegida antes ya no atiende; nadie recibe estos avisos.",
+  },
+  "Só quem atende (atendente, gerente ou administrador) recebe avisos. Mude o papel da pessoa antes de cadastrar o número.":
+    {
+      es: "Solo quien atiende (agente, gerente o administrador) recibe avisos. Cambia el rol de la persona antes de registrar el número.",
+    },
+  "Esta pessoa não está mais na equipe.": { es: "Esta persona ya no está en el equipo." },
+  // Avisos ao responsável — "Enviar teste" do WhatsApp para avisos (rota .../whatsapp-avisos/teste).
+  "Mensagem de teste enviada. Confira no celular.": { es: "Mensaje de prueba enviado. Revísalo en el celular." },
+  "Não foi possível enviar o teste. Tente de novo.": { es: "No se pudo enviar la prueba. Inténtalo de nuevo." },
+  "Este papel não recebe avisos. Aqui só dá para apagar o número.": {
+    es: "Este rol no recibe avisos. Aquí solo se puede borrar el número.",
+  },
+  "Membro ativo não encontrado.": { es: "Miembro activo no encontrado." },
+  "O teste vai para o número salvo; não envie número no pedido.": {
+    es: "La prueba va al número guardado; no envíes número en la solicitud.",
+  },
+  "Já foram três testes nesta hora. Tente mais tarde.": { es: "Ya se hicieron tres pruebas en esta hora. Inténtalo más tarde." },
+  "Salve o número antes de enviar o teste.": { es: "Guarda el número antes de enviar la prueba." },
+  "Nenhum WhatsApp da clínica conectado para enviar o teste.": {
+    es: "No hay ningún WhatsApp de la clínica conectado para enviar la prueba.",
+  },
+  "O WhatsApp da clínica não pode enviar agora (horário ou ritmo do número). Tente mais tarde.": {
+    es: "El WhatsApp de la clínica no puede enviar ahora (horario o ritmo del número). Inténtalo más tarde.",
+  },
+  "O WhatsApp não confirmou o envio. Confira no celular antes de tentar de novo.": {
+    es: "El WhatsApp no confirmó el envío. Revisa el celular antes de intentarlo de nuevo.",
+  },
+  // Rótulos de TIPOS_DE_CASO que faltavam (o cartão os passa por t() com chave dinâmica).
+  "Dúvida": { es: "Duda" },
+  "Pagamento": { es: "Pago" },
+  "Acesso ou cadastro": { es: "Acceso o registro" },
+  // Avisos ao responsável (spec 2026-12-05) — Atendimentos.
+  "avisado às {hora}": { es: "avisado a las {hora}" },
+  "não avisado: sem WhatsApp": { es: "no avisado: sin WhatsApp" },
+  "aviso na fila do WhatsApp": { es: "aviso en la cola de WhatsApp" },
+  "não avisado: o WhatsApp falhou": { es: "no avisado: falló el WhatsApp" },
+  "aviso talvez enviado: o WhatsApp não confirmou": { es: "aviso quizás enviado: el WhatsApp no lo confirmó" },
+  "não avisado: o número não tem WhatsApp": { es: "no avisado: el número no tiene WhatsApp" },
+  "não avisado: este canal não envia avisos": { es: "no avisado: este canal no envía avisos" },
+  "aviso não confirmado: expirou na fila": { es: "aviso no confirmado: expiró en la cola" },
 };
 
 /**

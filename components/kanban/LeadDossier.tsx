@@ -242,6 +242,7 @@ export function LeadDossier({
           contactId={lead.contact_id}
           podeEditar={podeEditarTarefas}
           aberto={open}
+          papel={activeOrg?.role ?? null}
         />
 
         {/* ③ Linha do tempo: a CONSULTA, por último. Recolhida, mostra as três

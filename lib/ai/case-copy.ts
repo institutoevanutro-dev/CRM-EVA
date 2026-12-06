@@ -34,6 +34,8 @@ export const TIPOS_DE_CASO = {
   problema: "Algo deu errado",
   financeiro: "Pagamento",
   acesso: "Acesso ou cadastro",
+  // Clínico e não "Médico": as mesmas versões vão para clínicas odontológicas (spec 2026-12-05).
+  clinico: "Clínico",
   outro: "Outro",
 } as const;
 
@@ -46,6 +48,7 @@ export const TIPOS_DE_CASO_PARA_A_IA: Record<TipoDeCaso, string> = {
   problema: "algo deu errado, uma reclamação, um atendimento insatisfatório",
   financeiro: "pagamento, cobrança, valor, reembolso",
   acesso: "liberar acesso, corrigir cadastro, senha",
+  clinico: "receita, pedido ou resultado de exame, dúvida sobre sintoma, doença ou tratamento",
   outro: "não se encaixa em nenhum dos acima",
 };
 

@@ -6,6 +6,7 @@ import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { useTagDeIdioma } from "@/hooks/i18n/useLocaleDeData";
 import { useT } from "@/hooks/i18n/useT";
+import { linkDaTarefa } from "@/lib/avisos-ao-responsavel/regras";
 import {
   agrupaPorPrazo,
   estaAtrasada,
@@ -32,6 +33,11 @@ interface Props {
   mostrarNegocio?: boolean;
   /** Dentro do dossiê do negócio: sem a moldura de cada faixa, que o painel estreito não comporta. */
   compacta?: boolean;
+  /**
+   * Papel de quem vê, na organização ativa. Decide o link "de onde veio"
+   * (`linkDaTarefa`): sem papel, nenhum link — falha fechada.
+   */
+  papel?: string | null;
 }
 
 const SEGUNDOS_PARA_DESARMAR = 5;
@@ -57,10 +63,12 @@ function Linha({
   aoApagar,
   responsavel,
   mostrarNegocio,
+  papel,
 }: {
   tarefa: Tarefa;
   responsavel: string | null;
   mostrarNegocio: boolean;
+  papel: string | null;
   podeEditar: boolean;
   aoAlternarConcluida: (t: Tarefa) => Promise<unknown>;
   aoEditar: (t: Tarefa) => void;
@@ -83,6 +91,7 @@ function Linha({
 
   const encerrada = estaEncerrada(tarefa);
   const atrasada = estaAtrasada(tarefa);
+  const origem = linkDaTarefa(tarefa, papel);
 
   const rotuloDaPrioridade: Record<PrioridadeDaTarefa, string> = {
     low: t("Baixa"),
@@ -180,6 +189,15 @@ function Linha({
               <span className="truncate">{tarefa.lead.title}</span>
             </Link>
           ) : null}
+          {origem ? (
+            <Link
+              href={origem.href}
+              data-testid="origem-da-tarefa"
+              className="rounded-md text-muted-foreground hover:text-foreground hover:underline focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              {t(origem.rotulo)}
+            </Link>
+          ) : null}
         </div>
         {confirmandoReabrir ? (
           // Item 194: concluir de novo grava a data de HOJE, e a tarefa de prazo
@@ -270,6 +288,7 @@ export function ListaDeTarefas({
   nomeDoResponsavel,
   mostrarNegocio = true,
   compacta = false,
+  papel = null,
 }: Props) {
   const t = useT();
   const grupos = agrupaPorPrazo(tarefas);
@@ -317,6 +336,7 @@ export function ListaDeTarefas({
                 aoApagar={aoApagar}
                 responsavel={nomeDoResponsavel(tarefa.assigned_to)}
                 mostrarNegocio={mostrarNegocio}
+                papel={papel}
               />
             ))}
           </div>

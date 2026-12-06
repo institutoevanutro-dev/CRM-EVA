@@ -178,6 +178,19 @@ describe("mapas de arquitetura — coerência interna", () => {
     }
   });
 
+  it("os avisos ao responsável estão no mapa, e toda peça tem ≥2 arestas", () => {
+    const m = JSON.parse(
+      fs.readFileSync(path.join(DIR, "avisos-ao-responsavel.architecture.json"), "utf8"),
+    ) as Mapa;
+    const grau = (id: string) => (m.edges ?? []).filter((e) => e.from === id || e.to === id).length;
+    for (const { id } of m.nodes ?? []) {
+      expect(grau(id), `${id} com menos de 2 arestas — é ilha pelo invariante 1`).toBeGreaterThanOrEqual(2);
+    }
+    // O laço de retorno: o que não foi entregue fica na Central e a tela de Casos diz "não avisado".
+    expect((m.edges ?? []).filter((e) => e.from === "fila").map((e) => e.to)).toContain("tela_atendimentos");
+    expect((m.edges ?? []).filter((e) => e.from === "inbox").map((e) => e.to)).toContain("central");
+  });
+
   it("retomar ao devolver está no mapa: nenhuma peça é ilha e a decisão cede ao follow-up", () => {
     // DoD 13 para a retomada ao devolver (porte do upstream #5105): a opção da
     // tela chega ao consumidor do evento, ele CEDE a vez à reatividade (uma voz

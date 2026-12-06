@@ -10,6 +10,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useCases, type CaseListItem } from "@/hooks/ai/useCases";
 import { STATUS_BADGE_VARIANT, STATUS_LABEL, tipoDeCasoLabel } from "@/lib/ai/case-copy";
+import { rotuloDaEntrega } from "@/lib/avisos-ao-responsavel/regras";
 import { Robot } from "@/lib/ui/icons";
 import { cn } from "@/lib/utils";
 import { useT } from "@/hooks/i18n/useT";
@@ -128,6 +129,8 @@ function CaseRow({
   const localeDaData = useLocaleDeData();
   const t = useT();
   const when = formatDistanceToNowStrict(new Date(item.opened_at), { addSuffix: true, locale: localeDaData });
+  // A hora do "avisado às" sai AQUI, no navegador: no servidor (UTC) viria adiantada.
+  const rotulo = rotuloDaEntrega(item.entrega ?? null);
   return (
     <li>
       <button
@@ -151,6 +154,12 @@ function CaseRow({
               nome só importa depois de escolher o caso. */}
           {t(tipoDeCasoLabel(item.kind))} · {item.contact_name ?? t("Contato sem nome")} · {when}
         </p>
+        {item.responsavel_user_id ? (
+          <p className="text-xs text-muted-foreground" data-testid="responsavel-do-caso">
+            {t("Responsável")}: {item.responsavel_nome ?? t("Atendente sem nome")}
+            {rotulo ? ` · ${t(rotulo.chave).replace("{hora}", rotulo.hora ?? "")}` : null}
+          </p>
+        ) : null}
       </button>
     </li>
   );

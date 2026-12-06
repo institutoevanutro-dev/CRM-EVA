@@ -223,6 +223,17 @@ ou e-mail; o `beforeSend` do Sentry higieniza, mas não é a única camada.
 **Multi-tenancy** — `organization_id uuid not null references organizations(id) on delete cascade`
 em toda tabela tenant-aware. `lib/supabase/admin.ts` **bypassa RLS**: toda query com service role
 filtra `organization_id` manualmente. Sem gate automático para isso — a responsabilidade é sua.
+O formato da policy depende de quem escreve: se a **sessão** escreve, uma policy de leitura (`_select`)
+mais uma de escrita (`_write`/`_all` ou uma por operação) **com `fn_role_at_least`** — policy
+`ALL` só-tenancy em tabela nova reprova `tests/invariants/rbac-config-ia-canais.test.ts` (o gate só
+olha `cmd = 'ALL'`: policy por operação sem `fn_role_at_least` passa verde); se **só o servidor**
+escreve (service role), `revoke all on public.<tabela> from public, anon, authenticated;`, depois
+`grant select ... to authenticated` e só `tenant_isolation_<tabela>_select` (molde: `job_queue`, e as
+tabelas da migration 0456). Nos dois casos a restritiva `mfa_provada` nasce junto (cobrada por
+`tests/invariants/mfa-na-rest.test.ts`), e a tabela entra em `TABLES`
+(`tests/invariants/rls-isolation.test.ts`) ou em `PROVA_PROPRIA`
+(`tests/invariants/rls-completude-varredura.test.ts`). Para ver as policies em vigor, pergunte ao
+catálogo (`pg_policies`), não ao `grep` no baseline. Regra completa no `CLAUDE.md`, seção Multi-tenancy.
 
 **Migrations** — mudança de schema sai **sempre** como tripla: migration versionada em
 `supabase/migrations/`, apêndice idempotente em `supabase/baseline.sql` e linha em

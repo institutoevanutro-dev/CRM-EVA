@@ -7,7 +7,7 @@ import { useT } from "@/hooks/i18n/useT";
 import { NODE_VISUALS, describeNodeConfig } from "./nodeVisuals";
 import { NodeCard } from "./NodeCard";
 
-/** Ação sem mensagem no canvas: o texto do aviso que vai à Central. */
+/** Caixa desativada (spec 2026-12-05) de fluxo antigo: só avança, e o card diz isso. */
 export function NotifyTeamNode({ id, data, selected }: NodeProps<RFNode>) {
   const t = useT();
   return (

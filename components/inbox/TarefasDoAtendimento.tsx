@@ -117,6 +117,7 @@ export function TarefasDoAtendimento({ contactId, leadId, readonly }: Props) {
           nomeDoResponsavel={(userId) => (membros ? nomeDoResponsavel(membros, userId) : null)}
           mostrarNegocio={false}
           compacta
+          papel={activeOrg?.role ?? null}
         />
       )}
 

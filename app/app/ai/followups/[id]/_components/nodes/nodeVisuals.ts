@@ -118,10 +118,11 @@ export const NODE_VISUALS: Record<NodeType, NodeVisual> = {
     defaultLabel: "Pôr etiqueta no lead",
     defaultConfig: () => ({ tags: [], operacao: "adicionar" }),
   },
-  // Também sem mensagem: abre um aviso na Central (e push no celular).
+  // Desativado (spec 2026-12-05): o fluxo antigo ainda desenha a caixa, que só
+  // avança. Fora da paleta (`NODOS_DA_PALETA`): ninguém cria caixa nova.
   notify_team: {
     type: "notify_team",
-    paletteLabel: "Avisar a equipe",
+    paletteLabel: "Avisar a equipe (desativado)",
     icon: Bell,
     chipClassName: "bg-warning-bg text-warning-fg",
     borderClassName: "border-l-warning",
@@ -140,6 +141,9 @@ export const NODE_VISUALS: Record<NodeType, NodeVisual> = {
 };
 
 export const NODE_VISUAL_LIST = Object.values(NODE_VISUALS);
+
+/** O que a paleta oferece: tudo, menos o que foi desativado. */
+export const NODOS_DA_PALETA = NODE_VISUAL_LIST.filter((v) => v.type !== "notify_team");
 
 type ConfigOf<T extends NodeType> = Extract<FlowNode, { type: T }>["config"];
 
@@ -205,10 +209,8 @@ export function describeNodeConfig(
       if (!c.tags.length) return t("sem etiqueta escolhida");
       return `${c.operacao === "remover" ? t("tira:") : t("põe:")} ${c.tags.join(", ")}`;
     }
-    case "notify_team": {
-      const c = config as ConfigOf<"notify_team">;
-      return c.texto.trim() ? c.texto.trim() : t("sem texto do aviso");
-    }
+    case "notify_team":
+      return t("desativado: só avança para o próximo passo");
     case "end": {
       const c = config as ConfigOf<"end">;
       return t(RESULTADOS_DO_FIM[c.outcome]);
