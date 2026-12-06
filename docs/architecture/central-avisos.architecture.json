@@ -41,7 +41,7 @@
       "lane": "app",
       "col": 1,
       "type": "service",
-      "label": "GET /api/v1/ai/inbox: cookie agent+ e org ativa"
+      "label": "GET /api/v1/ai/inbox: cookie agent+ e org ativa; devolve os assuntos (um por tipo) e, com ?kind=, os avisos de um"
     },
     {
       "id": "rls",
@@ -62,7 +62,7 @@
       "lane": "humano",
       "col": 4,
       "type": "ui",
-      "label": "AgentInboxList: contexto ou orientação"
+      "label": "AgentInboxList: um assunto por linha; aberto, contexto ou orientação"
     },
     {
       "id": "contexto",
@@ -76,7 +76,7 @@
       "lane": "app",
       "col": 6,
       "type": "service",
-      "label": "PATCH separado: resolver ou reabrir + auditoria"
+      "label": "PATCH separado: resolver ou reabrir + auditoria; lote (resolve-all) da organização ou de um assunto"
     },
     {
       "id": "campainha",

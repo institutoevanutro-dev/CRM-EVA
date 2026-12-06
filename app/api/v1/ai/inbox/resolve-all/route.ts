@@ -1,19 +1,29 @@
 import { requireSupportWrite } from "@/lib/impersonate/support";
 /**
- * Épico Operação Visível (F1) — resolve de uma vez TODOS os avisos abertos da org.
+ * Épico Operação Visível (F1) — resolve de uma vez os avisos abertos da org:
+ * todos, ou os de um assunto.
  *
- * POST sem corpo. A Central só resolvia item a item (`[id]/route.ts`), e uma
+ * POST. A Central só resolvia item a item (`[id]/route.ts`), e uma
  * instalação real chegou a 144 abertos: a única saída era clicar 144 vezes.
  *
- * ─── Por que não há Zod aqui, se a doutrina manda validar todo input ───────
+ * ─── O único input é o recorte, e ele tem de ser entendido INTEIRO ────────
  *
- * Porque NÃO HÁ input externo. Não há corpo lido, não há query, não há
- * parâmetro de rota: a organização vem do cookie validado contra as
+ * Sem corpo (ou `{}`) é "todos": a organização vem do cookie validado contra as
  * memberships (`requireRole` → `resolveActiveOrg`) e o ator vem do JWT
- * (`getUser`). O único predicado do `update` — a própria org e `status='open'`
- * — é resolvido no servidor. Um `z.object({}).strict()` sobre um corpo que
- * ninguém lê validaria nada e criaria um modo de falha novo. Se um dia esta
- * rota aceitar um recorte (um `kind`, uma faixa de data), ele nasce com Zod.
+ * (`getUser`). Com `{ kind, ate }` o lote fecha só os abertos daquele assunto — é
+ * o "Resolver os N deste assunto" da Central.
+ *
+ * `ate` é a data do aviso mais novo que a tela mostrava. O "N" do botão vem de
+ * uma leitura que pode ter 30 s, e sem o corte o pedido de pessoa que chegou
+ * nesse meio era resolvido sem nunca ter aparecido (nem tocado o som). Com
+ * `kind` ele é OBRIGATÓRIO; no lote geral, vale quando vem. Vai ao banco como
+ * veio: o Postgres compara até o microssegundo, e uma data refeita pelo
+ * JavaScript deixaria aberto justamente o aviso mais novo da tela.
+ *
+ * O schema é `.strict()` e JSON quebrado é recusado, de propósito: aqui o
+ * perigo do erro é virar "TODOS". Um recorte que a rota não entende
+ * (`{ kinds: [...] }`, um corpo cortado no meio) não pode cair no lote sem
+ * recorte, que fecha os avisos da clínica inteira.
  *
  * ─── O audit não leva resource_id, e isso é o conserto de um bug ──────────
  *
@@ -29,6 +39,8 @@ import { requireSupportWrite } from "@/lib/impersonate/support";
  * auditar o vazio é a mesma poluição que a doutrina já barrou nos crons.
  */
 import { randomUUID } from "node:crypto";
+import { type NextRequest } from "next/server";
+import { z } from "zod";
 
 import { ok, fail } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
@@ -38,7 +50,15 @@ import { createAdminClient } from "@/lib/supabase/admin";
 
 export const dynamic = "force-dynamic";
 
-export async function POST(): Promise<Response> {
+const bodySchema = z
+  .object({
+    kind: z.string().regex(/^[a-z0-9_]{1,64}$/).optional(),
+    ate: z.string().datetime({ offset: true }).optional(),
+  })
+  .strict()
+  .refine((corpo) => !corpo.kind || corpo.ate, { path: ["ate"], message: "obrigatório com kind" });
+
+export async function POST(req: NextRequest): Promise<Response> {
   const supportDenied = await requireSupportWrite();
   if (supportDenied) return supportDenied;
 
@@ -54,16 +74,37 @@ export async function POST(): Promise<Response> {
   const t = (texto: string) => traduzir(texto, authz.user.idioma);
   const { user: authUser, org } = authz;
 
+  const texto = await req.text();
+  let cru: unknown = {};
+  if (texto.trim()) {
+    try {
+      cru = JSON.parse(texto);
+    } catch {
+      return fail("invalid_request", t("Body JSON inválido."), 400, { requestId });
+    }
+  }
+  const corpo = bodySchema.safeParse(cru);
+  if (!corpo.success) {
+    return fail("validation_failed", t("Campos inválidos."), 422, {
+      requestId,
+      details: corpo.error.flatten(),
+    });
+  }
+  const { kind, ate } = corpo.data;
+
   // Service role bypassa RLS: o filtro por organização é EXPLÍCITO e vem da org
   // ativa resolvida do cookie, nunca do corpo. Sem ele o update alcançaria os
   // avisos de todos os tenants da instalação.
   const admin = createAdminClient();
-  const { data, error } = await admin
+  let lote = admin
     .from("agent_inbox_items")
-    .update({ status: "resolved" })
+    // `resolved_at`: o PDF de LGPD só escreve "Resolvido em" com a coluna preenchida.
+    .update({ status: "resolved", resolved_at: new Date().toISOString() })
     .eq("organization_id", org.orgId)
-    .eq("status", "open")
-    .select("id");
+    .eq("status", "open");
+  if (kind) lote = lote.eq("kind", kind);
+  if (ate) lote = lote.lte("created_at", ate);
+  const { data, error } = await lote.select("id");
   if (error) {
     return fail("internal_error", t("Falha ao resolver os avisos."), 500, { requestId });
   }
@@ -77,7 +118,7 @@ export async function POST(): Promise<Response> {
       resourceType: "agent_inbox_items",
       resourceId: null,
       requestId,
-      metadata: { status: "resolved", bulk: true, count },
+      metadata: { status: "resolved", bulk: true, count, ...(kind ? { kind } : {}) },
     });
   }
 

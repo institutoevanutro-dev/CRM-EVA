@@ -49,7 +49,8 @@ function VisibleAlertsBell() {
           data-testid="alerts-bell-count"
           className="absolute -top-0.5 -right-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-destructive px-1 text-xs leading-none font-semibold text-destructive-foreground"
         >
-          {count > 99 ? "99+" : count}
+          {/* O número, e não um teto: o Início escreve a mesma conta por extenso. */}
+          {count > 999 ? "999+" : count}
         </span>
       ) : null}
     </Link>

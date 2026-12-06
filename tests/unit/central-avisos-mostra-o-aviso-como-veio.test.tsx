@@ -62,9 +62,15 @@ const aviso: AgentInboxItem = {
 
 const resolverTodos = vi.fn();
 
+/** O assunto como a rota o manda: a frase é NOSSA (vai pelo tradutor), e os avisos dele vêm dentro. */
+const ASSUNTO = "Paciente pediu para falar com uma pessoa";
+
 function lista(itens: AgentInboxItem[] = [aviso], extra: Record<string, unknown> = {}) {
+  const groups = itens.length
+    ? [{ kind: "handoff", label: ASSUNTO, total: itens.length, severity: "warn", oldest_at: aviso.created_at }]
+    : [];
   vi.mocked(useAgentInbox).mockReturnValue({
-    data: { items: itens, open_count: itens.length },
+    data: { items: itens, open_count: itens.length, groups },
     isLoading: false,
     ...extra,
   } as unknown as ReturnType<typeof useAgentInbox>);
@@ -101,11 +107,9 @@ describe("Central de avisos: o dado sai como veio", () => {
     // devolveria a Central em português para quem escolheu espanhol.
     render(<AgentInboxList canResolve />);
 
-    expect(screen.getByText("ES:atenção"), "severidade").toBeVisible();
-    expect(
-      screen.getByText(/^ES:O assistente passou um atendimento para um humano/),
-      "rótulo do kind",
-    ).toBeVisible();
+    // A gravidade aparece na linha do assunto e em cada aviso dele.
+    expect(screen.getAllByText("ES:atenção"), "severidade").toHaveLength(2);
+    expect(screen.getByText(`ES:${ASSUNTO}`), "rótulo do assunto").toBeVisible();
     expect(screen.getByRole("link", { name: "ES:Abrir conversa" })).toBeVisible();
     expect(screen.getByRole("button", { name: "ES:Marcar resolvido" })).toBeVisible();
   });
@@ -123,18 +127,8 @@ describe("Central de avisos: resolver todos de uma vez", () => {
     expect(resolverTodos).toHaveBeenCalledOnce();
   });
 
-  it("a aba conta mais do que a lista traz: diz quantos aparecem e oferece ver mais", () => {
-    const muitos = Array.from({ length: 50 }, (_, i) => ({ ...aviso, id: `aviso-${i}` }));
-    vi.mocked(useAgentInbox).mockReturnValue({
-      data: { items: muitos, open_count: 144 },
-      isLoading: false,
-    } as unknown as ReturnType<typeof useAgentInbox>);
-    render(<AgentInboxList canResolve />);
-
-    expect(screen.getByTestId("inbox-contagem")).toHaveTextContent("ES:Mostrando 50 de 144");
-    fireEvent.click(screen.getByRole("button", { name: "ES:Ver mais" }));
-    expect(vi.mocked(useAgentInbox)).toHaveBeenLastCalledWith("open", 100);
-  });
+  // "Mostrando N de M" e o "Ver mais" agora são de cada assunto: estão presos em
+  // `central-avisos-por-assunto.test.tsx`.
 
   it("quem não pode resolver não recebe o botão do lote", () => {
     render(<AgentInboxList canResolve={false} />);
