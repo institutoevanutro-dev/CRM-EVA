@@ -799,6 +799,12 @@ async function handleInbound(
   // O "ok" de quem recebe os avisos ao responsável não é paciente: não vira
   // contato, conversa nem turno da IA (spec 2026-12-05). Na dúvida, passa.
   if (await ehNumeroDeAvisoDaEquipe(admin, session.organization_id, parsed.phone ?? telefoneAlternativoDe(p))) {
+    // Id bare: o composto (`false_<telefone>@c.us_…`) carrega o número.
+    logger.info("waha.ingest: número de aviso da equipe, ignorado", {
+      organization_id: session.organization_id,
+      direcao: "inbound",
+      external_id: bareWaMessageId(p.id),
+    });
     return;
   }
 
@@ -1117,6 +1123,12 @@ async function handleOutboundFromUserPhone(
   // O eco do aviso que a clínica mandou à equipe (e o que alguém digitar no
   // celular da clínica para esse número) não é conversa com paciente.
   if (await ehNumeroDeAvisoDaEquipe(admin, session.organization_id, parsed.phone ?? telefoneAlternativoDe(p))) {
+    // Id bare: o composto (`false_<telefone>@c.us_…`) carrega o número.
+    logger.info("waha.ingest: número de aviso da equipe, ignorado", {
+      organization_id: session.organization_id,
+      direcao: "outbound",
+      external_id: bareWaMessageId(p.id),
+    });
     return;
   }
 
