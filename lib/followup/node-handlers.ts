@@ -178,9 +178,10 @@ export function prazoVencidoDaUltimaEspera(
  * Nós que só fazem sentido DEPOIS de uma mensagem enviada: esperar a resposta
  * dela (`match_reply`, `ai_classify`) e o que o ramo "sem resposta" costuma
  * fazer (`edit_lead_tag`, `notify_team`). Com a mensagem pulada por prazo
- * vencido, eles também são pulados — sem carência, sem etiqueta "sem resposta"
- * e sem aviso falso na Central — até o próximo nó de outro tipo (espera, ação,
- * fim, condição...), que é avaliado normalmente. Uma ação no ramo "sem
+ * vencido, eles também são pulados — sem carência e sem etiqueta "sem resposta"
+ * (`notify_team`, desativado em 2026-12-05, só avança pela aresta `always`) —
+ * até o próximo nó de outro tipo (espera, ação, fim, condição...), que é
+ * avaliado normalmente. Uma ação no ramo "sem
  * resposta" é alcançada e passa pela regra da ação vencida como qualquer outra.
  */
 const NOS_PULADOS_COM_A_ACAO: ReadonlySet<FlowNode["type"]> = new Set([

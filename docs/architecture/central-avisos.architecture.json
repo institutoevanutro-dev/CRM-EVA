@@ -139,7 +139,7 @@
       "lane": "app",
       "col": 0,
       "type": "service",
-      "label": "Follow-up: caixa «Avisar a equipe» (notify_team) → aviso followup_notify_team na conversa (0406)"
+      "label": "Follow-up: caixa «Avisar a equipe» (notify_team) desativada em 2026-12-05; só leitores dos avisos antigos followup_notify_team (0406)"
     },
     {
       "id": "extracao_silenciosa",
@@ -270,7 +270,7 @@
     {
       "from": "followup_avisar_equipe",
       "to": "produtores",
-      "label": "um aviso por passagem (trava do evento do passo), sem mensagem ao cliente"
+      "label": "nenhum aviso novo desde 2026-12-05; a 0456 resolve os que ficaram abertos"
     },
     {
       "from": "followup_avisar_equipe",

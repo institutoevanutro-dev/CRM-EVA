@@ -19,9 +19,8 @@ export const NODE_TYPES = [
   // (DeskcommCRM, PR #2181 de @webtecnica).
   'move_lead',
   'edit_lead_tag',
-  // Também não fala com o cliente: abre um aviso na Central (com push no
-  // celular) para alguém da equipe agir — ex.: mandar um áudio a quem não
-  // respondeu ao pós-consulta.
+  // Desativado em 2026-12-05: aceito para os fluxos antigos, só avança pela
+  // aresta `always` — não abre aviso nem fala com o cliente.
   'notify_team',
   'end',
 ] as const;
@@ -505,7 +504,7 @@ export const flowNodeSchema = z.discriminatedUnion('type', [
     }),
     config: editLeadTagConfigSchema,
   }),
-  // Ação sem mensagem: avisa a equipe na Central
+  // Desativado em 2026-12-05: aceito para os fluxos antigos, só avança
   z.strictObject({
     id: z.string().min(1),
     type: z.literal('notify_team'),

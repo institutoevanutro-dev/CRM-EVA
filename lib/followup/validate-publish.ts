@@ -84,7 +84,7 @@ export const CONTA_NO_TETO: Record<NodeType, boolean> = {
   end: false, // desfecho
   move_lead: false, // mexe no card, o cliente não sente
   edit_lead_tag: false, // mexe na etiqueta, o cliente não sente
-  notify_team: false, // avisa a equipe, o cliente não sente
+  notify_team: false, // desativado em 2026-12-05: só avança pela aresta always
 };
 
 function waitMs(config: Extract<FlowNode, { type: 'wait' }>['config']): number {
