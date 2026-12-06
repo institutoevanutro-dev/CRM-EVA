@@ -42251,64 +42251,17 @@ create or replace trigger trg_avisos_ao_responsavel_updated_at
   before update on public.avisos_ao_responsavel
   for each row execute function public.fn_set_updated_at();
 
--- ---- 6. LGPD: o título da tarefa acompanha o título do caso ----
--- crm_tasks está fora da cascata de anonimização; agent_cases.title está dentro.
--- AFTER + return null: não altera a linha do caso. Nenhum HTTP.
-create or replace function public.fn_tarefa_acompanha_titulo_do_caso()
-returns trigger
-language plpgsql
-security definer
-set search_path = public, pg_temp
-as $$
-begin
-  update public.crm_tasks
-     set title = new.title
-   where organization_id = new.organization_id
-     and case_id = new.id
-     and title is distinct from new.title;
-  return null;
-end;
-$$;
-
-alter function public.fn_tarefa_acompanha_titulo_do_caso() owner to postgres;
-
--- As DUAS origens de EXECUTE (doutrina de migrations, item 9). Função de
--- gatilho: ninguém a chama pela REST, então não há `grant` a ninguém.
-revoke execute on function public.fn_tarefa_acompanha_titulo_do_caso() from public, anon, authenticated;
-
-create or replace trigger trg_tarefa_acompanha_titulo_do_caso
-  after update of title on public.agent_cases
-  for each row
-  when (old.title is distinct from new.title)
-  execute function public.fn_tarefa_acompanha_titulo_do_caso();
-
--- Excluir o caso (chega por cascata da exclusão do contato) não deixa o título
--- dele na tarefa. BEFORE: a ação `set null` da FK é um gatilho AFTER que roda
--- antes de qualquer AFTER nosso, e depois dela a tarefa já não aponta o caso.
-create or replace function public.fn_tarefa_do_caso_excluido()
-returns trigger
-language plpgsql
-security definer
-set search_path = public, pg_temp
-as $$
-begin
-  update public.crm_tasks
-     set title = 'Atendimento excluído'
-   where organization_id = old.organization_id
-     and case_id = old.id
-     and title is distinct from 'Atendimento excluído';
-  return old;
-end;
-$$;
-
-alter function public.fn_tarefa_do_caso_excluido() owner to postgres;
-
-revoke execute on function public.fn_tarefa_do_caso_excluido() from public, anon, authenticated;
-
-create or replace trigger trg_tarefa_do_caso_excluido
-  before delete on public.agent_cases
-  for each row
-  execute function public.fn_tarefa_do_caso_excluido();
+-- ---- 6. LGPD: a tarefa do caso NÃO leva o título do caso ----
+-- O motor grava a tarefa com título neutro, só o assunto ("Atendimento para
+-- você (Clínico)"): a tarefa sem negócio é lida por quase todo papel
+-- (crm_tasks_select), e o caso só por quem vê a conversa (RLS de agent_cases,
+-- 0319). Sem o título do caso na tarefa, nenhum gatilho precisa acompanhá-lo —
+-- e um gatilho que o copiasse num UPDATE seria o vazamento. Os dois que a versão
+-- de desenvolvimento desta migration criava caem aqui, para o banco que os aplicou.
+drop trigger if exists trg_tarefa_acompanha_titulo_do_caso on public.agent_cases;
+drop function if exists public.fn_tarefa_acompanha_titulo_do_caso();
+drop trigger if exists trg_tarefa_do_caso_excluido on public.agent_cases;
+drop function if exists public.fn_tarefa_do_caso_excluido();
 
 -- ---- 7. "Avisar a equipe" do follow-up deixou de existir ----
 -- O que ficou aberto na Central é resolvido uma vez. Reaplicar não acha linha:

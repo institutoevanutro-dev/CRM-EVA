@@ -11,6 +11,9 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { samePhone } from "@/lib/channels/phone-variants";
 import { logger } from "@/lib/logger";
+import { codigoDaFalha } from "@/lib/supabase/em-lotes";
+
+import { PAPEIS_QUE_RECEBEM_AVISO } from "./regras";
 
 /** `numeros` são os dígitos com DDI gravados em `user_organizations.whatsapp_avisos`. */
 export function numeroEstaNaLista(telefone: string, numeros: ReadonlyArray<string>): boolean {
@@ -24,13 +27,22 @@ export async function ehNumeroDeAvisoDaEquipe(
 ): Promise<boolean> {
   if (!telefone) return false;
   try {
+    // O mesmo critério do motor: número salvo de quem não atende (alguém
+    // rebaixado) não recebe aviso, então também não é descartado aqui.
     const { data, error } = await admin
       .from("user_organizations")
       .select("whatsapp_avisos")
       .eq("organization_id", org)
       .is("revoked_at", null)
+      .in("role", [...PAPEIS_QUE_RECEBEM_AVISO])
       .not("whatsapp_avisos", "is", null);
-    if (error) throw new Error(error.message);
+    if (error) {
+      logger.warn("[avisos-ao-responsavel] números da equipe ilegíveis — a mensagem segue", {
+        organization_id: org,
+        error: codigoDaFalha(error),
+      });
+      return false;
+    }
     const numeros = (data ?? []).flatMap((l: { whatsapp_avisos: unknown }) =>
       typeof l.whatsapp_avisos === "string" ? [l.whatsapp_avisos] : [],
     );
@@ -38,7 +50,7 @@ export async function ehNumeroDeAvisoDaEquipe(
   } catch (err) {
     logger.warn("[avisos-ao-responsavel] números da equipe ilegíveis — a mensagem segue", {
       organization_id: org,
-      error: err instanceof Error ? err.message.slice(0, 200) : "erro desconhecido",
+      error: err instanceof Error ? err.name : "desconhecido",
     });
     return false;
   }

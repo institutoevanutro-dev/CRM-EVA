@@ -15,9 +15,11 @@ import { ehIdentificadorTecnico } from "@/lib/contacts/rotulo-do-contato";
 export const ASSUNTO_PADRAO = "padrao";
 
 /**
- * Quem atende e por isso pode receber aviso: a mesma lista de `MEMBRO_QUE_ATENDE`
- * (motor) e de `loadChannelRoutingSettings`. Número de aviso de outro papel não
- * recebe nada, e a ingestão (numero-da-equipe) ainda descartaria as mensagens dele.
+ * Quem atende e por isso pode receber aviso — o critério ÚNICO da feature: o
+ * motor (escolha do dono, número na hora do envio, fila), a ingestão
+ * (`numero-da-equipe`), a rota do número e a tela leem esta lista. A mesma de
+ * `loadChannelRoutingSettings`. Número salvo de outro papel (alguém rebaixado)
+ * não recebe aviso e não é descartado na ingestão.
  */
 export const PAPEIS_QUE_RECEBEM_AVISO = ["agent", "manager", "admin"] as const;
 export function recebeAviso(role: string): boolean {
@@ -34,6 +36,31 @@ export type SituacaoDoAviso = (typeof SITUACOES_DO_AVISO)[number];
 
 /** Título fixo da tarefa do pedido de atendente: nenhum dado do paciente. */
 export const TITULO_DO_HANDOFF = "Um paciente pediu para falar com uma pessoa";
+
+/**
+ * Título da tarefa do caso: só o assunto, NUNCA o título do caso (LGPD). A
+ * tarefa sem negócio é lida por quase todo papel (`crm_tasks_select`), e o caso
+ * só por quem vê a conversa (RLS de `agent_cases`, 0319) — copiar "Dúvida sobre
+ * … endometriose" para a tarefa mostrava a todo atendente o que a RLS esconde.
+ * É também a primeira linha do WhatsApp, que vai só ao número do responsável.
+ * Guardado em pt, como `TITULO_DO_HANDOFF`.
+ */
+export function tituloDaTarefaDoCaso(assunto: string): string {
+  return `Atendimento para você (${assunto})`;
+}
+
+/**
+ * Título do aviso da Central quando uma PESSOA passa o caso para atendimento
+ * humano ("Não consigo — passar pra humano", `cases/[id]/reply`). O motor não
+ * cria tarefa nem WhatsApp para ele: quem passou já está no atendimento, e o
+ * item segue na Central para quem for assumir. É o único sinal da origem que o
+ * item carrega (`agent_inbox_items` não tem ator), por isso o emissor usa esta
+ * constante, nunca o texto literal.
+ */
+export const TITULO_DO_PEDIDO_DA_EQUIPE = "Uma pessoa da equipe passou este atendimento — assumir a conversa";
+
+/** O "Enviar teste" de Equipe: texto fixo, sem dado de paciente e sem link. */
+export const TEXTO_DO_TESTE = "Teste: este número foi cadastrado para receber os avisos de atendimento da equipe.";
 
 /** A tarefa nasce com prazo de 24 h (Decisão do plano 17). */
 export const PRAZO_DA_TAREFA_HORAS = 24;
@@ -114,7 +141,7 @@ export function linkDaConversa(urlDoApp: string, conversationId: string): string
 
 /** LGPD: só o primeiro nome e o título do caso; nunca o resumo nem o histórico. */
 export function textoDoCasoNovo(i: { assunto: string; titulo: string; paciente: string; link: string }): string {
-  return [`Atendimento para você (${i.assunto})`, i.titulo, `Paciente: ${i.paciente}`, `Abrir: ${i.link}`].join("\n");
+  return [tituloDaTarefaDoCaso(i.assunto), i.titulo, `Paciente: ${i.paciente}`, `Abrir: ${i.link}`].join("\n");
 }
 
 export function textoDoHandoff(i: { paciente: string; link: string }): string {

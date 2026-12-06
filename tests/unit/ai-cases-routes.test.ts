@@ -19,6 +19,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 import { getRequestPool } from "@/lib/agent-engine/db/request-pool";
 import { audit } from "@/lib/audit";
+import { TITULO_DO_PEDIDO_DA_EQUIPE } from "@/lib/avisos-ao-responsavel/regras";
 import { fail } from "@/lib/api/wrappers";
 import { ROLE_RANK, type AuthUser, type Role } from "@/lib/auth/types";
 
@@ -589,7 +590,9 @@ describe("POST /api/v1/ai/cases/:id/reply", () => {
     expect(vi.mocked(performHumanHandoff)).toHaveBeenCalledWith(
       pool,
       { tenantId: ORG_ID, leadId: CONTACT_ID, conversationId: CONV_ID },
-      expect.objectContaining({ reason: "Fora do playbook, precisa de humano" }),
+      // O título marca o aviso como aberto por PESSOA: os avisos ao responsável
+      // não criam tarefa nem WhatsApp para ele (quem passou já está no atendimento).
+      expect.objectContaining({ reason: "Fora do playbook, precisa de humano", inboxTitle: TITULO_DO_PEDIDO_DA_EQUIPE }),
     );
     // O handoff (idempotente) vem ANTES de fechar o caso: se ele falhar, o caso
     // segue awaiting_human e a retentativa se cura. Na ordem inversa sobraria um

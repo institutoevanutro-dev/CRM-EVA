@@ -120,6 +120,13 @@ export const ApiErrorCodes = {
   // PATCH /api/v1/team/{id}/whatsapp-avisos com número para quem não atende (viewer, provider):
   // ele nunca recebe aviso, e a ingestão descartaria as mensagens desse número. Limpar é permitido.
   membro_nao_atende: "membro_nao_atende",
+  // POST /api/v1/team/{id}/whatsapp-avisos/teste ("Enviar teste"): o membro ainda não salvou número
+  // (422), nenhum WhatsApp da clínica conectado (409), janela de envio fechada agora (409) ou o canal
+  // não confirmou o envio (502). Cada um pede uma ação diferente de quem clicou.
+  sem_whatsapp_de_avisos: "sem_whatsapp_de_avisos",
+  canal_de_avisos_indisponivel: "canal_de_avisos_indisponivel",
+  fora_da_janela_de_envio: "fora_da_janela_de_envio",
+  envio_nao_confirmado: "envio_nao_confirmado",
   not_dismissable: "not_dismissable", // POST /contacts/duplicates/dismiss: par de mesmo telefone ou e-mail não se dispensa — junta-se (porte do #3640)
   trigger_kind_not_implemented: "trigger_kind_not_implemented", // publish de followup-flow com kind sem motor de enrollment (stage_change/conversation_end)
 

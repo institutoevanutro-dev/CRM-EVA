@@ -22,6 +22,7 @@ import {
   textoDoCasoNovo,
   textoDoHandoff,
   textoDoLembrete,
+  tituloDaTarefaDoCaso,
 } from "./regras";
 
 describe("quem recebe", () => {
@@ -66,6 +67,15 @@ describe("os textos do WhatsApp (spec, ao pé da letra)", () => {
     expect(textoDoCasoNovo({ assunto: "Clínico", titulo: "Pedido de receita", paciente: "Vagner", link })).toBe(
       "Atendimento para você (Clínico)\nPedido de receita\nPaciente: Vagner\nAbrir: https://crm.clinica.test/app/ai/cases?caso=c1",
     );
+  });
+
+  it("a tarefa do caso tem título neutro: o assunto, nunca o título do caso (LGPD)", () => {
+    const titulo = tituloDaTarefaDoCaso("Clínico");
+    expect(titulo).toBe("Atendimento para você (Clínico)");
+    // A mesma frase abre o WhatsApp, que vai só ao número do responsável e esse sim leva o título.
+    const zap = textoDoCasoNovo({ assunto: "Clínico", titulo: "Dúvida sobre endometriose", paciente: "Vagner", link });
+    expect(zap.split("\n")[0]).toBe(titulo);
+    expect(titulo).not.toContain("endometriose");
   });
 
   it("pedido de atendente: título fixo, sem dado além do primeiro nome", () => {

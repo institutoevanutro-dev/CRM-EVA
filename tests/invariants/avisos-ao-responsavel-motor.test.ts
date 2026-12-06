@@ -14,6 +14,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import {
   ESPERA_MAXIMA_NO_ENVIO_MS,
   entregar,
+  enviarTeste,
   esvaziarAvisosPendentes,
   processarCasoAberto,
   processarHandoff,
@@ -23,7 +24,11 @@ import {
   type DepsDoAviso,
   type ResultadoDoEnvio,
 } from "@/lib/avisos-ao-responsavel/motor";
-import { TITULO_DO_HANDOFF } from "@/lib/avisos-ao-responsavel/regras";
+import {
+  TEXTO_DO_TESTE,
+  TITULO_DO_HANDOFF,
+  TITULO_DO_PEDIDO_DA_EQUIPE,
+} from "@/lib/avisos-ao-responsavel/regras";
 
 const pool = new pg.Pool({
   connectionString: `postgresql://postgres:postgres@127.0.0.1:${process.env.TEST_DB_PORT ?? 54329}/postgres`,
@@ -38,6 +43,9 @@ const PADRAO = randomUUID();
 const SEM_ZAP = randomUUID();
 const SAIU = randomUUID();
 const DA_OUTRA = randomUUID();
+/** Atende o assunto Horário e, no meio do teste, vira viewer com o número salvo. */
+const REBAIXADO = randomUUID();
+const ZAP_REBAIXADO = "5527990001204";
 const CANAL = randomUUID();
 const CANAL_RESTRITO = randomUUID();
 const CANAL_VAZIO = randomUUID();
@@ -122,12 +130,12 @@ async function caso(conversaId: string, kind = "clinico"): Promise<string> {
   return rows[0]!.id;
 }
 
-async function avisoDeHandoff(contato: string, conversaId: string): Promise<string> {
+async function avisoDeHandoff(contato: string, conversaId: string, titulo = "Pediu uma pessoa"): Promise<string> {
   await pool.query("update conversations set last_handoff_at = now() where id = $1", [conversaId]);
   const { rows } = await pool.query<{ id: string }>(
     `insert into agent_inbox_items(organization_id, kind, severity, title, ref_kind, ref_id)
-     values ($1, 'handoff', 'critical', 'Pediu uma pessoa', 'contact', $2) returning id`,
-    [ORG, contato],
+     values ($1, 'handoff', 'critical', $3, 'contact', $2) returning id`,
+    [ORG, contato, titulo],
   );
   return rows[0]!.id;
 }
@@ -199,6 +207,7 @@ beforeAll(async () => {
     [SEM_ZAP, ORG, null],
     [DA_OUTRA, OUTRA, "5527990001209"],
     [SAIU, ORG, "5527990001203"],
+    [REBAIXADO, ORG, ZAP_REBAIXADO],
   ];
   for (const [uid, org, zap] of membros) {
     await pool.query("insert into auth.users(id,email) values($1,$2)", [uid, `${uid}@motor.test`]);
@@ -245,6 +254,7 @@ beforeAll(async () => {
     ["padrao", PADRAO],
     ["agendamento", SEM_ZAP],
     ["acesso", DA_OUTRA],
+    ["horario", REBAIXADO],
   ]) {
     await pool.query(
       "insert into responsaveis_por_assunto(organization_id, assunto, user_id) values ($1, $2, $3)",
@@ -264,11 +274,13 @@ describe("avisos ao responsável — motor", () => {
     const tarefas = await tarefasDo("case_id", id);
     expect(tarefas).toHaveLength(1);
     expect(tarefas[0]).toMatchObject({
-      title: TITULO,
+      title: "Atendimento para você (Clínico)",
       assigned_to: ERICK,
       status: "pending",
       priority: "high",
     });
+    // LGPD: a tarefa é lida por quase todo papel; o título do caso, só por quem vê a conversa.
+    expect(tarefas[0]!.title).not.toContain(TITULO);
     expect(envios).toHaveLength(1);
     expect(envios[0]!.digitos).toBe(ZAP_ERICK);
     expect(envios[0]!.canal.sessionRef).toBe(`motor-${CANAL.slice(0, 8)}`);
@@ -303,7 +315,7 @@ describe("avisos ao responsável — motor", () => {
     const { d, envios } = deps();
 
     await processarCasoAberto(d, ORG, id);
-    await processarHandoff(d, ORG, item, doHandoff.contato);
+    await processarHandoff(d, ORG, item);
 
     expect(envios.map((e) => e.texto.split("\n").find((l) => l.startsWith("Paciente:")))).toEqual([
       "Paciente: Maria",
@@ -380,7 +392,7 @@ describe("avisos ao responsável — motor", () => {
     const item = await avisoDeHandoff(contato, cv);
     const { d, envios } = deps();
 
-    expect(await processarHandoff(d, ORG, item, contato)).toBe("registrado");
+    expect(await processarHandoff(d, ORG, item)).toBe("registrado");
 
     const [tarefa] = await tarefasDo("aviso_id", item);
     expect(tarefa).toMatchObject({
@@ -401,7 +413,7 @@ describe("avisos ao responsável — motor", () => {
     const abre = new Date(Date.now() + 8 * 3_600_000);
     const fechado = deps({ ritmo: { liberado: false, proximaEm: abre } });
 
-    expect(await processarHandoff(fechado.d, ORG, item, contato)).toBe("registrado");
+    expect(await processarHandoff(fechado.d, ORG, item)).toBe("registrado");
     expect(await tarefasDo("aviso_id", item)).toHaveLength(1);
     expect((await avisoDa(item))[0]!.status).toBe("pendente");
     expect(fechado.envios).toHaveLength(0);
@@ -435,7 +447,7 @@ describe("avisos ao responsável — motor", () => {
       deps({ agora, envio: { ok: false, erro: "send_failed", definitivo: false } }).d;
 
     let agora = new Date();
-    await processarHandoff(falha(agora), ORG, item, contato);
+    await processarHandoff(falha(agora), ORG, item);
     const [aviso] = await avisoDa(item);
     for (let i = 0; i < 2; i++) {
       agora = new Date(agora.getTime() + 61 * 60_000);
@@ -515,7 +527,7 @@ describe("avisos ao responsável — motor", () => {
     const agora = new Date();
     const lanca = deps({ agora, lanca: new Error("timeout para 5527990001201") });
 
-    expect(await processarHandoff(lanca.d, ORG, item, contato)).toBe("registrado");
+    expect(await processarHandoff(lanca.d, ORG, item)).toBe("registrado");
 
     expect(lanca.envios).toHaveLength(1);
     expect(await tarefasDo("aviso_id", item)).toHaveLength(1);
@@ -533,7 +545,7 @@ describe("avisos ao responsável — motor", () => {
     const agora = new Date();
     const recusa = deps({ agora, envio: { ok: false, erro: "numero_invalido", definitivo: true } });
 
-    await processarHandoff(recusa.d, ORG, item, contato);
+    await processarHandoff(recusa.d, ORG, item);
 
     expect((await avisoDa(item))[0]).toMatchObject({ status: "falhou", erro: "numero_invalido" });
     expect(await statusDoItem(item)).toBe("open");
@@ -599,7 +611,7 @@ describe("avisos ao responsável — motor", () => {
     const { contato, conversa: cv } = await conversa();
     const item = await avisoDeHandoff(contato, cv);
     const agora = new Date();
-    await processarHandoff(deps({ agora }).d, ORG, item, contato);
+    await processarHandoff(deps({ agora }).d, ORG, item);
 
     const { rows } = await pool.query<{ due_date: Date }>(
       "select due_date from crm_tasks where organization_id = $1 and aviso_id = $2",
@@ -631,5 +643,108 @@ describe("avisos ao responsável — motor", () => {
 
     expect(await avisoDa(item)).toHaveLength(0);
     expect(envios).toHaveLength(0);
+  });
+
+  it("pedido de atendente: o contato e a conversa vêm do ITEM da Central, nunca do evento", async () => {
+    const doItem = await conversa();
+    const outro = await conversa();
+    const item = await avisoDeHandoff(doItem.contato, doItem.conversa);
+    // A outra conversa teve passagem mais recente: se o contato viesse de fora do item, ela ganharia.
+    await pool.query("update conversations set last_handoff_at = now() + interval '1 minute' where id = $1", [outro.conversa]);
+    const { d, envios } = deps();
+
+    expect(await processarHandoff(d, ORG, item)).toBe("registrado");
+
+    expect((await tarefasDo("aviso_id", item))[0]!.contact_id).toBe(doItem.contato);
+    expect(envios[0]!.texto).toContain(`/app/inbox/${doItem.conversa}`);
+    expect(envios[0]!.texto).not.toContain(outro.conversa);
+  });
+
+  it("pedido aberto por uma PESSOA da equipe (passar pra humano): nem tarefa, nem WhatsApp, e fica na Central", async () => {
+    const { contato, conversa: cv } = await conversa();
+    const item = await avisoDeHandoff(contato, cv, TITULO_DO_PEDIDO_DA_EQUIPE);
+    const { d, envios } = deps();
+
+    expect(await processarHandoff(d, ORG, item)).toBe("aberto_pela_equipe");
+
+    expect(await tarefasDo("aviso_id", item)).toHaveLength(0);
+    expect(await avisoDa(item)).toHaveLength(0);
+    expect(envios).toHaveLength(0);
+    expect(await statusDoItem(item)).toBe("open");
+  });
+
+  it("pedido da IA em conversa já atribuída: a tarefa e o WhatsApp vão a quem tem a conversa, não ao padrão", async () => {
+    const { contato, conversa: cv } = await conversa();
+    await pool.query("update conversations set assigned_to_user_id = $2 where id = $1", [cv, ERICK]);
+    const item = await avisoDeHandoff(contato, cv);
+    const { d, envios } = deps();
+
+    expect(await processarHandoff(d, ORG, item)).toBe("registrado");
+
+    expect((await tarefasDo("aviso_id", item))[0]!.assigned_to).toBe(ERICK);
+    expect(envios.map((e) => e.digitos)).toEqual([ZAP_ERICK]);
+  });
+
+  it("conversa atribuída a quem saiu da equipe: o pedido cai no responsável padrão", async () => {
+    const { contato, conversa: cv } = await conversa();
+    await pool.query("update conversations set assigned_to_user_id = $2 where id = $1", [cv, SAIU]);
+    const item = await avisoDeHandoff(contato, cv);
+    const { d, envios } = deps();
+
+    await processarHandoff(d, ORG, item);
+
+    expect((await tarefasDo("aviso_id", item))[0]!.assigned_to).toBe(PADRAO);
+    expect(envios.map((e) => e.digitos)).toEqual([ZAP_PADRAO]);
+  });
+
+  it("quem foi rebaixado a um papel que não atende não recebe o aviso que esperava a janela", async () => {
+    const { conversa: cv } = await conversa();
+    const id = await caso(cv, "horario");
+    const espera = deps({ ritmo: { liberado: false, proximaEm: new Date(Date.now() + 60_000) } });
+    await processarCasoAberto(espera.d, ORG, id);
+    expect((await avisoDa(id))[0]).toMatchObject({ status: "pendente", responsavel_user_id: REBAIXADO });
+
+    await pool.query("update user_organizations set role = 'viewer' where user_id = $1 and organization_id = $2", [
+      REBAIXADO,
+      ORG,
+    ]);
+    const depois = deps({ agora: new Date(Date.now() + 120_000) });
+    expect(await entregar(depois.d, ORG, (await avisoDa(id))[0]!.id)).toBe("sem_whatsapp");
+    expect(depois.envios).toHaveLength(0);
+  });
+
+  describe("Enviar teste (Equipe)", () => {
+    it("vai ao número JÁ salvo, pelo número da clínica, com o texto fixo sem dado de paciente", async () => {
+      const { d, envios } = deps();
+      expect(await enviarTeste(d, ORG, ERICK)).toEqual({ tipo: "enviado" });
+      expect(envios).toHaveLength(1);
+      expect(envios[0]).toMatchObject({ org: ORG, digitos: ZAP_ERICK, texto: TEXTO_DO_TESTE });
+    });
+
+    it("sem número salvo, fora da equipe, de outra organização ou papel que não atende: nada sai", async () => {
+      const { d, envios } = deps();
+      expect(await enviarTeste(d, ORG, SEM_ZAP)).toEqual({ tipo: "sem_numero" });
+      expect(await enviarTeste(d, ORG, SAIU)).toEqual({ tipo: "sem_membro" });
+      expect(await enviarTeste(d, ORG, DA_OUTRA)).toEqual({ tipo: "sem_membro" });
+      expect(await enviarTeste(d, ORG, REBAIXADO)).toEqual({ tipo: "nao_atende" });
+      expect(envios).toHaveLength(0);
+    });
+
+    it("organização sem número da clínica conectado: sem_canal", async () => {
+      const { d, envios } = deps();
+      expect(await enviarTeste(d, OUTRA, DA_OUTRA)).toEqual({ tipo: "sem_canal" });
+      expect(envios).toHaveLength(0);
+    });
+
+    it("fora da janela do número: adiado, sem enviar", async () => {
+      const { d, envios } = deps({ ritmo: { liberado: false, proximaEm: new Date(Date.now() + 3_600_000) } });
+      expect(await enviarTeste(d, ORG, ERICK)).toEqual({ tipo: "adiado" });
+      expect(envios).toHaveLength(0);
+    });
+
+    it("o canal diz que o número não tem WhatsApp: a tela recebe o código", async () => {
+      const { d } = deps({ envio: { ok: false, erro: "numero_sem_whatsapp", definitivo: true } });
+      expect(await enviarTeste(d, ORG, ERICK)).toEqual({ tipo: "falhou", erro: "numero_sem_whatsapp" });
+    });
   });
 });

@@ -89,12 +89,16 @@ export async function tratarEvento(deps: DepsDoAviso, row: EventRow): Promise<st
     }
     case "central.aviso_criado": {
       const itemId = idDe(p.item_id);
-      const refId = idDe(p.ref_id);
-      if (!itemId || !refId) return null;
+      if (!itemId) return null;
       // Só o pedido de atendente de `performHumanHandoff` (ref no contato); o
       // alerta de urgência (ref na conversa) fica só na Central (Decisão do plano 5).
-      if (p.kind === "handoff" && p.ref_kind === "contact") return processarHandoff(deps, org, itemId, refId);
-      if (p.kind === "case_stale" && p.ref_kind === "agent_case") return processarLembrete(deps, org, itemId, refId);
+      // O payload só escolhe a porta: o contato o motor relê do PRÓPRIO item —
+      // qualquer `agent` grava aviso pela REST, e o evento não prova nada.
+      if (p.kind === "handoff" && p.ref_kind === "contact") return processarHandoff(deps, org, itemId);
+      // O lembrete confere no banco que o item aponta mesmo para este caso.
+      const caseId = idDe(p.ref_id);
+      if (p.kind === "case_stale" && p.ref_kind === "agent_case" && caseId)
+        return processarLembrete(deps, org, itemId, caseId);
       return null;
     }
     case "ai.handoff_resolved": {

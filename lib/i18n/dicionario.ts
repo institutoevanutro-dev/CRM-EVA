@@ -13213,6 +13213,27 @@ export const DICIONARIO: Traducoes = {
       es: "Solo quien atiende (agente, gerente o administrador) recibe avisos. Cambia el rol de la persona antes de registrar el número.",
     },
   "Esta pessoa não está mais na equipe.": { es: "Esta persona ya no está en el equipo." },
+  // Avisos ao responsável — "Enviar teste" do WhatsApp para avisos (rota .../whatsapp-avisos/teste).
+  "Mensagem de teste enviada. Confira no celular.": { es: "Mensaje de prueba enviado. Revísalo en el celular." },
+  "Não foi possível enviar o teste. Tente de novo.": { es: "No se pudo enviar la prueba. Inténtalo de nuevo." },
+  "Este papel não recebe avisos. Aqui só dá para apagar o número.": {
+    es: "Este rol no recibe avisos. Aquí solo se puede borrar el número.",
+  },
+  "Membro ativo não encontrado.": { es: "Miembro activo no encontrado." },
+  "O teste vai para o número salvo; não envie número no pedido.": {
+    es: "La prueba va al número guardado; no envíes número en la solicitud.",
+  },
+  "Já foram três testes nesta hora. Tente mais tarde.": { es: "Ya se hicieron tres pruebas en esta hora. Inténtalo más tarde." },
+  "Salve o número antes de enviar o teste.": { es: "Guarda el número antes de enviar la prueba." },
+  "Nenhum WhatsApp da clínica conectado para enviar o teste.": {
+    es: "No hay ningún WhatsApp de la clínica conectado para enviar la prueba.",
+  },
+  "O WhatsApp da clínica está fora do horário de envio agora. Tente mais tarde.": {
+    es: "El WhatsApp de la clínica está fuera del horario de envío ahora. Inténtalo más tarde.",
+  },
+  "O WhatsApp não confirmou o envio. Confira no celular antes de tentar de novo.": {
+    es: "El WhatsApp no confirmó el envío. Revisa el celular antes de intentarlo de nuevo.",
+  },
   // Rótulos de TIPOS_DE_CASO que faltavam (o cartão os passa por t() com chave dinâmica).
   "Dúvida": { es: "Duda" },
   "Pagamento": { es: "Pago" },

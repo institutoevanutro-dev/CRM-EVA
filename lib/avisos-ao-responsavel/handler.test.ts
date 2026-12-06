@@ -74,8 +74,16 @@ describe("tratarEvento — cada evento vai à sua porta, com a organização da 
       await tratarEvento(deps, linha("central.aviso_criado", { item_id: ID, kind: "routing_unassigned", ref_kind: "conversation", ref_id: REF })),
     ).toBeNull();
     expect(processarHandoff).toHaveBeenCalledTimes(1);
-    expect(processarHandoff).toHaveBeenCalledWith(deps, ORG, ID, REF);
     expect(processarLembrete).toHaveBeenCalledWith(deps, ORG, ID, REF);
+  });
+
+  it("pedido de atendente: o ref do payload não chega ao motor — o contato sai do próprio item", async () => {
+    const DE_OUTRO_CONTATO = "44444444-4444-4444-8444-444444444444";
+    await tratarEvento(
+      deps,
+      linha("central.aviso_criado", { item_id: ID, kind: "handoff", ref_kind: "contact", ref_id: DE_OUTRO_CONTATO }),
+    );
+    expect(vi.mocked(processarHandoff).mock.calls).toEqual([[deps, ORG, ID]]);
   });
 
   it("caso fechado e conversa devolvida à IA fecham as tarefas", async () => {

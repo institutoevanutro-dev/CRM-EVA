@@ -115,7 +115,7 @@ async function handoffComTarefa(d: DepsDoAviso = deps().d): Promise<{ contato: s
      values ($1, 'handoff', 'critical', 'Pediu uma pessoa', 'contact', $2) returning id`,
     [ORG, contato],
   );
-  await processarHandoff(d, ORG, rows[0]!.id, contato);
+  await processarHandoff(d, ORG, rows[0]!.id);
   return { contato, conversa: cv, item: rows[0]!.id };
 }
 

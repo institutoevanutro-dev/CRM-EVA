@@ -38,16 +38,21 @@ import {
   ERRO_ENVIO_INCERTO,
   ERRO_EXPIRADO,
   ERRO_ORIGEM_ENCERRADA,
+  PAPEIS_QUE_RECEBEM_AVISO,
   PRAZO_DA_TAREFA_HORAS,
+  TEXTO_DO_TESTE,
   TITULO_DO_HANDOFF,
+  TITULO_DO_PEDIDO_DA_EQUIPE,
   escolherResponsavel,
   linkDaConversa,
   linkDoCaso,
   primeiroNome,
+  recebeAviso,
   statusDaTarefaPeloDesfecho,
   textoDoCasoNovo,
   textoDoHandoff,
   textoDoLembrete,
+  tituloDaTarefaDoCaso,
   type OrigemDoAviso,
   type SituacaoDoAviso,
 } from "./regras";
@@ -120,11 +125,17 @@ const RESERVA_MS = 10 * 60_000;
 const FORMA_DO_CODIGO = /^[a-z0-9_.:-]{1,64}$/;
 /** 6+ dígitos seguidos é telefone ou id do provedor, não código. */
 const TEM_NUMERO = /\d{6,}/;
-/** Membro ativo desta organização com papel de atender (alias `uo`). */
-const MEMBRO_QUE_ATENDE = "uo.revoked_at is null and uo.role in ('agent', 'manager', 'admin')";
+/**
+ * Membro ativo desta organização com papel de atender (alias `uo`). Gerado de
+ * `PAPEIS_QUE_RECEBEM_AVISO` (constantes do código, não entrada): um critério só.
+ */
+const MEMBRO_QUE_ATENDE = `uo.revoked_at is null and uo.role in (${PAPEIS_QUE_RECEBEM_AVISO.map((p) => `'${p}'`).join(", ")})`;
+const PAPEIS = [...PAPEIS_QUE_RECEBEM_AVISO];
+/** Teto do "Enviar teste": a tela espera a resposta, não pode pendurar. */
+const TETO_DO_TESTE_MS = 15_000;
 
 export type ResultadoDaAbertura =
-  "registrado" | "origem_encerrada" | "sem_conversa" | "sem_responsavel";
+  "registrado" | "origem_encerrada" | "sem_conversa" | "sem_responsavel" | "aberto_pela_equipe";
 
 const CASO_VIVO: readonly string[] = ["awaiting_human", "awaiting_lead"];
 const ITEM_ABERTO: readonly string[] = ["open", "ack"];
@@ -143,6 +154,11 @@ type CanalDaConversa =
   | { tipo: "sem_suporte" }
   | { tipo: "caido"; id: string };
 
+type PassoDoEnvio =
+  | { tipo: "adiar"; quando: Date }
+  | { tipo: "caido" }
+  | { tipo: "tentou"; envio: ResultadoDoEnvio; enviadoEm: Date };
+
 // ---------------------------------------------------------------- abrir
 
 /** `ai.case_opened`: o dono do assunto recebe a tarefa e o WhatsApp. */
@@ -152,7 +168,6 @@ export async function processarCasoAberto(
   caseId: string,
 ): Promise<ResultadoDaAbertura> {
   const { rows } = await deps.db.query<{
-    title: string;
     kind: string;
     status: string;
     lead_id: string | null;
@@ -160,7 +175,7 @@ export async function processarCasoAberto(
     channel_session_id: string;
     contact_id: string;
   }>(
-    `select c.title, c.kind, c.status, c.lead_id, c.conversation_id, cv.channel_session_id, cv.contact_id
+    `select c.kind, c.status, c.lead_id, c.conversation_id, cv.channel_session_id, cv.contact_id
        from agent_cases c
        join conversations cv on cv.organization_id = c.organization_id and cv.id = c.conversation_id
       where c.organization_id = $1 and c.id = $2`,
@@ -179,7 +194,8 @@ export async function processarCasoAberto(
     [org, caseId, dono],
   );
   const { tarefa, nova } = await criarTarefa(deps, org, {
-    titulo: caso.title,
+    // Neutro: o título do caso só vai no WhatsApp, ao número do responsável (LGPD).
+    titulo: tituloDaTarefaDoCaso(tipoDeCasoLabel(caso.kind)),
     leadId: caso.lead_id,
     contactId: caso.contact_id,
     responsavel: dono,
@@ -200,32 +216,55 @@ export async function processarCasoAberto(
 /**
  * `central.aviso_criado` de `kind='handoff'` e `ref_kind='contact'` (Decisão do
  * plano 5): o responsável padrão recebe a tarefa e o WhatsApp.
+ *
+ * O contato sai do PRÓPRIO item, nunca do payload do evento: qualquer `agent`
+ * grava aviso na Central pela REST, e o evento não é prova de nada.
+ *   - item aberto por uma pessoa (`TITULO_DO_PEDIDO_DA_EQUIPE`): nada — quem
+ *     passou já está no atendimento;
+ *   - conversa já atribuída a quem atende: é dessa pessoa, não do padrão (o
+ *     padrão receberia um link de conversa que talvez nem abra).
  */
 export async function processarHandoff(
   deps: DepsDoAviso,
   org: string,
   itemId: string,
-  contactId: string,
 ): Promise<ResultadoDaAbertura> {
-  const { rows: itens } = await deps.db.query<{ status: string; kind: string }>(
-    "select status, kind from agent_inbox_items where organization_id = $1 and id = $2",
+  const { rows: itens } = await deps.db.query<{
+    status: string;
+    kind: string;
+    title: string;
+    ref_kind: string | null;
+    ref_id: string | null;
+  }>(
+    "select status, kind, title, ref_kind, ref_id from agent_inbox_items where organization_id = $1 and id = $2",
     [org, itemId],
   );
   const item = itens[0];
-  if (!item || item.kind !== "handoff" || !ITEM_ABERTO.includes(item.status))
+  if (!item || item.kind !== "handoff" || item.ref_kind !== "contact" || !item.ref_id || !ITEM_ABERTO.includes(item.status))
     return "origem_encerrada";
+  if (item.title === TITULO_DO_PEDIDO_DA_EQUIPE) return "aberto_pela_equipe";
+  const contactId = item.ref_id;
 
-  const { rows: conversas } = await deps.db.query<{ id: string; channel_session_id: string }>(
-    `select id, channel_session_id from conversations
-      where organization_id = $1 and contact_id = $2
-      order by last_handoff_at desc nulls last, created_at desc
+  const { rows: conversas } = await deps.db.query<{
+    id: string;
+    channel_session_id: string;
+    atribuida_a: string | null;
+  }>(
+    `select cv.id, cv.channel_session_id,
+            (select uo.user_id from user_organizations uo
+              where uo.organization_id = cv.organization_id and uo.user_id = cv.assigned_to_user_id
+                and ${MEMBRO_QUE_ATENDE}) as atribuida_a
+       from conversations cv
+      where cv.organization_id = $1 and cv.contact_id = $2
+      order by cv.last_handoff_at desc nulls last, cv.created_at desc
       limit 1`,
     [org, contactId],
   );
   const conversa = conversas[0];
   if (!conversa) return "sem_conversa";
 
-  const dono = await escolherDono(deps.db, org, ASSUNTO_PADRAO, conversa.channel_session_id);
+  const dono =
+    conversa.atribuida_a ?? (await escolherDono(deps.db, org, ASSUNTO_PADRAO, conversa.channel_session_id));
   if (!dono) return "sem_responsavel";
 
   const { tarefa, nova } = await criarTarefa(deps, org, {
@@ -348,49 +387,16 @@ export async function entregar(
   // remarca. Fica fora da trava porque lá dentro só se fala pela conexão dela:
   // tomar outra do pool com a trava na mão pode esgotá-lo com quem espera a
   // mesma trava. E a trava só lança antes do envio — então volta a reserva curta.
+  // ponytail: se o banco piscar DEPOIS do envio (o `enviado` não grava), o aviso
+  // fica reservado até expirar e termina `expirado` sem sair de novo — troca
+  // aceita contra o envio em dobro.
   await adiar(deps.db, org, aviso.id, new Date(agora.getTime() + (EXPIRA_EM_HORAS + 1) * UMA_HORA_MS));
-  const passo = await deps.ritmo.comTrava(org, canal.id, async (porta) => {
-    const naTrava = deps.agora();
-    // A janela vem antes do canal caído: fora dela não se gasta tentativa.
-    const ritmo = await porta.decidir(naTrava);
-    if (!ritmo.liberado) return { tipo: "adiar" as const, quando: ritmo.proximaEm };
-    if (canal.tipo === "caido") return { tipo: "caido" as const };
-    if (ritmo.esperaMs > ESPERA_MAXIMA_NO_ENVIO_MS) {
-      return { tipo: "adiar" as const, quando: new Date(naTrava.getTime() + ritmo.esperaMs) };
-    }
-    if (ritmo.esperaMs > 0) await deps.esperar(ritmo.esperaMs);
-    let envio: ResultadoDoEnvio;
-    try {
-      envio = await deps.enviar(org, canal.canal, digitos, texto);
-    } catch (err) {
-      // Desfecho incerto: pode ter saído. Envio em dobro é pior que não-envio
-      // (a regra de recover-stuck-messages), então termina sem repetir.
-      logger.warn("[avisos-ao-responsavel] envio lançou; não será repetido", {
-        aviso_id: aviso.id,
-        organization_id: org,
-        error: err instanceof Error ? err.name : "desconhecido",
-      });
-      envio = { ok: false, erro: ERRO_ENVIO_INCERTO, definitivo: true };
-    }
-    const enviadoEm = deps.agora();
-    if (envio.ok) {
-      try {
-        await porta.registrar(enviadoEm);
-      } catch (err) {
-        // O envio JÁ aconteceu: a linha do ritmo que não gravou não pode
-        // devolver o aviso à fila, ou ele sairia em dobro.
-        logger.warn("[avisos-ao-responsavel] ritmo não registrado após envio", {
-          aviso_id: aviso.id,
-          organization_id: org,
-          error: err instanceof Error ? err.name : "desconhecido",
-        });
-      }
-    }
-    return { tipo: "tentou" as const, envio, enviadoEm };
-  }).catch(async (err: unknown) => {
-    await adiar(deps.db, org, aviso.id, new Date(agora.getTime() + RESERVA_MS));
-    throw err;
-  });
+  const passo = await enviarNaVez(deps, org, canal, digitos, texto, { aviso_id: aviso.id }).catch(
+    async (err: unknown) => {
+      await adiar(deps.db, org, aviso.id, new Date(agora.getTime() + RESERVA_MS));
+      throw err;
+    },
+  );
   if (passo.tipo === "adiar") return adiar(deps.db, org, aviso.id, passo.quando);
   if (passo.tipo === "caido") {
     return falhar(deps.db, org, aviso.id, ERRO_CANAL_DESCONECTADO, agora);
@@ -470,6 +476,57 @@ export async function esvaziarAvisosPendentes(
     }
   }
   return { tentados: rows.length, enviados };
+}
+
+export type ResultadoDoTeste =
+  | { tipo: "enviado" }
+  | { tipo: "sem_membro" }
+  | { tipo: "nao_atende" }
+  | { tipo: "sem_numero" }
+  | { tipo: "sem_canal" }
+  | { tipo: "adiado" }
+  | { tipo: "falhou"; erro: string };
+
+/**
+ * O "Enviar teste" de Equipe: o mesmo caminho do aviso (canal elegível, trava e
+ * ritmo do número), SÓ ao número já salvo do membro — nunca a um número vindo
+ * da tela, ou a rota viraria relé para qualquer telefone. Texto fixo, sem dado
+ * de paciente. Sem conversa, o canal é o primeiro número da clínica que o
+ * motor aceitaria. `userId` e `org` vêm da rota (sessão), não do corpo.
+ */
+export async function enviarTeste(deps: DepsDoAviso, org: string, userId: string): Promise<ResultadoDoTeste> {
+  const { rows } = await deps.db.query<{ role: string; whatsapp_avisos: string | null }>(
+    `select role, whatsapp_avisos from user_organizations
+      where organization_id = $1 and user_id = $2 and revoked_at is null`,
+    [org, userId],
+  );
+  const membro = rows[0];
+  if (!membro) return { tipo: "sem_membro" };
+  if (!recebeAviso(membro.role)) return { tipo: "nao_atende" };
+  if (!membro.whatsapp_avisos) return { tipo: "sem_numero" };
+
+  const canal = await canalDoTeste(deps.db, org);
+  if (canal.tipo !== "pronto") return { tipo: "sem_canal" };
+  // Estourar o teto é desfecho incerto (pode ter saído), como o envio que lança.
+  const comTeto: DepsDoAviso["enviar"] = async (o, c, d, t) => {
+    let relogio: ReturnType<typeof setTimeout> | undefined;
+    try {
+      return await Promise.race([
+        deps.enviar(o, c, d, t),
+        new Promise<never>((_, falha) => {
+          relogio = setTimeout(() => falha(new Error("teto_do_teste")), TETO_DO_TESTE_MS);
+        }),
+      ]);
+    } finally {
+      clearTimeout(relogio);
+    }
+  };
+  const passo = await enviarNaVez({ ...deps, enviar: comTeto }, org, canal, membro.whatsapp_avisos, TEXTO_DO_TESTE, {
+    teste: "sim",
+  });
+  if (passo.tipo === "adiar") return { tipo: "adiado" };
+  if (passo.tipo === "caido") return { tipo: "sem_canal" };
+  return passo.envio.ok ? { tipo: "enviado" } : { tipo: "falhou", erro: passo.envio.erro };
 }
 
 // ---------------------------------------------------------------- fechar
@@ -661,7 +718,8 @@ async function registrarAviso(
      values ($1, $2, $3, $4, $5, $6,
              case when exists (select 1 from user_organizations
                                 where organization_id = $1 and user_id = $4
-                                  and revoked_at is null and whatsapp_avisos is not null)
+                                  and revoked_at is null and whatsapp_avisos is not null
+                                  and role = any($8::text[]))
                   then 'pendente' else 'sem_whatsapp' end,
              $7::timestamptz)
      on conflict (organization_id, origem, origem_id) do update set updated_at = now()
@@ -674,6 +732,7 @@ async function registrarAviso(
       a.tarefaId,
       a.conversationId,
       deps.agora().toISOString(),
+      PAPEIS,
     ],
   );
   const aviso = rows[0];
@@ -773,13 +832,73 @@ async function numeroDoResponsavel(
   userId: string | null,
 ): Promise<string | null> {
   if (!userId) return null;
+  // O papel é relido no envio: quem foi rebaixado depois do aviso não recebe.
   const { rows } = await db.query<{ whatsapp_avisos: string | null }>(
     `select whatsapp_avisos from user_organizations
-      where organization_id = $1 and user_id = $2 and revoked_at is null`,
-    [org, userId],
+      where organization_id = $1 and user_id = $2 and revoked_at is null and role = any($3::text[])`,
+    [org, userId, PAPEIS],
   );
   return rows[0]?.whatsapp_avisos ?? null;
 }
+
+/**
+ * Decidir → esperar → enviar → registrar, com a trava do número na mão, como
+ * em `runBeforeSend`: dois envios não furam o intervalo um do outro.
+ * ponytail: roda síncrono dentro do laço serial do event_log — o teto por aviso
+ * é a espera da trava + 5 s de ritmo + 15 s de HTTP. Se começar a atrasar mídia
+ * e transcrição na mesma fila, o envio vai para uma fila própria.
+ */
+async function enviarNaVez(
+  deps: Pick<DepsDoAviso, "agora" | "esperar" | "ritmo" | "enviar">,
+  org: string,
+  canal: Exclude<CanalDaConversa, { tipo: "sem_suporte" }>,
+  digitos: string,
+  texto: string,
+  contexto: Record<string, string>,
+): Promise<PassoDoEnvio> {
+  return deps.ritmo.comTrava(org, canal.id, async (porta): Promise<PassoDoEnvio> => {
+    const naTrava = deps.agora();
+    // A janela vem antes do canal caído: fora dela não se gasta tentativa.
+    const ritmo = await porta.decidir(naTrava);
+    if (!ritmo.liberado) return { tipo: "adiar", quando: ritmo.proximaEm };
+    if (canal.tipo === "caido") return { tipo: "caido" };
+    if (ritmo.esperaMs > ESPERA_MAXIMA_NO_ENVIO_MS) {
+      return { tipo: "adiar", quando: new Date(naTrava.getTime() + ritmo.esperaMs) };
+    }
+    if (ritmo.esperaMs > 0) await deps.esperar(ritmo.esperaMs);
+    let envio: ResultadoDoEnvio;
+    try {
+      envio = await deps.enviar(org, canal.canal, digitos, texto);
+    } catch (err) {
+      // Desfecho incerto: pode ter saído. Envio em dobro é pior que não-envio
+      // (a regra de recover-stuck-messages), então termina sem repetir.
+      logger.warn("[avisos-ao-responsavel] envio lançou; não será repetido", {
+        ...contexto,
+        organization_id: org,
+        error: err instanceof Error ? err.name : "desconhecido",
+      });
+      envio = { ok: false, erro: ERRO_ENVIO_INCERTO, definitivo: true };
+    }
+    const enviadoEm = deps.agora();
+    if (envio.ok) {
+      try {
+        await porta.registrar(enviadoEm);
+      } catch (err) {
+        // O envio JÁ aconteceu: a linha do ritmo que não gravou não pode
+        // devolver o aviso à fila, ou ele sairia em dobro.
+        logger.warn("[avisos-ao-responsavel] ritmo não registrado após envio", {
+          ...contexto,
+          organization_id: org,
+          error: err instanceof Error ? err.name : "desconhecido",
+        });
+      }
+    }
+    return { tipo: "tentou", envio, enviadoEm };
+  });
+}
+
+type LinhaDoCanal = Record<string, unknown> & { id: string; status: string; arquivado: boolean; provider: string };
+const COLUNAS_DO_CANAL = `id, status, archived_at is not null as arquivado, ${CHANNEL_SESSION_REF_COLUMNS}`;
 
 /**
  * O número da clínica por onde a conversa anda. Só sai por canal que manda
@@ -792,17 +911,34 @@ async function canalDaConversa(
   conversationId: string | null,
 ): Promise<CanalDaConversa> {
   if (!conversationId) return { tipo: "sem_suporte" };
-  const { rows } = await db.query<
-    Record<string, unknown> & { id: string; status: string; arquivado: boolean; provider: string }
-  >(
-    `select id, status, archived_at is not null as arquivado, ${CHANNEL_SESSION_REF_COLUMNS}
+  const { rows } = await db.query<LinhaDoCanal>(
+    `select ${COLUNAS_DO_CANAL}
        from channel_sessions
       where organization_id = $1
         and id = (select channel_session_id from conversations where organization_id = $1 and id = $2)`,
     [org, conversationId],
   );
-  const linha = rows[0];
-  if (!linha || !transportaMensagem(linha.provider)) return { tipo: "sem_suporte" };
+  return rows[0] ? canalDaLinha(rows[0]) : { tipo: "sem_suporte" };
+}
+
+/** O teste não tem conversa: o primeiro número da clínica, de pé, que o aviso usaria. */
+async function canalDoTeste(db: Queryable, org: string): Promise<CanalDaConversa> {
+  const { rows } = await db.query<LinhaDoCanal>(
+    `select ${COLUNAS_DO_CANAL}
+       from channel_sessions
+      where organization_id = $1 and archived_at is null and status = 'WORKING'
+      order by created_at, id`,
+    [org],
+  );
+  for (const linha of rows) {
+    const canal = canalDaLinha(linha);
+    if (canal.tipo === "pronto") return canal;
+  }
+  return { tipo: "sem_suporte" };
+}
+
+function canalDaLinha(linha: LinhaDoCanal): CanalDaConversa {
+  if (!transportaMensagem(linha.provider)) return { tipo: "sem_suporte" };
   const provider = linha.provider as ChannelProvider;
   const caps = capabilitiesOf(provider);
   if (!caps.canSend || !caps.iaResponde || caps.requiresTemplates) return { tipo: "sem_suporte" };

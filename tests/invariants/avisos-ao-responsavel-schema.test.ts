@@ -7,9 +7,9 @@
  * - um responsável por assunto; uma tarefa por caso e uma por aviso (idempotência);
  * - só o serviço pendura a tarefa num caso ou num aviso;
  * - o WhatsApp de aviso é só dígitos; o erro do aviso é só código;
- * - LGPD: o título da tarefa acompanha o do caso (a anonimização reescreve o caso),
- *   e excluir o caso tira o título dele da tarefa;
- * - as funções dos gatilhos não são alcançáveis pela REST.
+ * - LGPD: a tarefa do caso nasce com título neutro (motor), e nenhum gatilho
+ *   copia o título do caso para ela — nem ao mudar, nem ao excluir o caso;
+ * - a função do gatilho de vínculo não é alcançável pela REST.
  */
 import { randomUUID } from "node:crypto";
 
@@ -298,37 +298,26 @@ describe("avisos ao responsável — schema (0456)", () => {
     await pool.query("update avisos_ao_responsavel set erro = 'envio_falhou' where organization_id = $1", [ORG]);
   });
 
-  it("o título da tarefa acompanha o do caso — e só o da tarefa daquele caso", async () => {
+  it("nenhum gatilho copia o título do caso para a tarefa: mudar ou excluir o caso não mexe no título dela", async () => {
     const caso = await novoCaso();
-    const daqui = await novaTarefa(ORG, "Pedido de receita", caso);
-    const deOutroCaso = await novaTarefa(ORG, "Pedido de receita", await novoCaso());
-    const daOutraOrg = await novaTarefa(OUTRA, "Pedido de receita", await novoCaso(OUTRA, CONVERSA_DA_OUTRA));
+    const daqui = await novaTarefa(ORG, "Atendimento para você (Clínico)", caso);
 
-    await pool.query("update agent_cases set title = 'Cliente Anonimizado #abcd1234' where id = $1", [caso]);
-
-    expect((await tarefa(daqui))!.title).toBe("Cliente Anonimizado #abcd1234");
-    expect((await tarefa(deOutroCaso))!.title).toBe("Pedido de receita");
-    expect((await tarefa(daOutraOrg))!.title).toBe("Pedido de receita");
-  });
-
-  it("excluir o caso não deixa o título dele na tarefa — a tarefa fica, sem o vínculo", async () => {
-    const caso = await novoCaso();
-    const outroCaso = await novoCaso();
-    const daqui = await novaTarefa(ORG, "Pedido de receita", caso);
-    const deOutroCaso = await novaTarefa(ORG, "Pedido de receita", outroCaso);
+    await pool.query("update agent_cases set title = 'Dúvida sobre endometriose' where id = $1", [caso]);
+    expect((await tarefa(daqui))!.title).toBe("Atendimento para você (Clínico)");
 
     await pool.query("delete from agent_cases where id = $1", [caso]);
+    expect(await tarefa(daqui)).toEqual({ title: "Atendimento para você (Clínico)", case_id: null, aviso_id: null });
 
-    expect(await tarefa(daqui)).toEqual({ title: "Atendimento excluído", case_id: null, aviso_id: null });
-    expect(await tarefa(deOutroCaso)).toEqual({ title: "Pedido de receita", case_id: outroCaso, aviso_id: null });
+    // Os gatilhos da versão de desenvolvimento da 0456 não existem (nem em banco que os aplicou).
+    const { rows } = await pool.query<{ fn: string | null }>(
+      `select coalesce(to_regprocedure('public.fn_tarefa_acompanha_titulo_do_caso()')::text,
+                       to_regprocedure('public.fn_tarefa_do_caso_excluido()')::text) as fn`,
+    );
+    expect(rows[0]!.fn).toBeNull();
   });
 
-  it("as funções dos gatilhos não são alcançáveis pela REST", async () => {
-    for (const fn of [
-      "fn_tarefa_acompanha_titulo_do_caso()",
-      "fn_tarefa_do_caso_excluido()",
-      "fn_crm_tasks_vinculo_so_do_servico()",
-    ]) {
+  it("a função do gatilho de vínculo não é alcançável pela REST", async () => {
+    for (const fn of ["fn_crm_tasks_vinculo_so_do_servico()"]) {
       for (const papel of ["anon", "authenticated"]) {
         const { rows } = await pool.query<{ pode: boolean }>(
           "select has_function_privilege($1, $2, 'execute') as pode",

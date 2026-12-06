@@ -4,7 +4,7 @@ import { createServer, type Server } from "node:http";
 import { createClient } from "@supabase/supabase-js";
 import { expect, test, type Page, type TestInfo } from "@playwright/test";
 
-import { TITULO_DO_HANDOFF } from "../../lib/avisos-ao-responsavel/regras";
+import { TITULO_DO_HANDOFF, tituloDaTarefaDoCaso } from "../../lib/avisos-ao-responsavel/regras";
 import { credenciaisSupabaseDeTeste } from "../../scripts/lib/env-de-teste";
 
 /**
@@ -36,6 +36,8 @@ const senha = `Local-${randomUUID()}!`;
 const ATENDENTE = "Rubens Avisos Fictício";
 const ZAP_ATENDENTE = "5527990001401";
 const TITULO = "Pedido de receita e exames laboratoriais";
+// A tarefa do caso NÃO leva o título do caso (LGPD: tarefa é lida por quase todo papel).
+const TAREFA_DO_CASO = tituloDaTarefaDoCaso("Clínico");
 
 test.describe.configure({ timeout: 240_000 });
 
@@ -252,8 +254,9 @@ test("o caso clínico e o pedido de atendente viram tarefa e WhatsApp para quem 
 
     await test.step("5 · Tarefas mostra a tarefa e o caminho para o atendimento", async () => {
       await page.goto("/app/tasks");
-      const linha = page.getByTestId("linha-da-tarefa").filter({ hasText: TITULO });
+      const linha = page.getByTestId("linha-da-tarefa").filter({ hasText: TAREFA_DO_CASO });
       await expect(linha).toBeVisible();
+      await expect(linha).not.toContainText(TITULO);
       const origem = linha.getByTestId("origem-da-tarefa");
       await expect(origem).toHaveText("Abrir atendimento");
       await expect(origem).toHaveAttribute("href", `/app/ai/cases?caso=${caso}`);
@@ -298,7 +301,7 @@ test("o caso clínico e o pedido de atendente viram tarefa e WhatsApp para quem 
       await expect(origem).toHaveAttribute("href", `/app/inbox/${f.conversa}`);
       // A tarefa do caso continua com o link dela na mesma lista.
       await expect(
-        page.getByTestId("linha-da-tarefa").filter({ hasText: TITULO }).getByTestId("origem-da-tarefa"),
+        page.getByTestId("linha-da-tarefa").filter({ hasText: TAREFA_DO_CASO }).getByTestId("origem-da-tarefa"),
       ).toHaveText("Abrir atendimento");
       await evidencia(page, info, "6-tarefas-com-pedido-de-atendente");
     });

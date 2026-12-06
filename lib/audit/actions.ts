@@ -947,6 +947,8 @@ export const AUDIT_ACTIONS = [
   // Avisos ao responsável (migration 0456, spec 2026-12-05). O metadata do
   // primeiro diz só `preenchido`, nunca o número.
   "team.whatsapp_avisos_changed",
+  // "Enviar teste" do mesmo número; metadata só `user_id`, nunca o número.
+  "team.whatsapp_avisos_testado",
   "ai.responsaveis_por_assunto_configurados",
   "ai.aviso_ao_responsavel_entregue",
 ] as const;

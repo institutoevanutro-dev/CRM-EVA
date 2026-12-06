@@ -97,6 +97,57 @@ describe("WhatsApp para avisos", () => {
     expect(screen.queryByRole("button", { name: "WhatsApp para avisos: Leitor" })).not.toBeInTheDocument();
   });
 
+  it("Enviar teste vai ao número salvo, sem número no pedido, e confirma no toast", async () => {
+    vi.mocked(apiClient.get).mockResolvedValue({ data: membros("5527990002201") });
+    vi.mocked(apiClient.post).mockResolvedValue({ data: { user_id: ERICK, enviado: true } });
+    const user = userEvent.setup();
+    renderizar(true);
+
+    await user.click(await screen.findByRole("button", { name: "WhatsApp para avisos: Erick" }));
+    await user.click(screen.getByRole("button", { name: "Enviar teste" }));
+
+    await waitFor(() => expect(apiClient.post).toHaveBeenCalledWith(`/api/v1/team/${ERICK}/whatsapp-avisos/teste`, {}));
+    expect(toast.success).toHaveBeenCalledWith("Mensagem de teste enviada. Confira no celular.");
+  });
+
+  it("sem número salvo não há Enviar teste; o erro do teste diz a causa", async () => {
+    vi.mocked(apiClient.get).mockResolvedValue({ data: membros(null) });
+    const user = userEvent.setup();
+    const { unmount } = renderizar(true);
+    await user.click(await screen.findByRole("button", { name: "WhatsApp para avisos: Erick" }));
+    expect(screen.queryByRole("button", { name: "Enviar teste" })).not.toBeInTheDocument();
+    unmount();
+
+    vi.mocked(apiClient.get).mockResolvedValue({ data: membros("5527990002201") });
+    renderizar(true);
+    for (const [erro, frase] of [
+      [new ApiError(429, "rate_limited", undefined, "r1"), "Já foram três testes nesta hora. Tente mais tarde."],
+      [new ApiError(422, "numero_sem_whatsapp", undefined, "r2"), "Este número não tem WhatsApp."],
+      [new ApiError(409, "fora_da_janela_de_envio", undefined, "r3"), "O WhatsApp da clínica está fora do horário de envio agora. Tente mais tarde."],
+    ] as const) {
+      vi.mocked(apiClient.post).mockRejectedValueOnce(erro);
+      await user.click(await screen.findByRole("button", { name: "WhatsApp para avisos: Erick" }));
+      await user.click(screen.getByRole("button", { name: "Enviar teste" }));
+      await waitFor(() => expect(toast.error).toHaveBeenCalledWith(frase));
+      await user.keyboard("{Escape}");
+    }
+  });
+
+  it("papel que não atende com número salvo: o diálogo diz que só dá para apagar, sem Enviar teste", async () => {
+    const base = { invited_at: null, revoked_at: null, last_sign_in_at: null, accepted_at: "2026-01-03T00:00:00Z", created_at: "2026-01-03T00:00:00Z" };
+    vi.mocked(apiClient.get).mockResolvedValue({
+      data: [
+        { ...base, user_id: GERENTE, role: "manager", email: "gerente@exemplo.test", full_name: "Gerente", whatsapp_avisos: null },
+        { ...base, user_id: ERICK, role: "viewer", email: "leitor@exemplo.test", full_name: "Leitor", whatsapp_avisos: "5527990002201" },
+      ],
+    });
+    const user = userEvent.setup();
+    renderizar(true);
+    await user.click(await screen.findByRole("button", { name: "WhatsApp para avisos: Leitor" }));
+    expect(screen.getByText("Este papel não recebe avisos. Aqui só dá para apagar o número.")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Enviar teste" })).not.toBeInTheDocument();
+  });
+
   it("o erro diz a causa: papel que não atende e pessoa que saiu da equipe", async () => {
     vi.mocked(apiClient.get).mockResolvedValue({ data: membros(null) });
     const user = userEvent.setup();
