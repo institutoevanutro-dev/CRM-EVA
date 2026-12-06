@@ -11,8 +11,10 @@
  *   - uma tarefa por caso e uma por aviso da Central (`crm_tasks_case_id_unico`,
  *     `crm_tasks_aviso_id_unico`);
  *   - um aviso por origem (`avisos_ao_responsavel_origem_unica`);
- *   - a reserva de 10 min em `proxima_tentativa_em`, contra dois envios do
- *     mesmo aviso (o dreno e o cron podem chegar juntos).
+ *   - a reserva em `proxima_tentativa_em`, contra dois envios do mesmo aviso
+ *     (o dreno e o cron podem chegar juntos): 10 min para montar o envio e,
+ *     logo antes dele, 49 h — além da expiração de 48 h, para um `enviado`
+ *     que se perca não sair de novo.
  *
  * O texto do WhatsApp é remontado na hora do envio e nunca guardado: o que
  * espera a janela também passa pela anonimização LGPD.
@@ -347,7 +349,9 @@ export async function processarLembrete(
 
 /**
  * Entrega UM aviso pendente. Reserva a linha por 10 min antes de qualquer
- * efeito: quem não consegue a reserva devolve "ocupado" e não envia.
+ * efeito (quem não consegue a reserva devolve "ocupado" e não envia) e, logo
+ * antes do envio, por 49 h: passa da expiração, então um envio cujo desfecho
+ * se perca termina `expirado` em vez de sair de novo.
  */
 export async function entregar(
   deps: DepsDoAviso,
@@ -467,7 +471,8 @@ export async function esvaziarAvisosPendentes(
     try {
       if ((await entregar(deps, r.organization_id, r.id)) === "enviado") enviados += 1;
     } catch (err) {
-      // Um aviso quebrado não segura os outros; a reserva de 10 min o devolve à fila.
+      // Um aviso quebrado não segura os outros. Erro antes do envio volta à
+      // fila em 10 min; depois do envio, a reserva de 49 h o segura até expirar.
       logger.warn("[avisos-ao-responsavel] entrega falhou na rodada", {
         aviso_id: r.id,
         organization_id: r.organization_id,
@@ -982,10 +987,12 @@ async function falhar(
             proxima_tentativa_em = $5::timestamptz,
             erro = $3,
             updated_at = now()
-      where organization_id = $1 and id = $2
+      where organization_id = $1 and id = $2 and status = 'pendente'
      returning status`,
     [org, avisoId, erro, TENTATIVAS_MAXIMAS, new Date(agora.getTime() + UMA_HORA_MS).toISOString()],
   );
+  // Sem linha = outro já encerrou o aviso durante o envio (caso fechado,
+  // expirado): ele não volta a `pendente`.
   return rows[0]?.status ?? "falhou";
 }
 

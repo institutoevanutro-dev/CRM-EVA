@@ -10,7 +10,8 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import type { ChamadoDaLista } from "@/lib/escalacao/chamados";
-import { buscaEmLotes } from "@/lib/supabase/em-lotes";
+import { logger } from "@/lib/logger";
+import { buscaEmLotes, codigoDaFalha } from "@/lib/supabase/em-lotes";
 import { nomesDosAtendentes } from "@/lib/users/nome-do-atendente";
 
 import type { EntregaDoAviso } from "./regras";
@@ -26,8 +27,8 @@ export async function anexarEntregas(
   chamados: ChamadoDaLista[],
 ): Promise<ChamadoComResponsavel[]> {
   // Em lotes: os abertos vêm todos, e o `.in()` vai na URL. Erro de leitura não
-  // derruba a lista: sem a linha, a tela só não mostra o rótulo.
-  const { data } = await buscaEmLotes<EntregaDoAviso & { origem_id: string }>(
+  // derruba a lista: sem a linha, a tela só não mostra o rótulo — mas avisa no log.
+  const { data, error } = await buscaEmLotes<EntregaDoAviso & { origem_id: string }>(
     chamados.map((c) => c.id),
     (lote) =>
       supabase
@@ -37,6 +38,12 @@ export async function anexarEntregas(
         .eq("origem", "caso")
         .in("origem_id", lote),
   );
+  if (error) {
+    logger.warn("[avisos-ao-responsavel] leitura das entregas falhou; Atendimentos sem o rótulo", {
+      organization_id: org,
+      error: codigoDaFalha(error),
+    });
+  }
   const entregas = new Map<string, EntregaDoAviso>(
     data.map((l) => [l.origem_id, { status: l.status, enviado_em: l.enviado_em, erro: l.erro }]),
   );

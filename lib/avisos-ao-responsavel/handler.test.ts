@@ -20,15 +20,19 @@ import { getRequestPool } from "@/lib/agent-engine/db/request-pool";
 import { audit } from "@/lib/audit";
 import { getAdapter } from "@/lib/channels";
 import type { EventRow } from "@/lib/event-log/dispatcher";
+import { logger } from "@/lib/logger";
 import {
   avisosAoResponsavelHandler,
   depsDeProducao,
   enviarPeloCanal,
   registroDeProducao,
+  rodadaDeHoraEmHora,
   tratarEvento,
 } from "@/lib/avisos-ao-responsavel/handler";
 import {
+  esvaziarAvisosPendentes,
   fecharTarefaDoCaso,
+  fecharTarefasDeHandoffRespondidas,
   fecharTarefasDoHandoff,
   processarCasoAberto,
   processarHandoff,
@@ -109,6 +113,30 @@ describe("o handler do event_log", () => {
     const r = await avisosAoResponsavelHandler.handle(linha("ai.case_opened", { case_id: ID }));
     expect(r.status).toBe("error");
     expect(r.detail!.length).toBeLessThanOrEqual(200);
+  });
+});
+
+describe("a rodada de hora em hora — cada parte com o próprio try/catch", () => {
+  it("fechar tarefas que lança não impede esvaziar os avisos pendentes; o log leva só o código", async () => {
+    const erro = vi.spyOn(logger, "error").mockImplementation(() => undefined);
+    vi.mocked(fecharTarefasDeHandoffRespondidas).mockRejectedValueOnce(
+      Object.assign(new Error("texto do banco com 5527990001234"), { code: "57P01" }),
+    );
+    vi.mocked(esvaziarAvisosPendentes).mockResolvedValueOnce({ tentados: 3, enviados: 2 });
+
+    expect(await rodadaDeHoraEmHora(deps)).toEqual({ tentados: 3, enviados: 2, tarefas_fechadas: null });
+    expect(esvaziarAvisosPendentes).toHaveBeenCalledTimes(1);
+    expect(JSON.stringify(erro.mock.calls)).not.toContain("5527990001234");
+    expect(erro.mock.calls[0]![1]).toMatchObject({ error: "57P01" });
+    erro.mockRestore();
+  });
+
+  it("esvaziar que lança devolve nulo só na parte dele", async () => {
+    const erro = vi.spyOn(logger, "error").mockImplementation(() => undefined);
+    vi.mocked(fecharTarefasDeHandoffRespondidas).mockResolvedValueOnce(4);
+    vi.mocked(esvaziarAvisosPendentes).mockRejectedValueOnce(new Error("x"));
+    expect(await rodadaDeHoraEmHora(deps)).toEqual({ tentados: null, enviados: null, tarefas_fechadas: 4 });
+    erro.mockRestore();
   });
 });
 

@@ -72,6 +72,12 @@ function nomeDe(err: unknown): string {
   return err instanceof Error ? err.name : "desconhecido";
 }
 
+/** Para log: o código do Postgres/rede, ou o nome do erro. Nunca a mensagem (pode trazer telefone). */
+function codigoDe(err: unknown): string {
+  const code = (err as { code?: unknown } | null)?.code;
+  return typeof code === "string" && code ? code : nomeDe(err);
+}
+
 /** Nulo = nada a fazer com este evento. A organização vem SEMPRE da linha do event_log. */
 export async function tratarEvento(deps: DepsDoAviso, row: EventRow): Promise<string | null> {
   const org = row.organization_id;
@@ -186,7 +192,7 @@ async function decidirRitmo(db: Queryable, org: string, canalId: string, agora: 
   } catch (err) {
     logger.warn("[avisos-ao-responsavel] ritmo indisponível — aviso adiado", {
       organization_id: org,
-      error: mensagemDe(err),
+      error: codigoDe(err),
     });
     return { liberado: false, proximaEm: new Date(agora.getTime() + UMA_HORA_MS) };
   }
@@ -195,7 +201,8 @@ async function decidirRitmo(db: Queryable, org: string, canalId: string, agora: 
 /**
  * O texto vai ao celular da pessoa pelo número da clínica, pela costura de
  * `lib/channels`. Sem timeout próprio: cada chamada HTTP do adapter já tem teto
- * (15 s no único canal elegível), muito abaixo da reserva de 10 min do aviso.
+ * (15 s no único canal elegível), muito abaixo da reserva do aviso durante o
+ * envio (49 h, além da expiração).
  */
 export async function enviarPeloCanal(
   org: string,
@@ -231,7 +238,7 @@ async function semLancar(nome: string, org: string, efeito: () => Promise<unknow
   try {
     await efeito();
   } catch (err) {
-    logger.warn(`[avisos-ao-responsavel] ${nome} falhou`, { organization_id: org, error: mensagemDe(err) });
+    logger.warn(`[avisos-ao-responsavel] ${nome} falhou`, { organization_id: org, error: codigoDe(err) });
   }
 }
 
@@ -308,17 +315,33 @@ export const avisosAoResponsavelHandler: EventHandler = {
         ? { consumer_key: CHAVE_DOS_AVISOS, status: "skipped" }
         : { consumer_key: CHAVE_DOS_AVISOS, status: "ok", detail: detalhe };
     } catch (err) {
-      // O motor é idempotente (índices únicos + reserva de 10 min): o retry do dreno é seguro.
+      // O motor é idempotente (índices únicos + reserva em `proxima_tentativa_em`:
+      // 10 min para montar, 49 h a partir do envio): o retry do dreno é seguro.
       return { consumer_key: CHAVE_DOS_AVISOS, status: "error", detail: mensagemDe(err) };
     }
   },
 };
 
-/** A rodada do cron de hora em hora (`case-stale-watcher`). */
+/**
+ * A rodada do cron de hora em hora (`case-stale-watcher`). As duas partes são
+ * independentes: uma que lança não impede a outra, e devolve nulo no lugar do
+ * número dela.
+ */
 export async function rodadaDeHoraEmHora(
   deps: DepsDoAviso = depsDeProducao(),
-): Promise<{ tentados: number; enviados: number; tarefas_fechadas: number }> {
-  const tarefas_fechadas = await fecharTarefasDeHandoffRespondidas(deps);
-  const { tentados, enviados } = await esvaziarAvisosPendentes(deps);
-  return { tentados, enviados, tarefas_fechadas };
+): Promise<{ tentados: number | null; enviados: number | null; tarefas_fechadas: number | null }> {
+  const tarefas_fechadas = await parteDaRodada("fechar tarefas de pedido respondidas", () =>
+    fecharTarefasDeHandoffRespondidas(deps),
+  );
+  const pendentes = await parteDaRodada("esvaziar avisos pendentes", () => esvaziarAvisosPendentes(deps));
+  return { tentados: pendentes?.tentados ?? null, enviados: pendentes?.enviados ?? null, tarefas_fechadas };
+}
+
+async function parteDaRodada<T>(parte: string, efeito: () => Promise<T>): Promise<T | null> {
+  try {
+    return await efeito();
+  } catch (err) {
+    logger.error("[avisos-ao-responsavel] parte da rodada falhou", { parte, error: codigoDe(err) });
+    return null;
+  }
 }

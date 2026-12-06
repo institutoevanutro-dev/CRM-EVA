@@ -9,6 +9,7 @@
  */
 
 import { REFERENCIAS_DE_AVISO } from "@/lib/ai/inbox-destino";
+import { ApiErrorCodes } from "@/lib/api/errors";
 import { ehIdentificadorTecnico } from "@/lib/contacts/rotulo-do-contato";
 
 /** O responsável padrão: pedido de atendente e todo assunto sem dono. */
@@ -75,8 +76,12 @@ export const ERRO_ENVIO_FALHOU = "envio_falhou";
 export const ERRO_ENVIO_INCERTO = "envio_incerto";
 /** Pendente há mais de 48 h (canal arquivado, ritmo ilegível): sai da fila; a Central segue aberta. */
 export const ERRO_EXPIRADO = "expirado";
-/** A pessoa da equipe não tem conta no WhatsApp: não-entrega certa, o canal recusa antes de enviar. */
-export const ERRO_NUMERO_SEM_WHATSAPP = "numero_sem_whatsapp";
+/**
+ * A pessoa da equipe não tem conta no WhatsApp: não-entrega certa, o canal
+ * recusa antes de enviar. Uma fonte só, a mesma do `send-ledger` e da API —
+ * `ApiErrorCodes` não importa nada e pode ir ao bundle do navegador.
+ */
+export const ERRO_NUMERO_SEM_WHATSAPP = ApiErrorCodes.numero_sem_whatsapp;
 
 /**
  * Quem recebe: o dono do assunto; sem dono, ou dono que não enxerga o número,

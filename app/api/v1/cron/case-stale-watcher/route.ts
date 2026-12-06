@@ -56,6 +56,7 @@ import { rodadaDeHoraEmHora } from "@/lib/avisos-ao-responsavel/handler";
 import { env } from "@/lib/env";
 import { logger } from "@/lib/logger";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { codigoDaFalha } from "@/lib/supabase/em-lotes";
 
 export const dynamic = "force-dynamic";
 
@@ -98,12 +99,11 @@ async function handle(req: NextRequest): Promise<Response> {
     p_limite: LIMITE_DA_VARREDURA,
   });
 
-  if (error) {
-    logger.error("[case-stale-watcher] consulta falhou", { error: error.message, requestId });
-    return fail("internal_error", "Falha ao buscar casos parados.", 500, { requestId });
-  }
+  // A consulta dos lembretes falhar NÃO pula a rodada dos avisos ao
+  // responsável lá embaixo: são independentes. O 500 sai depois dela.
+  if (error) logger.error("[case-stale-watcher] consulta falhou", { error: codigoDaFalha(error), requestId });
 
-  const casos = (data ?? []) as CasoVencido[];
+  const casos = error ? [] : ((data ?? []) as CasoVencido[]);
   let avisados = 0;
   let jaAvisados = 0;
 
@@ -203,10 +203,12 @@ async function handle(req: NextRequest): Promise<Response> {
     avisosAoResponsavel = await rodadaDeHoraEmHora();
   } catch (err) {
     logger.error("[case-stale-watcher] rodada dos avisos ao responsável falhou", {
-      error: err instanceof Error ? err.message.slice(0, 200) : "erro desconhecido",
+      error: err instanceof Error ? err.name : "desconhecido",
       requestId,
     });
   }
+
+  if (error) return fail("internal_error", "Falha ao buscar casos parados.", 500, { requestId });
 
   return ok(
     {

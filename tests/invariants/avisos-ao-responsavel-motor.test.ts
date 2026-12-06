@@ -462,6 +462,28 @@ describe("avisos ao responsável — motor", () => {
     expect(await statusDoItem(item)).toBe("open");
   });
 
+  it("aviso encerrado por outro durante o envio: a falha não o reabre como pendente", async () => {
+    const { contato, conversa: cv } = await conversa();
+    const item = await avisoDeHandoff(contato, cv);
+    const base = deps({ envio: { ok: false, erro: "send_failed", definitivo: false } });
+    const d: DepsDoAviso = {
+      ...base.d,
+      enviar: async (...args) => {
+        // Enquanto o envio está no ar, o fechamento (caso resolvido, origem
+        // encerrada) termina o aviso por outra conexão.
+        await pool.query(
+          "update avisos_ao_responsavel set status = 'falhou', erro = 'origem_encerrada' where organization_id = $1 and origem_id = $2",
+          [ORG, item],
+        );
+        return base.d.enviar(...args);
+      },
+    };
+
+    await processarHandoff(d, ORG, item);
+
+    expect((await avisoDa(item))[0]).toMatchObject({ status: "falhou", erro: "origem_encerrada", tentativas: 0 });
+  });
+
   it("erro em texto livre do provedor nunca é gravado: vira código", async () => {
     const { conversa: cv } = await conversa();
     const id = await caso(cv);
