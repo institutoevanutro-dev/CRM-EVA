@@ -8,8 +8,12 @@
  * O que este arquivo prende:
  * - a lista de um assunto só é buscada quando a pessoa o abre (a tela fechada
  *   custa a leitura que o sino já faz, e nenhuma outra);
- * - lista curta não esconde nada: até `ABRE_SOZINHA_ATE` abertos, tudo vem aberto;
- * - o lote de um assunto manda o TIPO, e não a lista da tela;
+ * - lista curta não esconde nada: até `ABRE_SOZINHA_ATE` abertos, tudo vem aberto
+ *   e inteiro; e enquanto os abertos cabem na leitura do sino, nenhum assunto
+ *   custa leitura própria;
+ * - o lote manda o TIPO e a data do aviso mais novo que a tela mostrava, e não a
+ *   lista da tela — o que chegou depois dessa data fica aberto;
+ * - a linha não troca de lugar debaixo de quem está lendo;
  * - os dois números da tela (clínica × para você) vêm com a conta escrita.
  */
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -38,18 +42,24 @@ interface Assunto {
   total: number;
   severity: "info" | "warn" | "critical";
   oldest_at: string;
+  newest_at: string;
 }
-const assunto = (kind: string, label: string, total: number, severity: Assunto["severity"] = "warn"): Assunto => ({
-  kind,
-  label,
-  total,
-  severity,
-  oldest_at: "2026-11-27T08:00:00Z",
-});
-const aviso = (kind: string, n: number, status: "open" | "resolved" = "open"): AgentInboxItem => ({
+const assunto = (
+  kind: string,
+  label: string,
+  total: number,
+  severity: Assunto["severity"] = "warn",
+  newest_at = "2026-12-06T10:00:00.000001+00:00",
+): Assunto => ({ kind, label, total, severity, oldest_at: "2026-11-27T08:00:00Z", newest_at });
+const aviso = (
+  kind: string,
+  n: number,
+  status: "open" | "resolved" = "open",
+  severity: Assunto["severity"] = "warn",
+): AgentInboxItem => ({
   id: `${kind}-${n}`,
   kind,
-  severity: "warn",
+  severity,
   title: `Aviso ${kind} ${n}`,
   body: null,
   ref_kind: null,
@@ -61,20 +71,28 @@ const aviso = (kind: string, n: number, status: "open" | "resolved" = "open"): A
 
 const resolverTodos = vi.fn();
 
-/** A rota de mentira: sem `kind`, os assuntos; com `kind`, os avisos dele até o `limit`. */
+/**
+ * A rota de mentira: sem `kind`, os assuntos e os avisos mais novos (até o
+ * `limit`, como o sino lê); com `kind`, os avisos dele. Em cada assunto só o
+ * primeiro aviso tem a gravidade do assunto: os outros são "atenção".
+ * Consulta desligada (4º argumento `false`) não devolve dado, como a de verdade.
+ */
 function central(abertos: number, meus: number | null, assuntos: Assunto[]) {
-  vi.mocked(useAgentInbox).mockImplementation(((status: string, limite = 50, kind?: string) => {
+  const doAssunto = (a: Assunto) =>
+    Array.from({ length: a.total }, (_, i) => aviso(a.kind, i, "open", i === 0 ? a.severity : "warn"));
+  vi.mocked(useAgentInbox).mockImplementation(((status: string, limite = 50, kind?: string, ligada = true) => {
+    if (!ligada) return { data: undefined, isLoading: false };
     if (status === "resolved") {
       const items = Array.from({ length: limite }, (_, i) => aviso("handoff", i, "resolved"));
       return { data: { items, open_count: abertos, my_open_count: null, groups: null }, isLoading: false };
     }
     if (kind) {
-      const total = assuntos.find((a) => a.kind === kind)?.total ?? 0;
-      const items = Array.from({ length: Math.min(limite, total) }, (_, i) => aviso(kind, i));
-      return { data: { items, open_count: abertos, my_open_count: null, groups: null }, isLoading: false };
+      const a = assuntos.find((x) => x.kind === kind);
+      const items = a ? doAssunto(a).slice(0, limite) : [];
+      return { data: { items, open_count: null, my_open_count: null, groups: null }, isLoading: false };
     }
     return {
-      data: { items: [aviso("handoff", 0)], open_count: abertos, my_open_count: meus, groups: assuntos },
+      data: { items: assuntos.flatMap(doAssunto).slice(0, limite), open_count: abertos, my_open_count: meus, groups: assuntos },
       isLoading: false,
     };
   }) as unknown as typeof useAgentInbox);
@@ -92,7 +110,15 @@ function abrir(linha: HTMLDetailsElement) {
   linha.open = true;
   fireEvent(linha, new Event("toggle"));
 }
-const buscasPorAssunto = () => vi.mocked(useAgentInbox).mock.calls.filter((c) => c[2] !== undefined);
+/** Só as consultas LIGADAS: a desligada não vai à rede. */
+const buscasPorAssunto = () =>
+  vi.mocked(useAgentInbox).mock.calls.filter((c) => c[2] !== undefined && (c as unknown[])[3] !== false);
+const lote = (extra: Record<string, unknown> = {}) =>
+  vi.mocked(useResolveAllInboxItems).mockReturnValue({
+    mutate: resolverTodos,
+    isPending: false,
+    ...extra,
+  } as unknown as ReturnType<typeof useResolveAllInboxItems>);
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -101,10 +127,7 @@ beforeEach(() => {
     mutate: vi.fn(),
     isPending: false,
   } as unknown as ReturnType<typeof useUpdateInboxItem>);
-  vi.mocked(useResolveAllInboxItems).mockReturnValue({
-    mutate: resolverTodos,
-    isPending: false,
-  } as unknown as ReturnType<typeof useResolveAllInboxItems>);
+  lote();
 });
 
 describe("Central de avisos por assunto", () => {
@@ -170,7 +193,8 @@ describe("Central de avisos por assunto", () => {
     expect(document.activeElement).toBe(verMais);
   });
 
-  it("resolver o assunto inteiro pede confirmação e manda o tipo, não a lista da tela", () => {
+  it("resolver o assunto inteiro pede confirmação e manda o tipo e a data do aviso mais novo da tela, não a lista", () => {
+    central(421, 361, [CLINICA[0]!, { ...CLINICA[1]!, newest_at: "2026-12-06T12:00:00.123456+00:00" }, CLINICA[2]!]);
     render(<AgentInboxList canResolve />);
     const pedidos = assuntosNaTela()[1]!;
     abrir(pedidos);
@@ -181,7 +205,57 @@ describe("Central de avisos por assunto", () => {
     expect(confirmacao).toHaveTextContent("Marcar 60 avisos como resolvidos?");
     expect(confirmacao).toHaveTextContent("Todos os avisos deste assunto saem da lista");
     fireEvent.click(within(confirmacao).getByRole("button", { name: "Marcar resolvidos" }));
-    expect(resolverTodos).toHaveBeenCalledExactlyOnceWith("handoff");
+    // O que chegou depois dessa data não estava na tela: a rota o deixa aberto.
+    expect(resolverTodos).toHaveBeenCalledExactlyOnceWith({ kind: "handoff", ate: "2026-12-06T12:00:00.123456+00:00" });
+  });
+
+  it("o lote geral manda a data do aviso mais novo entre todos os assuntos", () => {
+    central(421, 361, [
+      { ...CLINICA[0]!, newest_at: "2026-12-06T09:00:00+00:00" },
+      { ...CLINICA[1]!, newest_at: "2026-12-06T12:00:00.123456+00:00" },
+      { ...CLINICA[2]!, newest_at: "2026-12-01T08:00:00+00:00" },
+    ]);
+    render(<AgentInboxList canResolve />);
+
+    fireEvent.click(screen.getByRole("button", { name: "Marcar todos resolvidos" }));
+    fireEvent.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: "Marcar resolvidos" }));
+    expect(resolverTodos).toHaveBeenCalledExactlyOnceWith({ ate: "2026-12-06T12:00:00.123456+00:00" });
+  });
+
+  it("o lote de um assunto que falha avisa DENTRO do assunto, com frase própria", () => {
+    lote({ isError: true, variables: { kind: "handoff", ate: "2026-12-06T10:00:00.000001+00:00" } });
+    render(<AgentInboxList canResolve />);
+    const [tarefas, pedidos] = assuntosNaTela();
+    abrir(tarefas!);
+    abrir(pedidos!);
+
+    expect(within(pedidos!).getByRole("alert")).toHaveTextContent(
+      "Não foi possível resolver os avisos deste assunto. Confira a lista e tente novamente.",
+    );
+    expect(within(tarefas!).queryByRole("alert")).toBeNull();
+    expect(screen.queryByText(/Não foi possível resolver todos os avisos/)).toBeNull();
+  });
+
+  it("o lote geral que falha segue avisando em cima, com a frase dele", () => {
+    lote({ isError: true, variables: { ate: "2026-12-06T10:00:00.000001+00:00" } });
+    render(<AgentInboxList canResolve />);
+    abrir(assuntosNaTela()[1]!);
+
+    expect(screen.getByText("Não foi possível resolver todos os avisos. Confira a lista e tente novamente.")).toBeVisible();
+    expect(screen.queryByText(/os avisos deste assunto\. Confira/)).toBeNull();
+  });
+
+  it("dentro do assunto cada aviso mostra a própria gravidade: o crítico não se confunde com os outros", () => {
+    render(<AgentInboxList canResolve />);
+    const tarefas = assuntosNaTela()[0]!;
+    abrir(tarefas);
+
+    const avisos = within(tarefas).getAllByTestId("inbox-item");
+    expect(avisos[0]).toHaveTextContent("crítico");
+    expect(avisos[1]).toHaveTextContent("atenção");
+    expect(avisos[1]).not.toHaveTextContent("crítico");
+    // A frase do tipo continua só na linha de cima.
+    expect(within(tarefas).getAllByText("Uma tarefa do assistente falhou e parou de tentar")).toHaveLength(1);
   });
 
   it("quem não pode resolver abre o assunto e lê, sem botão de lote nem de aviso", () => {
@@ -200,6 +274,66 @@ describe("Central de avisos por assunto", () => {
 
     expect(assuntosNaTela().map((l) => l.open)).toEqual([true, true]);
     expect(screen.getAllByTestId("inbox-item")).toHaveLength(13);
+  });
+
+  it("lista curta vem INTEIRA: um assunto de 15 mostra os 15, sem Ver mais", () => {
+    central(15, 15, [assunto("handoff", "Paciente pediu para falar com uma pessoa", 15)]);
+    render(<AgentInboxList canResolve />);
+
+    expect(screen.getAllByTestId("inbox-item")).toHaveLength(15);
+    expect(screen.queryByRole("button", { name: "Ver mais" })).toBeNull();
+    expect(screen.queryByTestId("inbox-contagem")).toBeNull();
+  });
+
+  it("enquanto os abertos cabem na leitura do sino, abrir um assunto não custa leitura nenhuma", () => {
+    central(30, 30, [assunto("handoff", "Paciente pediu para falar com uma pessoa", 26), assunto("other", "Outros avisos do sistema", 4)]);
+    render(<AgentInboxList canResolve />);
+    const [pedidos, outros] = assuntosNaTela();
+    // 30 passa de 20: as linhas vêm fechadas, e cada assunto segue abrindo de 10 em 10.
+    expect([pedidos!.open, outros!.open]).toEqual([false, false]);
+    abrir(pedidos!);
+    abrir(outros!);
+
+    expect(within(pedidos!).getAllByTestId("inbox-item")).toHaveLength(10);
+    expect(within(pedidos!).getByTestId("inbox-contagem")).toHaveTextContent("Mostrando 10 de 26");
+    expect(within(outros!).getAllByTestId("inbox-item")).toHaveLength(4);
+
+    const verMais = within(pedidos!).getByRole("button", { name: "Ver mais" });
+    verMais.focus();
+    fireEvent.click(verMais);
+    const avisos = within(pedidos!).getAllByTestId("inbox-item");
+    expect(avisos).toHaveLength(26);
+    expect(document.activeElement).toBe(avisos[10]);
+    expect(buscasPorAssunto(), "os 30 já vieram na leitura da tela").toEqual([]);
+  });
+
+  it("a linha não troca de lugar a cada leitura: a ordem de chegada vale, e assunto novo entra no fim", () => {
+    const tela = render(<AgentInboxList canResolve />);
+    const ordem = () => assuntosNaTela().map((l) => l.querySelector("summary")!.textContent);
+    expect(ordem()).toEqual([
+      expect.stringContaining("Uma tarefa do assistente falhou"),
+      expect.stringContaining("Paciente pediu para falar"),
+      expect.stringContaining("Atendimentos parados"),
+    ]);
+    abrir(assuntosNaTela()[1]!);
+
+    // A releitura devolve outra ordem (os parados passaram os pedidos) e um assunto crítico novo.
+    central(430, 370, [
+      assunto("qr_rescan", "Conexão do WhatsApp caiu — precisa escanear o QR de novo", 1, "critical"),
+      CLINICA[0]!,
+      assunto("case_stale", "Atendimentos parados, esperando decisão", 70),
+      CLINICA[1]!,
+    ]);
+    tela.rerender(<AgentInboxList canResolve />);
+
+    expect(ordem()).toEqual([
+      expect.stringContaining("Uma tarefa do assistente falhou"),
+      expect.stringContaining("Paciente pediu para falar"),
+      expect.stringContaining("Atendimentos parados"),
+      expect.stringContaining("Conexão do WhatsApp caiu"),
+    ]);
+    expect(assuntosNaTela()[1]!.open).toBe(true);
+    expect(assuntosNaTela()[2]).toHaveTextContent("70");
   });
 
   it("assunto de um aviso só não oferece lote: o botão do próprio aviso basta", () => {

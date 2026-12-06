@@ -6,8 +6,14 @@ import { useEffect, useRef } from "react";
  * navega pelo teclado: o Tab seguinte recomeça do topo da página. Devolve
  * `[listaRef, pedirFoco]`: a ref vai no elemento que contém as linhas, e
  * `pedirFoco(i)` vai no clique que faz o botão sumir. A linha `i` recebe o foco no
- * primeiro desenho em que ELA existe (na hora, ou quando o servidor responder —
- * com as linhas de antes ainda na tela, o pedido espera), e um pedido vale uma vez.
+ * primeiro desenho em que ELA existe (na hora, ou quando o servidor responder),
+ * e um pedido vale uma vez.
+ *
+ * Esperar tem fim. Com a lista fora da tela (o esqueleto de quem recarrega tudo),
+ * o pedido espera ela voltar. Com as linhas de antes ainda na tela, quem usa o
+ * hook diz se a resposta está a caminho (`esperando`); resposta que chegou sem a
+ * linha encerra o pedido. Pendurado, ele seria atendido pela releitura seguinte,
+ * e o foco saltaria bem depois do clique.
  *
  * Só recebe o foco quem ficou sem ele. Se nesse desenho o foco já é de outro
  * elemento, o pedido é esquecido: a lista pode voltar bem depois do clique (o
@@ -19,17 +25,17 @@ import { useEffect, useRef } from "react";
  * Linha que não recebe foco por natureza (`tr`, cartão) ganha `tabindex="-1"`:
  * aceita o foco por código e segue fora da ordem do Tab.
  */
-export function useFocoNaPrimeiraNova<L extends HTMLElement>(linhas = ":scope > *") {
+export function useFocoNaPrimeiraNova<L extends HTMLElement>(linhas = ":scope > *", esperando = false) {
   const lista = useRef<L | null>(null);
   const pedido = useRef<number | null>(null);
   // Sem lista de dependências de propósito: o pedido espera o desenho em que a lista existe.
   useEffect(() => {
     if (pedido.current === null || !lista.current) return;
     const linha = lista.current.querySelectorAll<HTMLElement>(linhas)[pedido.current];
-    if (!linha) return;
+    if (!linha && esperando) return;
     pedido.current = null;
     const comFoco = document.activeElement;
-    if (comFoco && comFoco !== document.body) return;
+    if (!linha || (comFoco && comFoco !== document.body)) return;
     if (linha.tabIndex < 0) linha.tabIndex = -1;
     linha.focus();
   });

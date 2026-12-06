@@ -43,6 +43,8 @@ const linha = (id: string, organization_id: string, kind: string, severity: stri
 
 let tabela: Linha[];
 let tabelasDaSessao: string[];
+/** Cada ida do service role à tabela de avisos: as colunas pedidas, ou "contagem". */
+let leiturasDoAdmin: string[];
 
 /** Service role de mentira: aplica os filtros, ordena do mais novo e corta no `limit`. */
 function adminFalso() {
@@ -53,8 +55,9 @@ function adminFalso() {
       let limite = Infinity;
       let soContagem = false;
       const cadeia = {
-        select(_colunas: string, opcoes?: { head?: boolean }) {
+        select(colunas: string, opcoes?: { head?: boolean }) {
           soContagem = Boolean(opcoes?.head);
+          leiturasDoAdmin.push(soContagem ? "contagem" : colunas);
           return cadeia;
         },
         eq(coluna: string, valor: unknown) {
@@ -105,6 +108,7 @@ const pedir = (query = "") => GET(new NextRequest(`http://localhost/api/v1/ai/in
 beforeEach(() => {
   vi.clearAllMocks();
   tabelasDaSessao = [];
+  leiturasDoAdmin = [];
   tabela = [
     linha("h1", ORG, "handoff", "warn", "open", 6),
     linha("h2", ORG, "handoff", "warn", "open", 5),
@@ -132,8 +136,8 @@ describe("GET /api/v1/ai/inbox — os assuntos", () => {
     expect(data.items.map((i: Linha) => i.id)).toEqual(["h1"]);
     expect(data.open_count).toBe(4);
     expect(data.groups).toEqual([
-      { kind: "job_dead", label: "Uma tarefa do assistente falhou e parou de tentar", total: 1, severity: "critical", oldest_at: "2026-12-04T10:00:00Z" },
-      { kind: "handoff", label: "Paciente pediu para falar com uma pessoa", total: 3, severity: "warn", oldest_at: "2026-12-01T10:00:00Z" },
+      { kind: "job_dead", label: "Uma tarefa do assistente falhou e parou de tentar", total: 1, severity: "critical", oldest_at: "2026-12-04T10:00:00Z", newest_at: "2026-12-04T10:00:00Z" },
+      { kind: "handoff", label: "Paciente pediu para falar com uma pessoa", total: 3, severity: "warn", oldest_at: "2026-12-01T10:00:00Z", newest_at: "2026-12-06T10:00:00Z" },
     ]);
   });
 
@@ -146,6 +150,10 @@ describe("GET /api/v1/ai/inbox — os assuntos", () => {
     expect(data.groups).toBeNull();
     expect(data.my_open_count).toBeNull();
     expect(tabelasDaSessao).not.toContain("agent_inbox_items");
+    // Nem a conta da organização: cada assunto aberto relê a sua lista a cada
+    // 30 s, e a tela não usa esse número — `null` diz que ele não foi contado.
+    expect(data.open_count).toBeNull();
+    expect(leiturasDoAdmin, "a lista de um assunto é UMA ida ao banco").toHaveLength(1);
   });
 
   it("`kind` que não tem cara de tipo é recusado antes de o banco ser tocado", async () => {

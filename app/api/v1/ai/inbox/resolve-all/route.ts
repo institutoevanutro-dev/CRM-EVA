@@ -10,8 +10,15 @@ import { requireSupportWrite } from "@/lib/impersonate/support";
  *
  * Sem corpo (ou `{}`) é "todos": a organização vem do cookie validado contra as
  * memberships (`requireRole` → `resolveActiveOrg`) e o ator vem do JWT
- * (`getUser`). Com `{ kind }` o lote fecha só os abertos daquele assunto — é o
- * "Resolver os N deste assunto" da Central.
+ * (`getUser`). Com `{ kind, ate }` o lote fecha só os abertos daquele assunto — é
+ * o "Resolver os N deste assunto" da Central.
+ *
+ * `ate` é a data do aviso mais novo que a tela mostrava. O "N" do botão vem de
+ * uma leitura que pode ter 30 s, e sem o corte o pedido de pessoa que chegou
+ * nesse meio era resolvido sem nunca ter aparecido (nem tocado o som). Com
+ * `kind` ele é OBRIGATÓRIO; no lote geral, vale quando vem. Vai ao banco como
+ * veio: o Postgres compara até o microssegundo, e uma data refeita pelo
+ * JavaScript deixaria aberto justamente o aviso mais novo da tela.
  *
  * O schema é `.strict()` e JSON quebrado é recusado, de propósito: aqui o
  * perigo do erro é virar "TODOS". Um recorte que a rota não entende
@@ -43,7 +50,13 @@ import { createAdminClient } from "@/lib/supabase/admin";
 
 export const dynamic = "force-dynamic";
 
-const bodySchema = z.object({ kind: z.string().regex(/^[a-z0-9_]{1,64}$/).optional() }).strict();
+const bodySchema = z
+  .object({
+    kind: z.string().regex(/^[a-z0-9_]{1,64}$/).optional(),
+    ate: z.string().datetime({ offset: true }).optional(),
+  })
+  .strict()
+  .refine((corpo) => !corpo.kind || corpo.ate, { path: ["ate"], message: "obrigatório com kind" });
 
 export async function POST(req: NextRequest): Promise<Response> {
   const supportDenied = await requireSupportWrite();
@@ -77,7 +90,7 @@ export async function POST(req: NextRequest): Promise<Response> {
       details: corpo.error.flatten(),
     });
   }
-  const { kind } = corpo.data;
+  const { kind, ate } = corpo.data;
 
   // Service role bypassa RLS: o filtro por organização é EXPLÍCITO e vem da org
   // ativa resolvida do cookie, nunca do corpo. Sem ele o update alcançaria os
@@ -85,10 +98,12 @@ export async function POST(req: NextRequest): Promise<Response> {
   const admin = createAdminClient();
   let lote = admin
     .from("agent_inbox_items")
-    .update({ status: "resolved" })
+    // `resolved_at`: o PDF de LGPD só escreve "Resolvido em" com a coluna preenchida.
+    .update({ status: "resolved", resolved_at: new Date().toISOString() })
     .eq("organization_id", org.orgId)
     .eq("status", "open");
   if (kind) lote = lote.eq("kind", kind);
+  if (ate) lote = lote.lte("created_at", ate);
   const { data, error } = await lote.select("id");
   if (error) {
     return fail("internal_error", t("Falha ao resolver os avisos."), 500, { requestId });

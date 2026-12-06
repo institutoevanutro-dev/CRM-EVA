@@ -194,12 +194,24 @@ describe("assuntosDaCentral — a Central inteira, um assunto por linha", () => 
       a("case_stale", "warn", "2026-12-01T10:00:00Z"),
     ]);
     expect(r).toEqual([
-      { kind: "job_dead", label: "Uma tarefa do assistente falhou e parou de tentar", total: 2, severity: "critical", oldest_at: "2026-12-04T10:00:00Z" },
-      { kind: "handoff", label: "Paciente pediu para falar com uma pessoa", total: 3, severity: "warn", oldest_at: "2026-11-27T08:00:00Z" },
+      { kind: "job_dead", label: "Uma tarefa do assistente falhou e parou de tentar", total: 2, severity: "critical", oldest_at: "2026-12-04T10:00:00Z", newest_at: "2026-12-06T09:00:00Z" },
+      { kind: "handoff", label: "Paciente pediu para falar com uma pessoa", total: 3, severity: "warn", oldest_at: "2026-11-27T08:00:00Z", newest_at: "2026-12-06T10:00:00Z" },
       // Empate em 1: a ordem do nome do tipo desempata, sempre igual.
-      { kind: "case_stale", label: "Atendimentos parados, esperando decisão", total: 1, severity: "warn", oldest_at: "2026-12-01T10:00:00Z" },
-      { kind: "followup_dead", label: "Mensagens de acompanhamento que pararam", total: 1, severity: "warn", oldest_at: "2026-12-02T10:00:00Z" },
+      { kind: "case_stale", label: "Atendimentos parados, esperando decisão", total: 1, severity: "warn", oldest_at: "2026-12-01T10:00:00Z", newest_at: "2026-12-01T10:00:00Z" },
+      { kind: "followup_dead", label: "Mensagens de acompanhamento que pararam", total: 1, severity: "warn", oldest_at: "2026-12-02T10:00:00Z", newest_at: "2026-12-02T10:00:00Z" },
     ]);
+  });
+
+  // `newest_at` volta ao banco como corte do "Resolver os N": tem de ser a data
+  // de uma linha, letra por letra. Refeita pelo JavaScript ela perde os
+  // microssegundos, e o aviso mais novo da tela sobraria aberto.
+  it("o mais novo do assunto sai como veio do banco, com os microssegundos", () => {
+    const [g] = assuntosDaCentral([
+      a("handoff", "warn", "2026-12-06T12:00:00.123456+00:00"),
+      a("handoff", "warn", "2026-12-06T11:59:59.999999+00:00"),
+    ]);
+    expect(g!.newest_at).toBe("2026-12-06T12:00:00.123456+00:00");
+    expect(g!.oldest_at).toBe("2026-12-06T11:59:59.999999+00:00");
   });
 
   it("aqui nenhum aviso some da soma: `other` e o tipo que este build não conhece também têm linha", () => {

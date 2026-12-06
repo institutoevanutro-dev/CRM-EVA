@@ -14,4 +14,10 @@ export async function abrirAssuntosDaCentral(page: Page): Promise<void> {
   await expect(page.getByRole("tab", { name: /^Abertos \(\d+\)/ })).toBeVisible({ timeout: 30_000 });
   const fechada = page.locator('[data-testid="inbox-assunto"]:not([open]) > summary');
   while ((await fechada.count()) > 0) await fechada.first().click();
+  // Acima de 50 abertos cada assunto busca a sua lista ao abrir. Todo assunto tem
+  // ao menos um aviso: enquanto algum aberto está sem nenhum, a lista ainda não
+  // chegou — e um "não está na tela" medido aí passaria vazio.
+  await expect(
+    page.locator('[data-testid="inbox-assunto"][open]:not(:has([data-testid="inbox-item"]))'),
+  ).toHaveCount(0, { timeout: 30_000 });
 }

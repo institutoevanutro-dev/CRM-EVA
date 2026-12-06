@@ -3086,6 +3086,9 @@ export const DICIONARIO: Traducoes = {
   "Não foi possível resolver todos os avisos. Confira a lista e tente novamente.": {
     es: "No se pudieron resolver todos los avisos. Revisa la lista e inténtalo de nuevo.",
   },
+  "Não foi possível resolver os avisos deste assunto. Confira a lista e tente novamente.": {
+    es: "No se pudieron resolver los avisos de este asunto. Revisa la lista e inténtalo de nuevo.",
+  },
   "Falha ao resolver os avisos.": { es: "Fallo al resolver los avisos." },
   "Me avisar ao passar de": { es: "Avisarme al pasar de" },
   "Melhorias que você aprovou": { es: "Mejoras que aprobaste" },

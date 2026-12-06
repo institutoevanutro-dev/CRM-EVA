@@ -107,7 +107,8 @@ describe("Central de avisos: o dado sai como veio", () => {
     // devolveria a Central em português para quem escolheu espanhol.
     render(<AgentInboxList canResolve />);
 
-    expect(screen.getByText("ES:atenção"), "severidade").toBeVisible();
+    // A gravidade aparece na linha do assunto e em cada aviso dele.
+    expect(screen.getAllByText("ES:atenção"), "severidade").toHaveLength(2);
     expect(screen.getByText(`ES:${ASSUNTO}`), "rótulo do assunto").toBeVisible();
     expect(screen.getByRole("link", { name: "ES:Abrir conversa" })).toBeVisible();
     expect(screen.getByRole("button", { name: "ES:Marcar resolvido" })).toBeVisible();

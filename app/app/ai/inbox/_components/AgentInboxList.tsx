@@ -62,6 +62,32 @@ export function AgentInboxList({ canResolve }: { canResolve: boolean }) {
   const data = acessoNegado ? undefined : cachedData;
   const update = useUpdateInboxItem();
   const resolveAll = useResolveAllInboxItems();
+  const abertos = data?.open_count ?? 0;
+
+  // A ordem em que os assuntos chegaram vale enquanto a aba está aberta. A rota
+  // ordena por gravidade e por total, e o total muda a cada leitura (30 s) e a
+  // cada aviso resolvido: sem isto a linha trocava de lugar debaixo de quem está
+  // lendo. Assunto novo entra no fim; sair da aba e voltar refaz a ordem.
+  const [ordem, setOrdem] = useState<string[]>([]);
+  const grupos = (tab === "open" && data?.groups) || [];
+  const ordemAgora = [
+    ...ordem.filter((kind) => grupos.some((g) => g.kind === kind)),
+    ...grupos.filter((g) => !ordem.includes(g.kind)).map((g) => g.kind),
+  ];
+  if (ordemAgora.join() !== ordem.join()) setOrdem(ordemAgora);
+  const assuntos = ordemAgora.flatMap((kind) => grupos.find((g) => g.kind === kind) ?? []);
+
+  // O aviso mais novo que a tela mostra: o lote fecha até ele, e o que chegar
+  // depois da última leitura (até 30 s atrás) fica aberto.
+  const maisNovo = grupos.reduce<string | undefined>(
+    (m, g) => (!m || Date.parse(g.newest_at) > Date.parse(m) ? g.newest_at : m),
+    undefined,
+  );
+  // Enquanto os abertos da clínica cabem na leitura da tela (a mesma do sino),
+  // os avisos de cada assunto já estão nela: nenhum assunto busca a sua lista.
+  const todosNaTela = data && abertos <= data.items.length ? data.items : null;
+  // `""` é o lote geral; um `kind`, o lote daquele assunto.
+  const loteQueFalhou = resolveAll.isError ? (resolveAll.variables?.kind ?? "") : null;
 
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-4">
@@ -75,7 +101,7 @@ export function AgentInboxList({ canResolve }: { canResolve: boolean }) {
         >
           <TabsList>
             <TabsTrigger value="open">
-              {t("Abertos")}{data ? ` (${data.open_count})` : ""}
+              {t("Abertos")}{data ? ` (${abertos})` : ""}
             </TabsTrigger>
             <TabsTrigger value="resolved">{t("Resolvidos")}</TabsTrigger>
           </TabsList>
@@ -92,9 +118,9 @@ export function AgentInboxList({ canResolve }: { canResolve: boolean }) {
             <AlertDialogContent>
               <AlertDialogHeader>
                 <AlertDialogTitle>
-                  {data.open_count === 1
+                  {abertos === 1
                     ? t("Marcar 1 aviso como resolvido?")
-                    : t("Marcar {n} avisos como resolvidos?").replace("{n}", String(data.open_count))}
+                    : t("Marcar {n} avisos como resolvidos?").replace("{n}", String(abertos))}
                 </AlertDialogTitle>
                 <AlertDialogDescription>
                   {t("Todos os avisos em aberto saem da lista, inclusive os que não aparecem na tela.")}
@@ -102,7 +128,9 @@ export function AgentInboxList({ canResolve }: { canResolve: boolean }) {
               </AlertDialogHeader>
               <AlertDialogFooter>
                 <AlertDialogCancel>{t("Cancelar")}</AlertDialogCancel>
-                <AlertDialogAction onClick={() => resolveAll.mutate()}>{t("Marcar resolvidos")}</AlertDialogAction>
+                <AlertDialogAction onClick={() => resolveAll.mutate(maisNovo ? { ate: maisNovo } : {})}>
+                  {t("Marcar resolvidos")}
+                </AlertDialogAction>
               </AlertDialogFooter>
             </AlertDialogContent>
           </AlertDialog>
@@ -118,17 +146,18 @@ export function AgentInboxList({ canResolve }: { canResolve: boolean }) {
       {update.isError ? <p role="alert" className="text-sm text-destructive">{t("Não foi possível atualizar este aviso. Tente novamente.")}</p> : null}
       {/* O lote pode falhar depois de resolver PARTE dos avisos: a mensagem manda
           conferir a lista em vez de afirmar que nada mudou. Sem isto o clique em
-          "Marcar todos resolvidos" não deixaria rastro nenhum quando errasse. */}
-      {resolveAll.isError ? <p role="alert" className="text-sm text-destructive">{t("Não foi possível resolver todos os avisos. Confira a lista e tente novamente.")}</p> : null}
+          "Marcar todos resolvidos" não deixaria rastro nenhum quando errasse.
+          O lote de UM assunto avisa dentro da linha dele. */}
+      {loteQueFalhou === "" ? <p role="alert" className="text-sm text-destructive">{t("Não foi possível resolver todos os avisos. Confira a lista e tente novamente.")}</p> : null}
 
       {/* O Início e o sino contam o que chega à pessoa; a aba conta a clínica.
           A frase só aparece quando os dois números diferem. */}
-      {tab === "open" && data && data.my_open_count != null && data.my_open_count < data.open_count ? (
+      {tab === "open" && data && data.my_open_count != null && data.my_open_count < abertos ? (
         <p data-testid="inbox-numeros" className="text-xs text-muted-foreground">
           {t("Abertos na clínica: {total} · Para você: {meus} · De outras pessoas da equipe: {outros}")
-            .replace("{total}", String(data.open_count))
+            .replace("{total}", String(abertos))
             .replace("{meus}", String(data.my_open_count))
-            .replace("{outros}", String(data.open_count - data.my_open_count))}
+            .replace("{outros}", String(abertos - data.my_open_count))}
         </p>
       ) : null}
 
@@ -152,16 +181,18 @@ export function AgentInboxList({ canResolve }: { canResolve: boolean }) {
       ) : tab === "open" ? (
         // Um assunto por linha. A lista de cada um só é buscada quando ele abre.
         <div className="space-y-2">
-          {(data.groups ?? []).map((assunto) => (
+          {assuntos.map((assunto) => (
             <LinhaDoAssunto
               key={assunto.kind}
               assunto={assunto}
-              abertoDeInicio={data.open_count <= ABRE_SOZINHA_ATE}
+              abertoDeInicio={abertos <= ABRE_SOZINHA_ATE}
+              locais={todosNaTela?.filter((item) => item.kind === assunto.kind)}
               canResolve={canResolve}
               pending={update.isPending}
               onToggle={update.mutate}
               resolvendoLote={resolveAll.isPending}
-              onResolverTodos={() => resolveAll.mutate(assunto.kind)}
+              falhouOLote={loteQueFalhou === assunto.kind}
+              onResolverTodos={() => resolveAll.mutate({ kind: assunto.kind, ate: assunto.newest_at })}
             />
           ))}
         </div>
@@ -198,10 +229,12 @@ function LinhaDoAssunto({
 }: {
   assunto: AssuntoDaCentral;
   abertoDeInicio: boolean;
+  locais?: AgentInboxItem[];
   canResolve: boolean;
   pending: boolean;
   onToggle: Atualizar;
   resolvendoLote: boolean;
+  falhouOLote: boolean;
   onResolverTodos: () => void;
 }) {
   const t = useT();
@@ -239,48 +272,63 @@ function LinhaDoAssunto({
         </span>
       }
     >
-      {aberto ? <AvisosDoAssunto assunto={assunto} {...lista} /> : null}
+      {aberto ? <AvisosDoAssunto assunto={assunto} inteiro={deInicio} {...lista} /> : null}
     </Sanfona>
   );
 }
 
 function AvisosDoAssunto({
   assunto,
+  locais,
+  inteiro,
   canResolve,
   pending,
   onToggle,
   resolvendoLote,
+  falhouOLote,
   onResolverTodos,
 }: {
   assunto: AssuntoDaCentral;
+  /** Os avisos deste assunto, quando todos os abertos já vieram na leitura da tela. */
+  locais?: AgentInboxItem[];
+  /** Lista curta (a que já chega aberta) vem inteira; a comprida abre de 10 em 10. */
+  inteiro: boolean;
   canResolve: boolean;
   pending: boolean;
   onToggle: Atualizar;
   resolvendoLote: boolean;
+  falhouOLote: boolean;
   onResolverTodos: () => void;
 }) {
   const t = useT();
-  const [limite, setLimite] = useState(AVISOS_POR_ASSUNTO);
-  const { data, isLoading, isError, isFetching, refetch } = useAgentInbox("open", limite, assunto.kind);
-  const [listaRef, pedirFoco] = useFocoNaPrimeiraNova<HTMLUListElement>();
+  const [limite, setLimite] = useState(inteiro ? ABRE_SOZINHA_ATE : AVISOS_POR_ASSUNTO);
+  const lida = useAgentInbox("open", limite, assunto.kind, !locais);
+  // Com a lista anterior na tela a resposta ainda está a caminho: o pedido de foco espera por ela.
+  const [listaRef, pedirFoco] = useFocoNaPrimeiraNova<HTMLUListElement>(undefined, lida.isPlaceholderData);
 
-  if (isLoading) return <Skeleton className="h-16 w-full" />;
-  if (!data) {
-    return isError ? (
+  const itens = locais ? locais.slice(0, limite) : lida.data?.items;
+  if (!itens) {
+    if (lida.isLoading) return <Skeleton className="h-16 w-full" />;
+    return lida.isError ? (
       <div role="alert" className="flex flex-wrap items-center gap-3 text-sm">
         <p className="min-w-0 flex-1">{t("Não foi possível carregar os avisos. Tente novamente.")}</p>
-        <Button variant="outline" size="sm" disabled={isFetching} onClick={() => void refetch()}>
+        <Button variant="outline" size="sm" disabled={lida.isFetching} onClick={() => void lida.refetch()}>
           {t("Tentar novamente")}
         </Button>
       </div>
     ) : null;
   }
-  const itens = data.items;
   const teto = Math.min(assunto.total, LIMITE_DA_ROTA);
   return (
     <div className="space-y-3">
+      {/* O lote pode falhar depois de resolver PARTE dos avisos: a frase manda conferir a lista. */}
+      {falhouOLote ? (
+        <p role="alert" className="text-sm text-destructive">
+          {t("Não foi possível resolver os avisos deste assunto. Confira a lista e tente novamente.")}
+        </p>
+      ) : null}
       {canResolve && assunto.total > 1 ? (
-        // Fecha TODOS os abertos do assunto (não só os da tela): a confirmação diz quantos.
+        // Fecha os abertos do assunto que a tela contou (não só os da lista): a confirmação diz quantos.
         <div className="flex justify-end">
           <AlertDialog>
             <AlertDialogTrigger asChild>
@@ -379,7 +427,11 @@ function InboxRow({
   onToggle,
 }: {
   item: AgentInboxItem;
-  /** Dentro da linha de um assunto: a gravidade e a frase do tipo já estão escritas em cima. */
+  /**
+   * Dentro da linha de um assunto: a frase do tipo já está escrita em cima. A
+   * gravidade fica em cada aviso — a da linha é a PIOR do assunto, e sem ela o
+   * aviso crítico não se distinguia dos outros.
+   */
   noAssunto?: boolean;
   canResolve: boolean;
   pending: boolean;
@@ -394,11 +446,9 @@ function InboxRow({
   return (
     <li className="flex flex-wrap items-start gap-3 px-4 py-3" data-testid="inbox-item">
       {/* Largura fixa: com o selo do tamanho da palavra, os títulos ficavam desalinhados. */}
-      {noAssunto ? null : (
-        <Badge variant={SEVERITY_VARIANT[item.severity]} className="mt-0.5 w-24 shrink-0 justify-center">
-          {t(SEVERITY_LABEL[item.severity])}
-        </Badge>
-      )}
+      <Badge variant={SEVERITY_VARIANT[item.severity]} className="mt-0.5 w-24 shrink-0 justify-center">
+        {t(SEVERITY_LABEL[item.severity])}
+      </Badge>
       <div className="min-w-0 flex-1 basis-48 break-words">
         {/* TÍTULO E CORPO SAEM COMO VIERAM — nunca por t().
             São LINHAS de `agent_inbox_items`, escritas pelo runtime no momento do

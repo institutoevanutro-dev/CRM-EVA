@@ -66,9 +66,11 @@ export async function GET(req: NextRequest): Promise<Response> {
   }
 
   // A leitura de abertos (a do sino) conta e AGRUPA numa consulta só: a contagem
-  // exata vem no cabeçalho e as linhas dizem o assunto de cada aviso. Com `kind`
-  // (a lista de um assunto) ou fora da aba de abertos, só a contagem.
-  let openCount: number | null;
+  // exata vem no cabeçalho e as linhas dizem o assunto de cada aviso. Fora da aba
+  // de abertos, só a contagem. Na lista de um assunto (`kind`), nem ela: cada
+  // assunto aberto relê a sua lista a cada 30 s e a tela não usa esse número —
+  // `null` diz que ele não foi contado.
+  let openCount: number | null = null;
   let groups: AssuntoDaCentral[] | null = null;
   if (status === "open" && !kind) {
     // ponytail: agrupa até 1000 abertos (teto do PostgREST), o mesmo de
@@ -85,15 +87,15 @@ export async function GET(req: NextRequest): Promise<Response> {
     if (abertos.error) {
       return fail("internal_error", t("Falha ao carregar os avisos."), 500, { requestId });
     }
-    openCount = abertos.count;
+    openCount = abertos.count ?? 0;
     groups = assuntosDaCentral(abertos.data ?? []);
-  } else {
+  } else if (!kind) {
     const abertos = await admin
       .from("agent_inbox_items")
       .select("id", { count: "exact", head: true })
       .eq("organization_id", org.orgId)
       .eq("status", "open");
-    openCount = abertos.count;
+    openCount = abertos.count ?? 0;
   }
 
   const db = await createClient();
@@ -118,5 +120,5 @@ export async function GET(req: NextRequest): Promise<Response> {
       myOpenCount = null;
     }
   }
-  return ok({ items, open_count: openCount ?? 0, my_open_count: myOpenCount, groups }, { requestId });
+  return ok({ items, open_count: openCount, my_open_count: myOpenCount, groups }, { requestId });
 }
