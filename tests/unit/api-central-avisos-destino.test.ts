@@ -14,20 +14,21 @@ vi.mock("@/lib/audit", () => ({ audit: vi.fn() }));
 const org = "11111111-1111-4111-8111-111111111111", id = "22222222-2222-4222-8222-222222222222";
 const item = { id, kind: "handoff", ref_kind: "conversation", ref_id: id, status: "open" };
 const calls: string[][] = [];
+const atualizacoes: Record<string, unknown>[] = [];
 function client(admin: boolean, readable = false) {
   return { from(table: string) {
     calls.push([admin ? "admin" : "authenticated", table]);
     const chain = {
       select: () => chain, order: () => chain, limit: () => chain,
       eq: (key: string, value: string) => { calls.push([key, value]); return chain; },
-      in: () => chain, update: () => chain,
+      in: () => chain, update: (valores: Record<string, unknown>) => { atualizacoes.push(valores); return chain; },
       maybeSingle: async () => ({ data: item, error: null }),
       then: (resolve: (data: unknown) => unknown) => Promise.resolve({ data: admin ? [item] : readable ? [{ id }] : [], error: null, count: 1 }).then(resolve),
     }; return chain;
   } };
 }
 beforeEach(() => {
-  vi.clearAllMocks(); calls.length = 0;
+  vi.clearAllMocks(); calls.length = 0; atualizacoes.length = 0;
   vi.mocked(requireRole).mockResolvedValue({ ok: true, org: { orgId: org, role: "agent", name: "Org" }, user: { id: "actor" } } as Awaited<ReturnType<typeof requireRole>>);
   vi.mocked(createAdminClient).mockReturnValue(client(true) as unknown as ReturnType<typeof createAdminClient>);
   vi.mocked(createClient).mockResolvedValue(client(false) as unknown as Awaited<ReturnType<typeof createClient>>);
@@ -67,5 +68,11 @@ describe("API Central projeta destinos com sessão", () => {
     expect(response.status).toBe(200);
     expect(calls).toContainEqual(["organization_id", org]);
     expect(audit).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ action: "ai.inbox_item_status_changed", organizationId: org, actorUserId: "actor", resourceId: id, metadata: { status } }));
+  });
+  // O PDF de LGPD escreve "Resolvido em" quando a coluna está preenchida: resolver
+  // sem gravar some com a data, e reabrir sem limpar deixa "Aberto · Resolvido em…".
+  it.each([["resolved", true], ["open", false], ["ack", false]] as const)("PATCH %s: a data de resolução acompanha o estado", async (status, comData) => {
+    await PATCH(new NextRequest(`http://localhost/api/v1/ai/inbox/${id}`, { method: "PATCH", body: JSON.stringify({ status }) }), { params: Promise.resolve({ id }) });
+    expect(atualizacoes).toEqual([{ status, resolved_at: comData ? expect.stringMatching(/^\d{4}-\d\d-\d\dT[\d:.]+Z$/) : null }]);
   });
 });

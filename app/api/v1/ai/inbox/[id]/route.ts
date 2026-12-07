@@ -53,7 +53,13 @@ export async function PATCH(req: NextRequest, ctx: Ctx): Promise<Response> {
   const admin = createAdminClient();
   const { data, error } = await admin
     .from("agent_inbox_items")
-    .update({ status: parsed.data.status })
+    // `resolved_at` acompanha o estado: o PDF de LGPD escreve "Resolvido em" quando
+    // a coluna está preenchida. Sem gravar, o aviso resolvido aqui saía sem data;
+    // sem limpar, o reaberto saía "Aberto · Resolvido em…".
+    .update({
+      status: parsed.data.status,
+      resolved_at: parsed.data.status === "resolved" ? new Date().toISOString() : null,
+    })
     .eq("id", id)
     .eq("organization_id", org.orgId)
     .select("id, kind, severity, title, body, ref_kind, ref_id, status, created_at")

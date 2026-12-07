@@ -3,7 +3,7 @@ import localFont from "next/font/local";
 import { headers } from "next/headers";
 import { Toaster } from "@/components/ui/sonner";
 import { coresDaBarraDoNavegador } from "@/lib/branding/barra-do-navegador";
-import { versaoDoIcone } from "@/lib/branding/icone-versao";
+import { simboloDaMarca, versaoDoIcone } from "@/lib/branding/icone-versao";
 import { MarcaDaInstalacaoProvider } from "@/lib/branding/contexto";
 import { cssDaMarca } from "@/lib/branding/css";
 import {
@@ -283,12 +283,21 @@ async function MarcaNoNavegador() {
  */
 async function MarcaDosClientComponents({ children }: { children: React.ReactNode }) {
   const { marca } = await marcaResolvida();
+  // O símbolo da barra recolhida é o ícone da aba: a mesma `versaoDoIcone()` do
+  // `generateMetadata` (memo de 30s), que já põe a Conta na frente do enviado.
+  const simboloUrl = simboloDaMarca(await versaoDoIcone());
   // Só os campos de `Branding` (`logoEscuroUrl` é o do menu lateral, que é verde): `marca` carrega junto `cor`, `origens` e
   // `motivos`, que são diagnóstico do servidor e não têm leitor no navegador —
   // mandá-los engordaria o payload do RSC de TODA página com dado que ninguém lê.
   return (
     <MarcaDaInstalacaoProvider
-      marca={{ name: marca.name, logoUrl: marca.logoUrl, logoEscuroUrl: marca.logoEscuroUrl, initial: marca.initial }}
+      marca={{
+        name: marca.name,
+        logoUrl: marca.logoUrl,
+        logoEscuroUrl: marca.logoEscuroUrl,
+        initial: marca.initial,
+        simboloUrl,
+      }}
     >
       {children}
     </MarcaDaInstalacaoProvider>
