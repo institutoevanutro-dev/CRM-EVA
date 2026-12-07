@@ -1,0 +1,55 @@
+-- 0457 — A data de resolução do aviso acompanha o estado.
+--
+-- Ressalva da revisão do PR 703 (Central de avisos): o relatório de dados do
+-- titular (LGPD) podia mostrar um aviso "Aberto · Resolvido em…".
+--
+-- Idempotente: `create or replace function`, `create or replace trigger` e uma
+-- cura que não acha mais nada na segunda passada. O mesmo texto vai ao apêndice
+-- do baseline.sql (o kit self-host aplica só o baseline).
+--
+-- A data de resolução do aviso acompanha o estado, para QUALQUER escritor.
+--
+-- `agent_inbox_items.resolved_at` (migration 0216) era gravada por quem lembrava.
+-- Medido em 06/12/2026: 2 funções do banco e 8 pontos do TypeScript resolviam
+-- sem gravar a data, e `fn_routing_unassigned_notice` reabria o aviso
+-- `routing_unassigned` com `status='open'` SEM limpar a data. O único leitor da
+-- coluna é o relatório de dados do titular (LGPD), que escreve "Resolvido em"
+-- quando ela está preenchida: o aviso reaberto saía "Aberto · Resolvido em…".
+--
+-- Em vez de consertar escritor por escritor (e esperar o próximo esquecer), a
+-- regra passa a morar na tabela:
+--   - resolvido            -> tem data; quem não disse quando recebe `now()`;
+--   - resolvido de novo    -> a primeira data vale (duas abas, dois caminhos);
+--   - qualquer outro estado -> sem data.
+--
+-- Um aviso resolvido que continua resolvido fica com o que tinha: quem já tinha
+-- data não a perde, e o aviso antigo, resolvido antes de a coluna existir, não
+-- ganha uma data inventada (só a que um escritor mandar de propósito).
+create or replace function public.fn_agent_inbox_resolved_at()
+returns trigger language plpgsql set search_path = public as $$
+begin
+  if new.status = 'resolved' then
+    if tg_op = 'UPDATE' and old.status = 'resolved' then
+      -- já estava resolvido: a primeira data vale; sem data, só a que o escritor mandar
+      new.resolved_at := coalesce(old.resolved_at, new.resolved_at);
+    else
+      new.resolved_at := coalesce(new.resolved_at, now());
+    end if;
+  else
+    new.resolved_at := null;
+  end if;
+  return new;
+end;
+$$;
+revoke all on function public.fn_agent_inbox_resolved_at() from public, anon, authenticated;
+
+create or replace trigger trg_agent_inbox_resolved_at
+  before insert or update of status, resolved_at on public.agent_inbox_items
+  for each row execute function public.fn_agent_inbox_resolved_at();
+
+-- Cura do que já estava contraditório: aberto (ou visto) com data de resolução.
+-- Resolvido sem data fica como está: não há de onde tirar a data verdadeira.
+update public.agent_inbox_items
+   set resolved_at = null
+ where status <> 'resolved'
+   and resolved_at is not null;
