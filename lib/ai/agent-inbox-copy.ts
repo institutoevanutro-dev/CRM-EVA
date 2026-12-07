@@ -5,6 +5,7 @@
  */
 
 import type { InboxKind } from "@/lib/agent-engine/db/repository";
+import type { HandoffReason } from "@/lib/ai/handoff/orchestrator";
 
 export type AgentInboxSeverity = "info" | "warn" | "critical";
 
@@ -116,9 +117,10 @@ export function kindLabel(kind: string, t: (texto: string) => string = (texto) =
  * `kind`: o mesmo `job_dead` também sai com título escrito para gente, e esse
  * fica como veio. Por ser na leitura, vale também para os avisos já gravados.
  *
- * `corpo` presente = o corpo gravado é técnico e a tela o guarda em "Detalhe
- * técnico", inteiro (é nele que está o motivo). `corpo` ausente = o corpo gravado
- * já é de gente (motivo e resumo da conversa) e continua à vista.
+ * `corpo` presente = o corpo gravado é técnico e a tela o guarda em "Detalhes
+ * técnicos", inteiro. `corpo` ausente = o corpo gravado é para gente (motivo e
+ * resumo da conversa) e continua à vista; só o código do motivo, quando há, vira
+ * frase (`motivoDoHandoffEmFrase`).
  *
  * `Map`, não objeto: o título é dado de runtime, e "constructor" num objeto
  * devolveria uma função.
@@ -128,30 +130,64 @@ export const AVISOS_EM_LINGUAGEM_DE_GENTE: ReadonlyMap<string, { titulo: string;
     "Job descartado após esgotar tentativas",
     {
       titulo: "O sistema desistiu de uma tarefa depois de várias tentativas",
-      corpo: "O sistema tentou de novo algumas vezes e parou. O motivo está no detalhe técnico, para quem administra.",
+      corpo: "O sistema tentou de novo algumas vezes e parou. O motivo está nos detalhes técnicos, para quem administra.",
     },
   ],
   [
     "Cron desabilitado após falha de disparo",
     {
       titulo: "Uma rotina agendada foi desligada depois de falhar",
-      corpo: "Ela não volta a rodar sozinha. O motivo está no detalhe técnico, para quem administra.",
+      // Não promete o motivo: o corpo gravado diz QUAL rotina e quantas tentativas; o
+      // erro em si fica em `cron_jobs.last_error`, fora do aviso.
+      corpo: "Ela não volta a rodar sozinha. Os detalhes técnicos dizem qual rotina foi, para quem administra.",
     },
   ],
-  ["Handoff humano solicitado — assumir a conversa", { titulo: "O assistente pediu que uma pessoa assuma esta conversa" }],
+  // Neutro de propósito: o emissor grava este título quando o CLIENTE pede uma pessoa
+  // e quando o assistente decide passar. Quem diz qual dos dois é o motivo, no corpo.
+  ["Handoff humano solicitado — assumir a conversa", { titulo: "Uma pessoa precisa assumir esta conversa" }],
   [
     "Cache hit de prompt abaixo do alvo — custo por run acima do esperado",
     {
       titulo: "O custo de IA por resposta está acima do esperado",
       corpo:
         "O assistente não está reaproveitando as instruções que já leu, e cada resposta sai mais cara. " +
-        "O detalhe técnico diz quanto, para quem administra.",
+        "Os detalhes técnicos dizem quanto, para quem administra.",
     },
   ],
 ]);
 
 export function textoDeGenteDoAviso(titulo: string): { titulo: string; corpo?: string } | null {
   return AVISOS_EM_LINGUAGEM_DE_GENTE.get(titulo) ?? null;
+}
+
+/**
+ * O motivo da passagem para uma pessoa, em frase.
+ *
+ * Os dois emissores do aviso (`performHumanHandoff` e `triggerHandoff`) começam o
+ * corpo por "Motivo: <motivo>. ", e o motivo costuma ser um destes códigos. O
+ * `Record` é sobre o tipo do emissor: código novo lá sem frase aqui não compila.
+ */
+const FRASE_DO_MOTIVO: Record<HandoffReason, string> = {
+  requested_human: "O cliente pediu para falar com uma pessoa.",
+  low_confidence: "O assistente achou melhor passar a conversa para uma pessoa.",
+  critical_stage: "O atendimento chegou a uma etapa que precisa de uma pessoa para ser concluída.",
+  low_sentiment: "O cliente parece insatisfeito com o atendimento.",
+  legal_mention: "A conversa tocou em assunto jurídico.",
+  refund_mention: "A conversa tocou em reembolso.",
+  orcamento_de_ia: "O limite de gasto com IA foi atingido.",
+};
+
+/** `Map`, não o objeto: o código chega do banco, e "constructor" num objeto devolveria uma função. */
+export const MOTIVO_DO_HANDOFF_EM_FRASE: ReadonlyMap<string, string> = new Map(Object.entries(FRASE_DO_MOTIVO));
+
+/**
+ * Separa o código do motivo do resto do corpo gravado. `null` quando o motivo não é
+ * um código nosso (a IA ou a equipe o escreveram): aí o corpo sai como veio.
+ */
+export function motivoDoHandoffEmFrase(corpo: string): { frase: string; resto: string } | null {
+  const achado = /^Motivo: ([a-z_]+)\. /.exec(corpo);
+  const frase = achado ? MOTIVO_DO_HANDOFF_EM_FRASE.get(achado[1]!) : undefined;
+  return achado && frase ? { frase, resto: corpo.slice(achado[0].length) } : null;
 }
 
 /** Por que ninguém ficou responsável — o que muda é a AÇÃO que cabe a quem lê. */

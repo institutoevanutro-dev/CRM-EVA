@@ -28,7 +28,13 @@ import {
   useUpdateInboxItem,
   type AgentInboxItem,
 } from "@/hooks/ai/useAgentInbox";
-import { kindLabel, SEVERITY_LABEL, textoDeGenteDoAviso, type AgentInboxSeverity } from "@/lib/ai/agent-inbox-copy";
+import {
+  kindLabel,
+  motivoDoHandoffEmFrase,
+  SEVERITY_LABEL,
+  textoDeGenteDoAviso,
+  type AgentInboxSeverity,
+} from "@/lib/ai/agent-inbox-copy";
 import { Bell, Check } from "@/lib/ui/icons";
 import { useT } from "@/hooks/i18n/useT";
 import { useFocoNaPrimeiraNova } from "@/hooks/ui/useFocoNaPrimeiraNova";
@@ -441,6 +447,9 @@ function InboxRow({
     locale: localeDaData,
   });
   const deGente = textoDeGenteDoAviso(item.title);
+  // A passagem para uma pessoa grava "Motivo: <código>. …": a frase do motivo é nossa
+  // e vai por t(); o resto (aviso ao cliente, resumo da conversa) sai como foi gravado.
+  const motivo = item.kind === "handoff" && item.body ? motivoDoHandoffEmFrase(item.body) : null;
   return (
     <li className="flex flex-wrap items-start gap-3 px-4 py-3" data-testid="inbox-item">
       {/* Largura fixa: com o selo do tamanho da palavra, os títulos ficavam desalinhados. */}
@@ -460,7 +469,7 @@ function InboxRow({
             orientação e rótulo do destino.
             A EXCEÇÃO é o título que é uma constante nossa escrita para quem programa
             ("Job descartado…"): `textoDeGenteDoAviso` dá a frase, que vai por t(); o
-            corpo gravado, quando é técnico, fica inteiro em "Detalhe técnico". */}
+            corpo gravado, quando é técnico, fica inteiro em "Detalhes técnicos". */}
         <p className="text-sm font-medium">{deGente ? t(deGente.titulo) : item.title}</p>
         <p className="text-xs text-muted-foreground">
           {noAssunto ? when : `${kindLabel(item.kind, t)} · ${when}`}
@@ -470,13 +479,15 @@ function InboxRow({
             <p className="mt-1 text-xs text-muted-foreground">{t(deGente.corpo)}</p>
             {item.body ? (
               <details className="mt-1 text-xs text-muted-foreground">
-                <summary className="cursor-pointer">{t("Detalhe técnico")}</summary>
+                <summary className="cursor-pointer">{t("Detalhes técnicos")}</summary>
                 <p className="mt-1 whitespace-pre-wrap break-all font-mono">{item.body}</p>
               </details>
             ) : null}
           </>
         ) : item.body ? (
-          <p className="mt-1 text-xs text-muted-foreground">{item.body}</p>
+          <p className="mt-1 text-xs text-muted-foreground">
+            {motivo ? `${t(motivo.frase)} ${motivo.resto}` : item.body}
+          </p>
         ) : null}
         {item.destination.orientacao ? <p className="mt-2 text-xs text-muted-foreground">{t(item.destination.orientacao)}</p> : null}
         {item.destination.estado === "disponivel" ? (

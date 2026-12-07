@@ -8,7 +8,7 @@
  * Par deste arquivo: `central-avisos-mostra-o-aviso-como-veio.test.tsx`. Lá, o que a
  * PESSOA escreveu sai como veio. Aqui, o título que é uma CONSTANTE NOSSA (sem dado
  * de gente) vira frase, vai pelo tradutor, e o texto gravado fica guardado em
- * "Detalhe técnico", inteiro e sem passar pelo dicionário.
+ * "Detalhes técnicos", inteiro e sem passar pelo dicionário.
  */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
@@ -71,7 +71,7 @@ beforeEach(() => {
 });
 
 describe("Central de avisos: o aviso técnico em linguagem de gente", () => {
-  it("tarefa que falhou: frase no título, e o texto gravado guardado em «Detalhe técnico»", () => {
+  it("tarefa que falhou: frase no título, e o texto gravado guardado em «Detalhes técnicos»", () => {
     lista(aviso({}));
     render(<AgentInboxList canResolve />);
 
@@ -84,28 +84,49 @@ describe("Central de avisos: o aviso técnico em linguagem de gente", () => {
     const guardado = gravado.closest("details");
     expect(guardado, "o texto técnico continua solto na linha").not.toBeNull();
     expect(guardado?.open).toBe(false);
-    expect(guardado?.querySelector("summary")?.textContent).toBe("ES:Detalhe técnico");
+    expect(guardado?.querySelector("summary")?.textContent).toBe("ES:Detalhes técnicos");
   });
 
-  it("pedido de uma pessoa: frase no título, e o motivo e o resumo da conversa continuam à vista", () => {
-    const corpo = "Motivo: pergunta sobre contrato. Resumo da conversa até aqui:\nFernando Rocha quer rever o plano.";
-    lista(
-      aviso({
-        kind: "handoff",
-        title: "Handoff humano solicitado — assumir a conversa",
-        body: corpo,
-        ref_kind: "contact",
-      }),
-    );
+  // O corpo é o que `performHumanHandoff` grava (o formato é conferido com o emissor de
+  // verdade em `lib/ai/agent-inbox-copy.test.ts`): "Motivo: <código>. <aviso ao cliente> Resumo…".
+  const RESTO = "O cliente JÁ FOI avisado de que uma pessoa vai assumir. Resumo da conversa até aqui:\nFernando Rocha quer rever o plano.";
+  const pedido = (motivo: string) =>
+    aviso({
+      kind: "handoff",
+      title: "Handoff humano solicitado — assumir a conversa",
+      body: `Motivo: ${motivo}. ${RESTO}`,
+      ref_kind: "contact",
+    });
+
+  it.each([
+    ["o cliente pediu", "requested_human", "O cliente pediu para falar com uma pessoa."],
+    ["o assistente decidiu passar", "low_confidence", "O assistente achou melhor passar a conversa para uma pessoa."],
+    ["etapa que pede uma pessoa", "critical_stage", "O atendimento chegou a uma etapa que precisa de uma pessoa para ser concluída."],
+  ])("pedido de uma pessoa, %s: título que vale para os dois caminhos e motivo em frase", (_nome, codigo, frase) => {
+    lista(pedido(codigo));
     render(<AgentInboxList canResolve />);
 
-    expect(screen.getByText("ES:O assistente pediu que uma pessoa assuma esta conversa")).toBeVisible();
+    expect(screen.getByText("ES:Uma pessoa precisa assumir esta conversa")).toBeVisible();
     expect(screen.queryByText(/Handoff humano/)).toBeNull();
-    const resumo = screen.getByText(/Fernando Rocha quer rever o plano/);
-    expect(resumo).toBeVisible();
-    // A linha mora dentro da sanfona do assunto (um <details> aberto): o que não pode existir é o
-    // "Detalhe técnico", que esconderia o resumo.
-    expect(screen.queryByText("ES:Detalhe técnico"), "o resumo da conversa foi escondido").toBeNull();
-    expect(resumo.textContent).not.toContain("ES:");
+    expect(screen.queryByText(/assistente pediu/i), "o título afirma quem pediu").toBeNull();
+
+    const corpo = screen.getByText(/Fernando Rocha quer rever o plano/);
+    expect(corpo).toBeVisible();
+    expect(corpo.textContent, "o código do motivo continua à vista").not.toContain(codigo);
+    // A frase do motivo é nossa e vai pelo tradutor; o resto é o que foi gravado, cru.
+    expect(corpo.textContent).toBe(`ES:${frase} ${RESTO}`);
+    // A linha mora dentro da sanfona do assunto (um <details> aberto): o que não pode existir é
+    // a sanfona dos detalhes técnicos, que esconderia o resumo.
+    expect(screen.queryByText("ES:Detalhes técnicos"), "o resumo da conversa foi escondido").toBeNull();
+  });
+
+  it("pedido de uma pessoa com o motivo escrito pela IA: o corpo sai como veio", () => {
+    lista(pedido("pergunta sobre contrato"));
+    render(<AgentInboxList canResolve />);
+
+    expect(screen.getByText("ES:Uma pessoa precisa assumir esta conversa")).toBeVisible();
+    expect(screen.getByText(/Fernando Rocha quer rever o plano/).textContent).toBe(
+      `Motivo: pergunta sobre contrato. ${RESTO}`,
+    );
   });
 });
