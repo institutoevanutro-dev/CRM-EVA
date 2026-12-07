@@ -236,7 +236,7 @@ export function ContactsTable({ contacts, orderBy, orderDir, onSort }: Props) {
               router.push(`/app/contacts/${c.id}`);
             }}
           >
-            <TableCell className="font-medium max-md:w-full max-md:text-base">
+            <TableCell className="font-medium max-md:w-full max-md:text-base md:min-w-48">
               <Link href={`/app/contacts/${c.id}`} className="hover:underline">
                 {displayName(c)}
               </Link>
