@@ -87,11 +87,34 @@ describe("a conversão", () => {
     const run = vi.fn(async (_args: string[], _cwd: string) => {});
     await transcodificarNotaDeVoz(webm, { run });
     const args = run.mock.calls[0]?.[0] ?? [];
-    const filtro = args.indexOf("aresample=first_pts=0");
+    const af = args[args.indexOf("-af") + 1] ?? "";
     // `asetpts=PTS-STARTPTS` NÃO serve: segue negativo com entrada negativa.
-    expect(args).not.toContain("asetpts=PTS-STARTPTS");
-    expect(filtro).toBeGreaterThan(args.indexOf("-i"));
-    expect(args[filtro - 1]).toBe("-af");
+    expect(af).not.toContain("asetpts=PTS-STARTPTS");
+    // A garantia de início zero continua no fim da cadeia.
+    expect(af).toContain("aresample=first_pts=0");
+    expect(args.indexOf("-af")).toBeGreaterThan(args.indexOf("-i"));
+  });
+
+  it("buraco de timestamp não vira silêncio: as amostras são renumeradas ANTES do aresample", async () => {
+    // Porte do upstream #5681: o MediaRecorder do Chrome do Android entrega o 1º
+    // pacote perto do zero e os seguintes depois de um salto de dezenas de
+    // segundos. Com `first_pts` sozinho o aresample compensa pelo timestamp e
+    // PREENCHE o salto com silêncio: 2 s falados chegavam com 29 s.
+    // `asetpts=N/SR/TB` renumera pelo CONTADOR de amostras e ignora o timestamp
+    // do arquivo — o salto deixa de existir antes de o aresample olhar para ele.
+    for (const entrada of [
+      { buffer: Buffer.from("webm-bytes"), mime: "audio/webm;codecs=opus" },
+      { buffer: Buffer.from("m4a-bytes"), mime: "audio/mp4", notaDeVoz: true },
+    ]) {
+      const run = vi.fn(async (_args: string[], _cwd: string) => {});
+      await transcodificarNotaDeVoz(entrada, { run });
+      const args = run.mock.calls[0]?.[0] ?? [];
+      const af = args[args.indexOf("-af") + 1] ?? "";
+      expect(af, entrada.mime).toBe("asetpts=N/SR/TB,aresample=first_pts=0");
+      // A ORDEM é o conserto: renumerar depois do aresample não adianta, o
+      // silêncio já teria sido preenchido.
+      expect(af.indexOf("asetpts=N/SR/TB")).toBeLessThan(af.indexOf("aresample=first_pts=0"));
+    }
   });
 
   it("NÃO chama ffmpeg quando não precisa — conversão à toa é custo puro", async () => {
