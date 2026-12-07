@@ -50,6 +50,7 @@ const CARIMBO_ANTIGO = new Date(Date.now() - 7 * 60_000).toISOString();
 
 function reiniciar(status: string | null, carimbo: string | null): void {
   escritas.length = 0;
+  linha.escalated_status = null;
   linha.status = status;
   linha.last_status_change_at = carimbo;
   linha.warmup_started_at = null;
@@ -68,7 +69,7 @@ function chain(tabela: string, op: string, payload?: unknown): Record<string, un
     {
       get(_alvo, prop) {
         if (prop === "maybeSingle")
-          return async () => ({ data: { ...linha, escalated_status: null }, error: null });
+          return async () => ({ data: { ...linha }, error: null });
         if (prop === "then")
           return (ok: (v: unknown) => unknown) => ok({ data: null, error: null });
         return () => proxy;
@@ -155,6 +156,34 @@ describe("o carimbo de last_status_change_at só muda quando o status muda", () 
       aviso?.episodio,
       "a regra de saúde não abriu o aviso de STARTING preso com a idade vencida",
     ).toBe("STARTING_PRESO");
+  });
+
+  it("STARTING repetido não fecha o aviso de STARTING preso que o vigia abriu", async () => {
+    reiniciar("STARTING", CARIMBO_ANTIGO);
+    linha.escalated_status = "STARTING_PRESO";
+
+    await despacha("STARTING");
+    await despacha("STARTING");
+
+    expect(
+      escritas.filter((e) => e.tabela === "agent_inbox_items"),
+      "o webhook, sem a idade do status, fechou o aviso do vigia — que o reabre " +
+        "na rodada seguinte: um item novo a cada 5 min no laço de reconexão",
+    ).toEqual([]);
+    expect(updatesDeChannelSessions(), "o espelho do status deixou de ser gravado").toHaveLength(2);
+  });
+
+  it("a transição PARA STARTING ainda fecha o aviso de antes", async () => {
+    reiniciar("FAILED", CARIMBO_ANTIGO);
+    linha.escalated_status = "FAILED";
+
+    await despacha("STARTING");
+
+    expect(escritas).toContainEqual({
+      tabela: "agent_inbox_items",
+      op: "update",
+      payload: { status: "resolved" },
+    });
   });
 
   it("STARTING → WORKING move o carimbo para o segundo evento", async () => {

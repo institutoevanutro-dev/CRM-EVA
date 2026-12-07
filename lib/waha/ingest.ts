@@ -1578,6 +1578,15 @@ async function handleSessionStatus(
     .eq("organization_id", session.organization_id)
     .eq("id", session.id);
 
+  // `STARTING` repetido não traz nada novo, nem a idade do status. A regra de
+  // `STARTING` preso é por idade, e quem a lê é o vigia (`channel-health`, com
+  // `last_status_change_at` e o contador de restarts). Sincronizar aqui caía no
+  // ramo sem aviso e FECHAVA o aviso que o vigia abriu, e ele o reabria na
+  // rodada seguinte: um item novo na Central a cada 5 min, justamente no laço
+  // de reconexão do #5528. A transição PARA `STARTING` segue sincronizando —
+  // é ela que fecha o `FAILED` ou o QR de antes.
+  if (status === "STARTING" && !mudouDeStatus) return;
+
   // ─── E agora alguém precisa SABER ────────────────────────────────────────
   //
   // Até aqui esta função gravava o estado numa coluna e não contava a ninguém.
