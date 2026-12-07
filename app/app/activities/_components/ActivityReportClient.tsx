@@ -7,6 +7,7 @@ import { EmptyState } from "@/components/empty";
 import { ErroDeLeitura } from "@/components/empty/ErroDeLeitura";
 import { BarraDeFiltros, FiltroDeEscolha } from "@/components/shell/BarraDeFiltros";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { CarregandoEmBlocos } from "@/components/ui/carregando-em-blocos";
 import { useT } from "@/hooks/i18n/useT";
 import { useActivityReport } from "@/hooks/reports/useActivityReport";
 import type {
@@ -108,7 +109,7 @@ export function ActivityReportClient() {
     return (
       <div className="flex flex-col gap-6">
         {barra()}
-        <p className="text-sm text-muted-foreground">{t("Carregando…")}</p>
+        <CarregandoEmBlocos rotulo={t("Carregando…")} />
       </div>
     );
   }

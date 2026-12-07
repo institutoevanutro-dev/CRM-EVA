@@ -7,7 +7,7 @@ import { useState } from "react";
 import { useT } from "@/hooks/i18n/useT";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Skeleton } from "@/components/ui/skeleton";
+import { CarregandoEmBlocos } from "@/components/ui/carregando-em-blocos";
 import { useClaimConversation } from "@/hooks/inbox/useClaimConversation";
 import { LIMITE_MAXIMO_DO_RADAR, useAtRiskLeads, type AtRiskLead } from "@/hooks/leads/useAtRiskLeads";
 import { useFocoNaPrimeiraNova } from "@/hooks/ui/useFocoNaPrimeiraNova";
@@ -63,13 +63,7 @@ export function RiskRadarList() {
   const [listaRef, pedirFocoDaLista] = useFocoNaPrimeiraNova<HTMLUListElement>(":scope > li > a");
 
   if (isLoading) {
-    return (
-      <div className="space-y-2">
-        <Skeleton className="h-16 w-full" />
-        <Skeleton className="h-16 w-full" />
-        <Skeleton className="h-16 w-full" />
-      </div>
-    );
+    return <CarregandoEmBlocos rotulo={t("Carregando…")} />;
   }
 
   // Falha não é vazio: o aviso verde de "nenhum risco" numa carga que falhou

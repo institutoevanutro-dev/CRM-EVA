@@ -12,6 +12,7 @@ import { PerdasPanel } from "./PerdasPanel";
 import { useTeamMembers } from "@/hooks/team/useTeamMembers";
 import { BarraDeFiltros, FiltroDeEscolha } from "@/components/shell/BarraDeFiltros";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { CarregandoEmBlocos } from "@/components/ui/carregando-em-blocos";
 import {
   Table,
   TableBody,
@@ -48,7 +49,7 @@ export function MetricsClient({ canCompare, currentUserId }: Props) {
   // Opções do filtro: só manager+ (a rota /team é manager+). Agent nem vê o filtro.
   const team = useTeamMembers({ enabled: canCompare });
 
-  if (isLoading) return <p className="text-sm text-muted-foreground">{t("Carregando…")}</p>;
+  if (isLoading) return <CarregandoEmBlocos rotulo={t("Carregando…")} />;
   if (isError || !data)
     return <ErroDeLeitura texto={t("Erro ao carregar métricas.")} onRetry={() => refetch()} />;
 

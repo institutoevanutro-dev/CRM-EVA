@@ -9,6 +9,7 @@ import {
   OUTRO_PERIODO,
 } from "@/components/shell/BarraDeFiltros";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { CarregandoEmBlocos } from "@/components/ui/carregando-em-blocos";
 import { Input } from "@/components/ui/input";
 import {
   Table,
@@ -237,7 +238,7 @@ export function PainelDoFunilClient({ podeConectar }: { podeConectar: boolean })
     return (
       <div className="flex flex-col gap-6">
         {barraDeFiltros}
-        <p className="text-sm text-muted-foreground">{t("Carregando…")}</p>
+        <CarregandoEmBlocos rotulo={t("Carregando…")} />
       </div>
     );
   }
