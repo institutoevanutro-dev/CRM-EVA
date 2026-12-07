@@ -9428,6 +9428,42 @@ export const DICIONARIO: Traducoes = {
   "Uma tarefa do assistente falhou e parou de tentar": {
     es: "Una tarea del asistente falló y dejó de intentarlo",
   },
+  // Avisos técnicos do motor em frase de gente (lib/ai/agent-inbox-copy.ts, textoDeGenteDoAviso).
+  "O sistema desistiu de uma tarefa depois de várias tentativas": {
+    es: "El sistema desistió de una tarea después de varios intentos",
+  },
+  "O sistema tentou de novo algumas vezes e parou. O motivo está nos detalhes técnicos, para quem administra.": {
+    es: "El sistema lo intentó de nuevo algunas veces y se detuvo. El motivo está en los detalles técnicos, para quien administra.",
+  },
+  "Uma rotina agendada foi desligada depois de falhar": {
+    es: "Una rutina programada fue desactivada después de fallar",
+  },
+  "Ela não volta a rodar sozinha. Os detalhes técnicos dizem qual rotina foi, para quem administra.": {
+    es: "No vuelve a ejecutarse sola. Los detalles técnicos dicen qué rutina fue, para quien administra.",
+  },
+  "Uma pessoa precisa assumir esta conversa": {
+    es: "Una persona necesita asumir esta conversación",
+  },
+  // O motivo da passagem, no lugar do código gravado no corpo (motivoDoHandoffEmFrase).
+  "O cliente pediu uma pessoa ou escreveu uma das palavras que chamam uma pessoa.": {
+    es: "El cliente pidió una persona o escribió una de las palabras que llaman a una persona.",
+  },
+  "O assistente achou melhor passar a conversa para uma pessoa.": {
+    es: "El asistente prefirió pasar la conversación a una persona.",
+  },
+  "O atendimento chegou a uma etapa que precisa de uma pessoa para ser concluída.": {
+    es: "La atención llegó a una etapa que necesita a una persona para concluirse.",
+  },
+  "O cliente parece chateado ou insatisfeito.": { es: "El cliente parece molesto o insatisfecho." },
+  "A conversa tocou em assunto jurídico.": { es: "La conversación tocó un asunto jurídico." },
+  "A conversa tocou em reembolso.": { es: "La conversación tocó el tema de reembolso." },
+  "O limite de gasto com IA foi atingido.": { es: "Se alcanzó el límite de gasto con IA." },
+  "O custo de IA por resposta está acima do esperado": {
+    es: "El costo de IA por respuesta está por encima de lo esperado",
+  },
+  "O assistente não está reaproveitando as instruções que já leu, e cada resposta sai mais cara. Os detalhes técnicos dizem quanto, para quem administra.": {
+    es: "El asistente no está reutilizando las instrucciones que ya leyó, y cada respuesta sale más cara. Los detalles técnicos dicen cuánto, para quien administra.",
+  },
   "Um evento recebido não pôde ser processado": { es: "Un evento recibido no se pudo procesar" },
   "O orçamento de IA foi atingido": { es: "Se alcanzó el presupuesto de IA" },
   "O assistente passou um atendimento para um humano": {
