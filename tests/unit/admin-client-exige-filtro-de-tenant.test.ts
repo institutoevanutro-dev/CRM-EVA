@@ -168,12 +168,6 @@ const ESTEIRAS: readonly { caminho: string; motivo: string }[] = [
       "Claim de event_log pelo id do evento. O evento carrega a organização, e o " +
       "handler que o consome filtra por ela.",
   },
-  {
-    caminho: "lib/lgpd/storage-redaction-queue.ts",
-    motivo:
-      "Fila de remoção de mídia: cada item é processado pelo id que o próprio " +
-      "processador acabou de reivindicar.",
-  },
 ];
 
 /**

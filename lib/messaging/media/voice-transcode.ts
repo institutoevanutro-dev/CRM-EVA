@@ -152,18 +152,28 @@ export const ENTRADA_ACEITA = [
  * Opus mono de 24k em quadros de 20 ms, começando no instante ZERO: o que o
  * WhatsApp grava e o que o canal oficial aceita (porte do #4994 do original).
  *
- * O `aresample=first_pts=0` é o que decide a recusa. O webm do Chrome às vezes
- * começa alguns milissegundos ANTES do zero, e o ffmpeg leva esse início
- * negativo para o ogg. Medido no original (19/11/2026, 37 notas de voz): as 11
- * recusadas com `131053` começavam todas em tempo negativo, e as 26 entregues em
- * zero ou depois.
+ * O `asetpts=N/SR/TB` vem ANTES do `aresample` (porte do upstream #5681): ele
+ * renumera as amostras pelo CONTADOR (`N` amostras, `1/SR` cada), ignorando o
+ * timestamp escrito no arquivo. O `first_pts` do `aresample` confia nesse
+ * timestamp: quando o MediaRecorder do Chrome do Android entrega o 1º pacote
+ * perto do zero e os seguintes depois de um salto, o `aresample` preenchia o
+ * salto inteiro com SILÊNCIO — 2 s falados chegavam com 29 s. Medido no
+ * original (05/12/2026): o mesmo webm sai em 2,0 s sem silêncio com o `asetpts`
+ * na frente; o arquivo sem salto sai igual dos dois jeitos.
  *
- * NÃO troque por `asetpts=PTS-STARTPTS`: ele segue negativo quando o webm de
+ * O `aresample=first_pts=0` continua no fim porque é o que decide a recusa. O
+ * webm do Chrome às vezes começa alguns milissegundos ANTES do zero, e o ffmpeg
+ * leva esse início negativo para o ogg. Medido no original (19/11/2026, 37
+ * notas de voz): as 11 recusadas com `131053` começavam todas em tempo
+ * negativo, e as 26 entregues em zero ou depois.
+ *
+ * NÃO troque por `asetpts=PTS-STARTPTS`: ele CONSERVA o intervalo entre os
+ * pacotes (o salto continua virando silêncio) e segue negativo quando o webm de
  * ENTRADA já começa antes do zero (o decodificador descarta o pre-skip antes do
  * filtro ver o quadro); foi recusado em produção no original.
  */
 export const CODEC_NOTA_DE_VOZ = [
-  "-af", "aresample=first_pts=0",
+  "-af", "asetpts=N/SR/TB,aresample=first_pts=0",
   "-c:a", "libopus", "-b:a", "24k", "-ac", "1", "-ar", "48000", "-frame_duration", "20",
 ] as const;
 

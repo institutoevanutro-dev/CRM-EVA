@@ -8,6 +8,24 @@ Se você roda o DeskcommCRM numa VPS, **leia a seção da versão para a qual es
 
 ## [Não lançado]
 
+## [6.0.1] — 2026-12-07
+
+### Corrigido
+
+- **Aviso resolvido um a um na Central passa a guardar a data** Na Central de avisos, o "Marcar resolvido" de um aviso só não guardava quando ele
+  foi resolvido, e por isso o relatório de dados do titular (LGPD) saía sem a data
+  nesses avisos. Agora a data é gravada ao resolver e apagada quando alguém usa o
+  "Reabrir" da Central. Avisos resolvidos um a um antes desta versão continuam sem a data.
+
+  Ainda não corrigido: o aviso "Uma conversa aguarda um responsável", quando é o
+  próprio sistema que o reabre, pode aparecer no relatório como aberto e com data
+  de resolução ao mesmo tempo. A correção vem em outra atualização.
+
+  O "Marcar todos resolvidos" também deixou de poder esquecer um aviso quando dois
+  assuntos recebiam o aviso mais novo no mesmo milésimo de segundo.
+
+  Vem na atualização, sem precisar fazer nada.
+
 ## [6.0.0] — 2026-12-06
 
 ### ⚠️ Requer atenção
@@ -10698,7 +10716,8 @@ Primeira versão marcada do DeskcommCRM. O projeto vinha sendo desenvolvido publ
 
 - **Node 22 é obrigatório para desenvolvimento.** A suíte de invariantes instancia o cliente do Supabase, que exige o `WebSocket` global — nativo apenas a partir do Node 22. Isso não afeta quem apenas hospeda: a VPS roda a imagem pronta.
 
-[Não lançado]: https://github.com/melgarafael/DeskcommCRM/compare/v6.0.0...HEAD
+[Não lançado]: https://github.com/melgarafael/DeskcommCRM/compare/v6.0.1...HEAD
+[6.0.1]: https://github.com/melgarafael/DeskcommCRM/compare/v6.0.0...v6.0.1
 [6.0.0]: https://github.com/melgarafael/DeskcommCRM/compare/v5.60.0...v6.0.0
 [5.60.0]: https://github.com/melgarafael/DeskcommCRM/compare/v5.59.9...v5.60.0
 [5.59.9]: https://github.com/melgarafael/DeskcommCRM/compare/v5.59.8...v5.59.9
