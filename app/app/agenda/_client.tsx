@@ -7,7 +7,7 @@ import { useLocaleDeData } from "@/hooks/i18n/useLocaleDeData";
 
 import { useT } from "@/hooks/i18n/useT";
 
-import { addDays, format, startOfDay, startOfMonth } from "date-fns";
+import { format, startOfMonth } from "date-fns";
 import * as React from "react";
 
 import { AvisoDaConexaoGoogle } from "./_components/AvisoDaConexaoGoogle";
@@ -16,7 +16,7 @@ import { CartaoDaConexaoGoogle } from "./_components/CartaoDaConexaoGoogle";
 import { AgendaInterativa } from "@/components/agenda/AgendaInterativa";
 import { diasDaSemanaDe } from "@/components/agenda/GradeDaAgenda";
 import { FiltroDePessoas } from "@/components/agenda/FiltroDePessoas";
-import { recorteNoFuso } from "@/lib/agenda/recorte-da-grade";
+import { ancoraDoPeriodoVizinho, recorteNoFuso } from "@/lib/agenda/recorte-da-grade";
 import type { Agendamento, HorarioLivre, VisaoDaAgenda } from "@/components/agenda/tipos";
 import { EmptyAgenda } from "@/components/empty";
 import { ancoraAoFecharPainel } from "@/lib/agenda/ancora-depois-de-marcar";
@@ -570,7 +570,10 @@ export function AgendaClient({
     [fechamentosVivos, selecionadas],
   );
 
-  const passo = visao === "mes" ? 30 : visao === "semana" ? 7 : 1;
+  // O DIA de um instante é o da ORGANIZAÇÃO, que é onde a grade desenha o
+  // compromisso. Pelo relógio do navegador, quem abre a Agenda de outro fuso
+  // era levado ao dia vizinho ("Ver na agenda", fechar depois de marcar).
+  const ancoraDoInstante = (instante: Date) => ancoraLocalDoDia(diaLocalISO(instante, fusoDaAgenda));
   // O PADRÃO de formato também muda de idioma, não só o locale: em português
   // "d 'de' MMMM" tem a preposição escrita à mão dentro do padrão, e em
   // espanhol ela também é "de" — mas quem garante isso é a chave no dicionário,
@@ -629,7 +632,7 @@ export function AgendaClient({
             // compromisso recém-criado, que quase sempre é de outra semana.
             // ⚠️ O relato que puxou isto NÃO se confirmou (ver o módulo). O que
             // sustenta é a simetria com o caso do botão, esse sim relatado.
-            const destino = ancoraAoFecharPainel(marcadoEm, startOfDay);
+            const destino = ancoraAoFecharPainel(marcadoEm, ancoraDoInstante);
             if (destino) setAncora(destino);
             setMarcadoEm(null);
           }
@@ -664,7 +667,7 @@ export function AgendaClient({
                     // Aberto por link (Central, Radar) e fora da semana
                     // carregada: a grade vai até ele, e os horários esperam o
                     // compromisso aparecer na lista.
-                    if (!abertoNaGrade) setAncora(ancoraLocalDoDia(diaLocalISO(new Date(comecaEm), fusoDaAgenda)));
+                    if (!abertoNaGrade) setAncora(ancoraDoInstante(new Date(comecaEm)));
                   },
                   onFechar: () => setRemarcandoId(null),
                   semLembrete: abertoNaGrade?.naoRecebeMensagens
@@ -707,7 +710,7 @@ export function AgendaClient({
             size="icon"
             aria-label={t("Período anterior")}
             data-testid="periodo-anterior"
-            onClick={() => setAncora((d) => addDays(d, -passo))}
+            onClick={() => setAncora((d) => ancoraDoPeriodoVizinho(visao, d, -1))}
           >
             <CaretLeft size={16} weight="bold" aria-hidden />
           </Button>
@@ -716,7 +719,7 @@ export function AgendaClient({
             size="icon"
             aria-label={t("Próximo período")}
             data-testid="periodo-seguinte"
-            onClick={() => setAncora((d) => addDays(d, passo))}
+            onClick={() => setAncora((d) => ancoraDoPeriodoVizinho(visao, d, 1))}
           >
             <CaretRight size={16} weight="bold" aria-hidden />
           </Button>
@@ -924,7 +927,7 @@ export function AgendaClient({
               // à mão esquecia o horário vindo da grade, e a remarcação
               // seguinte abria com "Confirmar <horário antigo>" já pronto.
               aoMudarAbertura(false);
-              setAncora(startOfDay(new Date(instante)));
+              setAncora(ancoraDoInstante(new Date(instante)));
             }}
           />
         </DialogContent>

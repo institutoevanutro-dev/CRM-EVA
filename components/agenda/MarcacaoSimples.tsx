@@ -602,8 +602,10 @@ export function MarcacaoSimples({
                   </p>
                 ) : null}
                 {/* A jornada dele não diz onde atende: todas aparecem, e a tela
-                    diz por quê (`ofertaDeUnidades`). */}
-                {temUnidades && profissionalId && !oferta.daJornada ? (
+                    diz por quê (`ofertaDeUnidades`). Só com o profissional JÁ
+                    na lista: enquanto as pessoas não chegam não se sabe a
+                    jornada de ninguém, e o aviso acusava a dele de não dizer. */}
+                {temUnidades && profissional && !oferta.daJornada ? (
                   <p data-testid="unidades-sem-jornada" className="col-span-2 text-xs text-text-subtle">
                     {t("A jornada deste profissional não diz em que unidade ele atende, por isso todas aparecem.")}{" "}
                     <Link href="/app/team?aba=atendimento" className="font-medium text-accent underline underline-offset-2">

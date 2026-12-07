@@ -59,6 +59,18 @@ describe("fraseDaAcao", () => {
     }
   });
 
+  // Ressalva da revisão do #713. A exceção da agenda tem hora de começo e de
+  // fim: `agenda.dia_bloqueado` também grava o bloqueio de UM HORÁRIO, e
+  // `agenda.bloqueio_removido` também remove uma ABERTURA. As frases diziam só
+  // "um dia" e só "um bloqueio".
+  it("bloqueio e abertura da agenda: a frase cobre o dia inteiro e o horário", () => {
+    expect(fraseDaAcao("agenda.dia_bloqueado")).toEqual({ verbo: "bloqueou um dia ou um horário da agenda" });
+    expect(fraseDaAcao("agenda.dia_aberto")).toEqual({ verbo: "abriu um dia ou um horário da agenda" });
+    expect(fraseDaAcao("agenda.bloqueio_removido")).toEqual({
+      verbo: "removeu um bloqueio ou uma abertura da agenda",
+    });
+  });
+
   it("toda área do filtro existe no vocabulário de auditoria", () => {
     for (const area of Object.keys(AREAS_DA_AUDITORIA)) {
       expect(AUDIT_ACTIONS.some((a) => a.startsWith(`${area}.`))).toBe(true);

@@ -44,10 +44,11 @@ interface Creds {
 /**
  * `HH:mm` de um instante na hora de parede de UM FUSO.
  *
- * ⚠️ Não usar `date.toTimeString()` aqui: ele lê o relógio do NAVEGADOR que
- * roda o teste (UTC no runner do CI), e a grade — corretamente, desde a #1362 —
+ * ⚠️ Não usar `date.toTimeString()` aqui: ele roda no NODE do runner e lê o
+ * relógio dele (UTC no CI; o navegador roda no fuso do `timezoneId` do
+ * playwright.config), e a grade — corretamente, desde a #1362 —
  * desenha e rotula no fuso da ORGANIZAÇÃO. Comparar rótulo em fuso da org com
- * `toTimeString` em fuso do navegador reprova com a diferença de horas (o teste
+ * `toTimeString` em fuso do runner reprova com a diferença de horas (o teste
  * mediu "12:30" para um "09:30" em América/São_Paulo). Quem lê o instante tem
  * de formatar no MESMO fuso que produziu o rótulo que ele compara.
  */

@@ -6,7 +6,7 @@
  * vizinhos (1º de outubro na grade de setembro) apareciam na tela vazios, mesmo
  * com compromisso marcado.
  */
-import { addDays, startOfDay, startOfMonth, startOfWeek } from "date-fns";
+import { addDays, addMonths, startOfDay, startOfMonth, startOfWeek } from "date-fns";
 
 import type { VisaoDaAgenda } from "@/components/agenda/tipos";
 
@@ -34,6 +34,18 @@ export function recorteDaVisao(visao: VisaoDaAgenda, ancora: Date): { de: Date; 
   }
   const de = startOfDay(ancora);
   return { de, ate: addDays(de, 1) };
+}
+
+/**
+ * A âncora do período vizinho: para onde as setas do topo levam.
+ *
+ * Mês anda por MÊS, não por 30 dias: de 31 de janeiro, 30 dias depois é 2 de
+ * março, e fevereiro não aparecia. `addMonths` segura o dia no último do mês
+ * de chegada (31/01 vira 28/02).
+ */
+export function ancoraDoPeriodoVizinho(visao: VisaoDaAgenda, ancora: Date, sentido: 1 | -1): Date {
+  if (visao === "mes") return addMonths(ancora, sentido);
+  return addDays(ancora, sentido * (visao === "semana" ? 7 : 1));
 }
 
 /**

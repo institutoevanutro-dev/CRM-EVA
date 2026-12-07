@@ -15,7 +15,7 @@
  */
 import { describe, expect, it } from "vitest";
 
-import { recorteNoFuso } from "./recorte-da-grade";
+import { ancoraDoPeriodoVizinho, recorteNoFuso } from "./recorte-da-grade";
 import { ancoraLocalDoDia } from "./semana-semente";
 
 // Domingo, 06/12/2026 — a semana desenhada vai de segunda 30/11 a domingo 06/12.
@@ -56,5 +56,37 @@ describe("o período que a agenda busca", () => {
     const { de, ate } = recorteNoFuso("semana", ancoraLocalDoDia("2026-10-28"), "America/New_York");
     expect(de).toBe("2026-10-26T04:00:00.000Z");
     expect(ate).toBe("2026-11-02T05:00:00.000Z");
+  });
+});
+
+/**
+ * AS SETAS DO TOPO. Na visão Mês elas andavam 30 DIAS: de 31 de janeiro caíam em
+ * 2 de março, e fevereiro não aparecia nunca para quem navegava a partir do fim
+ * do mês (ressalva da revisão do #709).
+ */
+describe("o período vizinho", () => {
+  const mesDe = (d: Date) => [d.getFullYear(), d.getMonth() + 1];
+
+  it("no mês, anda um MÊS: de 31/01 vai a fevereiro, e de 31/03 volta a fevereiro", () => {
+    expect(mesDe(ancoraDoPeriodoVizinho("mes", ancoraLocalDoDia("2026-01-31"), 1))).toEqual([2026, 2]);
+    expect(mesDe(ancoraDoPeriodoVizinho("mes", ancoraLocalDoDia("2026-03-31"), -1))).toEqual([2026, 2]);
+  });
+
+  it("doze passos a partir do dia 31 mostram os doze meses, sem pular nem repetir", () => {
+    let d = ancoraLocalDoDia("2026-01-31");
+    const meses: number[] = [];
+    for (let i = 0; i < 12; i++) {
+      d = ancoraDoPeriodoVizinho("mes", d, 1);
+      meses.push(d.getMonth() + 1);
+    }
+    expect(meses).toEqual([2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 1]);
+  });
+
+  it("na semana anda 7 dias e no dia anda 1, para os dois lados", () => {
+    const quarta = ancoraLocalDoDia("2026-12-09");
+    expect(ancoraDoPeriodoVizinho("semana", quarta, 1)).toEqual(ancoraLocalDoDia("2026-12-16"));
+    expect(ancoraDoPeriodoVizinho("semana", quarta, -1)).toEqual(ancoraLocalDoDia("2026-12-02"));
+    expect(ancoraDoPeriodoVizinho("dia", quarta, 1)).toEqual(ancoraLocalDoDia("2026-12-10"));
+    expect(ancoraDoPeriodoVizinho("dia", quarta, -1)).toEqual(ancoraLocalDoDia("2026-12-08"));
   });
 });
