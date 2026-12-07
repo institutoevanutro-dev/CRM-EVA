@@ -204,6 +204,18 @@ describe("webhook de status no primeiro pareamento por QR", () => {
     expect(avisosGravados()).toBe(1);
   });
 
+  it("grava e lê a sessão só dentro da organização dela (service role não tem RLS)", async () => {
+    await despacha("SCAN_QR_CODE");
+    const cadeias: Array<{ op: string; filtros: unknown[] }> = [];
+    for (const o of db.ops) {
+      if (o.tabela !== "channel_sessions") continue;
+      if (o.op === "eq") cadeias.at(-1)?.filtros.push(o.payload);
+      else cadeias.push({ op: o.op, filtros: [] });
+    }
+    expect(cadeias.map((c) => c.op)).toEqual(["update", "select"]);
+    for (const c of cadeias) expect(c.filtros, c.op).toContainEqual(["organization_id", "org-1"]);
+  });
+
   it.each(["SCAN_QR_CODE", "FAILED"])("%s sem número, mas com mensagem já trocada, continua avisando", async (status) => {
     db.mensagens = [{ id: "m1" }];
     await despacha(status);

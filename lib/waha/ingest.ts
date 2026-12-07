@@ -1572,7 +1572,11 @@ async function handleSessionStatus(
     // o espelho do canal congelava sem erro visível.
     update.warmup_completed_at = now;
   }
-  await admin.from("channel_sessions").update(update).eq("id", session.id);
+  await admin
+    .from("channel_sessions")
+    .update(update)
+    .eq("organization_id", session.organization_id)
+    .eq("id", session.id);
 
   // ─── E agora alguém precisa SABER ────────────────────────────────────────
   //
@@ -1587,6 +1591,7 @@ async function handleSessionStatus(
   const { data: apelidoRow } = await admin
     .from("channel_sessions")
     .select("display_name, phone_number")
+    .eq("organization_id", session.organization_id)
     .eq("id", session.id)
     .maybeSingle();
 
