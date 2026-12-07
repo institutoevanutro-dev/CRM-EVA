@@ -84,6 +84,28 @@ const FRASE_EXATA: Record<string, string> = {
   "agenda.appointment_cancelled": "desmarcou uma consulta",
   "prontuario.exam_sent": "enviou um exame ao Prontuário",
   "prontuario.exam_send_failed": "tentou enviar um exame ao Prontuário, sem sucesso",
+  // O dia a dia que a tela mostrava em código (varredura de dezembro de 2026).
+  // Quem age pelo MCP é uma integração ou o próprio assistente, nunca uma pessoa.
+  "mcp.tool_called": "usou uma ferramenta do CRM",
+  "ai.handoff_triggered": "passou o atendimento para uma pessoa",
+  "conversation.ai_paused": "pausou a IA numa conversa",
+  "conversation.snoozed": "marcou um lembrete numa conversa",
+  "agenda.appointment_arrived": "marcou a chegada de um paciente",
+  "agenda.appointment_arrival_undone": "desfez a chegada de um paciente",
+  "agenda.appointment_attending": "marcou um paciente em atendimento",
+  "agenda.appointment_outcome_recorded": "registrou o resultado de uma consulta",
+  "agenda.appointment_excluded": "excluiu uma consulta",
+  "agenda.paciente_confirmou": "registrou a confirmação de presença de um paciente",
+  "agenda.lembrete_enviado": "enviou lembrete de consulta",
+  "agenda.dia_bloqueado": "bloqueou um dia da agenda",
+  "agenda.dia_aberto": "abriu um dia da agenda",
+  "agenda.bloqueio_removido": "removeu um bloqueio da agenda",
+  "agenda.tipo_criado": "criou um tipo de agendamento",
+  "agenda.tipo_alterado": "alterou um tipo de agendamento",
+  "agenda.tipo_desativado": "desativou um tipo de agendamento",
+  "agenda.tipo_reativado": "reativou um tipo de agendamento",
+  "venda.registrada": "registrou uma venda",
+  "venda.apagada": "apagou uma venda",
 };
 
 /** A frase da ação, sem o sujeito; `null` quando não há tradução segura. */
