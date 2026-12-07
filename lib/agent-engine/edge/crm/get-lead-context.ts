@@ -385,7 +385,7 @@ async function resolverCitacoes(
   let porId: Map<string, string>;
   try {
     const { rows } = await db.query<CorpoDaMensagemRow & { id: string }>(
-      `select id, type, body, media_url, media_storage_path, media_derived_text
+      `select id, direction, type, body, media_url, media_storage_path, media_derived_text
        from messages
        where organization_id = $1 and conversation_id = $2 and id = any($3::uuid[])`,
       [tenantId, conversationId, ids],
