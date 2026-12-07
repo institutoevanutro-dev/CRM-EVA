@@ -128,6 +128,20 @@ describe("descreveEvento", () => {
     expect(descreveEvento(evento({ event_type: "action_sent", payload: {} }), nos, "pt-BR").detalhe).toBeNull();
   });
 
+  it("primeiro envio que saiu sem a leitura da conversa (porteiro) é dito no detalhe, nos dois idiomas", () => {
+    const semLeitura = evento({ event_type: "action_sent", payload: { porteiro: "sem_leitura" } });
+    expect(descreveEvento(semLeitura, nos, "pt-BR").detalhe).toBe(
+      "sem ler a conversa antes: a leitura falhou e a mensagem saiu mesmo assim",
+    );
+    expect(descreveEvento(semLeitura, nos, "es").detalhe).toBe(
+      "sin leer la conversación antes: la lectura falló y el mensaje salió igual",
+    );
+    const juntas = evento({ event_type: "action_sent", payload: { via: "modelo_de_reserva", porteiro: "sem_leitura" } });
+    expect(descreveEvento(juntas, nos, "pt-BR").detalhe).toBe(
+      "pelo modelo de reserva: a IA não escreveu a mensagem; sem ler a conversa antes: a leitura falhou e a mensagem saiu mesmo assim",
+    );
+  });
+
   it("segurar pelo retorno agendado é dito como espera, não como falha", () => {
     const r = descreveEvento(
       evento({ event_type: "held_by_return", payload: { next_eval_at: "2026-10-03T12:00:00.000Z" } }),

@@ -99,6 +99,8 @@ export function enrollmentToQueueRow(e: {
   next_eval_at: string | null;
   status: string;
   outcome: string | null;
+  /** Por que a inscrição encerrou (ex.: o porteiro leu a conversa e não enviou). */
+  cancel_reason?: string | null;
   contacts: ContactRow | ContactRow[] | null;
   followup_flow_pointers: { name: string } | { name: string }[] | null;
   ai_agents: { name: string } | { name: string }[] | null;
@@ -112,7 +114,8 @@ export function enrollmentToQueueRow(e: {
     contact: { id: e.contact_id, name: resolveContactName(contact) },
     flow_name: pointer?.name ?? null,
     agent_name: agent?.name ?? null,
-    node_or_reason: e.current_node_id,
+    // Inscrição cancelada mostra o motivo, não o nó em que parou.
+    node_or_reason: e.status === "cancelled" && e.cancel_reason ? e.cancel_reason : e.current_node_id,
     next_fire_at: e.next_eval_at,
     status: e.status,
     detail: e.outcome,
@@ -186,11 +189,11 @@ export async function GET(req: NextRequest): Promise<Response> {
     .from("followup_enrollments")
     .select(
       filtroDoContato
-        ? `id, pointer_id, contact_id, status, current_node_id, next_eval_at, outcome, updated_at, agent_id,
+        ? `id, pointer_id, contact_id, status, current_node_id, next_eval_at, outcome, cancel_reason, updated_at, agent_id,
        contacts:contact_id!inner(id, name, display_name, phone_number),
        followup_flow_pointers:pointer_id(name),
        ai_agents:agent_id(name)`
-        : `id, pointer_id, contact_id, status, current_node_id, next_eval_at, outcome, updated_at, agent_id,
+        : `id, pointer_id, contact_id, status, current_node_id, next_eval_at, outcome, cancel_reason, updated_at, agent_id,
        contacts:contact_id(id, name, display_name, phone_number),
        followup_flow_pointers:pointer_id(name),
        ai_agents:agent_id(name)`,

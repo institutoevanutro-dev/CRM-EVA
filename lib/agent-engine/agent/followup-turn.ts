@@ -82,6 +82,7 @@ import {
   type EsperaParaPlanejar,
   type PropostaDeEsperaBruta,
 } from './followup-flow-classify';
+import { lerAConversaAntesDoEnvio, porteiroPendente, textoDaRecusaDoPorteiro } from './followup-porteiro';
 
 const DAY_MS = 86_400_000;
 const HOUR_MS = 3_600_000;
@@ -160,7 +161,8 @@ export const followupTurnPayloadSchema = z
  *  (agent-engine não importa followup/* — regra dura de dependência numa direção só). */
 export type FollowupFlowTurnResult =
   /** `via`: o passo saiu pelo modelo de reserva porque a IA não conseguiu enviar. */
-  | { kind: 'sent'; via?: 'modelo_de_reserva'; variante?: number }
+  /** `porteiro`: primeiro envio de silêncio que saiu sem a leitura da conversa (a leitura falhou de vez). */
+  | { kind: 'sent'; via?: 'modelo_de_reserva'; variante?: number; porteiro?: 'sem_leitura' }
   /** `midiaRecusada`: a mídia do passo não pôde sair; a sequência para e a ponte abre o aviso na Central. */
   /** `modeloRecusado`: fora das 24h, o modelo aprovado do passo não pôde sair — idem. */
   | { kind: 'skipped'; reason: string; outcome?: 'converted' | 'replied' | 'exhausted' | 'opted_out' | 'handoff'; midiaRecusada?: true; modeloRecusado?: true }
@@ -832,6 +834,16 @@ async function runFlowDrivenTurn(
       }
     }
 
+    // O PORTEIRO: o primeiro envio de um follow-up de silêncio lê a conversa
+    // antes de sair (`followup-porteiro.ts`). Recusa encerra a inscrição com o
+    // motivo; leitura que falhou de vez deixa o passo sair, marcado no evento.
+    const porteiro = await porteiroDoPrimeiroEnvio(deps, job, pool, clock, target, enrollmentId, runLog);
+    if (porteiro.kind === 'recusa') {
+      await complete(pool, { jobId: job.id, jobClaim: claimOfJob(job), organizationId: target.tenantId, enrollmentId, nodeId, result: { kind: 'skipped', reason: porteiro.reason } });
+      return;
+    }
+    const semLeitura = porteiro.kind === 'sem_leitura' ? ({ porteiro: 'sem_leitura' } as const) : {};
+
     // FORA DAS 24h NUM NÚMERO QUE SÓ ACEITA MODELO, o passo fixo com modelo
     // configurado sai pelo modelo (com a foto do passo no cabeçalho). Dentro da
     // janela, ou sem modelo no passo, nada muda: sai o texto/mídia de sempre e a
@@ -883,7 +895,7 @@ async function runFlowDrivenTurn(
       if (typeof sent === 'object') {
         await complete(pool, { jobId: job.id, jobClaim: claimOfJob(job), organizationId: target.tenantId, enrollmentId, nodeId, result: sent });
       } else if (sent === 'sent') {
-        await complete(pool, { jobId:job.id,jobClaim:claimOfJob(job), organizationId: target.tenantId, enrollmentId, nodeId, result: { kind: 'sent', ...(input.variante !== undefined ? { variante: input.variante } : {}) } });
+        await complete(pool, { jobId:job.id,jobClaim:claimOfJob(job), organizationId: target.tenantId, enrollmentId, nodeId, result: { kind: 'sent', ...semLeitura, ...(input.variante !== undefined ? { variante: input.variante } : {}) } });
       } else if (sent === 'pulado') {
         await complete(pool, { jobId: job.id, jobClaim: claimOfJob(job), organizationId: target.tenantId, enrollmentId, nodeId, result: { kind: 'pulado', reason: TEXTO_DO_BLOQUEIO.fora_das_24h_do_instagram } });
       } else if (sent === 'repetido' && input.tentativaRepetida < MAX_ADIAMENTOS_POR_REPETICAO) {
@@ -915,7 +927,7 @@ async function runFlowDrivenTurn(
     }
     const reserva = input.fallbackTemplateId;
     const fechar = (result: FollowupFlowTurnResult) =>
-      complete(pool, { jobId: job.id, jobClaim: claimOfJob(job), organizationId: target.tenantId, enrollmentId, nodeId, result });
+      complete(pool, { jobId: job.id, jobClaim: claimOfJob(job), organizationId: target.tenantId, enrollmentId, nodeId, result: result.kind === 'sent' ? { ...result, ...semLeitura } : result });
     // Retry depois de queda: a reserva já saiu numa tentativa anterior. Não
     // chama a IA de novo — seria a 2ª mensagem do mesmo passo.
     if (
@@ -1059,6 +1071,50 @@ async function runFlowDrivenTurn(
     nodeId,
     result: { kind: 'planned', propostas: plano.propostas, modelo: plano.modelo },
   });
+}
+
+/**
+ * O porteiro do primeiro envio de um follow-up de silêncio (`followup-porteiro.ts`).
+ * `envia`: não se aplica, ou a leitura liberou. `recusa`: a leitura viu que a
+ * mensagem não faz sentido. `sem_leitura`: a leitura falhou de vez e o passo sai
+ * como antes (falha aberta). Enquanto há tentativa e o erro pode passar, lança:
+ * a fila tenta de novo e nada saiu.
+ */
+async function porteiroDoPrimeiroEnvio(
+  deps: FollowupTurnDeps,
+  job: JobRow,
+  pool: pg.Pool,
+  clock: () => Date,
+  target: ReentrySendTarget,
+  enrollmentId: string,
+  log: Logger,
+): Promise<{ kind: 'envia' } | { kind: 'sem_leitura' } | { kind: 'recusa'; reason: string }> {
+  if (!(await porteiroPendente(pool, { organizationId: target.tenantId, enrollmentId, jobId: job.id }))) return { kind: 'envia' };
+  try {
+    const fuso = await fusoDaOrganizacao(pool, target.tenantId, log);
+    const lido = await getLeadContext(
+      pool,
+      deps.crmCfg,
+      { tenantId: target.tenantId, leadId: target.leadId, conversationId: target.conversationId, fuso },
+      { historyLimit: deps.knobs.historyLimit, maxTokens: deps.knobs.maxContextTokens },
+    );
+    if (!lido.ok) throw new Error(`porteiro do follow-up sem a conversa (${lido.error.code})`);
+    const veredito = await lerAConversaAntesDoEnvio(
+      pool,
+      deps.llmCfg,
+      { tenantId: target.tenantId, leadId: target.leadId, jobId: job.id },
+      { context: lido.context, fuso, ...(deps.knobs.followupAi?.model !== undefined ? { model: deps.knobs.followupAi.model } : {}) },
+      { ...(deps.registry !== undefined ? { registry: deps.registry } : {}), log, clock },
+    );
+    if (veredito.enviar) return { kind: 'envia' };
+    log.info('primeiro envio do follow-up de silêncio barrado pelo porteiro');
+    return { kind: 'recusa', reason: textoDaRecusaDoPorteiro(veredito.motivo) };
+  } catch (err) {
+    const terminal = typeof err === 'object' && err !== null && (err as { terminal?: unknown }).terminal === true;
+    if (!terminal && job.attempts < job.max_attempts) throw err;
+    log.warn('porteiro do follow-up sem leitura: o passo sai como antes', { erro: err instanceof Error ? err.message : String(err) });
+    return { kind: 'sem_leitura' };
+  }
 }
 
 /**

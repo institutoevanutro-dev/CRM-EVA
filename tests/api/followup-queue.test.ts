@@ -42,3 +42,15 @@ describe("enrollmentToQueueRow — agent_name", () => {
     expect(row.agent_name).toBeNull();
   });
 });
+
+describe("enrollmentToQueueRow — Nó atual / Motivo", () => {
+  it("inscrição cancelada mostra o motivo (ex.: o porteiro leu a conversa e não enviou)", () => {
+    const motivo = "O agente leu a conversa e não enviou: a equipe já confirmou o horário";
+    const row = enrollmentToQueueRow({ ...base, ai_agents: null, status: "cancelled", cancel_reason: motivo });
+    expect(row.node_or_reason).toBe(motivo);
+  });
+
+  it("inscrição viva segue mostrando o nó atual", () => {
+    expect(enrollmentToQueueRow({ ...base, ai_agents: null, cancel_reason: null }).node_or_reason).toBe("n1");
+  });
+});

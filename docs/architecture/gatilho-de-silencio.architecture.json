@@ -27,7 +27,8 @@
     { "id": "ponteiros", "lane": "dados", "col": 0, "type": "database", "label": "followup_flow_pointers.active_since + trg_followup_ponteiro_marca_vigencia" },
     { "id": "conversas", "lane": "dados", "col": 1, "type": "database", "label": "conversations + messages inbound carimbadas (keyset por id, até a página vazia)" },
     { "id": "inscricoes", "lane": "dados", "col": 2, "type": "database", "label": "followup_enrollments — idx_one_live e idx_pointer_contact_cooldown (0411 do original)" },
-    { "id": "canais", "lane": "dados", "col": 3, "type": "database", "label": "channel_sessions.ai_access_since + trg_canal_marca_acesso_da_ia (0418)" }
+    { "id": "canais", "lane": "dados", "col": 3, "type": "database", "label": "channel_sessions.ai_access_since + trg_canal_marca_acesso_da_ia (0418)" },
+    { "id": "porteiro", "lane": "motor", "col": 4, "type": "service", "label": "followup-porteiro — o primeiro envio lê a conversa no turno do worker (ponto de IA followup_porteiro)" }
   ],
   "edges": [
     { "id": "editor-rotas", "from": "editor", "to": "rotas-fluxo", "label": "publicar, desativar, salvar gatilho" },
@@ -44,6 +45,9 @@
     { "id": "silencio-desde-a-nossa-resposta-le-conversas", "from": "silencio-desde-a-nossa-resposta", "to": "conversas", "label": "última saída entregue depois do inbound, sem o eco automático do celular (10 s)" },
     { "id": "resposta-a-automacao-le-conversas", "from": "resposta-a-automacao", "to": "conversas", "label": "última saída entregue antes da resposta (marcas de autoria) + entradas da conversa" },
     { "id": "varredura-insere", "from": "varredura", "to": "inscricoes", "label": "uma por episódio; 23505 cobre a corrida" },
-    { "id": "inscricoes-fila", "from": "inscricoes", "to": "fila", "label": "a pessoa vê a sequência uma vez por silêncio" }
+    { "id": "inscricoes-fila", "from": "inscricoes", "to": "fila", "label": "a pessoa vê a sequência uma vez por silêncio; a cancelada mostra o motivo" },
+    { "id": "inscricoes-porteiro", "from": "inscricoes", "to": "porteiro", "label": "nenhum action_sent na inscrição de silêncio: primeiro envio, a leitura é devida" },
+    { "id": "porteiro-le-conversas", "from": "porteiro", "to": "conversas", "label": "lê a conversa de agora, inclusive a fala da equipe pelo celular" },
+    { "id": "porteiro-encerra", "from": "porteiro", "to": "inscricoes", "label": "marcou horário, está pagando ou combinou o próximo passo: encerra com o motivo (turn_skipped + cancel_reason); leitura falhou de vez = sai como antes, marcado sem_leitura" }
   ]
 }

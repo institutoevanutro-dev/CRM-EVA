@@ -472,12 +472,21 @@ export function descreveEvento(
         ...motor,
       };
     }
-    case "action_sent":
+    case "action_sent": {
+      // Traduzidas AQUI: as duas marcas podem vir juntas, e a frase montada não
+      // bate numa chave do dicionário.
+      const marcas = [
+        texto(p.via) === "modelo_de_reserva" ? "pelo modelo de reserva: a IA não escreveu a mensagem" : null,
+        // O porteiro do follow-up de silêncio não conseguiu ler a conversa
+        // (`followup-porteiro.ts`) e o primeiro envio saiu como saía antes dele.
+        texto(p.porteiro) === "sem_leitura" ? "sem ler a conversa antes: a leitura falhou e a mensagem saiu mesmo assim" : null,
+      ].filter((m): m is string => m !== null);
       return {
         titulo: "Mensagem enviada",
-        detalhe: texto(p.via) === "modelo_de_reserva" ? "pelo modelo de reserva: a IA não escreveu a mensagem" : null,
+        detalhe: marcas.length > 0 ? marcas.map((m) => traduzir(m, idioma as Idioma)).join("; ") : null,
         ...motor,
       };
+    }
     case "action_skipped_overdue": {
       // Pular NÃO é falhar: a espera ancorada na consulta venceu há mais de um
       // dia (ex.: presença marcada semanas depois), e a mensagem falaria de um

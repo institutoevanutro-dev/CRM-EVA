@@ -24,6 +24,7 @@ import {
   conferirAntesDoEnvio,
 } from "@/lib/followup/bloqueios-obrigatorios";
 import { getRequestPool } from "@/lib/agent-engine/db/request-pool";
+import { porteiroPendente } from "@/lib/agent-engine/agent/followup-porteiro";
 import { adiarAteAJanelaAbrir } from "@/lib/automation/janela-do-canal";
 import { espacarEnvio } from "@/lib/automation/throttle";
 import { interpolateTemplate, variaveisDesconhecidas } from "@/lib/inbox/template-vars";
@@ -106,6 +107,9 @@ export async function enviarTextoFixoPendente(
     // texto sairia livre e a plataforma recusaria a entrega depois.
     if (payload.modelo_fora_da_janela) continue;
     if (somenteContactIds && !somenteContactIds.includes(contactId)) continue;
+    // O primeiro envio de um follow-up de silêncio também fica com o worker: só
+    // ele lê a conversa antes (o porteiro, `followup-porteiro.ts`).
+    if (await porteiroPendente(getRequestPool(), { organizationId: job.organization_id as string, enrollmentId, jobId: job.id as string })) continue;
 
     const { data: claimed, error: claimErr } = await admin
       .from("job_queue")
