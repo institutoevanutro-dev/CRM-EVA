@@ -216,6 +216,16 @@ export interface AssuntoDaCentral {
   newest_at: string;
 }
 
+/**
+ * A mais nova de duas datas do banco, devolvida como veio. O JavaScript só
+ * enxerga o milissegundo; no empate decide o texto, que guarda os microssegundos
+ * (o PostgREST escreve todas no mesmo formato e fuso).
+ */
+export function dataMaisNova(a: string, b: string): string {
+  const diferenca = Date.parse(b) - Date.parse(a);
+  return diferenca > 0 || (diferenca === 0 && b > a) ? b : a;
+}
+
 const PESO_DA_GRAVIDADE: Record<string, number> = { info: 0, warn: 1, critical: 2 };
 const peso = (gravidade: string) => PESO_DA_GRAVIDADE[gravidade] ?? 0;
 
@@ -246,8 +256,7 @@ export function assuntosDaCentral(
     g.total += 1;
     if (peso(l.severity) > peso(g.severity)) g.severity = l.severity as AgentInboxSeverity;
     if (Date.parse(l.created_at) < Date.parse(g.oldest_at)) g.oldest_at = l.created_at;
-    // Empate no milissegundo fica com a primeira: a leitura vem da mais nova para a mais antiga.
-    if (Date.parse(l.created_at) > Date.parse(g.newest_at)) g.newest_at = l.created_at;
+    g.newest_at = dataMaisNova(g.newest_at, l.created_at);
   }
   return [...porKind.values()].sort(
     (a, b) => peso(b.severity) - peso(a.severity) || b.total - a.total || a.kind.localeCompare(b.kind),
