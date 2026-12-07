@@ -244,7 +244,7 @@ describe("assuntosDaCentral — a Central inteira, um assunto por linha", () => 
     ]);
     expect(r.map((g) => [g.kind, g.label])).toEqual([
       ["other", "Outros avisos do sistema"],
-      ["tipo_que_este_build_nao_conhece", "Aviso do assistente"],
+      ["tipo_que_este_build_nao_conhece", "Aviso do sistema"],
     ]);
     for (const g of r) expect(DICIONARIO[g.label]?.es, g.label).toBeTruthy();
   });

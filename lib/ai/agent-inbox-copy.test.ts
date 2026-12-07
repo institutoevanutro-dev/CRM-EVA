@@ -36,7 +36,10 @@ describe("agent-inbox-copy — rótulos leigos dos avisos do runtime", () => {
   });
 
   it("kind desconhecido cai no rótulo genérico sem quebrar", () => {
-    expect(kindLabel("kind_novo_do_engine")).toBe("Aviso do assistente");
+    // "Aviso do sistema", e não "do assistente": o genérico também vale para o
+    // tipo `other`, que a sincronia da agenda e outros emissores gravam.
+    expect(kindLabel("kind_novo_do_engine")).toBe("Aviso do sistema");
+    expect(kindLabel("other")).toBe("Aviso do sistema");
   });
 
   /**
@@ -74,9 +77,9 @@ describe("agent-inbox-copy — rótulos leigos dos avisos do runtime", () => {
 
   it("o item ambíguo se anuncia pelo que pede, não pelo genérico", () => {
     // Regressão direta: este kind nasceu na 0073 e chegou à tela caindo no
-    // "Aviso do assistente" — genérico num item cuja razão de existir é pedir
+    // "Aviso do sistema" — genérico num item cuja razão de existir é pedir
     // uma escolha. O teste falha se alguém remover o rótulo.
-    expect(kindLabel("next_action_ambiguous")).not.toBe("Aviso do assistente");
+    expect(kindLabel("next_action_ambiguous")).not.toBe("Aviso do sistema");
     expect(kindLabel("next_action_ambiguous")).toContain("escolha");
   });
 

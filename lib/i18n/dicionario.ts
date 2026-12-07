@@ -6781,11 +6781,11 @@ export const DICIONARIO: Traducoes = {
   "Em vez de inventar, ele para e abre um aviso aqui": {
     es: "En vez de inventar, se detiene y abre un aviso aquí",
   },
-  "Também chegam aqui os avisos que não vêm dele: a conexão que caiu, a tarefa que falhou, a conversa que alguém da equipe passou": {
-    es: "También llegan aquí los avisos que no vienen de él: la conexión que se cayó, la tarea que falló, la conversación que alguien del equipo pasó",
+  "Também chegam aqui outros avisos: a conexão que caiu, a tarefa que falhou, a conversa que alguém da equipe passou": {
+    es: "También llegan aquí otros avisos: la conexión que se cayó, la tarea que falló, la conversación que alguien del equipo pasó",
   },
-  "Você decide, e ele volta a andar com a sua resposta": {
-    es: "Tú decides, y él vuelve a avanzar con tu respuesta",
+  "Você assume a conversa, e ele fica de fora até ela ser devolvida ao automático": {
+    es: "Tú asumes la conversación, y él se queda fuera hasta que se devuelva al automático",
   },
   "As ideias dele": { es: "Sus ideas" },
   "Com o tempo ele sugere as próprias melhorias — e você decide se entram.": {
@@ -9552,7 +9552,7 @@ export const DICIONARIO: Traducoes = {
   "Um material que você enviou não entrou na base de conhecimento": {
     es: "Un material que enviaste no entró en la base de conocimiento",
   },
-  "Aviso do assistente": { es: "Aviso del asistente" },
+  "Aviso do sistema": { es: "Aviso del sistema" },
   // ─── lib/agent-engine/queue/espera-de-saldo.ts ───
   "A IA está sem saldo no provedor": { es: "La IA se quedó sin saldo en el proveedor" },
   "Revisar credencial": { es: "Revisar credencial" },

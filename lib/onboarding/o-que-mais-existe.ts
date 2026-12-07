@@ -89,8 +89,8 @@ const CURADORIA: {
     comoFunciona: [
       "Ele encontra algo que não pode decidir sozinho — um desconto, uma exceção, um caso estranho",
       "Em vez de inventar, ele para e abre um aviso aqui",
-      "Você decide, e ele volta a andar com a sua resposta",
-      "Também chegam aqui os avisos que não vêm dele: a conexão que caiu, a tarefa que falhou, a conversa que alguém da equipe passou",
+      "Você assume a conversa, e ele fica de fora até ela ser devolvida ao automático",
+      "Também chegam aqui outros avisos: a conexão que caiu, a tarefa que falhou, a conversa que alguém da equipe passou",
     ],
   },
   {

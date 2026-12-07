@@ -94,9 +94,17 @@ describe("o tutorial de cada peça", () => {
     expect(porQue).not.toMatch(/\bele\b|pedido/i);
     expect(descricao).toMatch(/atenção da equipe/);
     expect(descricao).not.toMatch(/\bIA\b|assistente|agente/i);
-    // O exemplo do agente continua (é comportamento real), mas não é o único.
-    expect(comoFunciona.join(" ")).toMatch(/não vêm dele/);
-    expect(comoFunciona.join(" ")).not.toMatch(/abre um pedido/);
+    // O exemplo do agente continua, mas não é o único, e termina como a Central
+    // termina. "Você decide, e ele volta a andar com a sua resposta" era o ciclo
+    // da tela de Casos: na passagem para uma pessoa (`performHumanHandoff`) ele
+    // fica calado até a conversa ser devolvida ao automático, e marcar o aviso
+    // como resolvido não devolve nada.
+    const passos = comoFunciona.join(" ");
+    expect(passos).toMatch(/outros avisos/);
+    expect(passos).toMatch(/devolvida ao automático/);
+    expect(passos).not.toMatch(/abre um pedido|volta a andar com a sua resposta/);
+    // "A tarefa que falhou" é do próprio assistente (`KIND_LABEL.job_dead`).
+    expect(passos).not.toMatch(/não vêm dele/);
     for (const frase of [comoChamar, porQue, descricao, ...comoFunciona]) {
       expect(DICIONARIO[frase]?.es, frase).toBeTruthy();
     }

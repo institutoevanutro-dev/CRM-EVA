@@ -93,7 +93,7 @@ export const KIND_LABEL = {
   // Diz o que a EQUIPE não viu, não o código da Meta: do lado de lá há uma
   // pessoa que escreveu e espera resposta sobre algo que ninguém aqui leu.
   mensagem_indisponivel: "Uma mensagem de cliente não chegou ao CRM",
-  other: "Aviso do assistente",
+  other: "Aviso do sistema",
 } as const satisfies Record<InboxKind, string>;
 
 export const SEVERITY_LABEL: Record<AgentInboxSeverity, string> = {
@@ -109,7 +109,7 @@ export const SEVERITY_LABEL: Record<AgentInboxSeverity, string> = {
  * cobrir esquecimento, que agora o compilador pega acima.
  */
 export function kindLabel(kind: string, t: (texto: string) => string = (texto) => texto): string {
-  return t((KIND_LABEL as Record<string, string>)[kind] ?? "Aviso do assistente");
+  return t((KIND_LABEL as Record<string, string>)[kind] ?? "Aviso do sistema");
 }
 
 /**
