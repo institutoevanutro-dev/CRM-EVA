@@ -53,7 +53,7 @@ describe("nome escrito pela pessoa", () => {
     expect(fecha, `{${nome}} não é mais o conteúdo de uma tag em ${arquivo}`).toBeGreaterThan(-1);
     const tag = fonte.slice(fonte.lastIndexOf("<", fecha), fecha + 1);
     expect(tag).toContain(`title={${nome}}`);
-    const classes = /className="([^"]*)"/.exec(tag)?.[1].split(/\s+/) ?? [];
+    const classes = /className="([^"]*)"/.exec(tag)?.[1]?.split(/\s+/) ?? [];
     expect(classes).toContain("line-clamp-2");
     expect(classes).toContain("break-words");
     expect(classes).not.toContain("truncate");
