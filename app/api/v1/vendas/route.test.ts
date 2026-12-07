@@ -8,17 +8,28 @@
  *  3. contato que não é o do negócio → 422; contato de outra organização → 404;
  *  4. corpo inválido (valor zero, data no futuro, sem negócio nem contato) →
  *     422, sem tocar no banco;
- *  5. listar filtra pela organização e pelo negócio.
+ *  5. listar filtra pela organização e pelo negócio;
+ *  6. com `Idempotency-Key`, a mesma tentativa não grava duas vezes (porte do
+ *     #5508 do original): replay devolve a venda gravada, sem novo INSERT nem
+ *     nova auditoria; chave reusada com outro corpo, 409; chave que não é
+ *     UUID, 422.
  */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
+
+import type * as Idempotencia from "@/lib/api/idempotency";
 
 vi.mock("@/lib/auth/require-role", () => ({ requireRole: vi.fn() }));
 vi.mock("@/lib/impersonate/support", () => ({ requireSupportWrite: vi.fn(async () => null) }));
 vi.mock("@/lib/supabase/server", () => ({ createClient: vi.fn() }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: vi.fn() }));
 vi.mock("@/lib/audit", () => ({ audit: vi.fn(async () => undefined) }));
+vi.mock("@/lib/api/idempotency", async (original) => ({
+  ...(await original<typeof Idempotencia>()),
+  comIdempotencia: vi.fn(),
+}));
 
+import { comIdempotencia } from "@/lib/api/idempotency";
 import { audit } from "@/lib/audit";
 import { requireRole } from "@/lib/auth/require-role";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -96,9 +107,9 @@ function montar(vendas: Linha[] = []) {
   return { sessao, admin };
 }
 
-function postar(corpo: unknown) {
+function postar(corpo: unknown, headers: Record<string, string> = {}) {
   return POST(
-    new NextRequest("http://localhost/api/v1/vendas", { method: "POST", body: JSON.stringify(corpo) }),
+    new NextRequest("http://localhost/api/v1/vendas", { method: "POST", body: JSON.stringify(corpo), headers }),
   );
 }
 
@@ -229,5 +240,93 @@ describe("GET /api/v1/vendas", () => {
     const res = await GET(new NextRequest("http://localhost/api/v1/vendas"));
 
     expect(res.status).toBe(422);
+  });
+});
+
+describe("POST /api/v1/vendas — a mesma tentativa não grava duas vezes", () => {
+  const CHAVE = "88888888-8888-4888-8888-888888888888";
+  const corpo = { lead_id: LEAD, valor_cents: 18_000, data: "2026-11-20" };
+
+  it("com Idempotency-Key, grava POR DENTRO do recibo, preso à organização", async () => {
+    auth();
+    const { admin } = montar();
+    vi.mocked(comIdempotencia).mockImplementation(async (entrada) => {
+      const { resposta, status } = await entrada.executar();
+      return { tipo: "executou", resposta, status } as never;
+    });
+
+    const res = await postar(corpo, { "Idempotency-Key": CHAVE });
+
+    expect(res.status).toBe(201);
+    expect(admin.inserts).toHaveLength(1);
+    expect(vi.mocked(comIdempotencia)).toHaveBeenCalledWith(
+      expect.objectContaining({ organizationId: ORG, chave: CHAVE, endpoint: "POST /api/v1/vendas" }),
+    );
+  });
+
+  it("reenvio da mesma chave devolve a venda já gravada, sem novo INSERT nem nova auditoria", async () => {
+    auth();
+    const { admin } = montar();
+    vi.mocked(comIdempotencia).mockResolvedValue({
+      tipo: "replay",
+      resposta: { id: "venda-ja-gravada" },
+      status: 201,
+    } as never);
+
+    const res = await postar(corpo, { "Idempotency-Key": CHAVE });
+
+    expect(res.status).toBe(201);
+    expect((await res.json()).data.id).toBe("venda-ja-gravada");
+    expect(admin.inserts).toHaveLength(0);
+    expect(vi.mocked(audit)).not.toHaveBeenCalled();
+  });
+
+  it("mesma chave com outro corpo: 409, sem gravar", async () => {
+    auth();
+    const { admin } = montar();
+    vi.mocked(comIdempotencia).mockResolvedValue({ tipo: "conflito" } as never);
+
+    const res = await postar(corpo, { "Idempotency-Key": CHAVE });
+
+    expect(res.status).toBe(409);
+    expect((await res.json()).error.code).toBe("idempotency_conflict");
+    expect(admin.inserts).toHaveLength(0);
+  });
+
+  it("banco recusa a venda dentro do recibo: 500 (sem recibo, a próxima tentativa pode gravar)", async () => {
+    auth();
+    montar();
+    vi.mocked(createAdminClient).mockReturnValue({
+      from: (tabela: string) => {
+        const q: Record<string, unknown> = {
+          select: () => q,
+          eq: () => q,
+          insert: () => q,
+          maybeSingle: async () => ({ data: tabela === "contacts" ? { id: CONTATO } : null, error: null }),
+          single: async () => ({ data: null, error: { message: "recusado" } }),
+        };
+        return q;
+      },
+    } as never);
+    vi.mocked(comIdempotencia).mockImplementation(async (entrada) => {
+      const { resposta, status } = await entrada.executar();
+      return { tipo: "executou", resposta, status } as never;
+    });
+
+    const res = await postar(corpo, { "Idempotency-Key": CHAVE });
+
+    expect(res.status).toBe(500);
+    expect(vi.mocked(audit)).not.toHaveBeenCalled();
+  });
+
+  it("chave que não é UUID: 422, sem gravar", async () => {
+    auth();
+    const { admin } = montar();
+
+    const res = await postar(corpo, { "Idempotency-Key": "abc" });
+
+    expect(res.status).toBe(422);
+    expect(admin.inserts).toHaveLength(0);
+    expect(vi.mocked(comIdempotencia)).not.toHaveBeenCalled();
   });
 });
