@@ -9,7 +9,7 @@ vi.mock("@/hooks/i18n/useLocaleDeData", () => ({ useLocaleDeData: () => undefine
 const mutate = vi.fn();
 const item: AgentInboxItem = { id: "aviso", kind: "handoff", severity: "warn", title: "Atendimento aguardando", body: null, ref_kind: "conversation", ref_id: "ref", status: "open", created_at: new Date().toISOString(), destination: { estado: "disponivel", href: "/app/inbox/ref", rotulo: "Abrir conversa" } };
 // A aba de abertos mostra um assunto por linha; com um aviso só, ele já vem aberto.
-const groups = [{ kind: "handoff", label: "Paciente pediu para falar com uma pessoa", total: 1, severity: "warn" as const, oldest_at: item.created_at }];
+const groups = [{ kind: "handoff", label: "Conversas que precisam de uma pessoa", total: 1, severity: "warn" as const, oldest_at: item.created_at }];
 function dados(value = item) {
   vi.mocked(useAgentInbox).mockReturnValue({ data: { items: [value], open_count: 1, groups }, isLoading: false } as ReturnType<typeof useAgentInbox>);
 }

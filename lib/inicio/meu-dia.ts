@@ -177,7 +177,10 @@ export const ROTULO_DO_ASSUNTO: Record<string, string> = {
   case_stale: "Atendimentos parados, esperando decisão",
   promise_unfulfilled: "Equipe prometeu retorno e não voltou",
   appointment_outcome_required: "Consultas sem resultado marcado (veio ou faltou)",
-  handoff: "Paciente pediu para falar com uma pessoa",
+  // Não diz QUEM pediu: o grupo junta toda passagem para a equipe (pedido do
+  // cliente, resposta sem confiança, cliente insatisfeito, teto de gasto com IA,
+  // passagem feita pela própria equipe). É o plural de `TITULO_DO_HANDOFF`.
+  handoff: "Conversas que precisam de uma pessoa",
   followup_dead: "Mensagens de acompanhamento que pararam",
 };
 

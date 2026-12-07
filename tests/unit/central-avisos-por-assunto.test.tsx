@@ -100,7 +100,7 @@ function central(abertos: number, meus: number | null, assuntos: Assunto[]) {
 
 const CLINICA = [
   assunto("job_dead", "Uma tarefa do assistente falhou e parou de tentar", 29, "critical"),
-  assunto("handoff", "Paciente pediu para falar com uma pessoa", 60),
+  assunto("handoff", "Conversas que precisam de uma pessoa", 60),
   assunto("case_stale", "Atendimentos parados, esperando decisão", 12),
 ];
 
@@ -153,7 +153,7 @@ describe("Central de avisos por assunto", () => {
     expect(within(pedidos).getAllByTestId("inbox-item")).toHaveLength(10);
     expect(within(pedidos).getByTestId("inbox-contagem")).toHaveTextContent("Mostrando 10 de 60");
     // O assunto já está escrito na linha de cima: o aviso não o repete.
-    expect(within(pedidos).getAllByText("Paciente pediu para falar com uma pessoa")).toHaveLength(1);
+    expect(within(pedidos).getAllByText("Conversas que precisam de uma pessoa")).toHaveLength(1);
 
     fireEvent.click(within(pedidos).getByRole("button", { name: "Ver mais" }));
     expect(vi.mocked(useAgentInbox).mock.lastCall?.slice(0, 3)).toEqual(["open", 60, "handoff"]);
@@ -282,7 +282,7 @@ describe("Central de avisos por assunto", () => {
   });
 
   it("lista curta não esconde nada: até 20 abertos, os assuntos já vêm abertos", () => {
-    central(13, 13, [assunto("handoff", "Paciente pediu para falar com uma pessoa", 9), assunto("other", "Outros avisos do sistema", 4)]);
+    central(13, 13, [assunto("handoff", "Conversas que precisam de uma pessoa", 9), assunto("other", "Outros avisos do sistema", 4)]);
     render(<AgentInboxList canResolve />);
 
     expect(assuntosNaTela().map((l) => l.open)).toEqual([true, true]);
@@ -290,7 +290,7 @@ describe("Central de avisos por assunto", () => {
   });
 
   it("lista curta vem INTEIRA: um assunto de 15 mostra os 15, sem Ver mais", () => {
-    central(15, 15, [assunto("handoff", "Paciente pediu para falar com uma pessoa", 15)]);
+    central(15, 15, [assunto("handoff", "Conversas que precisam de uma pessoa", 15)]);
     render(<AgentInboxList canResolve />);
 
     expect(screen.getAllByTestId("inbox-item")).toHaveLength(15);
@@ -299,7 +299,7 @@ describe("Central de avisos por assunto", () => {
   });
 
   it("enquanto os abertos cabem na leitura do sino, abrir um assunto não custa leitura nenhuma", () => {
-    central(30, 30, [assunto("handoff", "Paciente pediu para falar com uma pessoa", 26), assunto("other", "Outros avisos do sistema", 4)]);
+    central(30, 30, [assunto("handoff", "Conversas que precisam de uma pessoa", 26), assunto("other", "Outros avisos do sistema", 4)]);
     render(<AgentInboxList canResolve />);
     const [pedidos, outros] = assuntosNaTela();
     // 30 passa de 20: as linhas vêm fechadas, e cada assunto segue abrindo de 10 em 10.
@@ -325,7 +325,7 @@ describe("Central de avisos por assunto", () => {
     const ordem = () => assuntosNaTela().map((l) => l.querySelector("summary")!.textContent);
     expect(ordem()).toEqual([
       expect.stringContaining("Uma tarefa do assistente falhou"),
-      expect.stringContaining("Paciente pediu para falar"),
+      expect.stringContaining("Conversas que precisam"),
       expect.stringContaining("Atendimentos parados"),
     ]);
     abrir(assuntosNaTela()[1]!);
@@ -341,7 +341,7 @@ describe("Central de avisos por assunto", () => {
 
     expect(ordem()).toEqual([
       expect.stringContaining("Uma tarefa do assistente falhou"),
-      expect.stringContaining("Paciente pediu para falar"),
+      expect.stringContaining("Conversas que precisam"),
       expect.stringContaining("Atendimentos parados"),
       expect.stringContaining("Conexão do WhatsApp caiu"),
     ]);

@@ -124,7 +124,7 @@ describe("avisosAbertos — só o que é da pessoa", () => {
     if (!b.ok) throw new Error("bloco falhou");
     expect(b.total).toBe(10);
     expect(b.grupos.slice(0, 2)).toEqual([
-      { kind: "handoff", rotulo: "Paciente pediu para falar com uma pessoa", total: 3 },
+      { kind: "handoff", rotulo: "Conversas que precisam de uma pessoa", total: 3 },
       { kind: "case_stale", rotulo: "Atendimentos parados, esperando decisão", total: 2 },
     ]);
     expect(b.grupos).toHaveLength(4);
@@ -151,7 +151,7 @@ describe("agruparAvisos — separados por assunto", () => {
       // Empate em 28: a ordem do nome do tipo desempata, sempre igual.
       { kind: "appointment_outcome_required", rotulo: "Consultas sem resultado marcado (veio ou faltou)", total: 28 },
       { kind: "promise_unfulfilled", rotulo: "Equipe prometeu retorno e não voltou", total: 28 },
-      { kind: "handoff", rotulo: "Paciente pediu para falar com uma pessoa", total: 27 },
+      { kind: "handoff", rotulo: "Conversas que precisam de uma pessoa", total: 27 },
     ]);
     expect(r.outros).toBe(15 + 12 + 4);
   });
@@ -172,6 +172,15 @@ describe("agruparAvisos — separados por assunto", () => {
 
   it("sem aviso: nenhum grupo e nenhum resto", () => {
     expect(agruparAvisos([])).toEqual({ grupos: [], outros: 0 });
+  });
+
+  it("o assunto das passagens para a equipe não afirma quem pediu", () => {
+    // O grupo junta TODA passagem (`kind = 'handoff'`): pedido do cliente, mas também
+    // resposta sem confiança, cliente insatisfeito, teto de gasto com IA e a passagem
+    // feita pela própria equipe. "Paciente pediu para falar com uma pessoa" era falso
+    // em todas menos uma, no Início e na Central.
+    expect(ROTULO_DO_ASSUNTO.handoff).not.toMatch(/pediu|solicitou|quer falar/i);
+    expect(ROTULO_DO_ASSUNTO.handoff).toBe("Conversas que precisam de uma pessoa");
   });
 
   it("toda frase de assunto tem espanhol: a tela a traduz por t(rotulo), que o guarda de i18n não enxerga", () => {
@@ -195,7 +204,7 @@ describe("assuntosDaCentral — a Central inteira, um assunto por linha", () => 
     ]);
     expect(r).toEqual([
       { kind: "job_dead", label: "Uma tarefa do assistente falhou e parou de tentar", total: 2, severity: "critical", oldest_at: "2026-12-04T10:00:00Z", newest_at: "2026-12-06T09:00:00Z" },
-      { kind: "handoff", label: "Paciente pediu para falar com uma pessoa", total: 3, severity: "warn", oldest_at: "2026-11-27T08:00:00Z", newest_at: "2026-12-06T10:00:00Z" },
+      { kind: "handoff", label: "Conversas que precisam de uma pessoa", total: 3, severity: "warn", oldest_at: "2026-11-27T08:00:00Z", newest_at: "2026-12-06T10:00:00Z" },
       // Empate em 1: a ordem do nome do tipo desempata, sempre igual.
       { kind: "case_stale", label: "Atendimentos parados, esperando decisão", total: 1, severity: "warn", oldest_at: "2026-12-01T10:00:00Z", newest_at: "2026-12-01T10:00:00Z" },
       { kind: "followup_dead", label: "Mensagens de acompanhamento que pararam", total: 1, severity: "warn", oldest_at: "2026-12-02T10:00:00Z", newest_at: "2026-12-02T10:00:00Z" },

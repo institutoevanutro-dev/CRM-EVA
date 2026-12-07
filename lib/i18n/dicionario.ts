@@ -449,7 +449,7 @@ export const DICIONARIO: Traducoes = {
   "Atendimentos parados, esperando decisão": { es: "Atenciones detenidas, esperando una decisión" },
   "Equipe prometeu retorno e não voltou": { es: "El equipo prometió responder y no volvió" },
   "Consultas sem resultado marcado (veio ou faltou)": { es: "Consultas sin resultado marcado (vino o faltó)" },
-  "Paciente pediu para falar com uma pessoa": { es: "El paciente pidió hablar con una persona" },
+  "Conversas que precisam de uma pessoa": { es: "Conversaciones que necesitan a una persona" },
   "Mensagens de acompanhamento que pararam": { es: "Mensajes de seguimiento que se detuvieron" },
   "Ver tarefas": { es: "Ver tareas" },
   "Para arrumar": { es: "Para arreglar" },
