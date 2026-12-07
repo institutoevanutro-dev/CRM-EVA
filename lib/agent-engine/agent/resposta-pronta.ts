@@ -173,7 +173,7 @@ async function tentar(
     resposta: true,
     crmDailyLimit: null,
     now: opts.now,
-    ...(opts.clock !== undefined ? { clock: opts.clock } : {}),
+    clock: opts.clock,
     ...(opts.sleep !== undefined ? { sleep: opts.sleep } : {}),
     ...(opts.lgpd !== undefined ? { lgpd: opts.lgpd } : {}),
     ...(opts.agentId !== undefined ? { agentId: opts.agentId } : {}),

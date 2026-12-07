@@ -37,6 +37,7 @@ async function rodar(pool: pg.Pool, pendentes: string[]) {
     channel: { send: vi.fn() } as never,
     optedOutThisTurn: false,
     now: new Date("2026-10-27T12:00:00Z"),
+    clock: () => new Date("2026-10-27T12:00:00Z"),
     log: log as never,
     pendentes,
     embed: (async () => ({ embedding: [0.1, 0.2] })) as never,

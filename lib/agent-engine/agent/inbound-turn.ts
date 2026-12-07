@@ -2313,6 +2313,7 @@ export async function runAgentTurn(
               pool,
             ),
             now: deps.clock?.() ?? new Date(),
+            clock: deps.clock ?? ((): Date => new Date()),
             log: logDaEscolta,
             ...(deps.knobs.disclosureMode !== undefined
               ? { disclosureMode: deps.knobs.disclosureMode }
