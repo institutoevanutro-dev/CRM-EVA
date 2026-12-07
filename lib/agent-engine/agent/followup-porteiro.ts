@@ -43,6 +43,18 @@
  *  2. o passo fixo nunca dependeu de IA: fechar faria uma falta de crédito ou
  *     uma queda do provedor calar todo antirresfriamento da organização;
  *  3. o pior caso da falha aberta é o comportamento de antes, e visível.
+ *
+ * ═══ O PÚBLICO DO FLUXO (opcional) ═══
+ *
+ * O dono pode dizer, no gatilho de silêncio, para quem o fluxo é
+ * (`params.publico`) e que etiqueta recebe quem está fora dele
+ * (`params.etiqueta_fora_do_publico`). A MESMA leitura julga o público: fora
+ * dele, nada sai, o contato recebe a etiqueta e a inscrição encerra com o
+ * motivo. Um fluxo de silêncio com essa etiqueta nos segmentos o pega no
+ * próximo sweep (o episódio é por ponteiro). Falha ao pôr a etiqueta NÃO é
+ * falha de leitura: a leitura já disse "fora do público", e sair o passo seria
+ * o defeito que o campo existe para evitar. Ela lança como qualquer erro de
+ * banco do turno, e a fila tenta de novo.
  */
 import type pg from 'pg';
 
@@ -52,6 +64,8 @@ import { runModelCall, type LlmEdgeConfig } from '../edge/llm/run-model-call';
 import type { LeadContext } from '../edge/crm/get-lead-context';
 import type { Queryable } from '../queue/queue';
 import { extrairObjetoJsonDoTexto } from '@/lib/agent-engine/texto/extrair-json-do-texto';
+import type { ServiceBoundary } from '@/lib/atendimento/fronteira';
+import { normalizarTag } from '@/lib/contacts/tag-normalizada';
 import { renderAgora } from '@/lib/tempo/agora';
 
 /**
@@ -67,7 +81,26 @@ export async function porteiroPendente(
   db: Queryable,
   input: { organizationId: string; enrollmentId: string; jobId: string },
 ): Promise<boolean> {
-  const { rows } = await db.query<{ porteiro_pendente: boolean | null }>(
+  return (await porteiroDaInscricao(db, input)) !== null;
+}
+
+/** O que o porteiro lê do gatilho, quando é a vez dele. */
+export interface FluxoDoPorteiro {
+  publico: string | null;
+  /** Já normalizada como etiqueta de contato; só existe com `publico`. */
+  etiquetaForaDoPublico: string | null;
+}
+
+/** `porteiroPendente` com o público do fluxo: `null` quando o porteiro não lê. */
+export async function porteiroDaInscricao(
+  db: Queryable,
+  input: { organizationId: string; enrollmentId: string; jobId: string },
+): Promise<FluxoDoPorteiro | null> {
+  const { rows } = await db.query<{
+    porteiro_pendente: boolean | null;
+    publico?: string | null;
+    etiqueta_fora_do_publico?: string | null;
+  }>(
     `select p.trigger_config->>'kind' = 'silence'
             and not exists (select 1 from followup_enrollment_events ev
                              where ev.organization_id = e.organization_id
@@ -75,13 +108,19 @@ export async function porteiroPendente(
                                and ev.event_type = 'action_sent')
             and not exists (select 1 from send_ledger l
                              where l.organization_id = e.organization_id
-                               and l.job_id = $3) as porteiro_pendente
+                               and l.job_id = $3) as porteiro_pendente,
+            p.trigger_config->'params'->>'publico' as publico,
+            p.trigger_config->'params'->>'etiqueta_fora_do_publico' as etiqueta_fora_do_publico
        from followup_enrollments e
        join followup_flow_pointers p on p.id = e.pointer_id and p.organization_id = e.organization_id
       where e.organization_id = $1 and e.id = $2`,
     [input.organizationId, input.enrollmentId, input.jobId],
   );
-  return rows[0]?.porteiro_pendente === true;
+  const linha = rows[0];
+  if (linha?.porteiro_pendente !== true) return null;
+  const publico = linha.publico?.trim() || null;
+  const etiqueta = publico && linha.etiqueta_fora_do_publico ? normalizarTag(linha.etiqueta_fora_do_publico) : '';
+  return { publico, etiquetaForaDoPublico: etiqueta || null };
 }
 
 const INSTRUCAO = [
@@ -95,16 +134,40 @@ const INSTRUCAO = [
   '- o contato está no meio de um pagamento (pediu ou recebeu link, chave Pix ou dados para pagar; mandou ou ficou de mandar o comprovante);',
   '- o contato e a empresa combinaram o próximo passo (a equipe vai ligar ou responder, o contato vai dar retorno, vai passar no local, pediu para falar outro dia).',
   'Envie quando o contato só parou de responder sem nada fechado nem combinado: é para isso que o follow-up existe. Na dúvida, envie.',
-  '',
-  'Responda SOMENTE com JSON, sem explicação: {"enviar": true ou false, "motivo": "<frase curta em português para a equipe ler, sem nomes, telefones nem valores>"}.',
 ].join('\n');
 
-export function buildPorteiroMessage(context: LeadContext, now: Date, fuso: string): string {
-  return [INSTRUCAO, '', renderAgora(now, fuso), '', '## A conversa (contato + últimas mensagens)', JSON.stringify(context)].join('\n');
+const MOTIVO = '"motivo": "<frase curta em português para a equipe ler, sem nomes, telefones nem valores>"';
+
+/** O texto do público é do DONO do fluxo (configuração), nunca do contato. */
+function secaoDoPublico(publico: string): string {
+  return [
+    '## O público deste follow-up',
+    `A empresa preparou este follow-up para este público: ${publico}`,
+    'Se a conversa mostrar que o contato NÃO faz parte desse público, não envie e marque "fora_do_publico": true. Conclua só pelo que a conversa mostra; na dúvida, o contato faz parte do público.',
+  ].join('\n');
+}
+
+export function buildPorteiroMessage(context: LeadContext, now: Date, fuso: string, publico: string | null = null): string {
+  const formato = publico
+    ? `Responda SOMENTE com JSON, sem explicação: {"enviar": true ou false, "fora_do_publico": true ou false, ${MOTIVO}}.`
+    : `Responda SOMENTE com JSON, sem explicação: {"enviar": true ou false, ${MOTIVO}}.`;
+  return [
+    INSTRUCAO,
+    ...(publico ? ['', secaoDoPublico(publico)] : []),
+    '',
+    formato,
+    '',
+    renderAgora(now, fuso),
+    '',
+    '## A conversa (contato + últimas mensagens)',
+    JSON.stringify(context),
+  ].join('\n');
 }
 
 export interface VereditoDoPorteiro {
   enviar: boolean;
+  /** Só com público configurado; fora do público vence `enviar`. */
+  foraDoPublico: boolean;
   motivo: string;
 }
 
@@ -120,12 +183,51 @@ export function parseVereditoDoPorteiro(text: string): VereditoDoPorteiro | null
   const obj = extrairObjetoJsonDoTexto(text);
   if (obj === null || typeof obj.enviar !== 'boolean') return null;
   const motivo = typeof obj.motivo === 'string' ? obj.motivo.trim().slice(0, MOTIVO_MAX) : '';
-  return { enviar: obj.enviar, motivo: motivo || 'o agente não explicou' };
+  return { enviar: obj.enviar, foraDoPublico: obj.fora_do_publico === true, motivo: motivo || 'o agente não explicou' };
 }
 
 /** O que a inscrição recusada mostra: `cancel_reason`, evento `turn_skipped` e a fila. */
 export function textoDaRecusaDoPorteiro(motivo: string): string {
   return `O agente leu a conversa e não enviou: ${motivo}`;
+}
+
+/** A recusa por público: o motivo do agente e, quando houve, a etiqueta que o contato recebeu. */
+export function textoForaDoPublico(motivo: string, etiqueta: string | null): string {
+  const base = textoDaRecusaDoPorteiro(`o contato está fora do público deste fluxo (${motivo})`);
+  return etiqueta ? `${base}; recebeu a etiqueta "${etiqueta}".` : `${base}.`;
+}
+
+/**
+ * Põe no contato a etiqueta de quem está fora do público, pela MESMA junção
+ * atômica do `add_tag` (`fn_contato_adicionar_etiquetas`, migration 0386), e
+ * emite `contact.tag_added` quando ela é nova, para automações e webhooks que
+ * escutam etiqueta reagirem igual. Uma instrução só: a etiqueta e o evento
+ * entram juntos ou nenhum entra. A retentativa não duplica o evento (a
+ * etiqueta já está lá, `adicionadas` vem vazia). `false` = contato sumido.
+ */
+export async function etiquetarForaDoPublico(
+  db: Queryable,
+  input: { organizationId: string; contactId: string; enrollmentId: string; etiqueta: string; boundary: ServiceBoundary | null },
+): Promise<boolean> {
+  // Sem fronteira, a chave fica de fora e o `emit_event` carimba a origem.
+  const origem = input.boundary ? { service_origin: { kind: 'continuation', boundary: input.boundary } } : {};
+  const { rows } = await db.query<{ resultado: unknown }>(
+    `select r.j as resultado,
+            case when jsonb_array_length(r.j->'adicionadas') > 0 then
+              public.emit_event('contact.tag_added', 'contact', $2::uuid,
+                jsonb_build_object('added_tags', r.j->'adicionadas', 'tags', r.j->'tags') || $4::jsonb,
+                $5::jsonb, $1::uuid)
+            end as evento
+       from (select public.fn_contato_adicionar_etiquetas($1::uuid, $2::uuid, $3::text[]) as j) r`,
+    [
+      input.organizationId,
+      input.contactId,
+      [input.etiqueta],
+      JSON.stringify(origem),
+      JSON.stringify({ actor_kind: 'system', source: 'followup_porteiro', enrollment_id: input.enrollmentId }),
+    ],
+  );
+  return rows[0]?.resultado != null;
 }
 
 /**
@@ -136,7 +238,7 @@ export async function lerAConversaAntesDoEnvio(
   db: pg.Pool,
   cfg: LlmEdgeConfig,
   ids: { tenantId: string; leadId: string; jobId: string },
-  args: { context: LeadContext; fuso: string; model?: string },
+  args: { context: LeadContext; fuso: string; model?: string; publico?: string | null },
   deps: { registry?: ProviderRegistry; log: Logger; clock: () => Date },
 ): Promise<VereditoDoPorteiro> {
   const call = await runModelCall(
@@ -148,7 +250,7 @@ export async function lerAConversaAntesDoEnvio(
       jobId: ids.jobId,
       purpose: 'followup_porteiro',
       ...(args.model !== undefined ? { model: args.model } : {}),
-      messages: [{ role: 'user', content: buildPorteiroMessage(args.context, deps.clock(), args.fuso) }],
+      messages: [{ role: 'user', content: buildPorteiroMessage(args.context, deps.clock(), args.fuso, args.publico ?? null) }],
     },
     { registry: deps.registry, log: deps.log },
   );
@@ -156,5 +258,6 @@ export async function lerAConversaAntesDoEnvio(
   if (veredito === null) {
     throw new Error('porteiro do follow-up: saída do modelo sem veredito reconhecível — turno re-tentado pela fila');
   }
-  return veredito;
+  // Sem público configurado, a marca não tem a que se referir.
+  return args.publico ? veredito : { ...veredito, foraDoPublico: false };
 }

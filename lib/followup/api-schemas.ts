@@ -7,6 +7,10 @@
 import { z } from "zod";
 import { flowGraphSchema } from "./graph-schema";
 import { janelaDoFluxoSchema } from "./janela-do-fluxo";
+import { TAMANHO_MAXIMO_DA_TAG } from "@/lib/contacts/tag-normalizada";
+
+/** Teto do texto do público do fluxo: vai inteiro na leitura do porteiro. */
+export const PUBLICO_MAX = 300;
 
 /** Vocabulário da coluna `surface` (0167). A UI não recorta mais por ela. */
 export const FOLLOWUP_FLOW_SURFACES = ["followup", "crm_automation"] as const;
@@ -54,6 +58,12 @@ export const triggerConfigSchema = z.discriminatedUnion("kind", [
       // Teto de recomeço: inscrição deste fluxo que mandou algo nas últimas N
       // horas barra a próxima (silence-sweep.ts). Ausente = sem teto. Máx. 30 dias.
       reentrada_minima_horas: z.number().int().positive().max(720).optional(),
+      // Para quem é o fluxo, em palavras do dono. O porteiro do primeiro envio
+      // (`followup-porteiro.ts`) lê a conversa e não envia a quem está fora.
+      publico: z.string().trim().min(1).max(PUBLICO_MAX).optional(),
+      // A etiqueta que o contato fora do público recebe; um fluxo com ela nos
+      // segmentos passa a cuidar dele. Só vale com `publico`.
+      etiqueta_fora_do_publico: z.string().trim().min(1).max(TAMANHO_MAXIMO_DA_TAG).optional(),
     }),
     ...CANCEL_ON_REPLY,
   }),

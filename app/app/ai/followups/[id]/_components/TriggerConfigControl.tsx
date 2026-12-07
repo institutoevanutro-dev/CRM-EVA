@@ -20,6 +20,8 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
+import { Textarea } from "@/components/ui/textarea";
+import { normalizarTag, TAMANHO_MAXIMO_DA_TAG } from "@/lib/contacts/tag-normalizada";
 import { useUpdateTriggerConfig } from "@/hooks/followup/useFollowupFlow";
 import { useEtapasDeGatilho } from "@/hooks/followup/useEtapasDeGatilho";
 import { canaisQueEnviam, channelLabel, useChannelSessions } from "@/hooks/channels/useChannelSessions";
@@ -63,6 +65,10 @@ interface TriggerFormState {
   segments: string;
   /** `params.reentrada_minima_horas` como texto do campo; "" = sem limite. */
   reentradaHoras: string;
+  /** `params.publico`: para quem o fluxo é; "" = sem público (o porteiro não julga). */
+  publico: string;
+  /** `params.etiqueta_fora_do_publico`; só vai ao banco com público. */
+  etiquetaForaDoPublico: string;
   stageId: string;
   cancelOnReply: boolean;
   eventTypeIds: string[];
@@ -77,6 +83,8 @@ const DEFAULT_THRESHOLD_MINUTES = 60;
 const MIN_THRESHOLD_MINUTES = 5;
 /** Mesmo teto do schema (`reentrada_minima_horas`, api-schemas.ts). */
 const MAX_REENTRADA_HORAS = 720;
+/** Mesmo teto do schema (`PUBLICO_MAX`, api-schemas.ts). */
+const MAX_PUBLICO = 300;
 
 const KIND_LABEL: Record<TriggerKind, string> = {
   appointment_no_show:"Falta confirmada pela equipe",
@@ -112,7 +120,10 @@ function parseTriggerConfig(raw: Record<string, unknown>): TriggerFormState {
             ? "webhook"
             : "manual";
   const params =
-    (raw.params as { threshold_minutes?: number; segments?: string[]; reentrada_minima_horas?: number; stage_id?: string; event_type_ids?: string[]; channel_session_id?: string } | undefined) ?? {};
+    (raw.params as {
+      threshold_minutes?: number; segments?: string[]; reentrada_minima_horas?: number; publico?: string;
+      etiqueta_fora_do_publico?: string; stage_id?: string; event_type_ids?: string[]; channel_session_id?: string;
+    } | undefined) ?? {};
   return {
     kind,
     eventTypeIds: Array.isArray(params.event_type_ids) ? params.event_type_ids : [],
@@ -124,6 +135,9 @@ function parseTriggerConfig(raw: Record<string, unknown>): TriggerFormState {
     segments: kind === "silence" && Array.isArray(params.segments) ? params.segments.join(", ") : "",
     reentradaHoras:
       kind === "silence" && typeof params.reentrada_minima_horas === "number" ? String(params.reentrada_minima_horas) : "",
+    publico: kind === "silence" && typeof params.publico === "string" ? params.publico : "",
+    etiquetaForaDoPublico:
+      kind === "silence" && typeof params.etiqueta_fora_do_publico === "string" ? params.etiqueta_fora_do_publico : "",
     stageId: kind === "stage_change" && typeof params.stage_id === "string" ? params.stage_id : "",
     cancelOnReply: raw.cancel_on_reply === true,
   };
@@ -152,12 +166,17 @@ function toTriggerConfig(form: TriggerFormState): Record<string, unknown> {
     .split(",")
     .map((s) => s.trim())
     .filter(Boolean);
+  const publico = form.publico.trim();
+  // Normalizada como o contato a guarda: é com ela que os segmentos casam.
+  const etiqueta = publico ? normalizarTag(form.etiquetaForaDoPublico) : "";
   return {
     kind: "silence",
     params: {
       threshold_minutes: form.thresholdMinutes,
       ...(segments.length > 0 ? { segments } : {}),
       ...(form.reentradaHoras.trim() ? { reentrada_minima_horas: Number(form.reentradaHoras) } : {}),
+      ...(publico ? { publico } : {}),
+      ...(etiqueta ? { etiqueta_fora_do_publico: etiqueta } : {}),
     },
     ...cancelOnReply,
   };
@@ -239,7 +258,9 @@ export function TriggerConfigControl({ flowId, triggerConfig }: Props) {
     form.cancelOnReply !== saved.cancelOnReply ||
     (form.kind === "silence" && (form.thresholdMinutes !== saved.thresholdMinutes ||
         form.segments !== saved.segments ||
-        form.reentradaHoras !== saved.reentradaHoras)) ||
+        form.reentradaHoras !== saved.reentradaHoras ||
+        form.publico !== saved.publico ||
+        form.etiquetaForaDoPublico !== saved.etiquetaForaDoPublico)) ||
     (form.kind === "stage_change" && form.stageId !== saved.stageId);
 
   const onSave = () => {
@@ -439,6 +460,34 @@ export function TriggerConfigControl({ flowId, triggerConfig }: Props) {
                     {t("Número inteiro de horas, de 1 a")} {MAX_REENTRADA_HORAS}.
                   </p>
                 )}
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="trigger-publico">{t("Público deste fluxo (opcional)")}</Label>
+                <Textarea
+                  id="trigger-publico"
+                  rows={2}
+                  maxLength={MAX_PUBLICO}
+                  placeholder={t("ex.: empresas, não pessoas físicas")}
+                  value={form.publico}
+                  onChange={(e) => setForm((f) => ({ ...f, publico: e.target.value }))}
+                />
+                <p className="text-xs text-muted-foreground">
+                  {t("Antes da primeira mensagem, o agente lê a conversa e não envia a quem está fora deste público.")}
+                </p>
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="trigger-etiqueta-fora">{t("Etiqueta para quem está fora do público (opcional)")}</Label>
+                <Input
+                  id="trigger-etiqueta-fora"
+                  maxLength={TAMANHO_MAXIMO_DA_TAG}
+                  disabled={!form.publico.trim()}
+                  placeholder={t("ex.: outro-fluxo")}
+                  value={form.etiquetaForaDoPublico}
+                  onChange={(e) => setForm((f) => ({ ...f, etiquetaForaDoPublico: e.target.value }))}
+                />
+                <p className="text-xs text-muted-foreground">
+                  {t("O contato recebe esta etiqueta, e um fluxo de silêncio com ela nos segmentos passa a cuidar dele.")}
+                </p>
               </div>
             </>
           )}

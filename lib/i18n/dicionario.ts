@@ -2487,6 +2487,16 @@ export const DICIONARIO: Traducoes = {
   "ex: vip, carrinho-abandonado": { es: "ej: vip, carrito-abandonado" },
   "Recomeçar no máximo a cada __ horas": { es: "Reiniciar como máximo cada __ horas" },
   "vazio = sem limite": { es: "vacío = sin límite" },
+  "Público deste fluxo (opcional)": { es: "Público de este flujo (opcional)" },
+  "ex.: empresas, não pessoas físicas": { es: "ej.: empresas, no personas físicas" },
+  "Antes da primeira mensagem, o agente lê a conversa e não envia a quem está fora deste público.": {
+    es: "Antes del primer mensaje, el agente lee la conversación y no envía a quien está fuera de este público.",
+  },
+  "Etiqueta para quem está fora do público (opcional)": { es: "Etiqueta para quien está fuera del público (opcional)" },
+  "ex.: outro-fluxo": { es: "ej.: otro-flujo" },
+  "O contato recebe esta etiqueta, e um fluxo de silêncio com ela nos segmentos passa a cuidar dele.": {
+    es: "El contacto recibe esta etiqueta, y un flujo de silencio con ella en los segmentos pasa a encargarse de él.",
+  },
   "Número inteiro de horas, de 1 a": { es: "Número entero de horas, de 1 a" },
   "Cancelar se o lead responder": { es: "Cancelar si el lead responde" },
   "Salvar gatilho": { es: "Guardar disparador" },

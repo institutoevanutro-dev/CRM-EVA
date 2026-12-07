@@ -82,7 +82,14 @@ import {
   type EsperaParaPlanejar,
   type PropostaDeEsperaBruta,
 } from './followup-flow-classify';
-import { lerAConversaAntesDoEnvio, porteiroPendente, textoDaRecusaDoPorteiro } from './followup-porteiro';
+import {
+  etiquetarForaDoPublico,
+  lerAConversaAntesDoEnvio,
+  porteiroDaInscricao,
+  textoDaRecusaDoPorteiro,
+  textoForaDoPublico,
+  type VereditoDoPorteiro,
+} from './followup-porteiro';
 
 const DAY_MS = 86_400_000;
 const HOUR_MS = 3_600_000;
@@ -1076,9 +1083,10 @@ async function runFlowDrivenTurn(
 /**
  * O porteiro do primeiro envio de um follow-up de silêncio (`followup-porteiro.ts`).
  * `envia`: não se aplica, ou a leitura liberou. `recusa`: a leitura viu que a
- * mensagem não faz sentido. `sem_leitura`: a leitura falhou de vez e o passo sai
- * como antes (falha aberta). Enquanto há tentativa e o erro pode passar, lança:
- * a fila tenta de novo e nada saiu.
+ * mensagem não faz sentido, ou que o contato está fora do público do fluxo (e aí
+ * ele recebe a etiqueta configurada). `sem_leitura`: a leitura falhou de vez e o
+ * passo sai como antes (falha aberta). Enquanto há tentativa e o erro pode
+ * passar, lança: a fila tenta de novo e nada saiu.
  */
 async function porteiroDoPrimeiroEnvio(
   deps: FollowupTurnDeps,
@@ -1089,7 +1097,9 @@ async function porteiroDoPrimeiroEnvio(
   enrollmentId: string,
   log: Logger,
 ): Promise<{ kind: 'envia' } | { kind: 'sem_leitura' } | { kind: 'recusa'; reason: string }> {
-  if (!(await porteiroPendente(pool, { organizationId: target.tenantId, enrollmentId, jobId: job.id }))) return { kind: 'envia' };
+  const fluxo = await porteiroDaInscricao(pool, { organizationId: target.tenantId, enrollmentId, jobId: job.id });
+  if (fluxo === null) return { kind: 'envia' };
+  let veredito: VereditoDoPorteiro;
   try {
     const fuso = await fusoDaOrganizacao(pool, target.tenantId, log);
     const lido = await getLeadContext(
@@ -1099,22 +1109,42 @@ async function porteiroDoPrimeiroEnvio(
       { historyLimit: deps.knobs.historyLimit, maxTokens: deps.knobs.maxContextTokens },
     );
     if (!lido.ok) throw new Error(`porteiro do follow-up sem a conversa (${lido.error.code})`);
-    const veredito = await lerAConversaAntesDoEnvio(
+    veredito = await lerAConversaAntesDoEnvio(
       pool,
       deps.llmCfg,
       { tenantId: target.tenantId, leadId: target.leadId, jobId: job.id },
-      { context: lido.context, fuso, ...(deps.knobs.followupAi?.model !== undefined ? { model: deps.knobs.followupAi.model } : {}) },
+      {
+        context: lido.context,
+        fuso,
+        publico: fluxo.publico,
+        ...(deps.knobs.followupAi?.model !== undefined ? { model: deps.knobs.followupAi.model } : {}),
+      },
       { ...(deps.registry !== undefined ? { registry: deps.registry } : {}), log, clock },
     );
-    if (veredito.enviar) return { kind: 'envia' };
-    log.info('primeiro envio do follow-up de silêncio barrado pelo porteiro');
-    return { kind: 'recusa', reason: textoDaRecusaDoPorteiro(veredito.motivo) };
   } catch (err) {
     const terminal = typeof err === 'object' && err !== null && (err as { terminal?: unknown }).terminal === true;
     if (!terminal && job.attempts < job.max_attempts) throw err;
     log.warn('porteiro do follow-up sem leitura: o passo sai como antes', { erro: err instanceof Error ? err.message : String(err) });
     return { kind: 'sem_leitura' };
   }
+  if (veredito.foraDoPublico) {
+    // Fora do try: falhar aqui é erro de banco depois de uma leitura que deu
+    // "fora do público"; sair o passo seria o defeito. A fila tenta de novo.
+    const etiquetado =
+      fluxo.etiquetaForaDoPublico !== null &&
+      (await etiquetarForaDoPublico(pool, {
+        organizationId: target.tenantId,
+        contactId: target.leadId,
+        enrollmentId,
+        etiqueta: fluxo.etiquetaForaDoPublico,
+        boundary: parseServiceBoundary(job.payload.service_boundary),
+      }));
+    log.info('primeiro envio do follow-up de silêncio barrado: contato fora do público do fluxo');
+    return { kind: 'recusa', reason: textoForaDoPublico(veredito.motivo, etiquetado ? fluxo.etiquetaForaDoPublico : null) };
+  }
+  if (veredito.enviar) return { kind: 'envia' };
+  log.info('primeiro envio do follow-up de silêncio barrado pelo porteiro');
+  return { kind: 'recusa', reason: textoDaRecusaDoPorteiro(veredito.motivo) };
 }
 
 /**

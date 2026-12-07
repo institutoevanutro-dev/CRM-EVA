@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto";
 import { afterAll, describe, expect, it } from "vitest";
 import pg from "pg";
 
-import { porteiroPendente } from "@/lib/agent-engine/agent/followup-porteiro";
+import { etiquetarForaDoPublico, porteiroDaInscricao, porteiroPendente } from "@/lib/agent-engine/agent/followup-porteiro";
 import { criarOrigemDeFollowup } from "./followup-service-origin";
 
 /**
@@ -19,7 +19,11 @@ import { criarOrigemDeFollowup } from "./followup-service-origin";
  *  - o job já começou um envio (`send_ledger`) → retentativa depois de queda:
  *    a decisão já foi tomada, reler registraria "não enviou" sobre o que saiu;
  *  - outro gatilho → não lê;
- *  - a inscrição de outra organização → não responde (tenant explícito).
+ *  - a inscrição de outra organização → não responde (tenant explícito);
+ *  - o público do fluxo sai do `trigger_config` como o dono gravou;
+ *  - a etiqueta de quem está fora do público entra pela junção atômica, com UM
+ *    `contact.tag_added` (a retentativa não duplica), e não alcança contato de
+ *    outra organização.
  */
 
 const container = process.env.TEST_DB_CONTAINER;
@@ -66,7 +70,7 @@ async function cenario(trigger: unknown) {
     `insert into job_queue (organization_id, contact_id, kind, payload) values ($1, $2, 'followup_turn', $3) returning id`,
     [org, contato, { service_boundary: boundary, followup_enrollment_id: inscricao, node_id: "primeiro" }],
   )).rows[0]!.id;
-  return { org, contato, inscricao, job, ids: { organizationId: org, enrollmentId: inscricao, jobId: job } };
+  return { org, contato, inscricao, job, boundary, ids: { organizationId: org, enrollmentId: inscricao, jobId: job } };
 }
 
 describe("porteiroPendente — contra o baseline", () => {
@@ -107,3 +111,56 @@ describe("porteiroPendente — contra o baseline", () => {
     expect(await porteiroPendente(pool, { ...a.ids, organizationId: b.org })).toBe(false);
   });
 });
+
+describe("o público do fluxo — contra o baseline", () => {
+  const COM_PUBLICO = {
+    kind: "silence",
+    params: { threshold_minutes: 180, publico: "adultos que procuram tratamento de pele", etiqueta_fora_do_publico: "infantil" },
+  };
+
+  async function eventos(org: string, contato: string) {
+    return (await pool.query<{ payload: Record<string, unknown>; metadata: Record<string, unknown> }>(
+      `select payload, metadata from event_log
+        where organization_id = $1 and event_type = 'contact.tag_added' and entity_id = $2`,
+      [org, contato],
+    )).rows;
+  }
+
+  it("o porteiro lê o público e a etiqueta que o dono gravou", async () => {
+    const c = await cenario(COM_PUBLICO);
+    expect(await porteiroDaInscricao(pool, c.ids)).toEqual({
+      publico: "adultos que procuram tratamento de pele",
+      etiquetaForaDoPublico: "infantil",
+    });
+  });
+
+  it("a etiqueta entra no contato com um contact.tag_added, e a retentativa não duplica", async () => {
+    const c = await cenario(COM_PUBLICO);
+    const input = { organizationId: c.org, contactId: c.contato, enrollmentId: c.inscricao, etiqueta: "infantil", boundary: c.boundary };
+    expect(await etiquetarForaDoPublico(pool, input)).toBe(true);
+    const tags = (await pool.query<{ tags: string[] }>(`select tags from contacts where id = $1`, [c.contato])).rows[0]!.tags;
+    expect(tags).toEqual(["infantil"]);
+    const [evento, ...resto] = await eventos(c.org, c.contato);
+    expect(resto).toHaveLength(0);
+    expect(evento!.payload).toMatchObject({
+      added_tags: ["infantil"],
+      tags: ["infantil"],
+      service_origin: { kind: "continuation", boundary: { conversation_id: c.boundary.conversation_id } },
+    });
+    expect(evento!.metadata).toMatchObject({ source: "followup_porteiro", enrollment_id: c.inscricao });
+
+    expect(await etiquetarForaDoPublico(pool, input)).toBe(true);
+    expect(await eventos(c.org, c.contato)).toHaveLength(1);
+  });
+
+  it("não alcança o contato de outra organização", async () => {
+    const a = await cenario(COM_PUBLICO);
+    const b = await cenario(COM_PUBLICO);
+    const input = { organizationId: b.org, contactId: a.contato, enrollmentId: b.inscricao, etiqueta: "infantil", boundary: null };
+    expect(await etiquetarForaDoPublico(pool, input)).toBe(false);
+    const tags = (await pool.query<{ tags: string[] | null }>(`select tags from contacts where id = $1`, [a.contato])).rows[0]!.tags;
+    expect(tags ?? []).toEqual([]);
+    expect(await eventos(b.org, a.contato)).toHaveLength(0);
+  });
+});
+
