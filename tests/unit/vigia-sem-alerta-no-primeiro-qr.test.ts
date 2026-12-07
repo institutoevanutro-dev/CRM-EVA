@@ -16,14 +16,14 @@ import type * as ClienteWaha from "@/lib/waha/client";
  * — com push — para quem está com o celular na mão olhando para o QR. Estes
  * casos entram pela rota e pelo roteador do webhook reais e contam o aviso
  * GRAVADO; os controles provam que conexão já pareada (com número OU com
- * conversa, porque o número pode faltar num canal que já atendeu), transporte
- * fora do ar e a API oficial continuam avisando.
+ * mensagem que passou pelo WhatsApp, porque o número pode faltar num canal que
+ * já atendeu), transporte fora do ar e a API oficial continuam avisando.
  */
 const duble = vi.hoisted(() => {
   const db = {
     sessoes: [] as Array<Record<string, unknown>>,
-    conversas: [] as Array<Record<string, unknown>>,
-    erroConversas: null as { message: string } | null,
+    mensagens: [] as Array<Record<string, unknown>>,
+    erroMensagens: null as { message: string } | null,
     telefone: null as string | null,
     ops: [] as Array<{ tabela: string; op: string; payload?: unknown }>,
     saude: null as unknown,
@@ -37,12 +37,12 @@ const duble = vi.hoisted(() => {
         get(_alvo, prop) {
           if (prop === "limit")
             return async () =>
-              tabela === "conversations"
-                ? { data: db.erroConversas ? null : db.conversas, error: db.erroConversas }
+              tabela === "messages"
+                ? { data: db.erroMensagens ? null : db.mensagens, error: db.erroMensagens }
                 : { data: db.sessoes, error: null };
-          if (prop === "eq")
-            return (coluna: string, valor: unknown) => {
-              db.ops.push({ tabela, op: "eq", payload: [coluna, valor] });
+          if (prop === "eq" || prop === "not")
+            return (...args: unknown[]) => {
+              db.ops.push({ tabela, op: prop, payload: args });
               return proxy;
             };
           if (prop === "maybeSingle")
@@ -124,8 +124,8 @@ function avisosGravados(): number {
 beforeEach(() => {
   db.ops = [];
   db.telefone = null;
-  db.conversas = [];
-  db.erroConversas = null;
+  db.mensagens = [];
+  db.erroMensagens = null;
 });
 
 describe("vigia de saúde no primeiro pareamento por QR", () => {
@@ -133,12 +133,12 @@ describe("vigia de saúde no primeiro pareamento por QR", () => {
     { cenario: "primeiro QR", provider: "waha", status: "SCAN_QR_CODE", avisos: 0 },
     { cenario: "primeiro QR expirado", provider: "waha", status: "FAILED", avisos: 0 },
     { cenario: "QR de conexão já pareada", provider: "waha", status: "SCAN_QR_CODE", telefone: "+5511999990001", avisos: 1 },
-    { cenario: "QR de conexão sem número que já conversou", provider: "waha", status: "SCAN_QR_CODE", conversou: true, avisos: 1 },
-    { cenario: "FAILED de conexão sem número que já conversou", provider: "waha", status: "FAILED", conversou: true, avisos: 1 },
-    { cenario: "consulta de conversas falhou", provider: "waha", status: "SCAN_QR_CODE", erroNaConsulta: true, avisos: 1 },
+    { cenario: "QR de conexão sem número que já trocou mensagem", provider: "waha", status: "SCAN_QR_CODE", trocouMensagem: true, avisos: 1 },
+    { cenario: "FAILED de conexão sem número que já trocou mensagem", provider: "waha", status: "FAILED", trocouMensagem: true, avisos: 1 },
+    { cenario: "consulta de mensagens falhou", provider: "waha", status: "SCAN_QR_CODE", erroNaConsulta: true, avisos: 1 },
     { cenario: "transporte fora do ar", provider: "waha", status: null, avisos: 1 },
     { cenario: "API oficial sem número", provider: "meta_cloud", status: "FAILED", avisos: 1 },
-  ])("$cenario abre $avisos aviso(s)", async ({ provider, status, telefone, conversou, erroNaConsulta, avisos }) => {
+  ])("$cenario abre $avisos aviso(s)", async ({ provider, status, telefone, trocouMensagem, erroNaConsulta, avisos }) => {
     db.sessoes = [
       {
         id: "s1",
@@ -153,8 +153,8 @@ describe("vigia de saúde no primeiro pareamento por QR", () => {
         provider,
       },
     ];
-    if (conversou) db.conversas = [{ id: "c1" }];
-    if (erroNaConsulta) db.erroConversas = { message: "timeout" };
+    if (trocouMensagem) db.mensagens = [{ id: "m1" }];
+    if (erroNaConsulta) db.erroMensagens = { message: "timeout" };
     db.saude = { reachable: status !== null, status, detail: status === null ? "ECONNREFUSED" : null };
 
     const res = await GET({ headers: new Headers({ authorization: `Bearer ${duble.segredo}` }) } as never);
@@ -165,17 +165,20 @@ describe("vigia de saúde no primeiro pareamento por QR", () => {
     expect(avisosGravados()).toBe(avisos);
   });
 
-  it("a conversa procurada é a DESTA conexão, nesta organização", async () => {
+  it("a mensagem procurada é a DESTA conexão, nesta organização, e passou pelo WhatsApp", async () => {
     db.sessoes = [
       { id: "s1", organization_id: "org-1", status: "STARTING", display_name: "Vendas", phone_number: null, archived_at: null, metadata: {}, provider: "waha" },
     ];
     db.saude = { reachable: true, status: "SCAN_QR_CODE", detail: null };
 
     await GET({ headers: new Headers({ authorization: `Bearer ${duble.segredo}` }) } as never);
-    const filtros = db.ops.filter((o) => o.tabela === "conversations" && o.op === "eq").map((o) => o.payload);
+    const filtros = db.ops.filter((o) => o.tabela === "messages" && o.op !== "select").map((o) => [o.op, o.payload]);
+    // Sem o `external_id`, o envio que falhou num canal nunca pareado contaria
+    // como "já esteve no ar", e o primeiro QR voltaria a abrir o crítico.
     expect(filtros).toEqual([
-      ["organization_id", "org-1"],
-      ["channel_session_id", "s1"],
+      ["eq", ["organization_id", "org-1"]],
+      ["eq", ["channel_session_id", "s1"]],
+      ["not", ["external_id", "is", null]],
     ]);
   });
 });
@@ -190,7 +193,7 @@ describe("webhook de status no primeiro pareamento por QR", () => {
     );
   }
 
-  it.each(["SCAN_QR_CODE", "FAILED"])("%s numa sessão sem número e sem conversa não avisa", async (status) => {
+  it.each(["SCAN_QR_CODE", "FAILED"])("%s numa sessão sem número e sem mensagem não avisa", async (status) => {
     await despacha(status);
     expect(avisosGravados()).toBe(0);
   });
@@ -201,8 +204,8 @@ describe("webhook de status no primeiro pareamento por QR", () => {
     expect(avisosGravados()).toBe(1);
   });
 
-  it.each(["SCAN_QR_CODE", "FAILED"])("%s sem número, mas com conversa já trocada, continua avisando", async (status) => {
-    db.conversas = [{ id: "c1" }];
+  it.each(["SCAN_QR_CODE", "FAILED"])("%s sem número, mas com mensagem já trocada, continua avisando", async (status) => {
+    db.mensagens = [{ id: "m1" }];
     await despacha(status);
     expect(avisosGravados()).toBe(1);
   });

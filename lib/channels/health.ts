@@ -393,7 +393,11 @@ interface SessaoParaVigiar {
  *
  *   - `phone_number` gravado — o número só é espelhado em `WORKING`
  *     (`numeroObservadoDaSessao`), pela tela de Conexões e pelo assistente;
- *   - alguma conversa por esta conexão — mensagem só passa por número no ar.
+ *   - alguma mensagem com `external_id` por esta conexão — o id é do WhatsApp:
+ *     a recebida e a do celular já chegam com ele, e a enviada pelo CRM só o
+ *     ganha quando o transporte a aceitou. Conversa NÃO serve: o
+ *     `fn_service_begin` abre conversa no canal mais antigo mesmo sem nenhum
+ *     no ar, e o envio que falha deixa a mensagem com `external_id` nulo.
  *
  * O segundo existe porque o número pode faltar num canal que já atendeu: a
  * trava de número único (23505) recusa o espelho, ou ninguém abriu a tela que
@@ -416,13 +420,14 @@ export async function numeroNoPareamentoInicial(
   ) {
     return undefined;
   }
-  // `conversations`, e não `messages`: as duas provam o mesmo e nenhuma tem
-  // índice em `channel_session_id`; a de conversas é ordens de grandeza menor.
+  // `idx_messages_channel_session_id` (0247) responde mesmo quando não há
+  // nenhuma: é o caso comum aqui, a conexão abandonada no QR.
   const { data, error } = await admin
-    .from("conversations")
+    .from("messages")
     .select("id")
     .eq("organization_id", s.organization_id)
     .eq("channel_session_id", s.id)
+    .not("external_id", "is", null)
     .limit(1);
   return error || (data ?? []).length > 0 ? undefined : null;
 }
