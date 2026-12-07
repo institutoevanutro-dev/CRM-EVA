@@ -5431,7 +5431,26 @@ with ranked as (
 update public.contacts c set is_merged_into = r.canonical_id, merged_at = now()
 from ranked r where c.id = r.id and r.id <> r.canonical_id;
 
-update public.conversations       t set contact_id = c.is_merged_into from public.contacts c where t.contact_id = c.id and c.is_merged_into is not null;
+-- A conversa 1:1 que colidiria com a do principal no mesmo canal FICA na lápide
+-- — a mesma decisão de `fn_mesclar_contatos` (passo 5, `nao_repontado`). Sem a
+-- guarda, depois de uma fusão com colisão o `update` inteiro falhava a cada
+-- re-aplicação do baseline (ERROR no update.sh) e nem as conversas que cabiam
+-- eram repontadas.
+-- A guarda SÓ vale com `uniq_conversations_1to1_per_contact_session` de pé.
+-- Num clone de antes da 0027 o índice ainda não existe (nasce no passo C, logo
+-- abaixo), e ali quem cria a colisão é o próprio B1: o certo é repontar tudo e
+-- deixar o B2 juntar as conversas duplicadas, como a migration 0027 faz. Com o
+-- índice de pé, a colisão veio da fusão pela tela e a conversa fica na lápide.
+-- Nos blocos da 0122 e da 0198 o índice sempre existe. Prova:
+-- tests/invariants/reaplicar-baseline-com-conversa-na-lapide.test.ts.
+update public.conversations       t set contact_id = c.is_merged_into from public.contacts c where t.contact_id = c.id and c.is_merged_into is not null
+  and not (to_regclass('public.uniq_conversations_1to1_per_contact_session') is not null and t.is_group = false and exists (
+    select 1 from public.conversations w join public.contacts wc on wc.id = w.contact_id
+     where w.organization_id = t.organization_id and w.channel_session_id = t.channel_session_id
+       and w.is_group = false
+       and (wc.id = c.is_merged_into                                    -- o principal já tem conversa ali
+            or (wc.is_merged_into = c.is_merged_into and w.id < t.id))  -- outra lápide dele vai primeiro
+  ));
 update public.messages            t set contact_id = c.is_merged_into from public.contacts c where t.contact_id = c.id and c.is_merged_into is not null;
 update public.ai_agent_runs       t set contact_id = c.is_merged_into from public.contacts c where t.contact_id = c.id and c.is_merged_into is not null;
 update public.crm_lead_activities t set contact_id = c.is_merged_into from public.contacts c where t.contact_id = c.id and c.is_merged_into is not null;
@@ -12038,7 +12057,15 @@ update public.contacts c
   from ranked r
  where c.id = r.id and r.id <> r.canonical_id;
 
-update public.conversations       t set contact_id = c.is_merged_into from public.contacts c where t.contact_id = c.id and c.is_merged_into is not null;
+-- Conversa que colidiria fica na lápide: ver a guarda no bloco da 0027.
+update public.conversations       t set contact_id = c.is_merged_into from public.contacts c where t.contact_id = c.id and c.is_merged_into is not null
+  and not (t.is_group = false and exists (
+    select 1 from public.conversations w join public.contacts wc on wc.id = w.contact_id
+     where w.organization_id = t.organization_id and w.channel_session_id = t.channel_session_id
+       and w.is_group = false
+       and (wc.id = c.is_merged_into                                    -- o principal já tem conversa ali
+            or (wc.is_merged_into = c.is_merged_into and w.id < t.id))  -- outra lápide dele vai primeiro
+  ));
 update public.messages            t set contact_id = c.is_merged_into from public.contacts c where t.contact_id = c.id and c.is_merged_into is not null;
 update public.ai_agent_runs       t set contact_id = c.is_merged_into from public.contacts c where t.contact_id = c.id and c.is_merged_into is not null;
 update public.crm_lead_activities t set contact_id = c.is_merged_into from public.contacts c where t.contact_id = c.id and c.is_merged_into is not null;
@@ -14571,19 +14598,33 @@ delete from public.lead_state l
       where w.contact_id = c.is_merged_into and w.organization_id = l.organization_id
    );
 
+-- Os quatro status vivos de `idx_followup_enrollments_one_live`, nos dois lados
+-- (com três, `paused_manual` no principal deixava o `active` da lápide passar e o
+-- repontamento abaixo dava ERROR a cada update), e várias lápides do mesmo
+-- principal sem acompanhamento nele: fica o de menor id, os outros são
+-- cancelados. Prova: tests/invariants/reaplicar-baseline-com-conversa-na-lapide.test.ts.
 update public.followup_enrollments e
    set status = 'cancelled', cancel_reason = 'nono_digito_merge', next_eval_at = null, updated_at = now()
   from public.contacts c
  where e.contact_id = c.id and c.is_merged_into is not null
-   and e.status in ('active', 'waiting_reply', 'paused_handoff')
+   and e.status in ('active', 'waiting_reply', 'paused_handoff', 'paused_manual')
    and exists (
-     select 1 from public.followup_enrollments w
+     select 1 from public.followup_enrollments w join public.contacts wc on wc.id = w.contact_id
       where w.organization_id = e.organization_id
-        and w.contact_id = c.is_merged_into
-        and w.status in ('active', 'waiting_reply', 'paused_handoff')
+        and w.status in ('active', 'waiting_reply', 'paused_handoff', 'paused_manual')
+        and (wc.id = c.is_merged_into                                    -- o principal já tem um vivo
+             or (wc.is_merged_into = c.is_merged_into and w.id < e.id))  -- outra lápide dele vai primeiro
    );
 
-update public.conversations       t set contact_id = c.is_merged_into from public.contacts c where t.contact_id = c.id and c.is_merged_into is not null;
+-- Conversa que colidiria fica na lápide: ver a guarda no bloco da 0027.
+update public.conversations       t set contact_id = c.is_merged_into from public.contacts c where t.contact_id = c.id and c.is_merged_into is not null
+  and not (t.is_group = false and exists (
+    select 1 from public.conversations w join public.contacts wc on wc.id = w.contact_id
+     where w.organization_id = t.organization_id and w.channel_session_id = t.channel_session_id
+       and w.is_group = false
+       and (wc.id = c.is_merged_into                                    -- o principal já tem conversa ali
+            or (wc.is_merged_into = c.is_merged_into and w.id < t.id))  -- outra lápide dele vai primeiro
+  ));
 update public.messages            t set contact_id = c.is_merged_into from public.contacts c where t.contact_id = c.id and c.is_merged_into is not null;
 update public.ai_agent_runs       t set contact_id = c.is_merged_into from public.contacts c where t.contact_id = c.id and c.is_merged_into is not null;
 update public.crm_lead_activities t set contact_id = c.is_merged_into from public.contacts c where t.contact_id = c.id and c.is_merged_into is not null;
@@ -14604,7 +14645,15 @@ update public.lead_notes          t set contact_id = c.is_merged_into from publi
 update public.before_send_traces  t set contact_id = c.is_merged_into from public.contacts c where t.contact_id = c.id and c.is_merged_into is not null;
 update public.followup_enrollments t set contact_id = c.is_merged_into from public.contacts c where t.contact_id = c.id and c.is_merged_into is not null;
 update public.demandas            t set contact_id = c.is_merged_into from public.contacts c where t.contact_id = c.id and c.is_merged_into is not null;
-update public.contact_field_proposals t set contact_id = c.is_merged_into from public.contacts c where t.contact_id = c.id and c.is_merged_into is not null;
+-- A proposta pendente que colidiria em `uq_contact_field_proposals_uma_viva` FICA
+-- na lápide, como a fusão a deixa (passo 5): mesma guarda das conversas.
+update public.contact_field_proposals t set contact_id = c.is_merged_into from public.contacts c where t.contact_id = c.id and c.is_merged_into is not null
+  and not (t.status = 'pending' and exists (
+    select 1 from public.contact_field_proposals w join public.contacts wc on wc.id = w.contact_id
+     where w.organization_id = t.organization_id and w.campo = t.campo and w.status = 'pending'
+       and (wc.id = c.is_merged_into                                    -- o principal já tem uma pendente
+            or (wc.is_merged_into = c.is_merged_into and w.id < t.id))  -- outra lápide dele vai primeiro
+  ));
 
 -- 3 · quem só tinha a grafia de 12 dígitos ganha o nono. Pula se o canônico
 -- já pertence a outro contato vivo (o passo 2 deveria ter fundido; isto é o
