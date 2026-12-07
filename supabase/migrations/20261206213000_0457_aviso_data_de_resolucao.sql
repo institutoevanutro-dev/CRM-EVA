@@ -25,6 +25,12 @@
 -- Um aviso resolvido que continua resolvido fica com o que tinha: quem já tinha
 -- data não a perde, e o aviso antigo, resolvido antes de a coluna existir, não
 -- ganha uma data inventada (só a que um escritor mandar de propósito).
+--
+-- Quem escreve o ESTADO está resolvendo; quem escreve SÓ a data está corrigindo.
+-- Por isso são dois gatilhos sobre a mesma função. O do estado aplica a regra
+-- inteira. O da data só age quando o aviso não está resolvido, onde a data não
+-- pode existir; num aviso resolvido, o `update` só da data é obedecido: é a
+-- correção feita de propósito, e um gatilho que a engolisse calado seria armadilha.
 create or replace function public.fn_agent_inbox_resolved_at()
 returns trigger language plpgsql set search_path = public as $$
 begin
@@ -35,7 +41,8 @@ begin
   -- `old` só existe no UPDATE: o INSERT nunca chega a lê-lo.
   if tg_op = 'UPDATE' then
     if old.status = 'resolved' then
-      -- já estava resolvido: a primeira data vale; sem data, só a que o escritor mandar
+      -- escreveu o estado num aviso já resolvido: a primeira data vale; sem data,
+      -- só a que o escritor mandar
       new.resolved_at := coalesce(old.resolved_at, new.resolved_at);
       return new;
     end if;
@@ -48,9 +55,16 @@ $$;
 -- gatilho não pede EXECUTE a quem escreve na tabela.
 revoke execute on function public.fn_agent_inbox_resolved_at() from public, anon, authenticated;
 
+-- Quem escreve o estado (insert, update, `on conflict do update`): a regra inteira.
 create or replace trigger trg_agent_inbox_resolved_at
-  before insert or update of status, resolved_at on public.agent_inbox_items
+  before insert or update of status on public.agent_inbox_items
   for each row execute function public.fn_agent_inbox_resolved_at();
+
+-- Quem escreve só a data: fora do resolvido ela não pode existir, e a função a limpa.
+create or replace trigger trg_agent_inbox_resolved_at_so_a_data
+  before update of resolved_at on public.agent_inbox_items
+  for each row when (new.status is distinct from 'resolved')
+  execute function public.fn_agent_inbox_resolved_at();
 
 -- Cura do que já estava contraditório: aberto (ou visto) com data de resolução.
 -- Resolvido sem data fica como está: não há de onde tirar a data verdadeira.

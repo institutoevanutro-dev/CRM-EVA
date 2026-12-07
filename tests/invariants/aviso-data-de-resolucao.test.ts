@@ -118,11 +118,35 @@ describe("a data segue o estado, escreva quem escrever", () => {
     expect(await ler(id)).toEqual({ status: estado, resolved_at: null });
   });
 
-  it("resolver de novo não muda a data: a primeira vale", async () => {
+  it("resolver de novo sem dizer quando mantém a data que já tinha", async () => {
+    const id = await aviso();
+    await query("update agent_inbox_items set status='resolved', resolved_at='2026-12-01T10:00:00Z' where id=$1", [id]);
+    await query("update agent_inbox_items set status='resolved' where id=$1", [id]);
+    expect((await ler(id)).resolved_at?.toISOString()).toBe("2026-12-01T10:00:00.000Z");
+  });
+
+  // Duas abas, dois caminhos: quem RESOLVE um aviso já resolvido escreve o estado,
+  // e a data que vier junto não desloca a primeira.
+  it("resolver de novo mandando outra data não muda a data: a primeira vale", async () => {
     const id = await aviso();
     await query("update agent_inbox_items set status='resolved', resolved_at='2026-12-01T10:00:00Z' where id=$1", [id]);
     await query("update agent_inbox_items set status='resolved', resolved_at=now() where id=$1", [id]);
     expect((await ler(id)).resolved_at?.toISOString()).toBe("2026-12-01T10:00:00.000Z");
+  });
+
+  // Quem escreve SÓ a data está corrigindo, não resolvendo: o gatilho não engole a
+  // correção. É a forma do semeador de `lgpd-caso-anonimiza.test.ts` (nasce
+  // resolvido, a data vem num segundo comando) e de qualquer conserto de dados.
+  it("num aviso já resolvido, a data escrita sozinha, de propósito, é obedecida", async () => {
+    const id = await aviso({ status: "resolved" });
+    await query("update agent_inbox_items set resolved_at='2026-01-15T12:00:00Z' where id=$1", [id]);
+    expect((await ler(id)).resolved_at?.toISOString()).toBe("2026-01-15T12:00:00.000Z");
+  });
+
+  it("num aviso aberto, a data escrita sozinha não fica", async () => {
+    const id = await aviso();
+    await query("update agent_inbox_items set resolved_at=now() where id=$1", [id]);
+    expect(await ler(id)).toEqual({ status: "open", resolved_at: null });
   });
 
   it("nasce aberto sem data, mesmo que o escritor mande uma", async () => {
