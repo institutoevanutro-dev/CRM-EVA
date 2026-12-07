@@ -9402,6 +9402,29 @@ export const DICIONARIO: Traducoes = {
   "Uma tarefa do assistente falhou e parou de tentar": {
     es: "Una tarea del asistente falló y dejó de intentarlo",
   },
+  // Avisos técnicos do motor em frase de gente (lib/ai/agent-inbox-copy.ts, textoDeGenteDoAviso).
+  "O sistema desistiu de uma tarefa depois de várias tentativas": {
+    es: "El sistema desistió de una tarea después de varios intentos",
+  },
+  "O sistema tentou de novo algumas vezes e parou. O motivo está no detalhe técnico, para quem administra.": {
+    es: "El sistema lo intentó de nuevo algunas veces y se detuvo. El motivo está en el detalle técnico, para quien administra.",
+  },
+  "Uma rotina agendada foi desligada depois de falhar": {
+    es: "Una rutina programada fue desactivada después de fallar",
+  },
+  "Ela não volta a rodar sozinha. O motivo está no detalhe técnico, para quem administra.": {
+    es: "No vuelve a ejecutarse sola. El motivo está en el detalle técnico, para quien administra.",
+  },
+  "O assistente pediu que uma pessoa assuma esta conversa": {
+    es: "El asistente pidió que una persona asuma esta conversación",
+  },
+  "O custo de IA por resposta está acima do esperado": {
+    es: "El costo de IA por respuesta está por encima de lo esperado",
+  },
+  "O assistente não está reaproveitando as instruções que já leu, e cada resposta sai mais cara. O detalhe técnico diz quanto, para quem administra.": {
+    es: "El asistente no está reutilizando las instrucciones que ya leyó, y cada respuesta sale más cara. El detalle técnico dice cuánto, para quien administra.",
+  },
+  "Detalhe técnico": { es: "Detalle técnico" },
   "Um evento recebido não pôde ser processado": { es: "Un evento recibido no se pudo procesar" },
   "O orçamento de IA foi atingido": { es: "Se alcanzó el presupuesto de IA" },
   "O assistente passou um atendimento para um humano": {

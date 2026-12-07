@@ -1,9 +1,14 @@
+import fs from "node:fs";
+
 import { describe, expect, it } from "vitest";
+import { DICIONARIO } from "@/lib/i18n/dicionario";
 import {
+  AVISOS_EM_LINGUAGEM_DE_GENTE,
   copyDaPromessaSemDono,
   kindLabel,
   KIND_LABEL,
   SEVERITY_LABEL,
+  textoDeGenteDoAviso,
   type PromessaSemDono,
 } from "./agent-inbox-copy";
 
@@ -124,5 +129,65 @@ describe("copyDaPromessaSemDono — o aviso só afirma o que foi apurado", () =>
         expect(texto.toLowerCase(), `jargão "${jargao}" no texto de ${porque}`).not.toContain(jargao);
       }
     }
+  });
+});
+
+/**
+ * O TÍTULO DE QUEM PROGRAMA VIRA FRASE — e só ele.
+ *
+ * A chave é o título EXATO que o emissor grava (uma constante nossa, sem dado de
+ * gente). Não é o `kind`: o mesmo `job_dead` também sai com título escrito para
+ * gente ("Resposta registrada; atendimento mudou"), e esse fica como veio.
+ */
+describe("textoDeGenteDoAviso — o aviso técnico em linguagem de gente", () => {
+  /** Onde cada título é gravado. Título novo no mapa sem emissor aqui = vermelho. */
+  const EMISSOR: Record<string, string> = {
+    "Job descartado após esgotar tentativas": "lib/agent-engine/queue/queue.ts",
+    "Cron desabilitado após falha de disparo": "lib/agent-engine/cron/scheduler.ts",
+    "Handoff humano solicitado — assumir a conversa": "lib/agent-engine/agent/human-handoff.ts",
+    "Cache hit de prompt abaixo do alvo — custo por run acima do esperado": "lib/agent-engine/obs/metrics.ts",
+  };
+  const titulos = [...AVISOS_EM_LINGUAGEM_DE_GENTE.keys()];
+
+  it("os quatro avisos técnicos da varredura têm frase", () => {
+    expect(titulos.sort()).toEqual(Object.keys(EMISSOR).sort());
+  });
+
+  it("a frase não repete o jargão que veio tirar", () => {
+    for (const [titulo, texto] of AVISOS_EM_LINGUAGEM_DE_GENTE) {
+      const frase = `${texto.titulo} ${texto.corpo ?? ""}`;
+      expect(frase, titulo).not.toMatch(/\b(job|cron|handoff|cache|run|prompt|kind|attempts)\b/i);
+      expect(texto.titulo, titulo).not.toBe(titulo);
+    }
+  });
+
+  it("toda frase tem espanhol: sem isso quem escolheu espanhol lê português", () => {
+    for (const [titulo, texto] of AVISOS_EM_LINGUAGEM_DE_GENTE) {
+      for (const frase of [texto.titulo, texto.corpo].filter((f): f is string => Boolean(f))) {
+        expect(DICIONARIO[frase]?.es, `${titulo}: «${frase}» sem espanhol`).toBeTruthy();
+      }
+    }
+    expect(DICIONARIO["Detalhe técnico"]?.es).toBeTruthy();
+  });
+
+  it("o título ainda é o que o emissor grava — se ele mudar lá, o mapa para de casar em silêncio", () => {
+    for (const titulo of titulos) {
+      const arquivo = EMISSOR[titulo];
+      expect(arquivo, `declare o emissor de «${titulo}»`).toBeTruthy();
+      expect(fs.readFileSync(arquivo!, "utf8"), `${arquivo} não grava mais «${titulo}»`).toContain(titulo);
+    }
+  });
+
+  it("título de gente, ou qualquer outro, fica como veio", () => {
+    expect(textoDeGenteDoAviso("Fernando Rocha pediu para falar com uma pessoa")).toBeNull();
+    expect(textoDeGenteDoAviso("Resposta registrada; atendimento mudou")).toBeNull();
+    // O título é dado de runtime: nome de propriedade herdada não pode virar "frase".
+    expect(textoDeGenteDoAviso("constructor")).toBeNull();
+    expect(textoDeGenteDoAviso("")).toBeNull();
+  });
+
+  it("o corpo só é trocado quando o gravado é técnico; o do pedido de uma pessoa tem o resumo da conversa", () => {
+    expect(textoDeGenteDoAviso("Job descartado após esgotar tentativas")?.corpo).toBeTruthy();
+    expect(textoDeGenteDoAviso("Handoff humano solicitado — assumir a conversa")?.corpo).toBeUndefined();
   });
 });

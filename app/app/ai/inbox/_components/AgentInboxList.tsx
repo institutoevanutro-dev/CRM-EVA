@@ -28,7 +28,7 @@ import {
   useUpdateInboxItem,
   type AgentInboxItem,
 } from "@/hooks/ai/useAgentInbox";
-import { kindLabel, SEVERITY_LABEL, type AgentInboxSeverity } from "@/lib/ai/agent-inbox-copy";
+import { kindLabel, SEVERITY_LABEL, textoDeGenteDoAviso, type AgentInboxSeverity } from "@/lib/ai/agent-inbox-copy";
 import { Bell, Check } from "@/lib/ui/icons";
 import { useT } from "@/hooks/i18n/useT";
 import { useFocoNaPrimeiraNova } from "@/hooks/ui/useFocoNaPrimeiraNova";
@@ -440,6 +440,7 @@ function InboxRow({
     addSuffix: true,
     locale: localeDaData,
   });
+  const deGente = textoDeGenteDoAviso(item.title);
   return (
     <li className="flex flex-wrap items-start gap-3 px-4 py-3" data-testid="inbox-item">
       {/* Largura fixa: com o selo do tamanho da palavra, os títulos ficavam desalinhados. */}
@@ -456,12 +457,27 @@ function InboxRow({
             frase inteira, que nunca casa) e, quando casa, troca a palavra que a pessoa
             cadastrou por outra que ela não sabe procurar.
             O que continua traduzido é o que é NOSSO: severidade, rótulo do kind,
-            orientação e rótulo do destino. */}
-        <p className="text-sm font-medium">{item.title}</p>
+            orientação e rótulo do destino.
+            A EXCEÇÃO é o título que é uma constante nossa escrita para quem programa
+            ("Job descartado…"): `textoDeGenteDoAviso` dá a frase, que vai por t(); o
+            corpo gravado, quando é técnico, fica inteiro em "Detalhe técnico". */}
+        <p className="text-sm font-medium">{deGente ? t(deGente.titulo) : item.title}</p>
         <p className="text-xs text-muted-foreground">
           {noAssunto ? when : `${kindLabel(item.kind, t)} · ${when}`}
         </p>
-        {item.body ? <p className="mt-1 text-xs text-muted-foreground">{item.body}</p> : null}
+        {deGente?.corpo ? (
+          <>
+            <p className="mt-1 text-xs text-muted-foreground">{t(deGente.corpo)}</p>
+            {item.body ? (
+              <details className="mt-1 text-xs text-muted-foreground">
+                <summary className="cursor-pointer">{t("Detalhe técnico")}</summary>
+                <p className="mt-1 whitespace-pre-wrap break-all font-mono">{item.body}</p>
+              </details>
+            ) : null}
+          </>
+        ) : item.body ? (
+          <p className="mt-1 text-xs text-muted-foreground">{item.body}</p>
+        ) : null}
         {item.destination.orientacao ? <p className="mt-2 text-xs text-muted-foreground">{t(item.destination.orientacao)}</p> : null}
         {item.destination.estado === "disponivel" ? (
           <Button asChild size="sm" variant="link" className="mt-1 h-auto whitespace-normal px-0 text-left">

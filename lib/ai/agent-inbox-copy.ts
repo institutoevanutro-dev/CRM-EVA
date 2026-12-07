@@ -108,6 +108,52 @@ export function kindLabel(kind: string, t: (texto: string) => string = (texto) =
   return t((KIND_LABEL as Record<string, string>)[kind] ?? "Aviso do assistente");
 }
 
+/**
+ * Os avisos que o motor grava com título de quem programa, e a frase que quem lê
+ * a Central vê no lugar.
+ *
+ * A chave é o TÍTULO exato do emissor (constante nossa, sem dado de gente), não o
+ * `kind`: o mesmo `job_dead` também sai com título escrito para gente, e esse
+ * fica como veio. Por ser na leitura, vale também para os avisos já gravados.
+ *
+ * `corpo` presente = o corpo gravado é técnico e a tela o guarda em "Detalhe
+ * técnico", inteiro (é nele que está o motivo). `corpo` ausente = o corpo gravado
+ * já é de gente (motivo e resumo da conversa) e continua à vista.
+ *
+ * `Map`, não objeto: o título é dado de runtime, e "constructor" num objeto
+ * devolveria uma função.
+ */
+export const AVISOS_EM_LINGUAGEM_DE_GENTE: ReadonlyMap<string, { titulo: string; corpo?: string }> = new Map([
+  [
+    "Job descartado após esgotar tentativas",
+    {
+      titulo: "O sistema desistiu de uma tarefa depois de várias tentativas",
+      corpo: "O sistema tentou de novo algumas vezes e parou. O motivo está no detalhe técnico, para quem administra.",
+    },
+  ],
+  [
+    "Cron desabilitado após falha de disparo",
+    {
+      titulo: "Uma rotina agendada foi desligada depois de falhar",
+      corpo: "Ela não volta a rodar sozinha. O motivo está no detalhe técnico, para quem administra.",
+    },
+  ],
+  ["Handoff humano solicitado — assumir a conversa", { titulo: "O assistente pediu que uma pessoa assuma esta conversa" }],
+  [
+    "Cache hit de prompt abaixo do alvo — custo por run acima do esperado",
+    {
+      titulo: "O custo de IA por resposta está acima do esperado",
+      corpo:
+        "O assistente não está reaproveitando as instruções que já leu, e cada resposta sai mais cara. " +
+        "O detalhe técnico diz quanto, para quem administra.",
+    },
+  ],
+]);
+
+export function textoDeGenteDoAviso(titulo: string): { titulo: string; corpo?: string } | null {
+  return AVISOS_EM_LINGUAGEM_DE_GENTE.get(titulo) ?? null;
+}
+
 /** Por que ninguém ficou responsável — o que muda é a AÇÃO que cabe a quem lê. */
 export type PromessaSemDono =
   | "operador_sem_ferramentas"
