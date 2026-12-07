@@ -56,6 +56,21 @@ function contactPayload(env: OutboundEnvelope): Record<string, unknown> | null {
   };
 }
 
+/**
+ * Texto puro → objeto `text` da Cloud API (porte do upstream #5609).
+ *
+ * A Cloud API só desenha a prévia de um link (miniatura, título e, para
+ * YouTube, o player no próprio WhatsApp) quando o envio pede `preview_url:
+ * true`; o padrão é `false`, e o link chega cru. A WAHA, que espelha o app,
+ * desenha a prévia sozinha — sem este campo o mesmo texto do agente parecia
+ * diferente conforme o canal. Só liga quando há URL http(s) no corpo.
+ */
+export function textPayload(env: OutboundEnvelope): Record<string, unknown> {
+  const body = env.body ?? "";
+  const temLink = /https?:\/\/\S/i.test(body);
+  return { type: "text", text: temLink ? { body, preview_url: true } : { body } };
+}
+
 /** `kind` do envelope → objeto de mídia da Cloud API. */
 function mediaPayload(env: OutboundEnvelope): Record<string, unknown> | null {
   if (!env.media) return null;
@@ -307,7 +322,7 @@ export const metaCloudAdapter: ChannelAdapter = {
     const corpo =
       contactPayload(envelope) ??
       mediaPayload(envelope) ??
-      { type: "text", text: { body: envelope.body ?? "" } };
+      textPayload(envelope);
 
     await envelope.beforeSend?.();
     const contexto = contextPayload(envelope);

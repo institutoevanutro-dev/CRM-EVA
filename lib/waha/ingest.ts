@@ -16,7 +16,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { audit } from "@/lib/audit";
 import { ehNumeroDeAvisoDaEquipe } from "@/lib/avisos-ao-responsavel/numero-da-equipe";
-import { sincronizarSaudeDaConexao } from "@/lib/channels/health";
+import { numeroNoPareamentoInicial, sincronizarSaudeDaConexao } from "@/lib/channels/health";
 import { marcarConversaComMensagem } from "@/lib/channels/marcar-conversa";
 import { aplicarEfeitosPosEntrada } from "@/lib/channels/pos-entrada";
 import { garantirLeadDaConversa } from "@/lib/leads/nascimento-do-lead";
@@ -1530,6 +1530,13 @@ async function marcarAckDeErro(
 interface SessionStatusRow extends Session {
   is_warmup_complete: boolean | null;
   warmup_started_at: string | null;
+  /**
+   * O status que está no banco quando a rota leu a linha — o termo de comparação
+   * do carimbo. As duas rotas de webhook e o replay o incluem no select; é
+   * opcional só porque há linhas sintéticas (testes) sem ele, e ausente cai no
+   * mesmo ramo do nulo: primeiro carimbo.
+   */
+  status?: string | null;
 }
 
 async function handleSessionStatus(
@@ -1543,7 +1550,20 @@ async function handleSessionStatus(
   if (!allowed.has(status)) return;
   const now = new Date().toISOString();
 
-  const update: Record<string, unknown> = { status, last_status_change_at: now };
+  // O carimbo é do STATUS, não do evento (porte do upstream #5528).
+  // `last_status_change_at` é o relógio do vigia de `STARTING` preso
+  // (`lib/channels/starting-preso.ts`) e do restart automático: reescrevê-lo a
+  // cada `session.status` fazia um laço de reconexão do WAHA (~180 eventos em
+  // 1h35) manter a idade abaixo do prazo de 5 min para sempre, e nem o aviso nem
+  // o restart disparavam. `session` é a linha que a rota leu ANTES deste UPDATE
+  // (o replay também relê antes, a cada evento), então comparar com
+  // `session.status` compara com o banco. Ausente ou nulo conta como mudança: é
+  // o primeiro carimbo. `status` continua sendo gravado SEMPRE; só o carimbo é
+  // condicional, e o espelho nunca congela.
+  const mudouDeStatus = session.status == null || status !== session.status;
+  const update: Record<string, unknown> = mudouDeStatus
+    ? { status, last_status_change_at: now }
+    : { status };
   if (status === "WORKING" && session.warmup_started_at && !session.is_warmup_complete) {
     // Só `warmup_completed_at`: `is_warmup_complete` é `GENERATED ALWAYS AS
     // (warmup_completed_at IS NOT NULL)`, e atribuir a ela abortava o UPDATE
@@ -1552,7 +1572,20 @@ async function handleSessionStatus(
     // o espelho do canal congelava sem erro visível.
     update.warmup_completed_at = now;
   }
-  await admin.from("channel_sessions").update(update).eq("id", session.id);
+  await admin
+    .from("channel_sessions")
+    .update(update)
+    .eq("organization_id", session.organization_id)
+    .eq("id", session.id);
+
+  // `STARTING` repetido não traz nada novo, nem a idade do status. A regra de
+  // `STARTING` preso é por idade, e quem a lê é o vigia (`channel-health`, com
+  // `last_status_change_at` e o contador de restarts). Sincronizar aqui caía no
+  // ramo sem aviso e FECHAVA o aviso que o vigia abriu, e ele o reabria na
+  // rodada seguinte: um item novo na Central a cada 5 min, justamente no laço
+  // de reconexão do #5528. A transição PARA `STARTING` segue sincronizando —
+  // é ela que fecha o `FAILED` ou o QR de antes.
+  if (status === "STARTING" && !mudouDeStatus) return;
 
   // ─── E agora alguém precisa SABER ────────────────────────────────────────
   //
@@ -1567,14 +1600,29 @@ async function handleSessionStatus(
   const { data: apelidoRow } = await admin
     .from("channel_sessions")
     .select("display_name, phone_number")
+    .eq("organization_id", session.organization_id)
     .eq("id", session.id)
     .maybeSingle();
 
+  // Veio do próprio transporte: se ele conseguiu nos contar, está alcançável.
+  const saude = { reachable: true, status, detail: null };
   await sincronizarSaudeDaConexao(
     admin,
-    { id: session.id, organization_id: session.organization_id, status },
-    // Veio do próprio transporte: se ele conseguiu nos contar, está alcançável.
-    { reachable: true, status, detail: null },
+    {
+      id: session.id,
+      organization_id: session.organization_id,
+      status,
+      // O primeiro QR aberto (ou expirado) não é queda — mesma regra do vigia.
+      // Sem a linha lida, `undefined`: quem não sabe o número avisa como sempre.
+      phone_number: apelidoRow
+        ? await numeroNoPareamentoInicial(
+            admin,
+            { ...session, phone_number: apelidoRow.phone_number as string | null },
+            saude,
+          )
+        : undefined,
+    },
+    saude,
     (apelidoRow?.display_name as string | null) ??
       (apelidoRow?.phone_number as string | null) ??
       "sem nome",
