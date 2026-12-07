@@ -71,6 +71,7 @@ import {
   REF_KIND_SESSAO,
   STATUS_REASON_DESCONECTADO_NO_APP,
   STATUS_SAUDAVEL,
+  numeroNoPareamentoInicial,
   sincronizarSaudeDaConexao,
 } from "@/lib/channels/health";
 import { restartsEsgotados } from "@/lib/channels/starting-preso";
@@ -608,7 +609,13 @@ async function handle(req: NextRequest): Promise<Response> {
       const apelido = s.display_name ?? s.phone_number ?? "sem nome";
       const desfecho = await sincronizarSaudeDaConexao(
         admin,
-        { id: s.id, organization_id: s.organization_id, status: statusFinal, provider: s.provider },
+        {
+          id: s.id,
+          organization_id: s.organization_id,
+          status: statusFinal,
+          provider: s.provider,
+          phone_number: await numeroNoPareamentoInicial(admin, s, saude),
+        },
         // A IDADE do status vai junto: é o que separa um boot de trinta segundos
         // de uma sessão presa em `STARTING` há três dias (porte do DeskcommCRM
         // #4875). O contador do vigia (`vigia_starting.esgotado`) sobe o aviso

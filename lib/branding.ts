@@ -27,6 +27,14 @@ export type Branding = {
   logoEscuroUrl?: string | null;
   /** Primeira letra do nome — usada onde só cabe um caractere (sidebar recolhida). */
   initial: string;
+  /**
+   * O SÍMBOLO da marca — o ícone da aba que a instalação subiu (ou que veio da
+   * Conta), servido por `/icon?v=`. É o que cabe nos 64px da barra recolhida.
+   * Ausente ou `null` = nenhum ícone subido, e o trilho segue com `initial`. Não
+   * é campo de `resolveBranding`: sai de `simboloDaMarca` no layout raiz, o
+   * mesmo caminho do `<head>` (porte do upstream #5740).
+   */
+  simboloUrl?: string | null;
 };
 
 /**

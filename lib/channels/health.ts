@@ -370,6 +370,66 @@ interface SessaoParaVigiar {
   status: string | null;
   /** Decide o NOME do canal no título do aviso (`nomeDoCanal`). Omitido = WhatsApp. */
   provider?: string | null;
+  /**
+   * `null` EXPLÍCITO só quando a conexão está no PRIMEIRO pareamento por QR
+   * (`numeroNoPareamentoInicial`): cala o aviso. `undefined` (quem não leu a
+   * coluna, ou conexão que já esteve no ar) não muda nada.
+   */
+  phone_number?: string | null;
+}
+
+/**
+ * O número a passar para `sincronizarSaudeDaConexao` quando a conexão por QR
+ * está no PRIMEIRO pareamento (porte do upstream #5720).
+ *
+ * Abre o QR e não lê: a sessão nasce `SCAN_QR_CODE` e o WAHA a derruba em
+ * `FAILED` quando o código expira. Sem esta guarda, o webhook e o vigia abriam o
+ * crítico "precisa escanear o QR de novo" (e depois o "fora do ar (FAILED)")
+ * para quem está com o celular na mão olhando PARA o QR, sem número nenhum no
+ * ar para perder.
+ *
+ * Só vale para o transporte por QR, alcançável, em `SCAN_QR_CODE`/`FAILED`, e
+ * sem sinal DURÁVEL de que a sessão já esteve em `WORKING`. São dois:
+ *
+ *   - `phone_number` gravado — o número só é espelhado em `WORKING`
+ *     (`numeroObservadoDaSessao`), pela tela de Conexões e pelo assistente;
+ *   - alguma mensagem com `external_id` por esta conexão — o id é do WhatsApp:
+ *     a recebida e a do celular já chegam com ele, e a enviada pelo CRM só o
+ *     ganha quando o transporte a aceitou. Conversa NÃO serve: o
+ *     `fn_service_begin` abre conversa no canal mais antigo mesmo sem nenhum
+ *     no ar, e o envio que falha deixa a mensagem com `external_id` nulo.
+ *
+ * O segundo existe porque o número pode faltar num canal que já atendeu: a
+ * trava de número único (23505) recusa o espelho, ou ninguém abriu a tela que
+ * espelha depois do pareamento. Neste fork o aquecimento NÃO serve de sinal —
+ * nada grava `warmup_started_at`. A consulta só roda no caso raro (sem número,
+ * QR aberto ou expirado); erro nela avisa como sempre.
+ *
+ * Devolve `null` (cala o aviso) ou `undefined` (o aviso segue como sempre —
+ * inclusive `STARTING` preso, que nunca passa aqui).
+ */
+export async function numeroNoPareamentoInicial(
+  admin: SupabaseClient,
+  s: { id: string; organization_id: string; provider?: string | null; phone_number: string | null },
+  saude: Pick<SaudeObservada, "reachable" | "status">,
+): Promise<null | undefined> {
+  if (
+    !nuncaPareou(s) ||
+    !saude.reachable ||
+    (saude.status !== "SCAN_QR_CODE" && saude.status !== "FAILED")
+  ) {
+    return undefined;
+  }
+  // `idx_messages_channel_session_id` (0247) responde mesmo quando não há
+  // nenhuma: é o caso comum aqui, a conexão abandonada no QR.
+  const { data, error } = await admin
+    .from("messages")
+    .select("id")
+    .eq("organization_id", s.organization_id)
+    .eq("channel_session_id", s.id)
+    .not("external_id", "is", null)
+    .limit(1);
+  return error || (data ?? []).length > 0 ? undefined : null;
 }
 
 /**
@@ -419,7 +479,11 @@ export async function sincronizarSaudeDaConexao(
    */
   origem: "varredura" | "empurrao" | "renovacao" = "varredura",
 ): Promise<"avisado" | "ja_avisado" | "resolvido" | "sem_mudanca"> {
-  const aviso = avisoDaConexao(saude, apelido, sessao.provider);
+  // Sem número no primeiro pareamento por QR não há conexão fora do ar
+  // (`numeroNoPareamentoInicial`). Cair no ramo `!aviso` abaixo também fecha o
+  // aviso que a própria sessão tenha aberto antes — e ali segue valendo que só
+  // o empurrão fecha o episódio aberto pelo provedor.
+  const aviso = sessao.phone_number === null ? null : avisoDaConexao(saude, apelido, sessao.provider);
 
   const { data: linha } = await admin
     .from("channel_session_health")
