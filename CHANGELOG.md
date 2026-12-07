@@ -8,6 +8,14 @@ Se você roda o DeskcommCRM numa VPS, **leia a seção da versão para a qual es
 
 ## [Não lançado]
 
+## [6.3.1] — 2026-12-07
+
+### Corrigido
+
+- **A atualização deixa de acusar erro depois de juntar contatos** Depois de juntar dois contatos que tinham conversa no mesmo número de WhatsApp, toda atualização mostrava "Apareceram avisos no banco que NÃO são os esperados", com três linhas `duplicate key value violates unique constraint "uniq_conversations_1to1_per_contact_session"`.
+
+  Nada se perdia: a conversa repetida fica guardada no cadastro antigo, como a tela avisa ao juntar ("continuaram no cadastro antigo"). A atualização tentava movê-la de novo, falhava, e com isso também deixava de mover as outras conversas do cadastro antigo que podiam ir. Agora ela pula a conversa repetida, move as demais e termina sem erro. O mesmo vale para a sugestão de dado do contato ainda não decidida (fica no cadastro antigo quando o principal já tem uma do mesmo campo) e para o follow-up: se o principal já tem um em andamento ou pausado, o do cadastro antigo é encerrado, para a pessoa nunca ficar com dois. Vem na atualização, sem precisar fazer nada.
+
 ## [6.3.0] — 2026-12-07
 
 ### Adicionado
@@ -10922,7 +10930,8 @@ Primeira versão marcada do DeskcommCRM. O projeto vinha sendo desenvolvido publ
 
 - **Node 22 é obrigatório para desenvolvimento.** A suíte de invariantes instancia o cliente do Supabase, que exige o `WebSocket` global — nativo apenas a partir do Node 22. Isso não afeta quem apenas hospeda: a VPS roda a imagem pronta.
 
-[Não lançado]: https://github.com/melgarafael/DeskcommCRM/compare/v6.3.0...HEAD
+[Não lançado]: https://github.com/melgarafael/DeskcommCRM/compare/v6.3.1...HEAD
+[6.3.1]: https://github.com/melgarafael/DeskcommCRM/compare/v6.3.0...v6.3.1
 [6.3.0]: https://github.com/melgarafael/DeskcommCRM/compare/v6.2.1...v6.3.0
 [6.2.1]: https://github.com/melgarafael/DeskcommCRM/compare/v6.2.0...v6.2.1
 [6.2.0]: https://github.com/melgarafael/DeskcommCRM/compare/v6.1.1...v6.2.0
