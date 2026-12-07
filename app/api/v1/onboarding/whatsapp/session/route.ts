@@ -8,6 +8,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { getWahaClient } from "@/lib/waha/client";
 import { connectWahaChannel, ChannelConnectionError } from "@/lib/channels/connect-waha";
 import { loadOnboardingChannel } from "@/lib/channels/onboarding-session";
+import { numeroObservadoDaSessao } from "@/lib/channels/numero-observado";
 
 export async function GET(): Promise<Response> {
   const requestId = randomUUID();
@@ -20,8 +21,22 @@ export async function GET(): Promise<Response> {
     if (!channel || channel.archived_at) return ok({ status: "NOT_STARTED", session: null }, { requestId });
     const remote = await waha.getVerifiedSession(channel.waha_session_name);
     const status = remote?.status ?? "STOPPED";
-    const { error, data } = await db.from("channel_sessions").update({ status, last_health_check_at: new Date().toISOString() })
+    // O assistente é quem vê o primeiro WORKING: sem espelhar o número aqui, a
+    // conexão pareada por ele ficava sem número até alguém abrir Conexões — e
+    // `nuncaPareou` a tratava como QR inicial. Mesma regra do GET de Conexões.
+    const numero = numeroObservadoDaSessao({ jid: typeof remote?.me?.id === "string" ? remote.me.id : null, statusAoVivo: status, gravado: null });
+    // Carimba a mudança de status, como o GET de Conexões: o webhook só carimba
+    // quando o status difere do banco, então se este poll gravar primeiro e sem
+    // carimbo, a idade do STARTING/WORKING passa a ser contada de um relógio velho.
+    const agora = new Date().toISOString();
+    const base: Record<string, unknown> = { status, last_health_check_at: agora };
+    if (status !== channel.status) base.last_status_change_at = agora;
+    const gravar = (corpo: Record<string, unknown>) => db.from("channel_sessions").update(corpo)
       .eq("organization_id", org.orgId).eq("id", channel.id).is("archived_at", null).select("id").maybeSingle();
+    let { error, data } = await gravar(numero ? { ...base, phone_number: numero } : base);
+    // 23505 = trava de número único (0106): o número já está em outro canal ativo.
+    // O status não pode ser refém disso — regrava sem o número, como o GET de Conexões.
+    if (numero && error?.code === "23505") ({ error, data } = await gravar(base));
     if (error || !data) throw new Error("connection_sync_failed");
     return ok({ status, session: channel.waha_session_name, channel_session_id: channel.id }, { requestId });
   } catch { return fail("connection_status_failed", "Não foi possível conferir a conexão. Tente novamente.", 502, { requestId }); }

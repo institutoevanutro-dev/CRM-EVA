@@ -96,6 +96,12 @@ export function SidebarContent({
   const logo = activeOrg?.marca?.logoUrl || brand.logoEscuroUrl || brand.logoUrl;
   const marcaDoProduto = marcaEhADoProduto({ name: nome, logoUrl: logo ?? null });
   const nomeDaClinica = activeOrg?.marca?.nome ?? activeOrg?.name ?? null;
+  // O símbolo do trilho recolhido (64px) é o ícone da aba da INSTALAÇÃO (porte
+  // do upstream #5740). Só vale quando a barra mostra a marca da instalação: uma
+  // organização com nome ou logo próprios veria o símbolo de quem hospeda ao
+  // recolher o menu — nesse caso, a inicial, como antes.
+  const marcaDaOrganizacao = Boolean(activeOrg?.marca?.nome || activeOrg?.marca?.logoUrl);
+  const simbolo = marcaDaOrganizacao ? null : brand.simboloUrl || null;
 
   const estiloDoItem = (ativo: boolean) =>
     cn(
@@ -214,11 +220,22 @@ export function SidebarContent({
             ) : null}
           </span>
         )}
-        {collapsed && !marcaDoProduto && (
+        {collapsed && !marcaDoProduto && simbolo ? (
+          // `alt=""` + `aria-hidden`: o nome já está no `sr-only` acima; repetir
+          // no `alt` faria o leitor de tela dizer a marca duas vezes.
+          // eslint-disable-next-line @next/next/no-img-element
+          <img
+            src={simbolo}
+            alt=""
+            aria-hidden
+            data-simbolo-da-marca=""
+            className="h-8 w-8 max-w-none shrink-0 object-contain"
+          />
+        ) : collapsed && !marcaDoProduto ? (
           <span aria-hidden className="text-lg font-bold text-gold">
             {[...nome][0]?.toUpperCase() ?? brand.initial}
           </span>
-        )}
+        ) : null}
         </div>
       </div>
       <div aria-hidden className="mx-4 mb-2 h-px bg-gradient-to-r from-transparent via-gold/70 to-transparent" />

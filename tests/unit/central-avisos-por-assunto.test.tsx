@@ -222,6 +222,19 @@ describe("Central de avisos por assunto", () => {
     expect(resolverTodos).toHaveBeenCalledExactlyOnceWith({ ate: "2026-12-06T12:00:00.123456+00:00" });
   });
 
+  it("dois assuntos no mesmo milissegundo: o lote geral corta no de mais microssegundos", () => {
+    central(421, 361, [
+      { ...CLINICA[0]!, newest_at: "2026-12-06T12:00:00.1234+00:00" },
+      { ...CLINICA[1]!, newest_at: "2026-12-06T12:00:00.123999+00:00" },
+      { ...CLINICA[2]!, newest_at: "2026-12-06T12:00:00.123+00:00" },
+    ]);
+    render(<AgentInboxList canResolve />);
+
+    fireEvent.click(screen.getByRole("button", { name: "Marcar todos resolvidos" }));
+    fireEvent.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: "Marcar resolvidos" }));
+    expect(resolverTodos).toHaveBeenCalledExactlyOnceWith({ ate: "2026-12-06T12:00:00.123999+00:00" });
+  });
+
   it("o lote de um assunto que falha avisa DENTRO do assunto, com frase própria", () => {
     lote({ isError: true, variables: { kind: "handoff", ate: "2026-12-06T10:00:00.000001+00:00" } });
     render(<AgentInboxList canResolve />);

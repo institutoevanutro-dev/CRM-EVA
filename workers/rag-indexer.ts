@@ -96,12 +96,18 @@ async function carregarFonte(
   sourceId: string,
 ): Promise<FonteRow | null> {
   const admin = createAdminClient();
-  const { data } = await admin
+  const { data, error } = await admin
     .from("ai_knowledge_sources")
     .select("id, organization_id, agent_id, source_type, name, status, is_active, source_metadata")
     .eq("id", sourceId)
     .eq("organization_id", organizationId)
     .maybeSingle();
+  // Leitura que FALHOU não é fonte ausente (porte do upstream #5709): devolver
+  // null aqui virava `skipped: fonte_nao_encontrada`, o drain marcava o evento
+  // como consumido e a edição do material se perdia para sempre por um soluço
+  // do banco. Lançando, o `catch` de `processRagIndexer` devolve `error` e o
+  // drain tenta de novo com o backoff de sempre.
+  if (error) throw new Error(`knowledge_source_read_failed: ${error.code ?? error.message}`);
   return (data as FonteRow | null) ?? null;
 }
 

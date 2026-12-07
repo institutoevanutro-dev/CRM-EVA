@@ -33,10 +33,10 @@
  * por dias. O espelho é a fonte que os DOIS consumidores já leem, então não há
  * segunda contagem para divergir.
  *
- * A exceção conhecida: a ingestão regrava o carimbo a cada evento de status,
- * então um transporte que reemita `STARTING` em intervalos menores que o prazo
- * reinicia a contagem. Isso erra para o lado seguro (age depois, não antes) e é
- * o mesmo compromisso de `canal-mudo.ts`.
+ * A ingestão só move o carimbo quando o status MUDA (`handleSessionStatus` em
+ * `lib/waha/ingest.ts`, porte do upstream #5528): antes ela o regravava a cada
+ * evento, e um laço de reconexão que reemitia `STARTING` a cada ~30 s mantinha a
+ * idade abaixo do prazo para sempre, sem aviso e sem restart.
  *
  * Módulo PURO: recebe dado e devolve decisão. Quem fala com WAHA é o vigia, quem
  * fala com a Central é o aviso.
