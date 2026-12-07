@@ -884,9 +884,33 @@ jobs:
       # e2e aplica: o banco do teste fica igual ao de quem instalou o produto.
       - name: Subir Supabase local (sem a cadeia de migrations)
         run: |
+          # O shell padrão do passo é `bash -e`, SEM pipefail: sem esta linha o
+          # `supabase start | tee` teria o status do `tee`, e a falha passaria.
+          set -euo pipefail
           mv supabase/migrations /tmp/migrations-off
           mkdir -p supabase/migrations
-          supabase start
+          # Nova tentativa só para falha do RUNNER, nunca do produto: pull recusado
+          # pelo registro (porte do DeskcommCRM, PR #1523) e porta que o Docker do
+          # runner ainda segura ("address already in use" — derrubou o e2e três
+          # vezes na madrugada de 07/12, em 54322 e 54324, sem nada do código).
+          esperas=(0 20 60)
+          for tentativa in 1 2 3; do
+            espera=${esperas[$((tentativa - 1))]}
+            if [ "$espera" -gt 0 ]; then
+              echo "::warning title=supabase start: nova tentativa::tentativa ${tentativa} de 3 daqui a ${espera}s — a anterior falhou por pull ou porta do runner"
+              supabase stop --no-backup || true
+              sleep "$espera"
+            fi
+            if supabase start 2>&1 | tee /tmp/supabase-start.log; then
+              exit 0
+            fi
+            if ! grep -qE 'toomanyrequests|failed to pull docker image|error pulling image|TLS handshake timeout|i/o timeout|connection reset by peer|address already in use|failed to bind host port' /tmp/supabase-start.log; then
+              echo "::error title=supabase start falhou (não é o runner)::a saída acima não tem erro de pull, de rede nem de porta, então não há nova tentativa"
+              exit 1
+            fi
+          done
+          echo "::error title=supabase start falhou 3 vezes::pull ou porta do runner não liberou depois de esperas de 20s e 60s; confira a saída acima antes de rerodar."
+          exit 1
 
       # O baseline é um dump `--schema-only`: ele USA os tipos das extensões
       # (public.vector, citext, gin_trgm_ops) mas não as cria. O stack local do
