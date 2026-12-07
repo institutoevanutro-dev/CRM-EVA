@@ -50,6 +50,8 @@ const LAPIDE_Y = "b1a70000-0000-4000-8000-0000000000a3";
 const PRINCIPAL_2 = "b1a70000-0000-4000-8000-0000000000a4";
 const LAPIDE_Z = "b1a70000-0000-4000-8000-0000000000a5";
 const LAPIDE_W = "b1a70000-0000-4000-8000-0000000000a6";
+const PRINCIPAL_3 = "b1a70000-0000-4000-8000-0000000000aa";
+const LAPIDE_V = "b1a70000-0000-4000-8000-0000000000ab";
 const CONV_DO_PRINCIPAL = "b1a70000-0000-4000-8000-0000000000d0";
 const CONV_QUE_COLIDE = "b1a70000-0000-4000-8000-0000000000d1";
 const CONV_QUE_NAO_COLIDE = "b1a70000-0000-4000-8000-0000000000d2";
@@ -66,6 +68,8 @@ const ACOMP_PAUSADO_NO_PRINCIPAL = "b1a70000-0000-4000-8000-0000000000e0";
 const ACOMP_ATIVO_NA_LAPIDE = "b1a70000-0000-4000-8000-0000000000e1";
 const ACOMP_Z = "b1a70000-0000-4000-8000-0000000000e2";
 const ACOMP_W = "b1a70000-0000-4000-8000-0000000000e3";
+const ACOMP_ATIVO_NO_PRINCIPAL_3 = "b1a70000-0000-4000-8000-0000000000e4";
+const ACOMP_PAUSADO_NA_LAPIDE_V = "b1a70000-0000-4000-8000-0000000000e5";
 
 // Clone de antes da 0027: outra org, contatos duplicados ainda não fundidos.
 const ORG_ANTIGA = "b1a70000-0000-4000-8000-000000000002";
@@ -119,7 +123,9 @@ describe("re-aplicar o baseline com registros deixados na lápide pela fusão", 
              ('${LAPIDE_Y}', '${ORG}', 'Lapide Y'),
              ('${PRINCIPAL_2}', '${ORG}', 'Principal 2'),
              ('${LAPIDE_Z}', '${ORG}', 'Lapide Z'),
-             ('${LAPIDE_W}', '${ORG}', 'Lapide W');
+             ('${LAPIDE_W}', '${ORG}', 'Lapide W'),
+             ('${PRINCIPAL_3}', '${ORG}', 'Principal 3'),
+             ('${LAPIDE_V}', '${ORG}', 'Lapide V');
       insert into public.conversations (id, organization_id, contact_id, channel_session_id, status)
       values ('${CONV_DO_PRINCIPAL}', '${ORG}', '${PRINCIPAL}', '${CANAL_1}', 'open'),
              ('${CONV_QUE_COLIDE}', '${ORG}', '${LAPIDE}', '${CANAL_1}', 'open'),
@@ -141,11 +147,17 @@ describe("re-aplicar o baseline com registros deixados na lápide pela fusão", 
       values ('${ACOMP_PAUSADO_NO_PRINCIPAL}', '${ORG}', '${PONTEIRO}', '${VERSAO}', '${PRINCIPAL}', 'inicio', 'paused_manual', null),
              ('${ACOMP_ATIVO_NA_LAPIDE}', '${ORG}', '${PONTEIRO}', '${VERSAO}', '${LAPIDE}', 'inicio', 'active', now()),
              ('${ACOMP_Z}', '${ORG}', '${PONTEIRO}', '${VERSAO}', '${LAPIDE_Z}', 'inicio', 'active', now()),
-             ('${ACOMP_W}', '${ORG}', '${PONTEIRO}', '${VERSAO}', '${LAPIDE_W}', 'inicio', 'waiting_reply', now());
+             ('${ACOMP_W}', '${ORG}', '${PONTEIRO}', '${VERSAO}', '${LAPIDE_W}', 'inicio', 'waiting_reply', now()),
+             -- O pausado à mão do lado da LÁPIDE: a fusão o deixa lá quando o principal
+             -- já tem um vivo, e sem cancelá-lo o repontamento estoura o índice de um vivo.
+             ('${ACOMP_ATIVO_NO_PRINCIPAL_3}', '${ORG}', '${PONTEIRO}', '${VERSAO}', '${PRINCIPAL_3}', 'inicio', 'active', now()),
+             ('${ACOMP_PAUSADO_NA_LAPIDE_V}', '${ORG}', '${PONTEIRO}', '${VERSAO}', '${LAPIDE_V}', 'inicio', 'paused_manual', null);
       update public.contacts set is_merged_into = '${PRINCIPAL}', merged_at = now()
        where id in ('${LAPIDE}', '${LAPIDE_X}', '${LAPIDE_Y}');
       update public.contacts set is_merged_into = '${PRINCIPAL_2}', merged_at = now()
        where id in ('${LAPIDE_Z}', '${LAPIDE_W}');
+      update public.contacts set is_merged_into = '${PRINCIPAL_3}', merged_at = now()
+       where id = '${LAPIDE_V}';
     `);
   });
 
@@ -182,6 +194,8 @@ describe("re-aplicar o baseline com registros deixados na lápide pela fusão", 
       const doPrincipal2 = [acomp(ACOMP_Z), acomp(ACOMP_W)];
       expect(doPrincipal2.every((a) => a.startsWith(`${PRINCIPAL_2}:`))).toBe(true);
       expect(doPrincipal2.filter((a) => a.endsWith(":cancelled"))).toHaveLength(1);
+      expect(acomp(ACOMP_ATIVO_NO_PRINCIPAL_3)).toBe(`${PRINCIPAL_3}:active`);
+      expect(acomp(ACOMP_PAUSADO_NA_LAPIDE_V)).toBe(`${PRINCIPAL_3}:cancelled`);
     },
     TEMPO_DE_UM_UPDATE,
   );
