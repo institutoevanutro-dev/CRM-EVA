@@ -113,6 +113,17 @@ export default defineConfig({
   retries: 0,
   use: {
     baseURL: BASE_URL,
+    // O navegador roda no fuso da organização semeada (`America/Sao_Paulo`), como
+    // o de quem usa o produto. Sem isto ele herda o fuso da MÁQUINA: UTC no CI.
+    // As specs da Agenda calculam "hoje", "amanhã" e "a semana que vem" pelo
+    // relógio do navegador e comparam com o que o servidor gravou no fuso da
+    // organização — e das 21h às 24h de Brasília o dia do navegador em UTC já é
+    // o seguinte. Medido em 06/12/2026 (domingo, 22h18): duas specs vermelhas
+    // no CI e nesta máquina com `TZ=UTC`, verdes com esta linha.
+    //
+    // O Node do runner e o servidor continuam no fuso da máquina, de propósito:
+    // é assim que o produto roda numa VPS (contêiner em UTC, clínica em outro fuso).
+    timezoneId: "America/Sao_Paulo",
     // ⚠️ Era `on-first-retry`, e com `retries: 0` logo acima isso significa
     // **trace nunca gravado**. As duas linhas estão certas isoladamente e
     // erradas juntas: uma diz "só no retry", a outra diz "não há retry".

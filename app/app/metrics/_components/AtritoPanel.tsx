@@ -1,6 +1,7 @@
 "use client";
 
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { CarregandoEmBlocos } from "@/components/ui/carregando-em-blocos";
 import { useState } from "react";
 
 import { ErroDeLeitura } from "@/components/empty/ErroDeLeitura";
@@ -135,7 +136,7 @@ export function AtritoPanel({ podeEditarRegua }: { podeEditarRegua: boolean }) {
   const { data, isLoading, isError, refetch } = useAtritoMetrics();
 
   if (isLoading) {
-    return <p className="text-sm text-muted-foreground">{t("Carregando o custo do atendimento…")}</p>;
+    return <CarregandoEmBlocos rotulo={t("Carregando o custo do atendimento…")} />;
   }
   // Falha aberta na informação: dizer que não carregou é melhor que sumir com a
   // seção — seção ausente lê-se como "não há atrito" (doutrina cap. 4.5).

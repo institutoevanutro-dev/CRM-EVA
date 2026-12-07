@@ -16,7 +16,7 @@ import { CartaoDaConexaoGoogle } from "./_components/CartaoDaConexaoGoogle";
 import { AgendaInterativa } from "@/components/agenda/AgendaInterativa";
 import { diasDaSemanaDe } from "@/components/agenda/GradeDaAgenda";
 import { FiltroDePessoas } from "@/components/agenda/FiltroDePessoas";
-import { recorteDaVisao } from "@/lib/agenda/recorte-da-grade";
+import { recorteNoFuso } from "@/lib/agenda/recorte-da-grade";
 import type { Agendamento, HorarioLivre, VisaoDaAgenda } from "@/components/agenda/tipos";
 import { EmptyAgenda } from "@/components/empty";
 import { ancoraAoFecharPainel } from "@/lib/agenda/ancora-depois-de-marcar";
@@ -378,10 +378,13 @@ export function AgendaClient({
   // O recorte acompanha o que a grade DESENHA — mesma visão, mesma âncora.
   // Instante ISO, nunca o filtro `dia`: o cabeçalho do hook mede por que
   // (`dia=` corta em UTC e some com o compromisso das 22h no fuso de São Paulo).
-  const recorteDaGrade = React.useMemo(() => {
-    const { de, ate } = recorteDaVisao(visao, ancora);
-    return { de: de.toISOString(), ate: ate.toISOString() };
-  }, [visao, ancora]);
+  //
+  // E as bordas são meia-noite no fuso da ORGANIZAÇÃO, não no do navegador: é
+  // nele que a grade põe cada compromisso no seu dia (`recorteNoFuso`).
+  const recorteDaGrade = React.useMemo(
+    () => recorteNoFuso(visao, ancora, fusoDaAgenda),
+    [visao, ancora, fusoDaAgenda],
+  );
 
   // A janela que o SERVIDOR pintou. Sem esta comparação, navegar para outra
   // semana mostraria os compromissos DESTA por um instante — o fallback estaria

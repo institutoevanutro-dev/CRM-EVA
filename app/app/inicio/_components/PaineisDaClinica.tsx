@@ -198,7 +198,7 @@ function PainelProfissionais({ p }: { p: Resumo }) {
           <th scope="col" className="px-1 pb-2 text-right font-normal">{t("Semana")}</th>
           <th scope="col" className="px-1 pb-2 text-right font-normal">{t("Horas marcadas")}</th>
           <th scope="col" className="px-1 pb-2 text-right font-normal">{t("Faltas")}</th>
-          <th scope="col" className="px-1 pb-2 text-left font-normal">{t("Comparecimento")}</th>
+          <th scope="col" className="pb-2 pl-6 pr-1 text-left font-normal">{t("Comparecimento")}</th>
         </tr>
       </thead>
       <tbody className="divide-y divide-border">
@@ -213,7 +213,7 @@ function PainelProfissionais({ p }: { p: Resumo }) {
               <td data-rotulo={t("Semana")} className={`numero text-right ${CELULA}`}>{u.semana}</td>
               <td data-rotulo={t("Horas marcadas")} className={`numero whitespace-nowrap text-right ${CELULA}`}>{horas(u.minutos)}</td>
               <td data-rotulo={t("Faltas")} className={`numero text-right ${CELULA}`}>{u.faltas}</td>
-              <td data-rotulo={t("Comparecimento")} className={CELULA}>
+              <td data-rotulo={t("Comparecimento")} className={`${CELULA} sm:pl-6`}>
                 <span className="inline-flex items-center gap-2">
                   <Barra pct={c ?? 0} className="h-1.5 w-16" />
                   <span className="numero">{c != null ? `${c}%` : TRACO}</span>
@@ -247,7 +247,7 @@ function PainelAgenda({ p }: { p: Agenda }) {
           {colunas.map(([rotulo]) => (
             <th key={rotulo} scope="col" className="px-1 pb-2 text-right font-normal">{t(rotulo)}</th>
           ))}
-          <th scope="col" className="px-1 pb-2 text-left font-normal">{t("Comparecimento")}</th>
+          <th scope="col" className="pb-2 pl-6 pr-1 text-left font-normal">{t("Comparecimento")}</th>
         </tr>
       </thead>
       <tbody className="divide-y divide-border">
@@ -259,7 +259,7 @@ function PainelAgenda({ p }: { p: Agenda }) {
               {colunas.map(([rotulo, campo]) => (
                 <td key={rotulo} data-rotulo={t(rotulo)} className={`numero text-right ${CELULA}`}>{u[campo]}</td>
               ))}
-              <td data-rotulo={t("Comparecimento")} className={CELULA}>
+              <td data-rotulo={t("Comparecimento")} className={`${CELULA} sm:pl-6`}>
                 <span className="inline-flex items-center gap-2">
                   <Barra pct={c ?? 0} className="h-1.5 w-16" />
                   <span className="numero">{c != null ? `${c}%` : TRACO}</span>

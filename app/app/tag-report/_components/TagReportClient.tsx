@@ -6,6 +6,7 @@ import { EmptyState } from "@/components/empty";
 import { ErroDeLeitura } from "@/components/empty/ErroDeLeitura";
 import { BarraDeFiltros, FiltroDeEscolha } from "@/components/shell/BarraDeFiltros";
 import { Card, CardContent } from "@/components/ui/card";
+import { CarregandoEmBlocos } from "@/components/ui/carregando-em-blocos";
 import {
   Table,
   TableBody,
@@ -44,7 +45,7 @@ export function TagReportClient() {
 
   let corpo: React.ReactNode;
   if (isLoading) {
-    corpo = <p className="text-sm text-muted-foreground">{t("Carregando…")}</p>;
+    corpo = <CarregandoEmBlocos rotulo={t("Carregando…")} />;
   } else if (isError || !relatorio) {
     corpo = <ErroDeLeitura texto={t("Erro ao carregar o relatório.")} onRetry={() => refetch()} />;
   } else if (relatorio.sem_dados) {
