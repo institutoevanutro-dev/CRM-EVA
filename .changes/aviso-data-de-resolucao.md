@@ -15,4 +15,9 @@ tem data, aberto não tem, e resolver de novo um aviso já resolvido mantém a
 primeira data. Os avisos que já estavam nessa situação são corrigidos na
 atualização. Avisos antigos resolvidos sem data continuam sem ela.
 
+Junto vem um acerto no aviso "Um material que você enviou não entrou na base de
+conhecimento": ele só era aberto quando não havia outro, do mesmo material, sem
+data de resolução. Um aviso antigo, resolvido sem data, impedia o aviso novo para
+sempre. Agora vale o estado: aviso resolvido não impede o novo.
+
 Vem na atualização, sem precisar fazer nada.

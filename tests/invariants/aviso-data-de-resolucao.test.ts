@@ -4,17 +4,21 @@ import { join } from "node:path";
 import { Pool } from "pg";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
-import { seedGov, GOV_ORG as org, GOV_CONV_UNASSIGNED as conv } from "./gov-helpers";
+import { seedGov, GOV_AGENT_A as atendente, GOV_ORG as org, GOV_CONV_UNASSIGNED as conv } from "./gov-helpers";
 
 /**
  * A DATA DE RESOLUÇÃO DO AVISO ACOMPANHA O ESTADO — PARA QUALQUER ESCRITOR.
  *
- * O único leitor de `agent_inbox_items.resolved_at` é o relatório de dados do
- * titular (LGPD), que escreve "Resolvido em" quando a coluna está preenchida.
- * Até a migration 0457 a data dependia de cada escritor lembrar: dois caminhos
- * do banco e oito do TypeScript resolviam sem gravá-la, e
- * `fn_routing_unassigned_notice` reabria o aviso sem limpá-la — o relatório
- * saía "Aberto · Resolvido em…".
+ * Quem lê `agent_inbox_items.resolved_at` é o relatório de dados do titular
+ * (LGPD), que escreve "Resolvido em" quando a coluna está preenchida. Até a
+ * migration 0457 a data dependia de cada escritor lembrar: uma função do banco
+ * (`fn_routing_assignment_changed`) e oito pontos do TypeScript resolviam sem
+ * gravá-la, e `fn_routing_unassigned_notice` reabria o aviso sem limpá-la — o
+ * relatório saía "Aberto · Resolvido em…".
+ *
+ * Havia um segundo leitor, `workers/rag-indexer.ts`, que tomava `resolved_at is
+ * null` por "aviso aberto". Ele passou a perguntar pelo estado; quem o vigia é
+ * `tests/unit/rag-indexer-aviso-resolvido-nao-bloqueia.test.ts`.
  *
  * Por que aqui e não em tests/unit: a regra mora num gatilho. Um dublê devolve
  * o que o teste mandou; só um Postgres com o `baseline.sql` aplicado diz se o
@@ -66,6 +70,28 @@ async function avisoLegado(campos: Campos): Promise<string> {
   }
 }
 
+/** Uma escrita com o papel que o PostgREST assume; para `authenticated`, com o JWT de um atendente da organização. */
+async function escreverComo(papel: "service_role" | "authenticated", comando: string, args: unknown[]) {
+  const c = await pool.connect();
+  try {
+    await c.query("begin");
+    await c.query(`set local role ${papel}`);
+    if (papel === "authenticated") {
+      await c.query("select set_config('request.jwt.claims', $1, true)", [
+        JSON.stringify({ sub: atendente, role: "authenticated", aal: "aal1" }),
+      ]);
+    }
+    const r = await c.query(comando, args);
+    await c.query("commit");
+    return r.rows;
+  } catch (erro) {
+    await c.query("rollback");
+    throw erro;
+  } finally {
+    c.release();
+  }
+}
+
 const ler = async (id: string): Promise<Linha> =>
   (await query("select status, resolved_at from agent_inbox_items where id=$1", [id])).rows[0];
 
@@ -77,14 +103,22 @@ const semResponsavel = async (): Promise<Linha> =>
     )
   ).rows[0];
 
+// Só a conversa que este arquivo usa, e de volta ao que a semente gravou: o
+// `seedGov` é `on conflict do nothing`, não conserta o que um teste deixou.
+const conversaComoASemente = () =>
+  query(
+    "update conversations set assigned_to_user_id=null,assignee_kind=null,status='open' where organization_id=$1 and id=$2",
+    [org, conv],
+  );
+
 beforeAll(() => seedGov());
-afterAll(() => pool.end());
+afterAll(async () => {
+  await conversaComoASemente();
+  await pool.end();
+});
 beforeEach(async () => {
   await query("delete from agent_inbox_items where organization_id=$1", [org]);
-  await query(
-    "update conversations set assigned_to_user_id=null,assignee_kind=null,status='open' where organization_id=$1",
-    [org],
-  );
+  await conversaComoASemente();
 });
 
 describe("a data segue o estado, escreva quem escrever", () => {
@@ -94,21 +128,30 @@ describe("a data segue o estado, escreva quem escrever", () => {
     expect((await ler(id)).resolved_at).toBeInstanceOf(Date);
   });
 
-  it("a escrita do aplicativo (service_role) passa pelo gatilho, com a função revogada", async () => {
+  it("a escrita do aplicativo (service_role) passa pelo gatilho", async () => {
     const id = await aviso();
-    const c = await pool.connect();
-    try {
-      await c.query("begin");
-      await c.query("set local role service_role");
-      await c.query("update agent_inbox_items set status='resolved' where id=$1", [id]);
-      await c.query("commit");
-    } catch (erro) {
-      await c.query("rollback");
-      throw erro;
-    } finally {
-      c.release();
-    }
+    await escreverComo("service_role", "update agent_inbox_items set status='resolved' where id=$1", [id]);
     expect((await ler(id)).resolved_at).toBeInstanceOf(Date);
+  });
+
+  // Disparar um gatilho não pede EXECUTE a quem escreve na tabela. `authenticated`
+  // é o papel de quem resolve pela Central, e é dele que a função está revogada.
+  it("quem não pode chamar a função (authenticated) resolve pela RLS e ganha a data", async () => {
+    const id = await aviso();
+    const { rows } = await query(
+      "select has_function_privilege('authenticated','public.fn_agent_inbox_resolved_at()','execute') as pode",
+    );
+    expect(rows[0].pode).toBe(false);
+
+    const escritas = await escreverComo(
+      "authenticated",
+      "update agent_inbox_items set status='resolved' where id=$1 returning resolved_at",
+      [id],
+    );
+
+    // Uma linha: a RLS deixou o atendente escrever. Zero seria este teste medindo nada.
+    expect(escritas).toHaveLength(1);
+    expect(escritas[0].resolved_at).toBeInstanceOf(Date);
   });
 
   it.each(["open", "ack"])("voltar para %s limpa a data", async (estado) => {

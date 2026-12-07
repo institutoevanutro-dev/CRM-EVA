@@ -154,6 +154,20 @@
       "col": 0,
       "type": "service",
       "label": "Canal oficial: mensagem que chegou sem o conteúdo (131051, ou 131060 sem reentrega no prazo do recover-stuck-messages) → aviso mensagem_indisponivel na conversa (0450)"
+    },
+    {
+      "id": "data_de_resolucao",
+      "lane": "db",
+      "col": 6,
+      "type": "database",
+      "label": "fn_agent_inbox_resolved_at + trg_agent_inbox_resolved_at e trg_agent_inbox_resolved_at_so_a_data (0457): resolvido tem data, qualquer outro estado não; a primeira data vale"
+    },
+    {
+      "id": "relatorio_do_titular",
+      "lane": "app",
+      "col": 7,
+      "type": "service",
+      "label": "Relatório de dados do titular (lib/lgpd): «Resolvido em» sai de resolved_at"
     }
   ],
   "edges": [
@@ -296,6 +310,21 @@
       "from": "mensagem_sem_conteudo",
       "to": "central",
       "label": "warn: ler no WhatsApp Business do celular ou pedir para reenviar"
+    },
+    {
+      "from": "status",
+      "to": "data_de_resolucao",
+      "label": "resolver ou reabrir escreve o estado; a data é do gatilho"
+    },
+    {
+      "from": "produtores",
+      "to": "data_de_resolucao",
+      "label": "todo escritor passa pelo gatilho; o rag-indexer pergunta «há aviso aberto?» pelo estado (open/ack), não pela data"
+    },
+    {
+      "from": "data_de_resolucao",
+      "to": "relatorio_do_titular",
+      "label": "único leitor da data"
     }
   ]
 }

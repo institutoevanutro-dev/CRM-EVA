@@ -10,11 +10,18 @@
 -- A data de resolução do aviso acompanha o estado, para QUALQUER escritor.
 --
 -- `agent_inbox_items.resolved_at` (migration 0216) era gravada por quem lembrava.
--- Medido em 06/12/2026: 2 funções do banco e 8 pontos do TypeScript resolviam
--- sem gravar a data, e `fn_routing_unassigned_notice` reabria o aviso
--- `routing_unassigned` com `status='open'` SEM limpar a data. O único leitor da
--- coluna é o relatório de dados do titular (LGPD), que escreve "Resolvido em"
--- quando ela está preenchida: o aviso reaberto saía "Aberto · Resolvido em…".
+-- Medido em 06/12/2026: uma função do banco (`fn_routing_assignment_changed`) e
+-- 8 pontos do TypeScript resolviam sem gravar a data, e outra função
+-- (`fn_routing_unassigned_notice`) reabria o aviso `routing_unassigned` com
+-- `status='open'` SEM limpar a data.
+--
+-- Dois leitores dependiam da coluna:
+--   - o relatório de dados do titular (LGPD), que escreve "Resolvido em" quando
+--     ela está preenchida: o aviso reaberto saía "Aberto · Resolvido em…";
+--   - `workers/rag-indexer.ts`, que perguntava "já há aviso aberto para esta
+--     fonte?" por `resolved_at is null`: um aviso resolvido sem data impedia
+--     para sempre o aviso novo. No mesmo PR ele passa a perguntar pelo estado
+--     (`open` ou `ack`), porque a cura daqui não inventa a data que falta.
 --
 -- Em vez de consertar escritor por escritor (e esperar o próximo esquecer), a
 -- regra passa a morar na tabela:
@@ -25,6 +32,13 @@
 -- Um aviso resolvido que continua resolvido fica com o que tinha: quem já tinha
 -- data não a perde, e o aviso antigo, resolvido antes de a coluna existir, não
 -- ganha uma data inventada (só a que um escritor mandar de propósito).
+--
+-- Muda o resultado de dois escritores que já existiam, sem tocar neles:
+-- `fn_meet_redact_contact` e o bloco de cura que vem logo depois de
+-- `fn_lgpd_anonymize_contact` (reaplicado a cada atualização) gravam
+-- `status='resolved', resolved_at=now()` sem olhar o estado. Num aviso que já
+-- estava resolvido, a data da resolução era trocada pela da anonimização (ou
+-- pela da atualização); agora a primeira data fica.
 --
 -- Quem escreve o ESTADO está resolvendo; quem escreve SÓ a data está corrigindo.
 -- Por isso são dois gatilhos sobre a mesma função. O do estado aplica a regra
