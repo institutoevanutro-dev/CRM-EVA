@@ -30,6 +30,7 @@ import { corpoDaMensagem, getLeadContext, type LeadContext } from '../edge/crm/g
 import { WahaChannelAdapter } from '../edge/channel/waha-adapter';
 import { applySendOutcome, MidiaRecusadaError } from '../edge/crm/send-message';
 import { runBeforeSend } from '../guardrails/before-send';
+import { loadChannelKnobs } from '../pacing/store';
 import { camadaLigada, lerCamadasDaOrg, padraoDoAmbiente } from '../guardrails/camadas-da-org';
 import { classifyPromise } from '../guardrails/promise/semantic';
 import { scheduleCronJob } from '../cron/scheduler';
@@ -848,13 +849,19 @@ async function runFlowDrivenTurn(
     }
 
     // Passo de mídia: a legenda é o corpo (pode ficar vazia — a mídia sai sozinha).
+    const doPasso =
+      modelo === undefined && input.mediaId === undefined
+        ? await resolveFlowSendBody(pool, target.tenantId, target.leadId, input, runLog, clock())
+        : null;
     const body =
       modelo !== undefined
         ? modelo.corpo
         : input.mediaId !== undefined
           ? await interpolarVariaveisDoContato(pool, target.tenantId, target.leadId, input.mediaCaption ?? '', runLog, clock())
-          : await resolveFlowSendBody(pool, target.tenantId, target.leadId, input, runLog, clock());
-    if (body === '' && input.mediaId === undefined) {
+          : (doPasso?.body ?? null);
+    // As imagens da Resposta rápida escolhida no passo (modo Modelo). Vazio no texto fixo.
+    const imagensDaResposta = doPasso?.imagens ?? [];
+    if (body === '' && input.mediaId === undefined && imagensDaResposta.length === 0) {
       await complete(pool, { jobId: job.id, jobClaim: claimOfJob(job), organizationId: target.tenantId, enrollmentId, nodeId, result: { kind: 'pulado', reason: MOTIVO_TEXTO_VAZIO_SEM_VALOR } });
       return;
     }
@@ -862,7 +869,7 @@ async function runFlowDrivenTurn(
       // Texto do operador: sem camada semântica (ver o cabeçalho de sendFixedOutbound).
       let sent: Awaited<ReturnType<typeof sendFixedOutbound>>;
       try {
-        sent = await sendFixedOutbound(deps, job, pool, ctx, clock, target, body, false, 1, input.mediaId, modelo?.template);
+        sent = await sendFixedOutbound(deps, job, pool, ctx, clock, target, body, false, 1, input.mediaId, modelo?.template, imagensDaResposta);
       } catch (err) {
         // #3813 — CORRIDA: o compromisso nasceu entre a leitura acima e o envio,
         // e a guarda do envio pulou por `nao_enviar`. O desfecho continua sendo
@@ -1132,20 +1139,29 @@ async function resolveFlowSendBody(
   },
   log: Logger,
   agora: Date,
-): Promise<string | null> {
+): Promise<{ body: string; imagens: readonly string[] } | null> {
   if (input.fixedBody !== undefined) {
-    return interpolarVariaveisDoContato(pool, tenantId, contactId, interpolarVoltaDoPayload(input.fixedBody, input.voltaIndex, input.voltaTotal), log, agora);
+    return {
+      body: await interpolarVariaveisDoContato(pool, tenantId, contactId, interpolarVoltaDoPayload(input.fixedBody, input.voltaIndex, input.voltaTotal), log, agora),
+      imagens: [],
+    };
   }
   if (input.templateId === undefined) return null;
-  const { rows } = await pool.query<{ body: string }>(
-    `select body from message_templates where organization_id = $1 and id = $2 limit 1`,
+  // A Resposta rápida é `body` + `media_item_ids` na MESMA linha (migration 0383).
+  // Ler só o corpo deixava as imagens dela de fora, sem aviso. Portado do projeto
+  // original (DeskcommCRM, PR #5540 de webtecnica), no modelo da Biblioteca do fork.
+  const { rows } = await pool.query<{ body: string; media_item_ids?: string[] | null }>(
+    `select body, media_item_ids from message_templates where organization_id = $1 and id = $2 limit 1`,
     [tenantId, input.templateId],
   );
   const body = rows[0]?.body;
   if (body === undefined || body.length === 0) {
     throw new Error('followup_turn sem modelo de mensagem — o template_id do passo não existe nesta organização');
   }
-  return interpolarVariaveisDoContato(pool, tenantId, contactId, interpolarVoltaDoPayload(body, input.voltaIndex, input.voltaTotal), log, agora);
+  return {
+    body: await interpolarVariaveisDoContato(pool, tenantId, contactId, interpolarVoltaDoPayload(body, input.voltaIndex, input.voltaTotal), log, agora),
+    imagens: rows[0]?.media_item_ids ?? [],
+  };
 }
 
 /** O modelo aprovado de um envio — a forma que o sink e o handler de mensagens já recebem. */
@@ -1268,6 +1284,11 @@ async function sendFixedOutbound(
   mediaLibraryItemId?: string,
   /** Modelo aprovado no lugar do texto (fora das 24h); `body` é o texto renderizado dele. */
   modelo?: ModeloDoEnvio,
+  /**
+   * Imagens da Resposta rápida do passo (itens da Biblioteca). Saem como no Inbox:
+   * uma bolha por item, na ordem gravada, e o `body` é a legenda da primeira.
+   */
+  imagensDaResposta: readonly string[] = [],
 ): Promise<
   | "sent"
   | "skipped"
@@ -1335,7 +1356,7 @@ async function sendFixedOutbound(
       channelSessionId,
       body,
       // Sem legenda, toda mídia teria o mesmo corpo vazio e colidiria no spinning.
-      ...(mediaLibraryItemId !== undefined && body.trim() === '' ? { enforceSpinning: false } : {}),
+      ...((mediaLibraryItemId !== undefined || imagensDaResposta.length > 0) && body.trim() === '' ? { enforceSpinning: false } : {}),
       optedOutThisTurn,
       ...(passoFixoDoFluxo ? { passoFixoDoFluxo: true } : {}),
       // Só o gate da janela muda com o modelo; STOP, LGPD e horário seguem valendo.
@@ -1359,12 +1380,33 @@ async function sendFixedOutbound(
         : {}),
       // A marca diz "texto que ninguém escreveu na conversa" e vence o `ai_actor_id`
       // que este caminho grava (ver `resposta-a-automacao.ts`).
-      send: (finalBody) => channel.send({ tenantId, leadId, jobId: job.id, jobClaim:claimOfJob(job), seq, conversationId, body: finalBody, ...(mediaLibraryItemId !== undefined ? { mediaLibraryItemId } : {}), ...(modelo !== undefined ? { template: modelo } : {}), origemDoEnvio: 'followup', metadata: { [MARCA_DO_TEXTO_FIXO_DO_FLUXO]: 'true' } }),
+      send: async (finalBody) => {
+        const envio = { tenantId, leadId, jobId: job.id, jobClaim: claimOfJob(job), conversationId, origemDoEnvio: 'followup' as const, metadata: { [MARCA_DO_TEXTO_FIXO_DO_FLUXO]: 'true' } };
+        if (imagensDaResposta.length === 0 || modelo !== undefined) {
+          return channel.send({ ...envio, seq, body: finalBody, ...(mediaLibraryItemId !== undefined ? { mediaLibraryItemId } : {}), ...(modelo !== undefined ? { template: modelo } : {}) });
+        }
+        // Resposta rápida com imagens: cada imagem é um envio de item da Biblioteca
+        // (o handler confere o termo de uso), com `seq` próprio na identidade
+        // `(job_id, seq)` — o retry do job não repete bolha já entregue. Entre as
+        // bolhas, o throttle + jitter anti-ban do número.
+        // ponytail: o pacing conta UM envio pela cadeia inteira (até 5 bolhas); contar por bolha exige recordSend no laço.
+        const pausa = imagensDaResposta.length > 1 ? (await loadChannelKnobs(pool, tenantId, channelSessionId, runLog)).knobs : null;
+        const dormir = deps.sleep ?? ((ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms)));
+        let ultimo: Awaited<ReturnType<typeof channel.send>> | undefined;
+        for (const [indice, itemId] of imagensDaResposta.entries()) {
+          if (indice > 0 && pausa !== null) await dormir(pausa.throttleMs + Math.floor(Math.random() * pausa.jitterMaxMs));
+          ultimo = await channel.send({ ...envio, seq: seq + indice, body: indice === 0 ? finalBody : '', mediaLibraryItemId: itemId });
+          // Bolha que não saiu interrompe: a próxima tentativa reconcilia as entregues pelo `seq`.
+          if (ultimo.kind !== 'sent' && ultimo.kind !== 'already_sent') return ultimo;
+        }
+        return ultimo!;
+      },
     });
   } catch (err) {
     // Mídia sumiu ou deixou de estar pronta: encerra a sequência (decisão do dono) e avisa.
-    // Deixar a 422 subir faria o job repetir uma recusa que não muda.
-    if (mediaLibraryItemId !== undefined && err instanceof MidiaRecusadaError) {
+    // Deixar a 422 subir faria o job repetir uma recusa que não muda. Vale também para a
+    // imagem da Resposta rápida (ponytail: as bolhas anteriores à recusada já saíram).
+    if ((mediaLibraryItemId !== undefined || imagensDaResposta.length > 0) && err instanceof MidiaRecusadaError) {
       runLog.info('mídia do passo recusada — sequência encerrada', { code: err.code });
       return { kind: 'skipped', reason: err.message, midiaRecusada: true };
     }
@@ -1509,12 +1551,13 @@ async function tentarModeloDeReserva(
     await aplicarBloqueio(bloqueio);
     return 'tratado';
   }
-  const body = await resolveFlowSendBody(pool, target.tenantId, target.leadId, {
+  // ponytail: a reserva continua só texto (as imagens da Resposta rápida ficam no passo de modelo).
+  const body = (await resolveFlowSendBody(pool, target.tenantId, target.leadId, {
     fixedBody: undefined,
     templateId: input.fallbackTemplateId,
     voltaIndex: input.voltaIndex,
     voltaTotal: input.voltaTotal,
-  }, deps.log, clock());
+  }, deps.log, clock()))?.body;
   if (body === '') return { kind: 'pulado', reason: MOTIVO_TEXTO_VAZIO_SEM_VALOR };
   // Texto do operador: sem camada semântica, como o texto fixo do fluxo.
   const saiu = await sendFixedOutbound(deps, job, pool, ctx, clock, target, body!, false, SEQ_DO_MODELO_DE_RESERVA);

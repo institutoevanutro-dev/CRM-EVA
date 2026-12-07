@@ -414,6 +414,9 @@ export function ActionForm({
               commit({ mode, ...fields, templateId: v });
             }}
           />
+          <p className="text-xs text-text-muted">
+            {t("Se a resposta rápida escolhida tiver imagens, elas vão junto, uma por mensagem. O texto vai como legenda da primeira.")}
+          </p>
         </div>
       )}
       {mode === "text" || mode === "media" ? (
