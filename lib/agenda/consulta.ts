@@ -347,18 +347,23 @@ export async function horariosLivresDaOrg(
   // `ate` e TERMINA em `ate + duracao`; um compromisso que começa nesse meio
   // não aparecia numa leitura que parava em `ate + buffer_after`, e a grade
   // oferecia um horário que a reserva recusa. A leitura vai até
-  // `ate + duracao + buffer_after`, com o mesmo teto da grade
-  // (`booking_window_days`). Vale para TODA a ocupação (Google, Clinicorp e
+  // `ate + duracao + buffer_after`. Vale para TODA a ocupação (Google, Clinicorp e
   // compromissos locais), porque todas saem de `coletaOQueOcupa`.
+  //
+  // ⚠️ SEM o teto de `booking_window_days` (o original #5667 tem; aqui não). O
+  // teto encolhia a leitura para ANTES de `de` num período além da janela de
+  // reserva, e a cobertura do Google (`p_end` abaixo) e as `fontesDefasadas`
+  // saem desta mesma janela: os dois avisos sumiam justamente onde o cache do
+  // Google acaba (sync = agora + 90 dias) — e o encaixe fora da grade continua
+  // possível ali. A grade não precisa do teto: `horariosLivres` já não oferece
+  // slot além da janela, e ocupação a mais não cria horário.
   //
   // A duração é a do SLOT — a escolhida na marcação quando válida, senão a do
   // tipo/catálogo —, a mesma conta de `horariosLivres`, senão a leitura voltaria
   // a ser mais estreita que o slot oferecido.
   const duracaoDoSlot = duracaoEscolhidaValida(params.duracaoMin) ? params.duracaoMin : duracaoMin;
   const fimDaLeitura = new Date(
-    Math.min(params.ate.getTime(), params.agora.getTime() + Number(tipo.booking_window_days) * DIA) +
-      duracaoDoSlot * MINUTO +
-      Number(tipo.buffer_after_minutes ?? 0) * MINUTO,
+    params.ate.getTime() + duracaoDoSlot * MINUTO + Number(tipo.buffer_after_minutes ?? 0) * MINUTO,
   );
 
   const [{ data: excecoesRaw, error: erroExc }, oQueOcupa] = await Promise.all([
