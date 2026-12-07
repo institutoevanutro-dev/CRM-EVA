@@ -77,8 +77,19 @@ describe("Transcrição do áudio no balão do Inbox (#2133)", () => {
     expect(screen.queryByTestId("transcricao-de-audio-pendente")).not.toBeInTheDocument();
   });
 
-  it("áudio do composer (outbound, sent_via crm) não promete transcrição: a ingestão nunca a pede", () => {
+  it("áudio de saída que ninguém manda derivar (sent_via crm) não promete transcrição", () => {
     audio({ direction: "outbound", sent_via: "crm", media_derived_status: null, media_derived_text: null });
+    expect(screen.queryByTestId("transcricao-de-audio-pendente")).not.toBeInTheDocument();
+  });
+
+  // DeskcommCRM PR #5585: o envio pela Inbox pede a transcrição do áudio da equipe.
+  it("áudio gravado pela equipe na Inbox (sent_via user) mostra 'Transcrevendo…' enquanto processa", () => {
+    audio({ direction: "outbound", sent_via: "user", media_derived_status: null, media_derived_text: null });
+    expect(screen.getByTestId("transcricao-de-audio-pendente")).toHaveTextContent("Transcrevendo…");
+  });
+
+  it("áudio da equipe em grupo nasce `skipped` e não promete transcrição", () => {
+    audio({ direction: "outbound", sent_via: "user", media_derived_status: "skipped", media_derived_text: null });
     expect(screen.queryByTestId("transcricao-de-audio-pendente")).not.toBeInTheDocument();
   });
 

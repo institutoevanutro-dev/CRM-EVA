@@ -72,3 +72,29 @@ export function sqlMidiaVaiSerLida(m: string): string {
  * (Porte do DeskcommCRM 4d85120b8.)
  */
 export const MARCADOR_NAO_LIDA = "[o cliente enviou uma mídia que não consegui interpretar]";
+
+/**
+ * O áudio que a EQUIPE grava e envia pela Inbox também vira texto.
+ *
+ * Até aqui só a mídia que a ingestão recebe pedia derivação: a do cliente e a
+ * que a equipe manda pelo celular (`external_device`, que volta como eco). O
+ * áudio gravado no CRM nunca passava pelo worker: a conversa ficava com o lado
+ * do cliente em texto e o da equipe em player mudo, e a IA que retoma depois da
+ * equipe não sabia o que foi dito. Portado do projeto original (DeskcommCRM,
+ * PR #5585 de mbiero).
+ *
+ * Só PESSOA (`sent_via = 'user'`): IA, automação e integração não são fala da
+ * equipe. Sem arquivo no bucket não há o que ler; com texto pronto, nada a pedir.
+ *
+ * Não atrasa resposta nenhuma: a espera do turno só olha mídia de ENTRADA
+ * (`lib/agent-engine/edge/crm/midia-derivavel.ts`), e o aviso de pedido falado
+ * do worker já exclui o áudio de quem é pessoa.
+ */
+export function pedeTranscricaoDoAudioEnviado(m: {
+  type: string;
+  mediaStoragePath: string | null | undefined;
+  sentVia: string | null | undefined;
+  jaTemTexto: boolean;
+}): boolean {
+  return m.type === "audio" && !!m.mediaStoragePath && m.sentVia === "user" && !m.jaTemTexto;
+}

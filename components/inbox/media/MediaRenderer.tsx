@@ -12,9 +12,11 @@ import { VideoMedia } from "./VideoMedia";
 
 /**
  * Quanto tempo o balão sustenta o "Transcrevendo…" de um áudio ainda sem
- * status. Null não garante que a derivação vá acontecer: ela só é pedida pela
- * ingestão do canal — o áudio gravado no CRM e o antigo ficam null para
- * sempre. Passado o teto, o aviso some mesmo sem texto. 10 min cobre o p90 de
+ * status. Null não garante que a derivação vá acontecer: ela é pedida pela
+ * ingestão do canal e pelo envio do áudio gravado pela equipe na Inbox, e o
+ * pedido pode não sair (falha de rede) — o antigo fica null para sempre. O
+ * áudio da equipe em grupo já nasce `skipped`. Passado o teto, o aviso some
+ * mesmo sem texto. 10 min cobre o p90 de
  * transcrição medido no original (407s). (Porte do DeskcommCRM e5216e26a.)
  */
 const TETO_AVISO_TRANSCREVENDO_MS = 10 * 60_000;
@@ -49,14 +51,16 @@ export function MediaRenderer({
           ? transcricao
           : null;
       // O worker não grava "pending": null é "ainda processando". Mas só para
-      // o que a ingestão manda derivar (recebido, ou enviado pelo celular) e por
-      // pouco tempo — `created_at`, nunca `sent_at`, que no inbound é o relógio
-      // do aparelho. E só quando a leitura TROUXE a coluna: `undefined` é "a
+      // o que alguém manda derivar (recebido, enviado pelo celular ou gravado
+      // pela equipe na Inbox) e por pouco tempo — `created_at`, nunca
+      // `sent_at`, que no inbound é o relógio do aparelho. E só quando a leitura TROUXE a coluna: `undefined` é "a
       // rota não seleciona" (o inbox do super-admin), não "processando".
       const pendente =
         message.media_derived_status !== undefined &&
         !DERIVACAO_TERMINADA.has(message.media_derived_status ?? "") &&
-        (message.direction === "inbound" || message.sent_via === "external_device") &&
+        (message.direction === "inbound" ||
+          message.sent_via === "external_device" ||
+          message.sent_via === "user") &&
         agora - new Date(message.created_at).getTime() < TETO_AVISO_TRANSCREVENDO_MS;
       return (
         <div className="flex flex-col gap-2">
