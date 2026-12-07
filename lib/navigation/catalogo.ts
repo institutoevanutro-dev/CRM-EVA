@@ -437,7 +437,7 @@ export const NAV_CATALOG = [
     href: "/app/ai/inbox",
     // "Central de avisos", como o título da tela e o sino (item 236).
     label: "Central de avisos",
-    description: "O que a IA encontrou e precisa de uma decisão sua.",
+    description: "O que precisa da atenção da equipe.",
     icon: "Flag",
     group: "ia",
     section: "Acompanhar o agente",

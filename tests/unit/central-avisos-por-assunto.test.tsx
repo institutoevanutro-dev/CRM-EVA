@@ -372,6 +372,16 @@ describe("Central de avisos por assunto", () => {
     expect(screen.queryByTestId("inbox-numeros")).toBeNull();
   });
 
+  it("sem aviso aberto, a tela não diz que só o assistente manda aviso para cá", () => {
+    // A Central lista também a conexão que caiu, a tarefa que falhou e a conversa
+    // que alguém da equipe passou. É a mesma frase do subtítulo da página.
+    central(0, 0, []);
+    render(<AgentInboxList canResolve />);
+    expect(screen.getByText("Nenhum aviso em aberto")).toBeVisible();
+    expect(screen.getByText("Quando algo precisar da atenção da equipe, o aviso aparece aqui.")).toBeVisible();
+    expect(screen.queryByText(/assistente/i)).toBeNull();
+  });
+
   it("na aba Resolvidos a lista segue corrida, com o Ver mais dela", () => {
     render(<AgentInboxList canResolve />);
     // Radix ativa a aba no mouseDown/focus, não no `click` sintético.

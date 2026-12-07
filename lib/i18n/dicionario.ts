@@ -1433,9 +1433,7 @@ export const DICIONARIO: Traducoes = {
   "Os atendimentos que o agente conduziu, do início ao desfecho.": {
     es: "Las atenciones que el agente condujo, desde el inicio hasta el desenlace.",
   },
-  "O que a IA encontrou e precisa de uma decisão sua.": {
-    es: "Lo que la IA encontró y necesita una decisión tuya.",
-  },
+  "O que precisa da atenção da equipe.": { es: "Lo que necesita la atención del equipo." },
   Alertas: { es: "Alertas" },
   "Melhorias que a IA sugere para si mesma, esperando sua decisão.": {
     es: "Mejoras que la IA se propone a sí misma mientras espera tu decisión.",
@@ -3204,8 +3202,8 @@ export const DICIONARIO: Traducoes = {
   "Quando isso acontecer, as conversas em andamento vão para a fila de atendimento humano e voltam ao automático uma a uma, pelo cabeçalho de cada conversa.": {
     es: "Cuando eso pase, las conversaciones en curso van a la fila de atención humana y vuelven al automático una a una, por el encabezado de cada conversación.",
   },
-  "Quando o assistente precisar de você, o aviso aparece aqui.": {
-    es: "Cuando el asistente te necesite, el aviso aparece aquí.",
+  "Quando algo precisar da atenção da equipe, o aviso aparece aqui.": {
+    es: "Cuando algo necesite la atención del equipo, el aviso aparece aquí.",
   },
   "Quando o assistente sugerir um próximo passo, ele aparece aqui — e some daqui assim que você decidir.": {
     es: "Cuando el asistente sugiera un próximo paso, aparece aquí — y desaparece de aquí en cuanto decidas.",
@@ -6773,15 +6771,18 @@ export const DICIONARIO: Traducoes = {
   "Você decide quem merece um empurrão seu, em vez de descobrir tarde demais": {
     es: "Tú decides quién merece un empujón tuyo, en vez de descubrirlo demasiado tarde",
   },
-  "Quando ele pede ajuda": { es: "Cuando pide ayuda" },
-  "Quando ele trava em algo que só uma pessoa resolve, o pedido aparece aqui.": {
-    es: "Cuando se traba en algo que solo una persona resuelve, el pedido aparece aquí.",
+  "Quando algo precisa de você": { es: "Cuando algo te necesita" },
+  "O que precisa da atenção da equipe aparece aqui: uma conversa que precisa de uma pessoa, uma conexão que caiu, uma tarefa que falhou.": {
+    es: "Lo que necesita la atención del equipo aparece aquí: una conversación que necesita a una persona, una conexión que se cayó, una tarea que falló.",
   },
   "Ele encontra algo que não pode decidir sozinho — um desconto, uma exceção, um caso estranho": {
     es: "Encuentra algo que no puede decidir solo — un descuento, una excepción, un caso raro",
   },
-  "Em vez de inventar, ele para e abre um pedido aqui": {
-    es: "En vez de inventar, se detiene y abre un pedido aquí",
+  "Em vez de inventar, ele para e abre um aviso aqui": {
+    es: "En vez de inventar, se detiene y abre un aviso aquí",
+  },
+  "Também chegam aqui os avisos que não vêm dele: a conexão que caiu, a tarefa que falhou, a conversa que alguém da equipe passou": {
+    es: "También llegan aquí los avisos que no vienen de él: la conexión que se cayó, la tarea que falló, la conversación que alguien del equipo pasó",
   },
   "Você decide, e ele volta a andar com a sua resposta": {
     es: "Tú decides, y él vuelve a avanzar con tu respuesta",

@@ -8,6 +8,7 @@
 import { describe, expect, it } from "vitest";
 
 import { oQueMaisExiste } from "@/lib/onboarding/o-que-mais-existe";
+import { DICIONARIO } from "@/lib/i18n/dicionario";
 import { NAV_DESTINATIONS } from "@/lib/navigation/registry";
 
 const PECAS = oQueMaisExiste();
@@ -78,6 +79,27 @@ describe("o tutorial de cada peça", () => {
     const texto = followup!.comoFunciona.join(" ").toLowerCase();
     expect(texto).toMatch(/responder?, o retorno para|para na hora/);
     expect(texto).toMatch(/pedir para parar|parar/);
+  });
+
+  it("a Central de avisos não é apresentada como só o que o agente pede", () => {
+    // A Central lista o que precisa da atenção da equipe: o que o agente não pôde
+    // decidir, e também a conexão que caiu, a tarefa que falhou e a conversa que
+    // alguém da equipe passou. O cartão dizia "Quando ele pede ajuda… o pedido
+    // aparece aqui", e a descrição do menu, "O que a IA encontrou…".
+    const central = PECAS.find((p) => p.href === "/app/ai/inbox");
+    expect(central, "o tour precisa apresentar a Central de avisos").toBeTruthy();
+    const { comoChamar, porQue, descricao, comoFunciona } = central!;
+    expect(comoChamar).not.toMatch(/\bele\b|pedido/i);
+    expect(porQue).toMatch(/atenção da equipe/);
+    expect(porQue).not.toMatch(/\bele\b|pedido/i);
+    expect(descricao).toMatch(/atenção da equipe/);
+    expect(descricao).not.toMatch(/\bIA\b|assistente|agente/i);
+    // O exemplo do agente continua (é comportamento real), mas não é o único.
+    expect(comoFunciona.join(" ")).toMatch(/não vêm dele/);
+    expect(comoFunciona.join(" ")).not.toMatch(/abre um pedido/);
+    for (const frase of [comoChamar, porQue, descricao, ...comoFunciona]) {
+      expect(DICIONARIO[frase]?.es, frase).toBeTruthy();
+    }
   });
 
   it("nenhum passo usa nome técnico", () => {
