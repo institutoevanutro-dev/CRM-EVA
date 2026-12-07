@@ -8,6 +8,15 @@ Se você roda o DeskcommCRM numa VPS, **leia a seção da versão para a qual es
 
 ## [Não lançado]
 
+## [6.2.0] — 2026-12-07
+
+### Adicionado
+
+- **Follow-up envia as imagens da Resposta rápida, e o áudio que a equipe grava vira texto** Duas melhorias trazidas do projeto original (DeskcommCRM). Vêm na atualização, sem precisar fazer nada.
+
+  - Follow-up: o passo que usa uma Resposta rápida passa a enviar também as imagens dela, como no Inbox. Cada imagem sai numa mensagem, na ordem da Resposta rápida, com o texto como legenda da primeira e a pausa de segurança do número entre uma e outra. Antes só o texto saía e as imagens ficavam de fora, sem aviso. Se uma imagem não puder sair (termo de uso vencido ou arquivo apagado na Biblioteca), a sequência para e a Central avisa, como já acontece no passo de imagem. Resposta rápida só com texto continua igual. Portado do projeto original (DeskcommCRM, PR #5540 de webtecnica).
+  - Inbox: o áudio que a equipe grava no CRM passa a ser transcrito, como o áudio do paciente. A transcrição aparece no balão, e a IA, quando volta a atender depois da equipe, sabe o que foi dito. A fala da equipe entra no histórico da IA como mensagem da clínica, não do paciente. A transcrição não é enviada ao paciente. Cada áudio da equipe conta uma transcrição a mais no custo de IA da clínica. Portado do projeto original (DeskcommCRM, PR #5585 de mbiero).
+
 ## [6.1.1] — 2026-12-07
 
 ### Corrigido
@@ -10824,7 +10833,8 @@ Primeira versão marcada do DeskcommCRM. O projeto vinha sendo desenvolvido publ
 
 - **Node 22 é obrigatório para desenvolvimento.** A suíte de invariantes instancia o cliente do Supabase, que exige o `WebSocket` global — nativo apenas a partir do Node 22. Isso não afeta quem apenas hospeda: a VPS roda a imagem pronta.
 
-[Não lançado]: https://github.com/melgarafael/DeskcommCRM/compare/v6.1.1...HEAD
+[Não lançado]: https://github.com/melgarafael/DeskcommCRM/compare/v6.2.0...HEAD
+[6.2.0]: https://github.com/melgarafael/DeskcommCRM/compare/v6.1.1...v6.2.0
 [6.1.1]: https://github.com/melgarafael/DeskcommCRM/compare/v6.1.0...v6.1.1
 [6.1.0]: https://github.com/melgarafael/DeskcommCRM/compare/v6.0.1...v6.1.0
 [6.0.1]: https://github.com/melgarafael/DeskcommCRM/compare/v6.0.0...v6.0.1
