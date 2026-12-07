@@ -9,7 +9,7 @@
  *
  * Portado do projeto original (DeskcommCRM, PR #5617 de rrfj10).
  */
-import { render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -88,6 +88,21 @@ describe("ImportContactsDialog — planilha em lotes", () => {
     expect(screen.getByTestId("resumo-dos-contatos")).toHaveTextContent("1200 importado(s)");
     expect(screen.getByText(/Linha 1002: telefone inválido/)).toBeInTheDocument();
     expect(screen.getByTestId("import-avisos")).toHaveTextContent("Linha 1003: CPF sem cifra");
+  });
+
+  it("duplo clique em Importar não abre uma segunda importação em paralelo", async () => {
+    fetchMock.mockImplementation(async (_url, init) => ok((await linhasDoLote(init)).length - 1));
+
+    montar();
+    await userEvent.upload(screen.getByLabelText("Arquivo CSV"), planilha(3));
+    const importar = screen.getByRole("button", { name: "Importar" });
+    // Os dois cliques chegam antes de o arquivo ser lido: `enviando` ainda está desligado.
+    fireEvent.click(importar);
+    fireEvent.click(importar);
+
+    await waitFor(() => expect(screen.getByText("Concluir")).toBeInTheDocument());
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(screen.getByTestId("resumo-dos-contatos")).toHaveTextContent("3 importado(s)");
   });
 
   it("lote que não volta: os anteriores ficam, a tela diz a linha e continua dali", async () => {

@@ -5,7 +5,8 @@ import { useT } from "@/hooks/i18n/useT";
  * Progresso de uma importação enviada em lotes (`lib/csv/lotes.ts`).
  *
  * Mede LOTES concluídos, não linhas: o servidor só responde por lote inteiro, e
- * uma barra de linhas que avança sozinha prometeria um progresso que ninguém mediu. *
+ * uma barra de linhas que avança sozinha prometeria um progresso que ninguém mediu.
+ *
  * Portado do projeto original (DeskcommCRM, PR #5617 de rrfj10).
  */
 export function ProgressoDosLotes({

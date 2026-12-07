@@ -80,6 +80,8 @@ export function ImportarLeads({ funis }: { funis: FunilDaLista[] }) {
   const [parouNoLote, setParouNoLote] = useState<number | null>(null);
   const arquivoRef = useRef<HTMLInputElement>(null);
   const cancelarRef = useRef(false);
+  // Mesma trava do diálogo de contatos: `enviando` só liga depois de ler o arquivo.
+  const ocupadoRef = useRef(false);
 
   async function enviarLote(texto: string, pipelineId: string): Promise<ResumoDaImportacao> {
     const form = new FormData();
@@ -167,19 +169,25 @@ export function ImportarLeads({ funis }: { funis: FunilDaLista[] }) {
   }
 
   async function importar(arquivo: File) {
-    setErro(null);
-    setResumo(null);
-    setPlanilha(null);
-    setLotesFeitos(0);
-    setParouNoLote(null);
-    const lida = await lerPlanilhaEmLotes(arquivo);
-    if ("erro" in lida) {
-      setErro(t(lida.erro) + (lida.complemento ?? ""));
-      if (arquivoRef.current) arquivoRef.current.value = "";
-      return;
+    if (ocupadoRef.current) return;
+    ocupadoRef.current = true;
+    try {
+      setErro(null);
+      setResumo(null);
+      setPlanilha(null);
+      setLotesFeitos(0);
+      setParouNoLote(null);
+      const lida = await lerPlanilhaEmLotes(arquivo);
+      if ("erro" in lida) {
+        setErro(t(lida.erro) + (lida.complemento ?? ""));
+        if (arquivoRef.current) arquivoRef.current.value = "";
+        return;
+      }
+      setPlanilha(lida);
+      await rodar(lida, 0, null);
+    } finally {
+      ocupadoRef.current = false;
     }
-    setPlanilha(lida);
-    await rodar(lida, 0, null);
   }
 
   return (

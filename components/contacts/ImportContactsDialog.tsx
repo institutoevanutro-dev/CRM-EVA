@@ -59,6 +59,9 @@ export function ImportContactsDialog({ open, onOpenChange }: Props) {
   const { enviarLote, aoTerminar } = useImportContacts();
   const inputRef = useRef<HTMLInputElement>(null);
   const cancelarRef = useRef(false);
+  // `enviando` só liga dentro de rodar(), depois de ler e dividir o arquivo (até 50 MB):
+  // sem esta trava, um duplo clique em Importar abria duas sequências de lotes em paralelo.
+  const ocupadoRef = useRef(false);
   const [file, setFile] = useState<File | null>(null);
   const [planilha, setPlanilha] = useState<PlanilhaEmLotes | null>(null);
   const [enviando, setEnviando] = useState(false);
@@ -136,15 +139,20 @@ export function ImportContactsDialog({ open, onOpenChange }: Props) {
 
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault();
-    if (!file || enviando) return;
-    const lida = await lerPlanilhaEmLotes(file);
-    if ("erro" in lida) {
-      toast.error(t(lida.erro) + (lida.complemento ?? ""));
-      return;
+    if (!file || enviando || ocupadoRef.current) return;
+    ocupadoRef.current = true;
+    try {
+      const lida = await lerPlanilhaEmLotes(file);
+      if ("erro" in lida) {
+        toast.error(t(lida.erro) + (lida.complemento ?? ""));
+        return;
+      }
+      setPlanilha(lida);
+      setLotesFeitos(0);
+      await rodar(lida, 0, RESUMO_VAZIO);
+    } finally {
+      ocupadoRef.current = false;
     }
-    setPlanilha(lida);
-    setLotesFeitos(0);
-    await rodar(lida, 0, RESUMO_VAZIO);
   }
 
   const primeiraLinhaPendente =

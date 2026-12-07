@@ -870,6 +870,7 @@ function PainelDoContato({ conversation, onAlternarRecolhido }: Omit<Props, "rec
       setFatos([]); setHistorico([]);
       setLeadAtivoId(null);
       contatoNaTela.current = null;
+      setDesatualizado(false);
       return;
     }
     let cancelled = false;
