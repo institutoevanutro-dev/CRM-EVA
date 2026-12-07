@@ -45,6 +45,8 @@ type Linha = Record<string, unknown>;
  */
 function dubleDoAdmin(opts: {
   linha: Linha;
+  /** A rodada inteira, quando o caso precisa de mais de um compromisso (de mais de uma organização). */
+  linhas?: Linha[];
   carimbaLinha?: boolean;
   modeloLegado?: string | null;
   sessoes?: Array<{ id: string; provider: string }>;
@@ -59,7 +61,7 @@ function dubleDoAdmin(opts: {
           carimbos.push(update);
           return { data: opts.carimbaLinha === false ? [] : [{ id: opts.linha.id }], error: null };
         }
-        return { data: [opts.linha], error: null };
+        return { data: opts.linhas ?? [opts.linha], error: null };
       case "contacts":
         return {
           data: { id: "contato-1", name: "Maria Silva", display_name: null, phone_number: "+5592999990000", is_blocked: false },
@@ -363,5 +365,68 @@ describe("lembrete em dia e horário fixos (0443)", () => {
     await resposta;
     expect(carimbos[0]?.reminder_sent_offsets_minutes).toEqual([60]);
     expect(typeof carimbos[0]?.reminder_confirmation_asked_at).toBe("string");
+  });
+});
+
+/**
+ * O LEMBRETE ENVIADO APARECE NO HISTÓRICO DA CLÍNICA.
+ *
+ * A rodada auditava uma linha só, sem organização: `enviados` somava as clínicas
+ * todas, e o Histórico, que lê por `organization_id`, nunca mostrava
+ * "enviou lembrete de consulta" a ninguém. A linha agora é por organização que
+ * teve envio, e leva só a contagem DELA: `pulados` e `motivos` são da rodada
+ * inteira, e gravá-los na linha de uma clínica mostraria no "Ver" do Histórico
+ * dela o que aconteceu na de outra.
+ */
+describe("o lembrete enviado entra no Histórico da clínica (auditoria por organização)", () => {
+  const OUTRA = "22222222-2222-4222-8222-222222222222";
+  const TERCEIRA = "33333333-3333-4333-8333-333333333333";
+  const doLembrete = () =>
+    vi
+      .mocked(audit)
+      .mock.calls.map(([linha]) => linha)
+      .filter((l) => l.action === "agenda.lembrete_enviado");
+
+  it("uma clínica, um lembrete: a linha leva a organização", async () => {
+    const { resposta } = rodar({ linha: linhaDoCompromisso({}) });
+    await resposta;
+    expect(doLembrete()).toEqual([
+      expect.objectContaining({
+        organizationId: ORG,
+        resourceType: "calendar_appointment",
+        metadata: { enviados: 1, pulados: 0, motivos: {} },
+      }),
+    ]);
+  });
+
+  it("três clínicas na rodada: uma linha para cada uma que enviou, com a contagem dela e nada das outras", async () => {
+    const base = linhaDoCompromisso({});
+    const { resposta } = rodar({
+      linha: base,
+      linhas: [
+        { ...base, id: "compromisso-1" },
+        { ...base, id: "compromisso-2" },
+        { ...base, id: "compromisso-3", calendar_event_types: null },
+        { ...base, id: "compromisso-4", organization_id: OUTRA },
+        { ...base, id: "compromisso-5", organization_id: TERCEIRA, calendar_event_types: null },
+      ],
+    });
+    const corpo = (await (await resposta).json()) as { data: { enviados: number; pulados: number } };
+    expect(corpo.data, "controle: a resposta da rodada continua somando tudo").toMatchObject({
+      enviados: 3,
+      pulados: 2,
+    });
+
+    const linhas = doLembrete();
+    // A terceira só pulou: rodada sem envio não é mutação e não audita. O que ela e a
+    // primeira pularam não aparece na linha da segunda.
+    expect(linhas.map((l) => [l.organizationId, l.metadata])).toEqual([
+      [ORG, { enviados: 2, pulados: 1, motivos: { sem_tipo: 1 } }],
+      [OUTRA, { enviados: 1, pulados: 0, motivos: {} }],
+    ]);
+    expect(
+      linhas.filter((l) => !l.organizationId),
+      "linha sem organização não aparece no Histórico de ninguém",
+    ).toEqual([]);
   });
 });
