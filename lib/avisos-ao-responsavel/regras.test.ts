@@ -86,6 +86,16 @@ describe("os textos do WhatsApp (spec, ao pé da letra)", () => {
     );
   });
 
+  it("pedido de atendente: o título não afirma quem pediu nem por quê", () => {
+    // O motor usa este título para TODA passagem da IA para a equipe: pedido do
+    // paciente, mas também resposta sem confiança, cliente insatisfeito e teto de
+    // gasto com IA (`HandoffReason`, lib/ai/handoff/orchestrator.ts). "Um paciente
+    // pediu para falar com uma pessoa" era falso em todas menos uma, na Tarefa e
+    // no WhatsApp do responsável.
+    expect(TITULO_DO_HANDOFF).not.toMatch(/pediu|solicitou|quer falar/i);
+    expect(TITULO_DO_HANDOFF).toBe("Uma conversa precisa de uma pessoa");
+  });
+
   it("lembrete: contagem, título encurtado e há quanto tempo", () => {
     expect(
       textoDoLembrete({ n: 2, teto: 3, titulo: "Pedido de receita e exames laboratoriais", horas: 49, link }),

@@ -36,8 +36,14 @@ export type OrigemDoAviso = (typeof ORIGENS_DO_AVISO)[number];
 export const SITUACOES_DO_AVISO = ["pendente", "enviado", "sem_whatsapp", "falhou"] as const;
 export type SituacaoDoAviso = (typeof SITUACOES_DO_AVISO)[number];
 
-/** Título fixo da tarefa do pedido de atendente: nenhum dado do paciente. */
-export const TITULO_DO_HANDOFF = "Um paciente pediu para falar com uma pessoa";
+/**
+ * Título fixo da tarefa da passagem para a equipe: nenhum dado do paciente, e
+ * nenhuma afirmação sobre QUEM pediu. O motor o usa para toda passagem (pedido
+ * do paciente, resposta sem confiança, cliente insatisfeito, teto de gasto com
+ * IA) e não lê o motivo: "Um paciente pediu para falar com uma pessoa" era
+ * falso em todas menos uma. O motivo está na Central.
+ */
+export const TITULO_DO_HANDOFF = "Uma conversa precisa de uma pessoa";
 
 /**
  * Título da tarefa do caso: só o assunto, NUNCA o título do caso (LGPD). A
