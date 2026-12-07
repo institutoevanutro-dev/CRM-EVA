@@ -150,6 +150,7 @@ describe("aviso de escalação: envia como RESPOSTA quando quem pediu escreveu",
         channel: {} as never,
         optedOutThisTurn: false,
         now: new Date("2026-09-20T06:00:00Z"),
+        clock: () => new Date("2026-09-20T06:00:00Z"),
         log: { info: vi.fn(), warn: vi.fn(), error: vi.fn() } as never,
       },
     );

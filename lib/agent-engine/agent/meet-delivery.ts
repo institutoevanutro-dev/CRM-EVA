@@ -109,6 +109,7 @@ export function createMeetDeliveryHandler(deps: {
           ),
           optedOutThisTurn: false,
           now: new Date(),
+          clock: () => new Date(),
           lgpd: deriveLgpdFromContact(row, false),
           ...(deps.sleep ? { sleep: deps.sleep } : {}),
           send: async (body) => {

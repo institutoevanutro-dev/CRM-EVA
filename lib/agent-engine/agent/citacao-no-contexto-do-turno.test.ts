@@ -17,6 +17,7 @@
 import { describe, expect, it, vi } from 'vitest';
 
 import { getLeadContext } from '../edge/crm/get-lead-context';
+import { MARCADOR_NAO_LIDA } from '@/lib/messaging/media/derivable';
 import { deveAbrirCasoDoFailsafe } from '../guardrails/failsafe-do-caso';
 import { lastroDoContexto } from '../guardrails/lastro-comercial';
 import { ultimaEntradaDoCliente } from '../guardrails/repeticao-na-conversa';
@@ -85,7 +86,12 @@ function montarDb(mundo: Mundo) {
       // A consulta da citada também lê `from messages`: precisa vir antes.
       if (sql.includes('id = any(')) {
         if (mundo.citadaFalha) throw new Error('relation "messages" does not exist');
-        return { rows: mundo.citadas ?? [] };
+        // Como o banco: coluna que o select não pede não volta na linha.
+        const pedeDirection = /\bdirection\b/.test(sql.split(/\bfrom\b/)[0]!);
+        return {
+          rows: (mundo.citadas ?? []).map(({ direction, ...resto }) =>
+            pedeDirection ? { direction, ...resto } : resto),
+        };
       }
       if (sql.includes('from messages')) return { rows: mundo.historico };
       if (sql.includes('from demandas')) return { rows: [] };
@@ -130,6 +136,31 @@ describe('#2474 — a bolha citada chega ao contexto do turno', () => {
     expect(daCitacao).toHaveLength(1);
     expect(daCitacao[0]!.sql).toMatch(/organization_id = \$1 and conversation_id = \$2/);
     expect(daCitacao[0]!.params).toEqual([TENANT_ID, CONVERSA_ID, [BOLHA_DO_HORARIO]]);
+  });
+
+  // DeskcommCRM PR #5585: sem `direction` na consulta da citada, o áudio da equipe
+  // citado pelo paciente voltava com a moldura do CLIENTE ("Mídia do cliente: ele
+  // enviou…") — a fala do atendente na boca do paciente.
+  it('o paciente cita um áudio da EQUIPE: a citação não atribui a fala ao cliente', async () => {
+    const audio = {
+      id: BOLHA_DO_HORARIO, direction: 'outbound', type: 'audio', body: null,
+      media_url: 'u', media_storage_path: 'p',
+    };
+    const { mensagens } = await contextoDe({
+      historico: [linha({ body: 'combinado', reply_to_message_id: BOLHA_DO_HORARIO })],
+      citadas: [{ ...audio, media_derived_text: 'pode passar aqui às 15h' }],
+    });
+    const ultima = mensagens[mensagens.length - 1]!.body;
+    expect(ultima).toContain('pode passar aqui às 15h');
+    expect(ultima).toContain('Mídia enviada por nós');
+    expect(ultima).not.toContain('Mídia do cliente');
+
+    const { mensagens: ilegivel } = await contextoDe({
+      historico: [linha({ body: 'combinado', reply_to_message_id: BOLHA_DO_HORARIO })],
+      citadas: [{ ...audio, media_derived_text: MARCADOR_NAO_LIDA }],
+    });
+    expect(ilegivel[ilegivel.length - 1]!.body).not.toContain('o cliente enviou');
+    expect(ilegivel[ilegivel.length - 1]!.body).toContain('[audio]');
   });
 
   it('citação para id inexistente (apagada/outro tenant) não quebra o turno e segue sem ela', async () => {

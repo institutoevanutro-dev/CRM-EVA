@@ -2423,6 +2423,9 @@ export const DICIONARIO: Traducoes = {
     es: "Todavía no tienes plantillas de mensaje. Créala en Ajustes → Plantillas y aparecerá aquí.",
   },
   "Escolha um modelo": { es: "Elige una plantilla" },
+  "Se a resposta rápida escolhida tiver imagens, elas vão junto, uma por mensagem. O texto vai como legenda da primeira.": {
+    es: "Si la respuesta rápida elegida tiene imágenes, van junto, una por mensaje. El texto va como leyenda de la primera.",
+  },
   Nenhum: { es: "Ninguno" },
   "Como escrever a mensagem": { es: "Cómo escribir el mensaje" },
   "Mensagem escrita pela IA": { es: "Mensaje escrito por la IA" },
