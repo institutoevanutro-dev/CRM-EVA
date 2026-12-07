@@ -42297,20 +42297,25 @@ notify pgrst, 'reload schema';
 create or replace function public.fn_agent_inbox_resolved_at()
 returns trigger language plpgsql set search_path = public as $$
 begin
-  if new.status = 'resolved' then
-    if tg_op = 'UPDATE' and old.status = 'resolved' then
+  if new.status is distinct from 'resolved' then
+    new.resolved_at := null;
+    return new;
+  end if;
+  -- `old` só existe no UPDATE: o INSERT nunca chega a lê-lo.
+  if tg_op = 'UPDATE' then
+    if old.status = 'resolved' then
       -- já estava resolvido: a primeira data vale; sem data, só a que o escritor mandar
       new.resolved_at := coalesce(old.resolved_at, new.resolved_at);
-    else
-      new.resolved_at := coalesce(new.resolved_at, now());
+      return new;
     end if;
-  else
-    new.resolved_at := null;
   end if;
+  new.resolved_at := coalesce(new.resolved_at, now());
   return new;
 end;
 $$;
-revoke all on function public.fn_agent_inbox_resolved_at() from public, anon, authenticated;
+-- Função de gatilho, sem `security definer`: ninguém a chama, e disparar um
+-- gatilho não pede EXECUTE a quem escreve na tabela.
+revoke execute on function public.fn_agent_inbox_resolved_at() from public, anon, authenticated;
 
 create or replace trigger trg_agent_inbox_resolved_at
   before insert or update of status, resolved_at on public.agent_inbox_items

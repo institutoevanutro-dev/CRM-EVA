@@ -94,6 +94,23 @@ describe("a data segue o estado, escreva quem escrever", () => {
     expect((await ler(id)).resolved_at).toBeInstanceOf(Date);
   });
 
+  it("a escrita do aplicativo (service_role) passa pelo gatilho, com a função revogada", async () => {
+    const id = await aviso();
+    const c = await pool.connect();
+    try {
+      await c.query("begin");
+      await c.query("set local role service_role");
+      await c.query("update agent_inbox_items set status='resolved' where id=$1", [id]);
+      await c.query("commit");
+    } catch (erro) {
+      await c.query("rollback");
+      throw erro;
+    } finally {
+      c.release();
+    }
+    expect((await ler(id)).resolved_at).toBeInstanceOf(Date);
+  });
+
   it.each(["open", "ack"])("voltar para %s limpa a data", async (estado) => {
     const id = await aviso();
     await query("update agent_inbox_items set status='resolved', resolved_at=now() where id=$1", [id]);
