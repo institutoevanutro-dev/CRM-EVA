@@ -10,6 +10,8 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
+import { ErrosDaImportacao } from "@/components/importacao/ErrosDaImportacao";
+import { ProgressoDosLotes } from "@/components/importacao/ProgressoDosLotes";
 import {
   Select,
   SelectContent,
@@ -18,6 +20,13 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { useT } from "@/hooks/i18n/useT";
+import {
+  enviarEmLotes,
+  FalhaDoLote,
+  lerPlanilhaEmLotes,
+  linhaNaPlanilha,
+  type PlanilhaEmLotes,
+} from "@/lib/csv/lotes";
 import { UploadSimple } from "@/lib/ui/icons";
 
 import type { FunilDaLista } from "../_client";
@@ -48,44 +57,129 @@ export interface ResumoDaImportacao {
  *     `funilDeEntrada`, `lib/leads/nascimento-do-lead.ts`). Perguntar seria uma
  *     pergunta a mais para uma resposta que já é a certa — e quem quiser outra
  *     etapa arrasta os cards, que é o gesto do quadro.
+ *
+ * PLANILHA GRANDE vai em lotes (`lib/csv/lotes.ts`): a rota aceita até 500
+ * linhas por requisição, e a tela divide o arquivo e soma os resumos. Um lote
+ * que falhou NÃO é reenviado sozinho: a rota não deduplica negócio (dois cards
+ * iguais são legítimos), e um lote cuja resposta se perdeu pode ter sido
+ * gravado. A tela para, diz a partir de que linha, e a pessoa confere o funil.
+ *
+ * Portado do projeto original (DeskcommCRM, PR #5617 de rrfj10).
  */
 export function ImportarLeads({ funis }: { funis: FunilDaLista[] }) {
   const t = useT();
   const [aberto, setAberto] = useState(false);
   const [funilId, setFunilId] = useState(funis[0]?.id ?? "");
+  const [funilDaImportacao, setFunilDaImportacao] = useState<string | null>(null);
+  const [paradaSegura, setParadaSegura] = useState(false);
   const [enviando, setEnviando] = useState(false);
   const [resumo, setResumo] = useState<ResumoDaImportacao | null>(null);
   const [erro, setErro] = useState<string | null>(null);
+  const [planilha, setPlanilha] = useState<PlanilhaEmLotes | null>(null);
+  const [lotesFeitos, setLotesFeitos] = useState(0);
+  const [parouNoLote, setParouNoLote] = useState<number | null>(null);
   const arquivoRef = useRef<HTMLInputElement>(null);
+  const cancelarRef = useRef(false);
 
-  async function importar(arquivo: File) {
+  async function enviarLote(texto: string, pipelineId: string): Promise<ResumoDaImportacao> {
+    const form = new FormData();
+    form.append("file", new File([texto], "lote.csv", { type: "text/csv" }));
+    form.append("pipeline_id", pipelineId);
+    let res: Response;
+    try {
+      res = await fetch("/api/v1/leads/import", { method: "POST", body: form });
+    } catch {
+      throw new FalhaDoLote(t("Não consegui enviar o arquivo."), null);
+    }
+    const json = (await res.json().catch(() => null)) as
+      | { data: ResumoDaImportacao }
+      | { error?: { message?: string } }
+      | null;
+    if (!res.ok || !json || !("data" in json)) {
+      const msg = json && "error" in json ? json.error?.message : undefined;
+      throw new FalhaDoLote(msg ?? t("Não consegui ler essa planilha."), res.status);
+    }
+    return json.data;
+  }
+
+  async function rodar(alvo: PlanilhaEmLotes, aPartirDe: number, base: ResumoDaImportacao | null) {
     setEnviando(true);
     setErro(null);
-    setResumo(null);
-    try {
-      const form = new FormData();
-      form.append("file", arquivo);
-      form.append("pipeline_id", funilId);
-      const res = await fetch("/api/v1/leads/import", { method: "POST", body: form });
-      const json = (await res.json()) as
-        | { data: ResumoDaImportacao }
-        | { error?: { message?: string } };
-      if (!res.ok || !("data" in json)) {
+    setParouNoLote(null);
+    cancelarRef.current = false;
+    // Continuar sai para o funil da importação que parou, não o que a tela mostra agora.
+    const pipelineId = aPartirDe === 0 ? funilId : (funilDaImportacao ?? funilId);
+    setFunilDaImportacao(pipelineId);
+    let acumulado: ResumoDaImportacao = base ?? {
+      total_linhas: 0,
+      criados: 0,
+      contatos_criados: 0,
+      erros: [],
+      colunas_ignoradas: [],
+    };
+    const desfecho = await enviarEmLotes(alvo.lotes, (lote) => enviarLote(lote.texto, pipelineId), {
+      aPartirDe,
+      cancelado: () => cancelarRef.current,
+      aoConcluirLote: (i, r) => {
+        const lote = alvo.lotes[i]!;
+        acumulado = {
+          total_linhas: acumulado.total_linhas + r.total_linhas,
+          criados: acumulado.criados + r.criados,
+          contatos_criados: acumulado.contatos_criados + r.contatos_criados,
+          erros: [
+            ...acumulado.erros,
+            ...r.erros.map((e) => ({ linha: linhaNaPlanilha(lote, e.linha), motivo: e.motivo })),
+          ],
+          colunas_ignoradas: [...new Set([...acumulado.colunas_ignoradas, ...r.colunas_ignoradas])],
+        };
+        // O resumo fica NA TELA, não num toast que some em quatro segundos: quem
+        // importou 300 linhas precisa ler quais foram recusadas e por quê.
+        setResumo(acumulado);
+        setLotesFeitos(i + 1);
+      },
+    });
+    setEnviando(false);
+    if (arquivoRef.current) arquivoRef.current.value = "";
+
+    if (desfecho.parouNoLote !== undefined) {
+      setParouNoLote(desfecho.parouNoLote);
+      // Só a parada pedida pela pessoa é segura de continuar: nada ficou incerto.
+      setParadaSegura(desfecho.cancelado === true);
+      const desde = alvo.lotes[desfecho.parouNoLote]?.linhasOriginais[0];
+      if (desfecho.recusado) {
+        // A rota respondeu e recusou: o recado dela, como veio. Nada ficou incerto.
+        const motivo = desfecho.motivo ?? t("Não consegui ler essa planilha.");
         setErro(
-          ("error" in json ? json.error?.message : undefined) ??
-            t("Não consegui ler essa planilha."),
+          desfecho.parouNoLote > 0
+            ? `${motivo} ${t("Recusado a partir da linha")} ${desde}; ${t("as linhas anteriores já foram gravadas.")}`
+            : motivo,
         );
-        return;
+      } else if (desfecho.cancelado) {
+        setErro(`${t("Importação interrompida.")} ${t("Ainda não enviadas: a partir da linha")} ${desde}.`);
+      } else {
+        setErro(
+          `${desfecho.motivo ?? ""} ${t("A importação parou a partir da linha")} ${desde}. ${t(
+            "Esse lote pode ter entrado em parte. Confira o funil e importe um novo arquivo apenas com os negócios que faltam.",
+          )}`.trim(),
+        );
       }
-      // O resumo fica NA TELA, não num toast que some em quatro segundos: quem
-      // importou 300 linhas precisa ler quais foram recusadas e por quê.
-      setResumo(json.data);
-    } catch {
-      setErro(t("Não consegui enviar o arquivo."));
-    } finally {
-      setEnviando(false);
-      if (arquivoRef.current) arquivoRef.current.value = "";
     }
+  }
+
+  async function importar(arquivo: File) {
+    setErro(null);
+    setResumo(null);
+    setPlanilha(null);
+    setLotesFeitos(0);
+    setParouNoLote(null);
+    const lida = await lerPlanilhaEmLotes(arquivo);
+    if ("erro" in lida) {
+      setErro(t(lida.erro) + (lida.complemento ?? ""));
+      if (arquivoRef.current) arquivoRef.current.value = "";
+      return;
+    }
+    setPlanilha(lida);
+    await rodar(lida, 0, null);
   }
 
   return (
@@ -94,7 +188,14 @@ export function ImportarLeads({ funis }: { funis: FunilDaLista[] }) {
         {t("Importar planilha")}
       </Button>
 
-      <Dialog open={aberto} onOpenChange={setAberto}>
+      <Dialog
+        open={aberto}
+        onOpenChange={(v) => {
+          // Fechar no meio esconderia um envio que continua: use Parar.
+          if (!v && enviando) return;
+          setAberto(v);
+        }}
+      >
         <DialogContent className="sm:max-w-lg">
           <DialogHeader>
             <DialogTitle>{t("Importar leads de uma planilha")}</DialogTitle>
@@ -104,12 +205,23 @@ export function ImportarLeads({ funis }: { funis: FunilDaLista[] }) {
             <p className="text-sm text-muted-foreground">
               {t(
                 "Uma planilha salva como .csv (no Excel ou Google Planilhas: Salvar como → CSV), com uma linha por pessoa. Cada uma entra na primeira etapa aberta do funil escolhido.",
-              )}
+              )}{" "}
+              {t("Planilhas grandes são enviadas em lotes de 500 linhas, automaticamente.")}
             </p>
 
             <div className="space-y-1.5">
               <Label htmlFor="funil-de-destino">{t("Funil de destino")}</Label>
-              <Select value={funilId} onValueChange={setFunilId}>
+              <Select
+                value={funilId}
+                onValueChange={(v) => {
+                  // Trocar o funil depois de uma parada é recomeçar: o "Continuar"
+                  // sairia para o funil da importação anterior, não o que a tela mostra.
+                  setFunilId(v);
+                  setParouNoLote(null);
+                  setParadaSegura(false);
+                }}
+                disabled={enviando}
+              >
                 <SelectTrigger id="funil-de-destino">
                   <SelectValue />
                 </SelectTrigger>
@@ -155,6 +267,38 @@ export function ImportarLeads({ funis }: { funis: FunilDaLista[] }) {
               {t("Baixar planilha modelo")}
             </a>
 
+            {planilha && (enviando || resumo) ? (
+              <ProgressoDosLotes
+                lotesFeitos={lotesFeitos}
+                totalDeLotes={planilha.lotes.length}
+                totalDeLinhas={planilha.totalDeLinhas}
+                enviando={enviando}
+              />
+            ) : null}
+
+            {enviando ? (
+              <Button
+                variant="ghost"
+                className="w-full"
+                onClick={() => {
+                  cancelarRef.current = true;
+                }}
+              >
+                {t("Parar depois deste lote")}
+              </Button>
+            ) : null}
+
+            {!enviando && planilha && parouNoLote !== null && paradaSegura ? (
+              <Button
+                variant="outline"
+                className="w-full"
+                onClick={() => void rodar(planilha, parouNoLote, resumo)}
+                data-testid="continuar-importacao"
+              >
+                {t("Continuar de onde parou")}
+              </Button>
+            ) : null}
+
             {erro ? (
               <p role="alert" className="rounded-md bg-destructive/10 p-2 text-xs font-medium text-destructive">
                 {erro}
@@ -173,13 +317,9 @@ export function ImportarLeads({ funis }: { funis: FunilDaLista[] }) {
                   </p>
                 ) : null}
                 {resumo.erros.length > 0 ? (
-                  <ul className="mt-2 max-h-40 space-y-0.5 overflow-y-auto text-xs text-muted-foreground">
-                    {resumo.erros.map((e) => (
-                      <li key={`${e.linha}-${e.motivo}`}>
-                        {t("Linha")} {e.linha}: {e.motivo}
-                      </li>
-                    ))}
-                  </ul>
+                  <div className="mt-2 text-xs">
+                    <ErrosDaImportacao erros={resumo.erros} />
+                  </div>
                 ) : null}
               </div>
             ) : null}

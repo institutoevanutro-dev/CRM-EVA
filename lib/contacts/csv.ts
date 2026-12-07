@@ -1,4 +1,7 @@
-import { normalizePhoneBR } from "@/lib/webhooks/inbound";
+// Direto de `phone-variants`, e não de `lib/webhooks/inbound` (que o reexporta):
+// aquele puxa `node:crypto`, e este arquivo também roda no navegador, onde a
+// tela divide a planilha em lotes (`lib/csv/lotes.ts`).
+import { normalizePhoneBR } from "@/lib/channels/phone-variants";
 import { normalizarTags } from "@/lib/contacts/tag-normalizada";
 /**
  * Parser de CSV para importação de contatos — RFC 4180, zero dependências.
@@ -146,7 +149,11 @@ function semBom(texto: string): string {
 
 export const CSV_MAX_BYTES = 5 * 1024 * 1024;
 
-/** Teto de linhas de dados por importação (protege o round-trip do handler). */
+/**
+ * Teto de linhas de dados por REQUISIÇÃO (protege o round-trip do handler: cada
+ * linha custa vários statements). Não é teto da planilha: a tela divide arquivos
+ * maiores em lotes deste tamanho (`lib/csv/lotes.ts`).
+ */
 export const CSV_MAX_DATA_ROWS = 500;
 
 const DELIMITERS = [",", ";", "\t"] as const;
@@ -158,13 +165,24 @@ const DELIMITERS = [",", ";", "\t"] as const;
  * ponto-e-vírgula e tabulação — Excel pt-BR exporta com ";".
  */
 export function parseCsv(raw: string): string[][] {
+  return parseCsvComLinhas(raw).map((linha) => linha.cells);
+}
+
+/**
+ * O mesmo parser, com o número de cada REGISTRO como o Excel o mostra (1 é o
+ * cabeçalho). Uma quebra entre aspas pertence à célula e não avança a conta.
+ * Numera antes de descartar as linhas vazias, para o lote apontar a linha que a
+ * pessoa vê na planilha original.
+ */
+export function parseCsvComLinhas(raw: string): { cells: string[]; rowNumber: number }[] {
   const text = raw.replace(/^\uFEFF/, "");
   const delimiter = detectDelimiter(text);
 
-  const rows: string[][] = [];
+  const rows: { cells: string[]; rowNumber: number }[] = [];
   let row: string[] = [];
   let field = "";
   let inQuotes = false;
+  let rowNumber = 1;
   let i = 0;
 
   while (i < text.length) {
@@ -198,7 +216,8 @@ export function parseCsv(raw: string): string[][] {
     if (ch === "\r" || ch === "\n") {
       if (ch === "\r" && text[i + 1] === "\n") i += 1;
       row.push(field);
-      rows.push(row);
+      rows.push({ cells: row, rowNumber });
+      rowNumber += 1;
       row = [];
       field = "";
       i += 1;
@@ -210,9 +229,9 @@ export function parseCsv(raw: string): string[][] {
   // Última linha sem quebra final ainda precisa entrar.
   if (field !== "" || row.length > 0) {
     row.push(field);
-    rows.push(row);
+    rows.push({ cells: row, rowNumber });
   }
-  return rows.filter((r) => !(r.length === 1 && r[0] === ""));
+  return rows.filter(({ cells }) => !(cells.length === 1 && cells[0] === ""));
 }
 
 function detectDelimiter(text: string): string {
@@ -308,7 +327,7 @@ export interface LinhaNormalizada {
 /**
  * Telephone → E.164 **assumindo Brasil quando não há DDI**.
  *
- * A regra NÃO mora aqui: é `normalizePhoneBR` (`lib/webhooks/inbound.ts`), a
+ * A regra NÃO mora aqui: é `normalizePhoneBR` (`lib/channels/phone-variants.ts`), a
  * mesma que a ingestão de webhook usa desde sempre. Reusar em vez de reescrever
  * é o ponto — a versão anterior deste arquivo tinha uma TERCEIRA regra, e ela
  * produzia número quebrado: `"(11) 99999-8888"` virava `+11999998888`, em que o
