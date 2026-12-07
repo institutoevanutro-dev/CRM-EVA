@@ -162,8 +162,8 @@ export function KanbanBoard({
   useEffect(() => {
     selecaoAtual.current = selectedLeadIds;
   }, [selectedLeadIds]);
-  // O último card solto pelo arraste fica visível mesmo além do corte de
-  // ganho/perda (`lib/kanban/limite-da-coluna.ts`).
+  // O último card solto pelo arraste fica visível mesmo além do corte da
+  // coluna (`lib/kanban/limite-da-coluna.ts`).
   const [soltoId, setSoltoId] = useState<string | null>(null);
   const isLoading = useExternal ? false : queryResult.isLoading;
   const isError = useExternal ? false : queryResult.isError;

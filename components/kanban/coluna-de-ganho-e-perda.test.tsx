@@ -1,8 +1,8 @@
 /**
  * Funil rápido, a COLUNA e o menu do card (porte do #4801 do original). Mede:
  *
- * 1. Colunas de ganho e perda desenham 50 cards e um "Ver mais"; o contador
- *    segue o total; as abertas desenham todos.
+ * 1. Colunas de ganho e perda desenham 50 cards e um "Ver mais"; as abertas,
+ *    100 (#5628 do original). O contador segue o total.
  * 2. O card do dossiê aberto (`?lead=`) aparece mesmo além do corte, e continua
  *    na tela quando o dossiê fecha.
  * 3. Mudar `isDraggingOver` da coluna não redesenha nenhum card; um pulso
@@ -174,10 +174,40 @@ describe("ganho e perda de 50 em 50", () => {
     expect(screen.getAllByTestId("card")).toHaveLength(50);
   });
 
-  it("coluna aberta desenha todos, sem botão", () => {
-    render(coluna(etapa({ id: "s-aberta", name: "Negociação" }), negocios(120, "s-aberta")));
-    expect(screen.getAllByTestId("card")).toHaveLength(120);
+  it("coluna aberta com até 100 negócios desenha todos, sem botão", () => {
+    render(coluna(etapa({ id: "s-aberta", name: "Negociação" }), negocios(100, "s-aberta")));
+    expect(screen.getAllByTestId("card")).toHaveLength(100);
     expect(screen.queryByTestId("mostrar-mais-da-coluna")).toBeNull();
+  });
+
+  it("coluna aberta com 250 desenha 100, conta 250 e mostra mais 100 por clique (#5628 do original)", async () => {
+    const user = userEvent.setup();
+    const onSelectMany = vi.fn();
+    render(
+      coluna(etapa({ id: "s-aberta", name: "Negociação" }), negocios(250, "s-aberta"), {
+        onSelectMany,
+      }),
+    );
+    expect(screen.getAllByTestId("card")).toHaveLength(100);
+    expect(screen.getByText("250")).toBeTruthy();
+    expect(screen.getByTestId("mostrar-mais-da-coluna").textContent).toBe("Ver mais 100");
+
+    await user.click(screen.getByTestId("mostrar-mais-da-coluna"));
+    expect(screen.getAllByTestId("card")).toHaveLength(200);
+    expect(screen.getByTestId("mostrar-mais-da-coluna").textContent).toBe("Ver mais 50");
+
+    await user.click(screen.getByRole("checkbox", { name: "Selecionar todos em Negociação" }));
+    expect(onSelectMany.mock.calls[0]![0]).toHaveLength(250); // a etapa inteira
+  });
+
+  it("coluna aberta: o card solto logo abaixo do 100º aparece, e o limite não volta", () => {
+    const stage = etapa({ id: "s-aberta", name: "Negociação" });
+    const leads = negocios(250, "s-aberta");
+    const { rerender } = render(coluna(stage, leads, { soltoId: "l-0100" }));
+    expect(screen.getAllByTestId("card")).toHaveLength(101);
+    expect(screen.getAllByTestId("card").at(-1)?.getAttribute("data-id")).toBe("l-0100");
+    rerender(coluna(stage, leads, { soltoId: null }));
+    expect(screen.getAllByTestId("card")).toHaveLength(101);
   });
 
   it("o negócio do dossiê aberto aparece além do corte e continua na tela quando o dossiê fecha", () => {
