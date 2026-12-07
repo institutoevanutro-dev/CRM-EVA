@@ -1265,6 +1265,13 @@ export interface RunBeforeSendArgs {
    */
   resposta?: boolean;
   now: Date;
+  /**
+   * Relógio do instante gravado no `pacing_ledger`, lido DEPOIS do `send`. Um envio de
+   * várias bolhas (imagens da Resposta rápida do follow-up) termina segundos depois de
+   * `now`, e o próximo envio do número conta o throttle a partir do registro — a hora
+   * REAL do envio, como a campanha grava. Ausente = `now` (comportamento anterior).
+   */
+  clock?: () => Date;
   /** injeções de teste (jitter determinístico + espera sem relógio real). */
   rng?: () => number;
   sleep?: (ms: number) => Promise<void>;
@@ -1677,7 +1684,7 @@ export async function runBeforeSend(args: RunBeforeSendArgs): Promise<BeforeSend
     // repetições curto-circuitarem, então re-registrar aqui inflaria o cap.
     if (outcome.kind === 'sent') {
       // Resposta a quem escreveu não gasta o teto do dia (migration 0399).
-      await recordSend(client, args.tenantId, args.channelSessionId, args.now, {
+      await recordSend(client, args.tenantId, args.channelSessionId, args.clock?.() ?? args.now, {
         resposta: args.resposta === true,
       });
       // Simetria com o gate desarmado: quem não é julgado pela janela não entra

@@ -1363,6 +1363,8 @@ async function sendFixedOutbound(
       ...(modelo !== undefined ? { isTemplate: true } : {}),
       crmDailyLimit: null,
       now: clock(),
+      // Lido de novo depois do `send`: o pacing grava a hora da ÚLTIMA bolha.
+      clock,
       sleep: deps.sleep,
       lgpd: context.lgpd,
       ...(deps.knobs.disclosureMode !== undefined ? { disclosureMode: deps.knobs.disclosureMode } : {}),
@@ -1388,8 +1390,9 @@ async function sendFixedOutbound(
         // Resposta rápida com imagens: cada imagem é um envio de item da Biblioteca
         // (o handler confere o termo de uso), com `seq` próprio na identidade
         // `(job_id, seq)` — o retry do job não repete bolha já entregue. Entre as
-        // bolhas, o throttle + jitter anti-ban do número.
-        // ponytail: o pacing conta UM envio pela cadeia inteira (até 5 bolhas); contar por bolha exige recordSend no laço.
+        // bolhas, o throttle + jitter anti-ban do número. Depois da última, quem vem
+        // a seguir no número espaça a partir dela: a cadeia grava `clock()` lido após o `send`.
+        // ponytail: no teto do dia a sequência conta UM disparo, como a mensagem dividida (`split-message.ts`); por bolha exige recordSend no laço.
         const pausa = imagensDaResposta.length > 1 ? (await loadChannelKnobs(pool, tenantId, channelSessionId, runLog)).knobs : null;
         const dormir = deps.sleep ?? ((ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms)));
         let ultimo: Awaited<ReturnType<typeof channel.send>> | undefined;

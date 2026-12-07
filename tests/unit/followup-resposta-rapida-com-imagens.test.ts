@@ -146,6 +146,30 @@ describe("Resposta rápida escolhida no passo (modo Modelo)", () => {
     expect(pausa).toBeLessThan(PACING_DEFAULTS.throttleMs + PACING_DEFAULTS.jitterMaxMs);
   });
 
+  it("a cadeia recebe o relógio do run: o pacing grava o instante da ÚLTIMA bolha, não o do início", async () => {
+    // Relógio controlado: a pausa entre bolhas avança o tempo, e cada envio leva 100 ms.
+    let relogio = new Date("2026-07-28T13:00:00Z").getTime(); // 10h BRT, terça
+    const bolhas: number[] = [];
+    const send = vi.fn<Envio>(async () => {
+      relogio += 100;
+      bolhas.push(relogio);
+      return { kind: "sent", idempotencyKey: "k", messageId: "m" };
+    });
+    const d = deps(send);
+    d.sleep.mockImplementation(async (ms: number) => {
+      relogio += ms;
+    });
+    const comRelogio = { ...(d.deps as object), clock: () => new Date(relogio) } as never;
+    await criarHandler(comRelogio)(job({ template_id: TEMPLATE }), fakePool([IMG_1, IMG_2, IMG_1]), ctx);
+
+    expect(send).toHaveBeenCalledTimes(3);
+    const cadeia = runBeforeSend.mock.calls[0]![0] as { now: Date; clock?: () => Date };
+    expect(typeof cadeia.clock).toBe("function");
+    // É o que `runBeforeSend` lê depois do `send` para o `recordSend`.
+    expect(cadeia.clock!().getTime()).toBe(bolhas.at(-1));
+    expect(bolhas.at(-1)! - cadeia.now.getTime()).toBeGreaterThan(2 * PACING_DEFAULTS.throttleMs);
+  });
+
   it("uma imagem só: uma bolha com a legenda, sem pausa", async () => {
     const d = deps();
     await criarHandler(d.deps)(job({ template_id: TEMPLATE }), fakePool([IMG_1]), ctx);
