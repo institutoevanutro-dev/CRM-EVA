@@ -17,6 +17,23 @@ describe("contact-card", () => {
     expect(parsed?.phone_number).toBe("+5511999887766");
   });
 
+  // Portado do projeto original (DeskcommCRM, PR #5682).
+  it("buildVcard escapa `;` e `,` do nome e o parse desescapa na volta", () => {
+    const vcard = buildVcard("Silva; Filhos, Ltda.", "+5511999887766");
+    expect(vcard).toContain(String.raw`FN:Silva\; Filhos\, Ltda.`);
+    expect(vcard).toContain(String.raw`N:Silva\; Filhos\, Ltda.;;;;`);
+    expect(parseVcard(vcard)?.name).toBe("Silva; Filhos, Ltda.");
+  });
+
+  it("parseVcard desescapa o nome escrito por outro app", () => {
+    const vcard = String.raw`BEGIN:VCARD
+VERSION:3.0
+FN:Loja\, Ltda. \\ Filial
+TEL:+5511999887766
+END:VCARD`;
+    expect(parseVcard(vcard)?.name).toBe(String.raw`Loja, Ltda. \ Filial`);
+  });
+
   // Portado do projeto original (DeskcommCRM, PR #2712).
   it("parseVcard reconhece telefone agrupado do WhatsApp", () => {
     const vcard =

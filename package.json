@@ -142,7 +142,9 @@
       "proxy-addr": "^2.0.8",
       "qs": "^6.16.0",
       "browserslist": "^4.28.8",
-      "source-map-js": "^1.2.2"
+      "source-map-js": "^1.2.2",
+      "cross-spawn": "^7.1.0",
+      "terser": "^5.51.3"
     },
     "patchedDependencies": {
       "@react-pdf/hyphenate": "patches/@react-pdf__hyphenate.patch"
