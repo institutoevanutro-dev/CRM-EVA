@@ -13307,7 +13307,7 @@ export const DICIONARIO: Traducoes = {
   "Quando a IA abre um atendimento, a pessoa do assunto recebe a tarefa e um aviso no WhatsApp dela, enviado pelo número da clínica.": {
     es: "Cuando la IA abre una atención, la persona del asunto recibe la tarea y un aviso en su WhatsApp, enviado desde el número de la clínica.",
   },
-  "Conversa que precisa de uma pessoa e o que não tiver dono": { es: "Conversación que necesita a una persona y lo que no tenga responsable" },
+  "Conversa que a IA passa para uma pessoa e o que não tiver dono": { es: "Conversación que la IA pasa a una persona y lo que no tenga responsable" },
   "sem WhatsApp: não recebe aviso no celular": { es: "sin WhatsApp: no recibe aviso en el celular" },
   "Não foi possível salvar os responsáveis.": { es: "No se pudieron guardar los responsables." },
   "A pessoa escolhida antes não atende mais; este assunto vai para o padrão.": {

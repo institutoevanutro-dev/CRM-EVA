@@ -20,7 +20,10 @@ const ASSUNTOS = [ASSUNTO_PADRAO, ...Object.keys(TIPOS_DE_CASO)] as const;
  * atendimento, ao lado do lembrete de caso parado, com a mesma régua
  * (`podeAdministrarEmpresa`, decidida pela página). O padrão recebe a conversa
  * que a IA passa para uma pessoa (a tarefa `TITULO_DO_HANDOFF`; só um dos motivos
- * é pedido do cliente) e todo assunto sem dono.
+ * é pedido do cliente) e todo assunto sem dono. A linha NÃO leva o rótulo da
+ * Central ("Conversa que precisa de uma pessoa"): lá o tipo inclui a passagem
+ * feita pela equipe, a mensagem atrasada e a urgência represada, que não geram
+ * tarefa nem WhatsApp para o padrão (`processarHandoff`).
  */
 export function ResponsaveisPorAssunto({
   inicial,
@@ -38,7 +41,7 @@ export function ResponsaveisPorAssunto({
 
   function rotulo(assunto: string): string {
     return assunto === ASSUNTO_PADRAO
-      ? t("Conversa que precisa de uma pessoa e o que não tiver dono")
+      ? t("Conversa que a IA passa para uma pessoa e o que não tiver dono")
       : t((TIPOS_DE_CASO as Record<string, string>)[assunto] ?? assunto);
   }
 

@@ -1,7 +1,7 @@
 ---
 impacto: nada_mudou
 secao: corrigido
-titulo: Os avisos de conversa que precisa de uma pessoa não dizem mais que o paciente pediu, quando não foi isso
+titulo: Os avisos de conversa que precisa de uma pessoa não dizem mais quem pediu nem quem passou, quando não foi isso
 ---
 
 No Início e na Central de avisos, os avisos vêm separados por assunto. O assunto das conversas que precisam de uma pessoa aparecia como "Paciente pediu para falar com uma pessoa" para todas elas, inclusive quando o paciente não pediu nada: a IA não tinha confiança na resposta, percebeu o cliente insatisfeito, o teto de gasto com IA foi atingido, alguém da própria equipe passou a conversa, ou a mensagem chegou com atraso. O assunto passa a ser "Conversas que precisam de uma pessoa".
@@ -10,6 +10,6 @@ Na aba Resolvidos da Central, cada um desses avisos trazia "O assistente passou 
 
 O aviso que chega ao celular dizia "A IA passou uma conversa para a equipe" nesses mesmos casos, e passa a dizer "Conversa que precisa de uma pessoa". Em Configurações › Notificações, a linha que liga esse aviso no celular se chamava "Conversa passada pela IA" e ganha o mesmo nome; a descrição do som "Precisa de uma pessoa" também deixa de dizer que foi o assistente quem passou.
 
-Três outras telas descreviam esses avisos do mesmo jeito e foram ajustadas: o subtítulo da Central de avisos ("O que o assistente passou para a equipe…") passa a ser "O que precisa da atenção da equipe…"; em Configurações › Distribuição de atendimento, a linha "Pedido de atendente e o que não tiver dono" passa a ser "Conversa que precisa de uma pessoa e o que não tiver dono"; e em IA › Evolução, a explicação do número "Casos que precisaram de uma pessoa" deixa de dizer que foi o agente quem passou.
+Três outras telas descreviam esses avisos do mesmo jeito e foram ajustadas: o subtítulo da Central de avisos ("O que o assistente passou para a equipe…") passa a ser "O que precisa da atenção da equipe…"; em Configurações › Distribuição de atendimento, a linha "Pedido de atendente e o que não tiver dono" passa a ser "Conversa que a IA passa para uma pessoa e o que não tiver dono" (o pedido do paciente é só um dos motivos); e em Análise › Evolução da IA, a explicação do número "Casos que precisaram de uma pessoa" deixa de dizer que foi o agente quem passou.
 
 O título e o motivo de cada aviso continuam como eram. Para quem usa o sistema em espanhol, a frase que diz o tipo de três avisos (presença a confirmar, recuperação que precisa de decisão e comentário do Instagram parado) aparecia em português e ganhou tradução. Vem na atualização, sem precisar fazer nada.
