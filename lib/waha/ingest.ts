@@ -1530,6 +1530,13 @@ async function marcarAckDeErro(
 interface SessionStatusRow extends Session {
   is_warmup_complete: boolean | null;
   warmup_started_at: string | null;
+  /**
+   * O status que está no banco quando a rota leu a linha — o termo de comparação
+   * do carimbo. As duas rotas de webhook e o replay o incluem no select; é
+   * opcional só porque há linhas sintéticas (testes) sem ele, e ausente cai no
+   * mesmo ramo do nulo: primeiro carimbo.
+   */
+  status?: string | null;
 }
 
 async function handleSessionStatus(
@@ -1543,7 +1550,20 @@ async function handleSessionStatus(
   if (!allowed.has(status)) return;
   const now = new Date().toISOString();
 
-  const update: Record<string, unknown> = { status, last_status_change_at: now };
+  // O carimbo é do STATUS, não do evento (porte do upstream #5528).
+  // `last_status_change_at` é o relógio do vigia de `STARTING` preso
+  // (`lib/channels/starting-preso.ts`) e do restart automático: reescrevê-lo a
+  // cada `session.status` fazia um laço de reconexão do WAHA (~180 eventos em
+  // 1h35) manter a idade abaixo do prazo de 5 min para sempre, e nem o aviso nem
+  // o restart disparavam. `session` é a linha que a rota leu ANTES deste UPDATE
+  // (o replay também relê antes, a cada evento), então comparar com
+  // `session.status` compara com o banco. Ausente ou nulo conta como mudança: é
+  // o primeiro carimbo. `status` continua sendo gravado SEMPRE; só o carimbo é
+  // condicional, e o espelho nunca congela.
+  const mudouDeStatus = session.status == null || status !== session.status;
+  const update: Record<string, unknown> = mudouDeStatus
+    ? { status, last_status_change_at: now }
+    : { status };
   if (status === "WORKING" && session.warmup_started_at && !session.is_warmup_complete) {
     // Só `warmup_completed_at`: `is_warmup_complete` é `GENERATED ALWAYS AS
     // (warmup_completed_at IS NOT NULL)`, e atribuir a ela abortava o UPDATE
