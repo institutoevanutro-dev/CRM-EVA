@@ -8,6 +8,51 @@ Se você roda o DeskcommCRM numa VPS, **leia a seção da versão para a qual es
 
 ## [Não lançado]
 
+## [6.2.1] — 2026-12-07
+
+### Corrigido
+
+- **Agenda anda mês a mês e leva ao dia certo; avisos de Habilidades com o nome de gente** Acertos pequenos em telas que já existiam:
+
+  - **Agenda, visão Mês**: as setas andavam 30 dias em vez de um mês. De 31 de
+    janeiro a seta seguinte caía em março, e fevereiro não aparecia. Agora anda
+    mês a mês.
+  - **Agenda, "Ver na agenda" e fechar depois de marcar**: a grade ia para o dia
+    do relógio do computador de quem marca. Quem usa o sistema de outro fuso era
+    levado ao dia vizinho do compromisso. Agora vai para o dia em que ele
+    acontece na clínica.
+  - **Novo agendamento**: enquanto a lista de profissionais ainda não chegou, a
+    tela não diz mais que a jornada do profissional "não diz em que unidade ele
+    atende".
+  - **Habilidades**: os avisos de instalar, desinstalar e enviar mostram o mesmo
+    nome que a lista mostra ("Objeção de preço"), não o identificador
+    ("objecao-preco").
+  - **Histórico**: bloquear ou abrir um horário da agenda aparecia como "um dia";
+    a frase agora diz "um dia ou um horário", e a remoção diz "um bloqueio ou
+    uma abertura".
+
+  Vem na atualização, sem precisar fazer nada.
+
+- **Aviso reaberto pelo sistema não sai mais aberto e com data de resolução** O relatório de dados do titular (LGPD) mostra, em cada aviso da Central ligado à
+  pessoa, quando ele foi resolvido. O aviso "Uma conversa aguarda um responsável"
+  podia sair como aberto e com data de resolução ao mesmo tempo: quando a equipe o
+  resolvia e a conversa continuava sem responsável, o sistema o reabria sem apagar
+  a data.
+
+  Agora a data acompanha o estado do aviso, seja quem for que o mude: resolvido
+  tem data, aberto não tem, e resolver de novo um aviso já resolvido mantém a
+  primeira data. Os avisos que já estavam nessa situação são corrigidos na
+  atualização. Avisos antigos resolvidos sem data continuam sem ela.
+
+  Junto vem um acerto no aviso "Um material que você enviou não entrou na base de
+  conhecimento": ele só era aberto quando não havia outro, do mesmo material, sem
+  data de resolução. Um aviso antigo, resolvido sem data, impedia o aviso novo para
+  sempre. Agora vale o estado: aviso resolvido não impede o novo.
+
+  Vem na atualização, sem precisar fazer nada.
+
+- **Avisos técnicos da Central em linguagem de gente** Quatro avisos que a Central mostrava com o texto de quem programa passam a aparecer em frase: "Job descartado após esgotar tentativas" vira "O sistema desistiu de uma tarefa depois de várias tentativas", e o mesmo vale para a rotina agendada desligada, o pedido de que uma pessoa assuma a conversa e o custo de IA acima do esperado. O texto técnico não se perde: fica guardado em "Detalhes técnicos", na mesma linha, para quem administra. No aviso de que uma pessoa precisa assumir a conversa, o motivo deixa de aparecer como código ("requested_human") e passa a dizer o que houve ("O cliente pediu uma pessoa ou escreveu uma das palavras que chamam uma pessoa."). Vale também para os avisos antigos. Os avisos que já vinham em frase, e os que trazem nome de paciente ou o que a equipe escreveu, continuam como vieram.
+
 ## [6.2.0] — 2026-12-07
 
 ### Adicionado
@@ -10833,7 +10878,8 @@ Primeira versão marcada do DeskcommCRM. O projeto vinha sendo desenvolvido publ
 
 - **Node 22 é obrigatório para desenvolvimento.** A suíte de invariantes instancia o cliente do Supabase, que exige o `WebSocket` global — nativo apenas a partir do Node 22. Isso não afeta quem apenas hospeda: a VPS roda a imagem pronta.
 
-[Não lançado]: https://github.com/melgarafael/DeskcommCRM/compare/v6.2.0...HEAD
+[Não lançado]: https://github.com/melgarafael/DeskcommCRM/compare/v6.2.1...HEAD
+[6.2.1]: https://github.com/melgarafael/DeskcommCRM/compare/v6.2.0...v6.2.1
 [6.2.0]: https://github.com/melgarafael/DeskcommCRM/compare/v6.1.1...v6.2.0
 [6.1.1]: https://github.com/melgarafael/DeskcommCRM/compare/v6.1.0...v6.1.1
 [6.1.0]: https://github.com/melgarafael/DeskcommCRM/compare/v6.0.1...v6.1.0
