@@ -18,6 +18,7 @@ import {
   type SkillsState,
 } from "@/hooks/ai/useSkills";
 import { useT } from "@/hooks/i18n/useT";
+import { nomeDaHabilidade } from "@/lib/ai/nome-da-habilidade";
 import { FUSO_PADRAO } from "@/lib/tempo/fusos";
 import { ConfirmarNaTela } from "@/components/inbox/ConfirmarNaTela";
 
@@ -141,7 +142,7 @@ export function SkillsClient({ initialState }: Props) {
                 >
                   <div className="flex flex-wrap items-center gap-2">
                     <PuzzlePiece className="text-accent" aria-hidden />
-                    <span className="font-medium">{skill.name}</span>
+                    <span className="font-medium" title={skill.name}>{t(nomeDaHabilidade(skill.name))}</span>
                     <Badge variant={skill.source === "catalog" ? "info" : "neutral"} className="leading-4">
                       {skill.source === "catalog" ? t("do catálogo") : t("manual")}
                     </Badge>
@@ -170,7 +171,7 @@ export function SkillsClient({ initialState }: Props) {
           <ConfirmarNaTela
             aberto={desinstalando !== null}
             onAbertoChange={(v) => !v && setDesinstalando(null)}
-            titulo={`${t("Desinstalar")} "${desinstalando ?? ""}"?`}
+            titulo={`${t("Desinstalar")} "${t(nomeDaHabilidade(desinstalando ?? ""))}"?`}
             descricao={t("Os agentes deixam de usar esta habilidade na hora. Para voltar, é preciso instalar de novo.")}
             acao={t("Desinstalar")}
             destrutiva
@@ -209,7 +210,7 @@ export function SkillsClient({ initialState }: Props) {
                 >
                   <div className="flex flex-wrap items-center gap-2">
                     <PuzzlePiece aria-hidden />
-                    <span className="font-medium">{skill.name}</span>
+                    <span className="font-medium" title={skill.name}>{t(nomeDaHabilidade(skill.name))}</span>
                   </div>
                   {skill.description && <p className="text-text-muted">{skill.description}</p>}
                   {canManage && (
