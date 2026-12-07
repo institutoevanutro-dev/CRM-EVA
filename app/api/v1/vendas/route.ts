@@ -180,13 +180,24 @@ export async function POST(req: NextRequest): Promise<Response> {
 
     // O `comIdempotencia` do fork não tem o estado "em curso" do original (pede
     // schema): dois cliques no mesmo instante são barrados no diálogo.
-    const desfecho = await comIdempotencia<VendaRegistrada>({
+    //
+    // O recibo guarda só o PONTEIRO da venda, nunca a linha (diferente do
+    // original). `observacao` e `tags` são limpas pelo gatilho de anonimização
+    // do contato (migration 0423) só em `vendas_registradas`; uma cópia em
+    // `idempotency_keys.response_body` sobreviveria a ele, legível por qualquer
+    // membro da org — e o fork ainda não expurga recibo vencido. O replay relê
+    // a venda como ela está agora (anonimizada, se for o caso).
+    let gravada = null as VendaRegistrada | null;
+    const desfecho = await comIdempotencia<{ id: string }>({
       db: await createClient(),
       organizationId: orgId,
       endpoint: ENDPOINT,
       chave,
       corpo: venda,
-      executar: async () => ({ resposta: await gravar(), status: 201 }),
+      executar: async () => {
+        gravada = await gravar();
+        return { resposta: { id: gravada.id }, status: 201 };
+      },
     });
     if (desfecho.tipo === "conflito") {
       return fail(
@@ -196,7 +207,17 @@ export async function POST(req: NextRequest): Promise<Response> {
         { requestId },
       );
     }
-    return ok(desfecho.resposta, { requestId, status: 201 });
+    if (desfecho.tipo === "executou" && gravada) return ok(gravada, { requestId, status: 201 });
+
+    const { data: atual, error } = await admin
+      .from("vendas_registradas")
+      .select(COLUNAS)
+      .eq("organization_id", orgId)
+      .eq("id", desfecho.resposta.id)
+      .maybeSingle();
+    if (error) throw new Error("venda_nao_relida");
+    if (!atual) return fail("not_found", "Venda não encontrada.", 404, { requestId });
+    return ok(atual as VendaRegistrada, { requestId, status: 201 });
   } catch {
     return fail("internal_error", "Não foi possível registrar a venda.", 500, { requestId });
   }

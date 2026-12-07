@@ -12,7 +12,10 @@
  *  6. com `Idempotency-Key`, a mesma tentativa não grava duas vezes (porte do
  *     #5508 do original): replay devolve a venda gravada, sem novo INSERT nem
  *     nova auditoria; chave reusada com outro corpo, 409; chave que não é
- *     UUID, 422.
+ *     UUID, 422;
+ *  7. o recibo guarda só o PONTEIRO da venda (`{ id }`), nunca `observacao` nem
+ *     `tags` — o gatilho de anonimização do contato (0423) não alcança
+ *     `idempotency_keys`. O replay relê a venda, filtrada pela organização.
  */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
@@ -264,9 +267,31 @@ describe("POST /api/v1/vendas — a mesma tentativa não grava duas vezes", () =
     );
   });
 
-  it("reenvio da mesma chave devolve a venda já gravada, sem novo INSERT nem nova auditoria", async () => {
+  it("o recibo guarda só o id da venda, nunca a observação nem as tags; quem registrou recebe a linha inteira", async () => {
     auth();
-    const { admin } = montar();
+    montar();
+    let guardado: unknown;
+    vi.mocked(comIdempotencia).mockImplementation(async (entrada) => {
+      const { resposta, status } = await entrada.executar();
+      guardado = resposta;
+      return { tipo: "executou", resposta, status } as never;
+    });
+
+    const res = await postar(
+      { ...corpo, observacao: "Paciente pediu parcelar", tags: ["retorno"] },
+      { "Idempotency-Key": CHAVE },
+    );
+
+    expect(guardado).toEqual({ id: "venda-nova" });
+    expect(res.status).toBe(201);
+    expect((await res.json()).data).toMatchObject({ id: "venda-nova", observacao: "Paciente pediu parcelar" });
+  });
+
+  it("reenvio da mesma chave relê a venda como está AGORA (anonimizada), sem novo INSERT nem nova auditoria", async () => {
+    auth();
+    const { admin } = montar([
+      { id: "venda-ja-gravada", organization_id: ORG, lead_id: LEAD, observacao: null, tags: [] },
+    ]);
     vi.mocked(comIdempotencia).mockResolvedValue({
       tipo: "replay",
       resposta: { id: "venda-ja-gravada" },
@@ -276,9 +301,25 @@ describe("POST /api/v1/vendas — a mesma tentativa não grava duas vezes", () =
     const res = await postar(corpo, { "Idempotency-Key": CHAVE });
 
     expect(res.status).toBe(201);
-    expect((await res.json()).data.id).toBe("venda-ja-gravada");
+    expect((await res.json()).data).toMatchObject({ id: "venda-ja-gravada", observacao: null, tags: [] });
     expect(admin.inserts).toHaveLength(0);
     expect(vi.mocked(audit)).not.toHaveBeenCalled();
+    const filtros = admin.filtrosVistos.find((f) => f.tabela === "vendas_registradas")!.filtros;
+    expect(filtros).toContainEqual(["organization_id", ORG]);
+  });
+
+  it("reenvio cuja venda não está mais nesta organização (apagada): 404, nunca a linha de outra org", async () => {
+    auth();
+    montar([{ id: "venda-x", organization_id: OUTRA_ORG, observacao: "de outra org" }]);
+    vi.mocked(comIdempotencia).mockResolvedValue({
+      tipo: "replay",
+      resposta: { id: "venda-x" },
+      status: 201,
+    } as never);
+
+    const res = await postar(corpo, { "Idempotency-Key": CHAVE });
+
+    expect(res.status).toBe(404);
   });
 
   it("mesma chave com outro corpo: 409, sem gravar", async () => {
