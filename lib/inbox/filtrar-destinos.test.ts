@@ -52,3 +52,28 @@ describe("letras além do português", () => {
     expect(filtrarDestinos(DESTINOS, "Øyvind").map((d) => d.id)).toEqual(["6"]);
   });
 });
+
+// Portado do projeto original (DeskcommCRM, PR #5698 de samirhvbr).
+describe("telefone de quem tem nome salvo", () => {
+  const clientes = [
+    { id: "1", rotulo: "Maria Silva", telefone: "+551187654321" },
+    { id: "2", rotulo: "Maria Silva", telefone: "+5511987658765" },
+    { id: "3", rotulo: "Maria Silva" },
+  ];
+
+  it.each(["4321", "(11) 98765-4321", "+55 (11) 8765-4321"])(
+    "acha pelo número gravado, com ou sem o nono dígito: %s",
+    (busca) => {
+      expect(filtrarDestinos(clientes, busca)).toEqual([clientes[0]]);
+    },
+  );
+
+  it("compara por dígitos também quando o telefone vem formatado para a tela", () => {
+    const formatado = [{ id: "9", rotulo: "Ana", telefone: "+55 (27) 99999-0002" }];
+    expect(filtrarDestinos(formatado, "27999990002").map((d) => d.id)).toEqual(["9"]);
+  });
+
+  it.each(["cliente 4321", "321", "---"])("não trata %s como busca por telefone", (busca) => {
+    expect(filtrarDestinos(clientes, busca)).toEqual([]);
+  });
+});

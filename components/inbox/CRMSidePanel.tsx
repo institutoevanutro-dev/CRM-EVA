@@ -825,6 +825,29 @@ function PainelDoContato({ conversation, onAlternarRecolhido }: Omit<Props, "rec
    * de "não consegui ler" é a diferença entre informar e mentir.
    */
   const [erro, setErro] = useState(false);
+  /**
+   * A RELEITURA QUE FALHA NÃO APAGA A LEITURA QUE DEU CERTO.
+   *
+   * O efeito abaixo relê o resumo por motivos que NÃO trocam de contato
+   * (mensagem nova, troca de responsável, pausa do robô, "Tentar de novo").
+   * Com a REST lenta essa releitura estoura, e o `catch` zerava todas as
+   * seções: o dado que estava na mão de quem atende ia embora e cada bloco
+   * virava "Não consegui ler estes dados.". `desatualizado` mantém a última
+   * leitura DESTE contato e avisa que ela é velha. `erro` segue sendo o único
+   * caso sem nada a mostrar.
+   *
+   * Portado do projeto original (DeskcommCRM, PR #5691 de webtecnica).
+   */
+  const [desatualizado, setDesatualizado] = useState(false);
+  /**
+   * De quem é o dado que está NA TELA agora. Não é `resumoCarregadoDe`: aquele
+   * sobrevive à lacuna sem contato (o painel apaga as seções, mas a volta à
+   * mesma pessoa não deve virar nova linha de auditoria) e à falha que apaga.
+   * Este morre nos dois casos, senão o aviso de "leitura anterior" cairia
+   * sobre seções vazias. Ref, e não estado: é lido no `catch` do efeito, e como
+   * dependência faria o efeito reler só porque a leitura terminou.
+   */
+  const contatoNaTela = useRef<string | null>(null);
   const [tentativa, setTentativa] = useState(0);
 
   const [tagEditorOpen, setTagEditorOpen] = useState(false);
@@ -846,11 +869,14 @@ function PainelDoContato({ conversation, onAlternarRecolhido }: Omit<Props, "rec
       setDemandas(null);
       setFatos([]); setHistorico([]);
       setLeadAtivoId(null);
+      contatoNaTela.current = null;
+      setDesatualizado(false);
       return;
     }
     let cancelled = false;
 
     setErro(false);
+    setDesatualizado(false);
 
     // Pela ROTA, não pelo cliente de navegador: o cookie de sessão é httpOnly,
     // então o supabase-js do browser não vê a sessão e consultava como `anon`
@@ -870,6 +896,7 @@ function PainelDoContato({ conversation, onAlternarRecolhido }: Omit<Props, "rec
         );
         if (cancelled) return;
         resumoCarregadoDe.current = contactId;
+        contatoNaTela.current = contactId;
         setSummaryContactId(contactId);
         setLeads(r.data.leads);
         setActivities(r.data.activities);
@@ -881,8 +908,17 @@ function PainelDoContato({ conversation, onAlternarRecolhido }: Omit<Props, "rec
         setFatos(r.data.fatos ?? []); setHistorico(r.data.historico ?? []);
       } catch {
         if (cancelled) return;
+        // Releitura do MESMO contato: o que está na tela é dele e veio de uma
+        // leitura que deu certo. Mantém e avisa.
+        if (contatoNaTela.current === contactId) {
+          setDesatualizado(true);
+          return;
+        }
         // Falha NÃO vira lista vazia. Os dados ficam `null` e o painel diz que
-        // não conseguiu ler — nunca que não há.
+        // não conseguiu ler — nunca que não há. Sem leitura anterior deste
+        // contato, apagar é o certo: é o que impede o CRM de um cliente de
+        // aparecer na conversa de outro.
+        contatoNaTela.current = null;
         setErro(true);
         setLeads(null);
         setActivities(null);
@@ -972,6 +1008,24 @@ function PainelDoContato({ conversation, onAlternarRecolhido }: Omit<Props, "rec
             {t("Marcar consulta")}
           </Link>
         </Button>
+      )}
+      {/* O aviso da releitura que falhou: `role="status"`, e não `alert`,
+          porque convive com o conteúdo em vez de substituí-lo. O botão relê
+          pelo mesmo caminho do "Tentar de novo" das seções. */}
+      {desatualizado && (
+        <div
+          data-testid="painel-desatualizado"
+          role="status"
+          aria-live="polite"
+          className="flex flex-col gap-1 rounded-md border border-warning-border bg-warning-bg/40 p-2 text-xs"
+        >
+          <p className="text-foreground">
+            {t("A última leitura deste contato falhou. Os dados abaixo são da leitura anterior.")}
+          </p>
+          <Button size="sm" variant="outline" className="mt-1 self-start" onClick={recarregar}>
+            {t("Tentar de novo")}
+          </Button>
+        </div>
       )}
       {/* RECOLHIDA por padrão (pedido da clínica, 22/10): abre quando o mouse
           PARA sobre o título (300 ms) e fecha ao sair da seção; o clique no

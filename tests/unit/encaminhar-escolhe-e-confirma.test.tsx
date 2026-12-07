@@ -36,4 +36,22 @@ describe("encaminhar: escolhe, vê o telefone e confirma", () => {
     fireEvent.click(screen.getByRole("button", { name: "Encaminhar para Maria Exemplo" }));
     expect(onEscolher).toHaveBeenCalledWith("c-2");
   });
+
+  // Portado do projeto original (DeskcommCRM, PR #5698 de samirhvbr): buscar
+  // pelo número de uma das homônimas devolvia "Nenhuma conversa encontrada".
+  it("acha pelo telefone a conversa de quem tem nome salvo", () => {
+    const onEscolher = vi.fn();
+    render(
+      <EncaminharDialog open onOpenChange={vi.fn()} conversas={conversas} conversationIdAtual={null}
+        enviando={false} onEscolher={onEscolher} />,
+    );
+    fireEvent.change(screen.getByRole("textbox", { name: "Buscar conversa" }), {
+      target: { value: "(27) 99999-0002" },
+    });
+    const linhas = screen.getAllByRole("button", { name: /^Maria Exemplo/ });
+    expect(linhas).toHaveLength(1);
+    fireEvent.click(linhas[0]!);
+    fireEvent.click(screen.getByRole("button", { name: "Encaminhar para Maria Exemplo" }));
+    expect(onEscolher).toHaveBeenCalledWith("c-2");
+  });
 });

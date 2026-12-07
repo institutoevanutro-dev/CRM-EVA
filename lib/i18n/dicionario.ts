@@ -6029,6 +6029,9 @@ export const DICIONARIO: Traducoes = {
     es: "No hay ningún embudo configurado en esta organización.",
   },
   "Não consegui ler estes dados.": { es: "No pude leer estos datos." },
+  "A última leitura deste contato falhou. Os dados abaixo são da leitura anterior.": {
+    es: "La última lectura de este contacto falló. Los datos de abajo son de la lectura anterior.",
+  },
   "Selecione uma conversa para ver detalhes do contato.": {
     es: "Selecciona una conversación para ver los detalles del contacto.",
   },
@@ -7284,8 +7287,8 @@ export const DICIONARIO: Traducoes = {
   "linha(s) com problema": { es: "línea(s) con problema" },
   "Não foi possível importar o arquivo.": { es: "No se pudo importar el archivo." },
   "Importar contatos de planilha": { es: "Importar contactos desde hoja de cálculo" },
-  "Envie um arquivo .csv com cabeçalho — colunas reconhecidas: nome, telefone, email, cpf, nascimento, tags. Excel: use “Salvar como” → “CSV UTF-8”. Máximo de 500 linhas por arquivo.": {
-    es: "Envía un archivo .csv con encabezado — columnas reconocidas: nombre, teléfono, email, cpf, nacimiento, tags. Excel: usa “Guardar como” → “CSV UTF-8”. Máximo 500 líneas por archivo.",
+  "Envie um arquivo .csv com cabeçalho — colunas reconhecidas: nome, telefone, email, cpf, nascimento, tags. Excel: use “Salvar como” → “CSV UTF-8”. Planilhas grandes são enviadas em lotes de 500 linhas, automaticamente.": {
+    es: "Envía un archivo .csv con encabezado — columnas reconocidas: nombre, teléfono, email, cpf, nacimiento, tags. Excel: usa “Guardar como” → “CSV UTF-8”. Las planillas grandes se envían en lotes de 500 líneas, automáticamente.",
   },
   "Este arquivo não parece ser um CSV de texto. No Excel use “Salvar como” → “CSV UTF-8 (delimitado por vírgulas)”.": {
     es: "Este archivo no parece ser un CSV de texto. En Excel usa “Guardar como” → “CSV UTF-8 (delimitado por comas)”.",
@@ -7300,6 +7303,39 @@ export const DICIONARIO: Traducoes = {
   "Linha": { es: "Línea" },
   "Importar outro arquivo": { es: "Importar otro archivo" },
   "Concluir": { es: "Finalizar" },
+  // Importação em lotes (porte do DeskcommCRM, PR #5617 de rrfj10).
+  "Planilhas grandes são enviadas em lotes de 500 linhas, automaticamente.": {
+    es: "Las planillas grandes se envían en lotes de 500 líneas, automáticamente.",
+  },
+  "Uma linha da planilha é grande demais para importar. Reduza o conteúdo dela e tente novamente. Linha:": {
+    es: "Una línea de la planilla es demasiado grande para importar. Reduce su contenido e inténtalo de nuevo. Línea:",
+  },
+  "Não foi possível enviar o arquivo.": { es: "No se pudo enviar el archivo." },
+  "O servidor não respondeu como esperado.": { es: "El servidor no respondió como se esperaba." },
+  "Resposta inesperada do servidor.": { es: "Respuesta inesperada del servidor." },
+  "Parar depois deste lote": { es: "Detener después de este lote" },
+  "Continuar de onde parou": { es: "Continuar desde donde se detuvo" },
+  "Importação interrompida.": { es: "Importación interrumpida." },
+  "A importação parou no meio.": { es: "La importación se detuvo a mitad." },
+  "A importação parou no meio. Os lotes anteriores já foram gravados.": {
+    es: "La importación se detuvo a mitad. Los lotes anteriores ya se guardaron.",
+  },
+  "Ainda não enviadas: a partir da linha": { es: "Aún no enviadas: a partir de la línea" },
+  "A importação parou a partir da linha": { es: "La importación se detuvo a partir de la línea" },
+  "Recusado a partir da linha": { es: "Rechazado a partir de la línea" },
+  "as linhas anteriores já foram gravadas.": { es: "las líneas anteriores ya se guardaron." },
+  "Um lote ficou sem confirmação. Os totais de importados e já existentes podem não refletir o que foi gravado antes da falha. Confira os contatos antes de continuar.": {
+    es: "Un lote quedó sin confirmación. Los totales de importados y existentes pueden no reflejar lo guardado antes del fallo. Revisa los contactos antes de continuar.",
+  },
+  "Esse lote pode ter entrado em parte. Confira o funil e importe um novo arquivo apenas com os negócios que faltam.": {
+    es: "Este lote puede haberse importado en parte. Revisa el embudo e importa un archivo nuevo solo con los negocios que faltan.",
+  },
+  "e mais": { es: "y" },
+  "— baixe a lista completa.": { es: "más — descarga la lista completa." },
+  "Baixar linhas com erro (.csv)": { es: "Descargar líneas con error (.csv)" },
+  "Progresso da importação": { es: "Progreso de la importación" },
+  "Enviando lote": { es: "Enviando lote" },
+  "Lotes enviados:": { es: "Lotes enviados:" },
   "Resolver merge de contatos": { es: "Resolver fusión de contactos" },
   "Comparação dos candidatos detectados. A resolução automática via API ainda não está disponível neste MVP — entre em contato com o admin para mesclar via SQL.": {
     es: "Comparación de los candidatos detectados. La resolución automática vía API todavía no está disponible en este MVP — contacta al admin para fusionar vía SQL.",
