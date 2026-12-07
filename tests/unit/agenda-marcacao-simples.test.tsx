@@ -241,6 +241,16 @@ describe("Novo agendamento: profissional antes do procedimento", () => {
     expect(screen.queryByTestId("sem-procedimento-do-profissional")).toBeNull();
   });
 
+  // A lista de pessoas chega por um pedido à parte, depois da tela. Medido em
+  // 06/12/2026 no e2e: o clique num bloco livre 0,8 s depois de a Agenda abrir
+  // encontrou a lista vazia, e o formulário abriu sem o profissional do bloco.
+  it("a lista de pessoas ainda não chegou: o profissional do bloco clicado fica, e ninguém é acusado de não ter procedimento", () => {
+    const onProfissional = vi.fn();
+    montarMarcacao({ profissionalId: BETO, pessoas: [], onProfissional });
+    expect(onProfissional).not.toHaveBeenCalled();
+    expect(screen.queryByTestId("sem-procedimento-do-profissional")).toBeNull();
+  });
+
   it("ninguém com procedimento: o aviso explica e aponta onde cadastrar", () => {
     montarMarcacao({ tipos: [] });
     const aviso = screen.getByTestId("sem-procedimento-do-profissional");
