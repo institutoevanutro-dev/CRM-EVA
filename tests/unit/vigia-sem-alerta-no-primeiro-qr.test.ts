@@ -250,4 +250,11 @@ describe("assistente de primeiro acesso espelha o número do pareamento", () => 
     expect(assistente.escritas[1]).toEqual(expect.objectContaining({ status: "WORKING" }));
     expect(assistente.escritas[1]).not.toHaveProperty("phone_number");
   });
+
+  it("outro erro de banco não é escondido por uma segunda escrita", async () => {
+    assistente.remoto = { name: "sessao", status: "WORKING", me: { id: "5527999990000@c.us" } };
+    assistente.erros = [{ code: "42501", message: "permission denied" }];
+    expect((await onboardingGet()).status).toBe(502);
+    expect(assistente.escritas).toHaveLength(1);
+  });
 });
