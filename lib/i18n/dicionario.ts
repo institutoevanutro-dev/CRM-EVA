@@ -5601,7 +5601,6 @@ export const DICIONARIO: Traducoes = {
   "Lead ganho": { es: "Lead ganado" },
   "Lead perdido": { es: "Lead perdido" },
   "Você foi mencionado": { es: "Te mencionaron" },
-  "Conversa passada pela IA": { es: "Conversación pasada por la IA" },
   "Este navegador não recebe avisos. No iPhone, adicione o site à Tela de Início (Compartilhar › Adicionar à Tela de Início) e abra por lá. Precisa do iOS 16.4 ou mais novo.": {
     es: "Este navegador no recibe avisos. En el iPhone, agregue el sitio a la pantalla de inicio (Compartir › Agregar a inicio) y ábralo desde allí. Necesita iOS 16.4 o más reciente.",
   },
@@ -11784,8 +11783,8 @@ export const DICIONARIO: Traducoes = {
     es: "Suenan con el sitio abierto cuando el aviso llega a la Central. MP3, OGG o WAV de hasta 1 MB.",
   },
   "Precisa de uma pessoa": { es: "Necesita una persona" },
-  "Quando o assistente passa a conversa para alguém da equipe, ou quando a IA fica sem crédito ou com a chave recusada no provedor.": {
-    es: "Cuando el asistente pasa la conversación a alguien del equipo, o cuando la IA se queda sin crédito o con la clave rechazada en el proveedor.",
+  "Quando uma conversa precisa de uma pessoa, ou quando a IA fica sem crédito ou com a chave recusada no provedor.": {
+    es: "Cuando una conversación necesita a una persona, o cuando la IA se queda sin crédito o con la clave rechazada en el proveedor.",
   },
   "Som personalizado": { es: "Sonido personalizado" },
   "Som do sistema": { es: "Sonido del sistema" },

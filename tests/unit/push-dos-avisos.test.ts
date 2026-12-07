@@ -2,7 +2,7 @@
  * Os avisos que pedem gente vão ao CELULAR, no idioma da organização.
  *
  * O som da Central só toca com o CRM aberto. O mesmo momento que tem som
- * (passagem para pessoa) vira push; o resto da Central não. E o push não carrega
+ * (conversa que precisa de uma pessoa) vira push; o resto da Central não. E o push não carrega
  * dado do cliente: ele aparece na tela bloqueada.
  */
 import { beforeEach, describe, expect, it, vi } from "vitest";

@@ -78,7 +78,7 @@ export function useNotificationPermission(): {
     const next = await requestPermission();
     if (next === "granted") {
       // A permissão NÃO liga "Nova mensagem": quem pede pela linha "Conversa
-      // passada pela IA" quer só os avisos que pedem gente. O botão de mensagem
+      // que precisa de uma pessoa" quer só os avisos que pedem gente. O botão de mensagem
       // grava a escolha dele (`gravarCanal`), e a inscrição leva o que estiver lá.
       setEnabledState(areAlertsEnabled());
       void ensureNotifyServiceWorker().then(() => syncPushSubscription());
