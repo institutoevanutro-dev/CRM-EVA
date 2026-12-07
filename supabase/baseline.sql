@@ -5431,7 +5431,21 @@ with ranked as (
 update public.contacts c set is_merged_into = r.canonical_id, merged_at = now()
 from ranked r where c.id = r.id and r.id <> r.canonical_id;
 
-update public.conversations       t set contact_id = c.is_merged_into from public.contacts c where t.contact_id = c.id and c.is_merged_into is not null;
+-- A conversa 1:1 que colidiria com a do principal no mesmo canal FICA na lápide
+-- — a mesma decisão de `fn_mesclar_contatos` (passo 5, `nao_repontado`). Sem a
+-- guarda, depois de uma fusão com colisão o `update` inteiro falhava a cada
+-- re-aplicação do baseline (ERROR no update.sh) e nem as conversas que cabiam
+-- eram repontadas. A guarda vale só aqui: as migrations 0027/0122/0198 rodam
+-- uma vez e antes de existir a fusão pela tela. Prova:
+-- tests/invariants/reaplicar-baseline-com-conversa-na-lapide.test.ts.
+update public.conversations       t set contact_id = c.is_merged_into from public.contacts c where t.contact_id = c.id and c.is_merged_into is not null
+  and not (t.is_group = false and exists (
+    select 1 from public.conversations w join public.contacts wc on wc.id = w.contact_id
+     where w.organization_id = t.organization_id and w.channel_session_id = t.channel_session_id
+       and w.is_group = false
+       and (wc.id = c.is_merged_into                                    -- o principal já tem conversa ali
+            or (wc.is_merged_into = c.is_merged_into and w.id < t.id))  -- outra lápide dele vai primeiro
+  ));
 update public.messages            t set contact_id = c.is_merged_into from public.contacts c where t.contact_id = c.id and c.is_merged_into is not null;
 update public.ai_agent_runs       t set contact_id = c.is_merged_into from public.contacts c where t.contact_id = c.id and c.is_merged_into is not null;
 update public.crm_lead_activities t set contact_id = c.is_merged_into from public.contacts c where t.contact_id = c.id and c.is_merged_into is not null;
@@ -12038,7 +12052,15 @@ update public.contacts c
   from ranked r
  where c.id = r.id and r.id <> r.canonical_id;
 
-update public.conversations       t set contact_id = c.is_merged_into from public.contacts c where t.contact_id = c.id and c.is_merged_into is not null;
+-- Conversa que colidiria fica na lápide: ver a guarda no bloco da 0027.
+update public.conversations       t set contact_id = c.is_merged_into from public.contacts c where t.contact_id = c.id and c.is_merged_into is not null
+  and not (t.is_group = false and exists (
+    select 1 from public.conversations w join public.contacts wc on wc.id = w.contact_id
+     where w.organization_id = t.organization_id and w.channel_session_id = t.channel_session_id
+       and w.is_group = false
+       and (wc.id = c.is_merged_into                                    -- o principal já tem conversa ali
+            or (wc.is_merged_into = c.is_merged_into and w.id < t.id))  -- outra lápide dele vai primeiro
+  ));
 update public.messages            t set contact_id = c.is_merged_into from public.contacts c where t.contact_id = c.id and c.is_merged_into is not null;
 update public.ai_agent_runs       t set contact_id = c.is_merged_into from public.contacts c where t.contact_id = c.id and c.is_merged_into is not null;
 update public.crm_lead_activities t set contact_id = c.is_merged_into from public.contacts c where t.contact_id = c.id and c.is_merged_into is not null;
@@ -14583,7 +14605,15 @@ update public.followup_enrollments e
         and w.status in ('active', 'waiting_reply', 'paused_handoff')
    );
 
-update public.conversations       t set contact_id = c.is_merged_into from public.contacts c where t.contact_id = c.id and c.is_merged_into is not null;
+-- Conversa que colidiria fica na lápide: ver a guarda no bloco da 0027.
+update public.conversations       t set contact_id = c.is_merged_into from public.contacts c where t.contact_id = c.id and c.is_merged_into is not null
+  and not (t.is_group = false and exists (
+    select 1 from public.conversations w join public.contacts wc on wc.id = w.contact_id
+     where w.organization_id = t.organization_id and w.channel_session_id = t.channel_session_id
+       and w.is_group = false
+       and (wc.id = c.is_merged_into                                    -- o principal já tem conversa ali
+            or (wc.is_merged_into = c.is_merged_into and w.id < t.id))  -- outra lápide dele vai primeiro
+  ));
 update public.messages            t set contact_id = c.is_merged_into from public.contacts c where t.contact_id = c.id and c.is_merged_into is not null;
 update public.ai_agent_runs       t set contact_id = c.is_merged_into from public.contacts c where t.contact_id = c.id and c.is_merged_into is not null;
 update public.crm_lead_activities t set contact_id = c.is_merged_into from public.contacts c where t.contact_id = c.id and c.is_merged_into is not null;
