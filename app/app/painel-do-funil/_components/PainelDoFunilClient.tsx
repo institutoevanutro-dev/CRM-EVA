@@ -9,6 +9,7 @@ import {
   OUTRO_PERIODO,
 } from "@/components/shell/BarraDeFiltros";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { CarregandoEmBlocos } from "@/components/ui/carregando-em-blocos";
 import { Input } from "@/components/ui/input";
 import {
   Table,
@@ -237,7 +238,7 @@ export function PainelDoFunilClient({ podeConectar }: { podeConectar: boolean })
     return (
       <div className="flex flex-col gap-6">
         {barraDeFiltros}
-        <p className="text-sm text-muted-foreground">{t("Carregando…")}</p>
+        <CarregandoEmBlocos rotulo={t("Carregando…")} />
       </div>
     );
   }
@@ -409,7 +410,9 @@ export function PainelDoFunilClient({ podeConectar }: { podeConectar: boolean })
         <CardContent className="flex flex-col gap-3">
           {painel.por_etapa.map((e) => (
             <div key={e.stage_id} className="flex items-center gap-3" data-etapa={e.nome}>
-              <span className="w-40 shrink-0 truncate text-sm">{e.nome}</span>
+              <span className="line-clamp-2 w-40 shrink-0 break-words text-sm" title={e.nome}>
+                {e.nome}
+              </span>
               <div className="h-2 flex-1 overflow-hidden rounded-full bg-muted">
                 <div
                   className="h-full rounded-full bg-primary"

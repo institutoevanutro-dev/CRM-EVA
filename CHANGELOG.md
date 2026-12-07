@@ -8,6 +8,95 @@ Se você roda o DeskcommCRM numa VPS, **leia a seção da versão para a qual es
 
 ## [Não lançado]
 
+## [6.1.1] — 2026-12-07
+
+### Corrigido
+
+- **A IA não diz mais "reservado" para data que já passou e fala o dia com a data completa** Quando o paciente dizia só o dia e o mês de uma data do ano seguinte (por exemplo
+  "09/01", dito em dezembro), a IA podia consultar a agenda com o ano errado,
+  receber a lista vazia e responder que a data estava reservada. Agora a consulta
+  avisa a IA que a data já passou, diz qual é o dia de hoje e sugere a próxima vez
+  que aquele dia chega. O mesmo vale na consulta que já marca o horário.
+
+  Cada horário que a IA recebe passa a trazer a data completa, com o ano, para ela
+  não falar um dia solto. Quando o modelo de IA manda um campo vazio na consulta de
+  horários, a consulta não é mais recusada.
+
+  A agenda também deixou de oferecer um horário que batia num compromisso logo
+  depois do fim da busca (do Google Agenda, da Clinicorp ou do próprio CRM), o que
+  fazia a marcação ser recusada. E uma hora repetida na volta do horário de verão
+  passa a contar desde a primeira vez que o relógio a marca (preventivo: o Brasil
+  hoje não tem horário de verão).
+
+  Portado do projeto original (DeskcommCRM, PRs #5663 de samirhvbr, #5673 e #5692
+  de webtecnica, #5645 de deskcomm-bot).
+
+  Vem na atualização, sem precisar fazer nada.
+
+- **Clicar num horário logo que a Agenda abre não perde mais o profissional** A lista de pessoas da Agenda chega um instante depois da tela. Quem clicava num
+  horário livre nesse instante via o "Novo agendamento" abrir sem o profissional
+  do horário clicado, e portanto sem os horários livres; às vezes aparecia também
+  o aviso de que nenhum profissional tinha procedimento cadastrado, que não era
+  verdade.
+
+  Agora o formulário espera a lista chegar antes de decidir que o profissional
+  não está nela: o profissional do horário clicado fica, e o aviso só aparece
+  quando de fato ninguém tem procedimento.
+
+  Vem na atualização, sem precisar fazer nada.
+
+- **Agenda aberta de outro fuso não perde mais os compromissos da ponta da semana** A Agenda desenha cada compromisso no dia em que ele acontece no fuso da
+  organização, mas buscava o período de meia-noite a meia-noite do navegador de
+  quem abria a tela. Quem abria de outro fuso perdia a ponta do período: com o
+  navegador três horas à frente, o compromisso de domingo às 22h não aparecia na
+  semana daquele domingo, e o mesmo valia para a visão de um dia e a do mês.
+
+  Agora o período buscado é o mesmo que a tela desenha, no fuso da organização,
+  seja qual for o fuso do navegador. Para quem usa a Agenda no mesmo fuso da
+  organização nada muda.
+
+  Vem na atualização, sem precisar fazer nada.
+
+- **O aviso de "carregando" é igual em todas as telas de análise** Enquanto os números chegam, Desempenho, Atividades, Painel do funil e Por
+  etiqueta mostravam a palavra "Carregando…" solta no canto da tela, e o Radar
+  mostrava faixas cinza. Agora todas mostram as faixas cinza, que ocupam o lugar
+  do conteúdo e não fazem a tela pular quando ele chega.
+
+  Para quem usa leitor de tela nada se perde: as faixas avisam "Carregando…" do
+  mesmo jeito, e o Radar, que não avisava, passa a avisar.
+
+  Vem na atualização, sem precisar fazer nada.
+
+- **Histórico de alterações e Habilidades com frases no lugar de códigos** Duas telas mostravam o nome interno das coisas:
+
+  - No Histórico de alterações, o que acontece todo dia aparecia em código
+    (`mcp.tool_called`, `agenda.appointment_arrived`). Agora vem em frase: "usou
+    uma ferramenta do CRM", "marcou a chegada de um paciente", "passou o
+    atendimento para uma pessoa", "bloqueou um dia da agenda", "registrou uma
+    venda" e outras do dia a dia da agenda e das conversas. O código continua
+    guardado em "Ver", para quem investiga com o suporte.
+  - Em Habilidades, o título era o identificador (`objecao-preco`). Agora é o
+    nome ("Objeção de preço"); o identificador aparece ao passar o mouse.
+
+  O que é rodada automática do sistema ou configuração rara continua aparecendo
+  em código no Histórico: uma frase inventada ali seria pior que o código.
+
+  Vem na atualização, sem precisar fazer nada.
+
+- **Nomes que apareciam cortados e abas que mudavam de lugar** Ajustes de tela da varredura visual:
+
+  - As abas de dentro das telas (Equipe, Follow-ups, Conexões, o editor do agente e
+    as demais) ficam sempre à esquerda, do tamanho das abas. Em algumas telas elas
+    apareciam no meio de uma barra larga.
+  - O nome da etapa no Painel do funil e em Métricas, e o nome do follow-up no
+    cartão, quebram em até duas linhas em vez de serem cortados com reticências.
+  - Na Equipe, o papel "Somente leitura" cabe inteiro no seletor.
+  - No Início, a coluna "Faltas" não fica mais colada em "Comparecimento".
+  - Na lista de contatos, o nome não é mais espremido quando o contato tem muitas
+    etiquetas.
+
+  Vem na atualização, sem precisar fazer nada.
+
 ## [6.1.0] — 2026-12-07
 
 ### Corrigido
@@ -10735,7 +10824,8 @@ Primeira versão marcada do DeskcommCRM. O projeto vinha sendo desenvolvido publ
 
 - **Node 22 é obrigatório para desenvolvimento.** A suíte de invariantes instancia o cliente do Supabase, que exige o `WebSocket` global — nativo apenas a partir do Node 22. Isso não afeta quem apenas hospeda: a VPS roda a imagem pronta.
 
-[Não lançado]: https://github.com/melgarafael/DeskcommCRM/compare/v6.1.0...HEAD
+[Não lançado]: https://github.com/melgarafael/DeskcommCRM/compare/v6.1.1...HEAD
+[6.1.1]: https://github.com/melgarafael/DeskcommCRM/compare/v6.1.0...v6.1.1
 [6.1.0]: https://github.com/melgarafael/DeskcommCRM/compare/v6.0.1...v6.1.0
 [6.0.1]: https://github.com/melgarafael/DeskcommCRM/compare/v6.0.0...v6.0.1
 [6.0.0]: https://github.com/melgarafael/DeskcommCRM/compare/v5.60.0...v6.0.0

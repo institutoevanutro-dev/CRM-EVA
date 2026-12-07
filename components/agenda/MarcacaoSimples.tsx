@@ -185,7 +185,13 @@ export function MarcacaoSimples({
   // abre o modal com a pessoa filtrada) é limpo, para o campo não mostrar uma
   // pessoa que a lista não tem.
   const profissionais = profissionaisComProcedimento(pessoas, tipos);
-  const profissionalForaDaLista = Boolean(profissionalId) && !profissionais.some((p) => p.id === profissionalId);
+  // Lista vazia é "ainda não chegou", não "ninguém": a equipe tem ao menos quem
+  // está na tela. Sem isto, o clique num bloco logo que a Agenda abria limpava
+  // o profissional do bloco e acusava a clínica de não ter procedimento.
+  const pessoasChegaram = pessoas.length > 0;
+  const profissionalForaDaLista =
+    pessoasChegaram && Boolean(profissionalId) && !profissionais.some((p) => p.id === profissionalId);
+  const ninguemComProcedimento = pessoasChegaram && profissionais.length === 0;
   React.useEffect(() => {
     if (profissionalForaDaLista) onProfissional("");
   }, [profissionalForaDaLista, onProfissional]);
@@ -481,7 +487,7 @@ export function MarcacaoSimples({
                     data-testid="procedimento-da-marcacao"
                     value={tipo?.id ?? ""}
                     disabled={!profissionalId || procedimentos.length === 0}
-                    aria-describedby={profissionais.length === 0 ? "sem-procedimento" : undefined}
+                    aria-describedby={ninguemComProcedimento ? "sem-procedimento" : undefined}
                     onChange={(e) => trocarProcedimento(e.target.value)}
                   >
                     <option value="">
@@ -502,7 +508,7 @@ export function MarcacaoSimples({
 
               {/* Ninguém com procedimento (instalação nova): dizer POR QUÊ e ONDE
                   resolver, em vez de uma lista vazia e muda. */}
-              {profissionais.length === 0 ? (
+              {ninguemComProcedimento ? (
                 <div
                   id="sem-procedimento"
                   data-testid="sem-procedimento-do-profissional"

@@ -25,12 +25,17 @@ const TabsList = React.forwardRef<
       // mesma fragilidade, e consertar só onde eu esbarrei deixaria as irmãs
       // quebradas com um álibi de "já foi tratado".
       //
-      // Centraliza pelas margens automáticas do 1º e do último filho, e não por
-      // `justify-center`: com `justify-center`, uma fila que rola corta o COMEÇO
-      // (o que transborda à esquerda não é alcançável pela rolagem), e no iPhone
-      // "Números por QR" sumia em Conexões (item 243). Margem automática vira
-      // zero quando falta espaço, então a fila que rola começa na esquerda.
-      "inline-flex h-9 max-w-full items-center justify-start [&>:first-child]:ms-auto [&>:last-child]:me-auto overflow-x-auto rounded-lg bg-muted p-1 text-muted-foreground",
+      // SEMPRE À ESQUERDA, do tamanho das abas (`w-fit`). Sem ele a fila se
+      // esticava quando o pai era `flex-col` ou `grid` e ficava do tamanho do
+      // conteúdo quando o pai era um bloco: em Equipe, Follow-ups, Conexões e no
+      // agente as abas apareciam no MEIO de uma barra larga, e nas outras telas à
+      // esquerda. A mesma peça em dois lugares, e o olho procura a navegação
+      // sempre no mesmo canto.
+      //
+      // `justify-start`, e nunca `justify-center`: uma fila que rola e centraliza
+      // corta o COMEÇO (o que transborda à esquerda não é alcançável pela
+      // rolagem), e no iPhone "Números por QR" sumia em Conexões (item 243).
+      "inline-flex h-9 w-fit max-w-full items-center justify-start overflow-x-auto rounded-lg bg-muted p-1 text-muted-foreground",
       className
     )}
     {...props}

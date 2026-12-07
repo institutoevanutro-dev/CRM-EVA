@@ -66,7 +66,7 @@ export function FlowsList({ initialData, canWrite }: Props) {
             <Card className="flex h-full flex-col gap-3 p-4 transition-colors hover:border-accent-400">
               <Link href={`/app/ai/followups/${flow.id}`} className="flex flex-1 flex-col gap-3">
                 <div className="flex items-start justify-between gap-2">
-                  <h3 className="min-w-0 flex-1 truncate font-medium" title={flow.name}>
+                  <h3 className="line-clamp-2 min-w-0 flex-1 break-words font-medium" title={flow.name}>
                     {flow.name}
                   </h3>
                   <FlowStatusBadge status={flow.status} />
