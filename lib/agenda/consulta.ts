@@ -75,6 +75,7 @@ import { faltaNomeCompleto, nomeDoContato, type ContatoNomeavel } from "@/lib/co
 
 import { diaLocalISO } from "./fuso";
 import { horariosLivres, type ExcecaoDeData, type Slot } from "./horarios-livres";
+import { duracaoEscolhidaValida } from "./duracao-escolhida";
 import { lerJornadaDoBanco } from "./jornada";
 import {
   agendaExternaNuncaLida,
@@ -340,6 +341,31 @@ export async function horariosLivresDaOrg(
   const primeiroDiaDaRegra = diaLocalISO(new Date(params.de.getTime() - DIA), fusoDaRegra);
   const ultimoDiaDaRegra = diaLocalISO(new Date(params.ate.getTime() + DIA), fusoDaRegra);
 
+  // ⚠️ A LEITURA DA OCUPAÇÃO VAI ATÉ O FIM DO ÚLTIMO SLOT POSSÍVEL (DeskcommCRM
+  // #5667). `ate` corta os INÍCIOS dos candidatos — em `horariosLivres`, slot
+  // que começa depois de `ate` não entra. Mas o último slot possível começa em
+  // `ate` e TERMINA em `ate + duracao`; um compromisso que começa nesse meio
+  // não aparecia numa leitura que parava em `ate + buffer_after`, e a grade
+  // oferecia um horário que a reserva recusa. A leitura vai até
+  // `ate + duracao + buffer_after`. Vale para TODA a ocupação (Google, Clinicorp e
+  // compromissos locais), porque todas saem de `coletaOQueOcupa`.
+  //
+  // ⚠️ SEM o teto de `booking_window_days` (o original #5667 tem; aqui não). O
+  // teto encolhia a leitura para ANTES de `de` num período além da janela de
+  // reserva, e a cobertura do Google (`p_end` abaixo) e as `fontesDefasadas`
+  // saem desta mesma janela: os dois avisos sumiam justamente onde o cache do
+  // Google acaba (sync = agora + 90 dias) — e o encaixe fora da grade continua
+  // possível ali. A grade não precisa do teto: `horariosLivres` já não oferece
+  // slot além da janela, e ocupação a mais não cria horário.
+  //
+  // A duração é a do SLOT — a escolhida na marcação quando válida, senão a do
+  // tipo/catálogo —, a mesma conta de `horariosLivres`, senão a leitura voltaria
+  // a ser mais estreita que o slot oferecido.
+  const duracaoDoSlot = duracaoEscolhidaValida(params.duracaoMin) ? params.duracaoMin : duracaoMin;
+  const fimDaLeitura = new Date(
+    params.ate.getTime() + duracaoDoSlot * MINUTO + Number(tipo.buffer_after_minutes ?? 0) * MINUTO,
+  );
+
   const [{ data: excecoesRaw, error: erroExc }, oQueOcupa] = await Promise.all([
     supabase
       .from("calendar_availability_exceptions")
@@ -351,7 +377,7 @@ export async function horariosLivresDaOrg(
     coletaOQueOcupa(supabase, organizationId, {
       donoId,
       de: new Date(params.de.getTime() - Number(tipo.buffer_before_minutes ?? 0) * MINUTO),
-      ate: new Date(params.ate.getTime() + Number(tipo.buffer_after_minutes ?? 0) * MINUTO),
+      ate: fimDaLeitura,
       // Remarcar: o compromisso de saída não é ocupação do destino (DeskcommCRM
       // #1084). A janela alargada acima é justamente o que o fazia parecer um vizinho.
       ignorarAgendamentoId: params.ignorarAgendamentoId,
@@ -441,6 +467,8 @@ export async function horariosLivresDaOrg(
   // manter o aviso aceso para os dias futuros que a cobertura atende. A régua
   // (`fn_google_coverage`, com o frescor de `last_sync_at`) não muda: só o
   // trecho perguntado deixa de incluir o passado. Portado do original (#2978).
+  // A cobertura declarada termina no MESMO ponto que a leitura (#5667): anunciar
+  // cobertura só até `ate` faria o aviso mentir sobre o pedaço já lido.
   const inicioDaCobertura = Math.max(params.de.getTime(), params.agora.getTime());
   let googleCoberturaParcial = params.ate.getTime() > inicioDaCobertura;
   if (googleCoberturaParcial) {
@@ -449,7 +477,7 @@ export async function horariosLivresDaOrg(
         p_org: organizationId,
         p_owner: donoId,
         p_start: new Date(inicioDaCobertura).toISOString(),
-        p_end: params.ate.toISOString(),
+        p_end: fimDaLeitura.toISOString(),
       }));
     } catch { /* leitura incerta não afirma cobertura */ }
   }
