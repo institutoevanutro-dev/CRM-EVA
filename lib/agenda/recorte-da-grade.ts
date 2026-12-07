@@ -10,6 +10,8 @@ import { addDays, startOfDay, startOfMonth, startOfWeek } from "date-fns";
 
 import type { VisaoDaAgenda } from "@/components/agenda/tipos";
 
+import { instanteDe } from "./fuso";
+
 // SEIS semanas sempre, mesmo quando o mês cabe em cinco: uma grade que ora tem
 // 5 linhas, ora 6, muda a altura da célula ao virar o mês e quem olhava um dia
 // perde a referência.
@@ -20,7 +22,7 @@ export function inicioDaGradeDoMes(ancora: Date): Date {
   return startOfWeek(startOfMonth(ancora), { weekStartsOn: 1 });
 }
 
-/** `[de, ate)` da grade, em instantes do fuso do browser. */
+/** `[de, ate)` da grade, em instantes do fuso do browser: QUAIS DIAS ela desenha. Para buscar, `recorteNoFuso`. */
 export function recorteDaVisao(visao: VisaoDaAgenda, ancora: Date): { de: Date; ate: Date } {
   if (visao === "mes") {
     const de = inicioDaGradeDoMes(ancora);
@@ -32,4 +34,26 @@ export function recorteDaVisao(visao: VisaoDaAgenda, ancora: Date): { de: Date; 
   }
   const de = startOfDay(ancora);
   return { de, ate: addDays(de, 1) };
+}
+
+/**
+ * `[de, ate)` que a tela BUSCA: os mesmos dias da grade, de meia-noite a
+ * meia-noite no fuso da ORGANIZAÇÃO.
+ *
+ * `recorteDaVisao` responde QUAIS DIAS a grade desenha, em hora local do
+ * navegador — é assim que ela rotula as colunas. Mas cada compromisso cai na
+ * coluna do dia em que acontece no fuso da organização (#1362), então pedir de
+ * meia-noite a meia-noite do NAVEGADOR busca um período deslocado: com o
+ * navegador em UTC e a organização em São Paulo, o compromisso de domingo às
+ * 22h (01h de segunda em UTC) ficava fora da semana, e a coluna saía sem ele.
+ *
+ * O que atravessa de um fuso para o outro é a DATA de cada borda, nunca o
+ * instante: a mesma regra de `semanaSemente`, com a qual esta conta passa a
+ * coincidir na semana que a Agenda abre.
+ */
+export function recorteNoFuso(visao: VisaoDaAgenda, ancora: Date, fuso: string): { de: string; ate: string } {
+  const { de, ate } = recorteDaVisao(visao, ancora);
+  const meiaNoite = (d: Date) =>
+    instanteDe({ ano: d.getFullYear(), mes: d.getMonth() + 1, dia: d.getDate() }, fuso).toISOString();
+  return { de: meiaNoite(de), ate: meiaNoite(ate) };
 }
