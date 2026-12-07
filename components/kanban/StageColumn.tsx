@@ -7,7 +7,7 @@ import { cn } from "@/lib/utils";
 import type { Lead } from "@/lib/types/leads";
 import type { Stage } from "@/lib/kanban/types";
 import { intervaloDaColuna } from "@/lib/kanban/selecao";
-import { CARDS_POR_VEZ, cardsVisiveisDaColuna, colunaLimitada, limiteQueMostra } from "@/lib/kanban/limite-da-coluna";
+import { cardsVisiveisDaColuna, limiteQueMostra, passoDaColuna } from "@/lib/kanban/limite-da-coluna";
 import { estiloDaColuna, tomDaEtapa } from "@/lib/kanban/cor-da-etapa";
 import type { GestoDeSelecao } from "./KanbanCard";
 import { CardsDaColuna } from "./CardsDaColuna";
@@ -39,7 +39,7 @@ interface StageColumnProps {
   /** Abrir o dossiê — atravessa o board até o card, como `pulses`. */
   onOpen?: (leadId: string) => void;
   /**
-   * Cards que aparecem mesmo além do corte de ganho/perda: o último solto pelo
+   * Cards que aparecem mesmo além do corte da coluna: o último solto pelo
    * arraste e o do dossiê aberto (`?lead=`). Ver `lib/kanban/limite-da-coluna.ts`.
    */
   soltoId?: string | null;
@@ -86,17 +86,15 @@ export function StageColumn({
   // inteira — inclusive o `Droppable` — a cada card marcado.
   const ancora = useRef<string | null>(null);
 
-  // Ganho e perda desenham 50 por vez (porte do #4801 do original); o contador,
-  // o total e "selecionar a etapa" acima seguem com todos. O ajuste do limite é
-  // no render, sem um quadro intermediário sem o card.
-  const [limite, setLimite] = useState(CARDS_POR_VEZ);
-  const limitada = colunaLimitada(stage);
-  const necessario = limiteQueMostra(leads, { limitada, limite, fixos: [soltoId, abertoId] });
+  // A coluna desenha por partes: ganho e perda de 50, as abertas de 100 (porte
+  // do #4801 e do #5628 do original); o contador, o total e "selecionar a etapa"
+  // acima seguem com todos. O ajuste do limite é no render, sem um quadro
+  // intermediário sem o card.
+  const passo = passoDaColuna(stage);
+  const [limite, setLimite] = useState(passo);
+  const necessario = limiteQueMostra(leads, { limite, fixos: [soltoId, abertoId] });
   if (necessario > limite) setLimite(necessario);
-  const mostrados = useMemo(
-    () => cardsVisiveisDaColuna(leads, { limitada, limite: necessario }),
-    [leads, limitada, necessario],
-  );
+  const mostrados = useMemo(() => cardsVisiveisDaColuna(leads, necessario), [leads, necessario]);
   const escondidos = leads.length - mostrados.length;
   // A ref do foco vai na coluna, e não no corpo: o corpo já tem a ref do arraste,
   // e juntar as duas numa função criava uma nova a cada desenho.
@@ -227,7 +225,7 @@ export function StageColumn({
             data-destino-do-arraste={snapshot.isDraggingOver || undefined}
           >
             {/* Lista memoizada: mudar `isDraggingOver` não redesenha os cards;
-                em ganho/perda, só os `mostrados`. */}
+                só os `mostrados` são desenhados. */}
             <CardsDaColuna
               leads={mostrados}
               stageName={stage.name}
@@ -248,14 +246,14 @@ export function StageColumn({
                 type="button"
                 onClick={() => {
                   // Último clique: o botão some, e o foco vai para o primeiro card que entra.
-                  if (escondidos <= CARDS_POR_VEZ) pedirFoco(mostrados.length);
-                  setLimite((n) => n + CARDS_POR_VEZ);
+                  if (escondidos <= passo) pedirFoco(mostrados.length);
+                  setLimite((n) => n + passo);
                 }}
                 className="rounded-md border border-dashed border-border py-1.5 text-xs font-medium text-text-muted hover:bg-surface hover:text-text"
                 data-testid="mostrar-mais-da-coluna"
                 title={`${mostrados.length} / ${leads.length}`}
               >
-                {t("Ver mais")} {Math.min(CARDS_POR_VEZ, escondidos)}
+                {t("Ver mais")} {Math.min(passo, escondidos)}
               </button>
             )}
             {leads.length === 0 && !snapshot.isDraggingOver && (
