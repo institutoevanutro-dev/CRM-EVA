@@ -8,6 +8,50 @@ Se você roda o DeskcommCRM numa VPS, **leia a seção da versão para a qual es
 
 ## [Não lançado]
 
+## [6.3.0] — 2026-12-07
+
+### Adicionado
+
+- **Importar planilhas grandes de contatos e leads, e três melhorias no Inbox** Quatro melhorias trazidas do projeto original (DeskcommCRM). Vêm na atualização, sem precisar fazer nada.
+
+  - Importação: as telas de importar contatos e de importar leads aceitam planilhas com mais de 500 linhas. O sistema divide o arquivo em partes de 500 linhas e envia uma de cada vez, com uma barra de progresso. O resumo soma todas as partes, e cada erro aparece com a linha da planilha original. Dá para parar depois da parte atual e continuar depois. Se uma parte falhar, a importação para e diz a partir de que linha; nos leads, confira o funil antes de importar o que faltou, porque aquela parte pode ter entrado pela metade. As linhas com erro podem ser baixadas em CSV. O arquivo pode ter até 50 MB. Portado do projeto original (DeskcommCRM, PR #5617 de rrfj10).
+  - Inbox: quando o painel do contato tenta reler os dados e a leitura falha (sistema lento, por exemplo), ele não apaga mais o que já mostrava. Os dados ficam na tela, com um aviso de que são da leitura anterior e um botão "Tentar de novo". Portado do projeto original (DeskcommCRM, PR #5691 de webtecnica).
+  - Inbox: na janela "Encaminhar mensagem", dá para achar o destino pelo telefone (a partir de 4 dígitos, com ou sem DDD) mesmo quando o contato tem nome salvo. Ajuda quando duas pessoas têm o mesmo nome. Portado do projeto original (DeskcommCRM, PR #5698 de samirhvbr).
+  - Inbox: os números das abas passam a se atualizar quando chega mensagem ou a conversa muda, em até 10 segundos, em vez de esperar o relógio de 30 segundos. Com a tela parada, o sistema faz menos consultas ao banco. Portado do projeto original (DeskcommCRM, PR #5403 de webtecnica).
+
+### Corrigido
+
+- **O aviso ao responsável não diz mais que o paciente pediu uma pessoa quando não foi isso** Quando a IA passa uma conversa para a equipe, o responsável recebe uma tarefa e uma mensagem no WhatsApp. As duas diziam "Um paciente pediu para falar com uma pessoa" em toda passagem, inclusive quando o paciente não pediu nada: a IA não tinha confiança na resposta, percebeu o cliente insatisfeito, ou o teto de gasto com IA foi atingido.
+
+  O título passa a ser "Uma conversa precisa de uma pessoa", verdadeiro em todos os casos. O motivo da passagem continua na Central de avisos. As tarefas já criadas ficam com o título antigo. Vem na atualização, sem precisar fazer nada.
+
+- **O quadro de um funil grande responde mais rápido, e registrar venda não grava mais em dobro** Numa etapa aberta do funil com muitos negócios, o quadro desenhava todos os
+  cards de uma vez, e marcar um card chegava a travar a tela. Agora a etapa aberta
+  mostra 100 negócios por vez, com o botão "Ver mais", como ganho e perda já
+  faziam de 50 em 50. Uma etapa com até 100 negócios continua inteira. O contador,
+  o total, a busca e "selecionar a etapa" seguem contando a etapa inteira, e
+  arrastar um card para logo abaixo do último mostrado continua deixando ele no
+  lugar certo.
+
+  Se a conexão caísse logo depois de uma venda ser registrada, a tela mostrava
+  erro e a nova tentativa gravava a mesma venda outra vez, somando em dobro no
+  valor do negócio e no painel de vendas. Agora a nova tentativa, mesmo fechando e
+  reabrindo a janela com os mesmos dados, devolve a venda já gravada, e dois
+  cliques no mesmo instante registram uma vez só. Depois de um erro, a lista de
+  vendas é relida. Registrar de novo uma compra já confirmada continua criando uma
+  venda nova.
+
+  Portado do projeto original (DeskcommCRM, PRs #5628 de Jutaosorio e #5508 de
+  tec7alex).
+
+  Vem na atualização, sem precisar fazer nada.
+
+- **O lembrete de consulta enviado aparece no Histórico da clínica** O Histórico de alterações passa a mostrar a linha "enviou lembrete de consulta". Ela era gravada sem a organização, e o Histórico só mostra o que é da organização: a linha existia no banco e não aparecia para clínica nenhuma.
+
+  Em servidor com mais de uma clínica, a linha também somava os envios de todas. Agora cada clínica que teve lembrete enviado na rodada ganha a sua linha, com a contagem dela (enviados, pulados e os motivos), sem nada das outras.
+
+  As linhas antigas continuam sem organização e não aparecem: não há como saber de quem eram. Vem na atualização, sem precisar fazer nada.
+
 ## [6.2.1] — 2026-12-07
 
 ### Corrigido
@@ -10878,7 +10922,8 @@ Primeira versão marcada do DeskcommCRM. O projeto vinha sendo desenvolvido publ
 
 - **Node 22 é obrigatório para desenvolvimento.** A suíte de invariantes instancia o cliente do Supabase, que exige o `WebSocket` global — nativo apenas a partir do Node 22. Isso não afeta quem apenas hospeda: a VPS roda a imagem pronta.
 
-[Não lançado]: https://github.com/melgarafael/DeskcommCRM/compare/v6.2.1...HEAD
+[Não lançado]: https://github.com/melgarafael/DeskcommCRM/compare/v6.3.0...HEAD
+[6.3.0]: https://github.com/melgarafael/DeskcommCRM/compare/v6.2.1...v6.3.0
 [6.2.1]: https://github.com/melgarafael/DeskcommCRM/compare/v6.2.0...v6.2.1
 [6.2.0]: https://github.com/melgarafael/DeskcommCRM/compare/v6.1.1...v6.2.0
 [6.1.1]: https://github.com/melgarafael/DeskcommCRM/compare/v6.1.0...v6.1.1
