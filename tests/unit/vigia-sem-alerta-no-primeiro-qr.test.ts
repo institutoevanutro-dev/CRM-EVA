@@ -251,6 +251,16 @@ describe("assistente de primeiro acesso espelha o número do pareamento", () => 
     expect(assistente.escritas[1]).not.toHaveProperty("phone_number");
   });
 
+  it("status que mudou carimba last_status_change_at; status igual não", async () => {
+    assistente.remoto = { name: "sessao", status: "WORKING", me: { id: "5527999990000@c.us" } };
+    expect((await onboardingGet()).status).toBe(200);
+    expect(assistente.escritas[0]).toHaveProperty("last_status_change_at");
+    assistente.escritas = [];
+    assistente.remoto = { name: "sessao", status: "SCAN_QR_CODE", me: null };
+    expect((await onboardingGet()).status).toBe(200);
+    expect(assistente.escritas[0]).not.toHaveProperty("last_status_change_at");
+  });
+
   it("outro erro de banco não é escondido por uma segunda escrita", async () => {
     assistente.remoto = { name: "sessao", status: "WORKING", me: { id: "5527999990000@c.us" } };
     assistente.erros = [{ code: "42501", message: "permission denied" }];

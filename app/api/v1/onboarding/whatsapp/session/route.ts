@@ -25,7 +25,12 @@ export async function GET(): Promise<Response> {
     // conexão pareada por ele ficava sem número até alguém abrir Conexões — e
     // `nuncaPareou` a tratava como QR inicial. Mesma regra do GET de Conexões.
     const numero = numeroObservadoDaSessao({ jid: typeof remote?.me?.id === "string" ? remote.me.id : null, statusAoVivo: status, gravado: null });
-    const base = { status, last_health_check_at: new Date().toISOString() };
+    // Carimba a mudança de status, como o GET de Conexões: o webhook só carimba
+    // quando o status difere do banco, então se este poll gravar primeiro e sem
+    // carimbo, a idade do STARTING/WORKING passa a ser contada de um relógio velho.
+    const agora = new Date().toISOString();
+    const base: Record<string, unknown> = { status, last_health_check_at: agora };
+    if (status !== channel.status) base.last_status_change_at = agora;
     const gravar = (corpo: Record<string, unknown>) => db.from("channel_sessions").update(corpo)
       .eq("organization_id", org.orgId).eq("id", channel.id).is("archived_at", null).select("id").maybeSingle();
     let { error, data } = await gravar(numero ? { ...base, phone_number: numero } : base);
