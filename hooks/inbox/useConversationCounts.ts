@@ -48,6 +48,9 @@ export interface FiltrosDaContagem {
   assigned_to?: string;
 }
 
+/** De quanto em quanto tempo a contagem se refaz sem evento nenhum. */
+export const INTERVALO_DE_SEGURANCA_MS = 5 * 60_000;
+
 /**
  * Contagens por visão do inbox (G4-02). O endpoint usa o client RLS-scoped —
  * um agent em modo own* recebe a contagem do seu escopo, não o total da org.
@@ -76,7 +79,11 @@ export function useConversationCounts(
     // voltaria a mentir, agora pelo cache. Seria o mesmo defeito por outra porta.
     queryKey: ["conversation-counts", orgId, sufixo],
     enabled: !!orgId,
-    refetchInterval: 30_000,
+    // Rede de segurança, não motor: quem refaz a contagem é o evento do canal
+    // da lista (`useConversationsRealtime`), agrupado em 10 s. Eram 30 s
+    // incondicionais, seis contagens sobre a organização inteira com o
+    // operador parado. Aba oculta não conta (padrão do react-query).
+    refetchInterval: INTERVALO_DE_SEGURANCA_MS,
     queryFn: () =>
       apiClient
         .get<{ data: ConversationCounts }>(

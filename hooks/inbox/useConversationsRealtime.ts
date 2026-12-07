@@ -1,6 +1,6 @@
 "use client";
 import { hashKey, useInfiniteQuery, useQueryClient } from "@tanstack/react-query";
-import { useCallback, useMemo } from "react";
+import { useCallback, useEffect, useMemo } from "react";
 import { useInvalidacaoAgrupada } from "@/hooks/realtime/useInvalidacaoAgrupada";
 import { useRealtimeChannel } from "@/hooks/realtime/useRealtimeChannel";
 import { useRefetchDeSeguranca } from "@/hooks/realtime/useRefetchDeSeguranca";
@@ -124,6 +124,9 @@ export interface ConversationsFilters {
   ocultos?: boolean;
 }
 
+/** A janela que agrupa as entregas do canal numa contagem só das abas. */
+export const JANELA_DAS_CONTAGENS_MS = 10_000;
+
 interface ListResponse {
   data: ConversationWithContact[];
   meta?: { cursor?: string | null; has_more?: boolean };
@@ -234,8 +237,30 @@ export function useConversationsRealtime(
    */
   const qc = useQueryClient();
   const invalidar = useInvalidacaoAgrupada(600);
+  /**
+   * AS CONTAGENS DAS ABAS SEGUEM O EVENTO, NÃO O RELÓGIO.
+   *
+   * O badge das abas era o único número desta tela refeito por tempo: um
+   * `refetchInterval` de 30 s, com o operador parado, e nada no caminho do
+   * Realtime o tocava, então a mensagem nova esperava o próximo tique. Agora
+   * TODA entrega do canal agenda a contagem, inclusive a que só mescla a linha
+   * (mensagem lida, dono, fila mudam o número sem pedir recarga da lista).
+   *
+   * Janela própria de 10 s, maior que a da lista: a lista mostra a mensagem que
+   * acabou de chegar, o badge é contexto. Com 600 ms, um Inbox movimentado
+   * pagaria mais contagens que o polling que isto substitui. O relógio virou
+   * rede de segurança de 5 min (`useConversationCounts`), o que só é seguro
+   * porque o único consumidor das contagens, `InboxFilters`, mora no mesmo
+   * `InboxLayout` que monta este canal.
+   *
+   * Portado do projeto original (DeskcommCRM, PR #5403 de webtecnica), reduzido:
+   * o fork não tem o badge da fila no shell, então não precisa do registro de
+   * montagem do canal que o original usa para manter 30 s fora do Inbox.
+   */
+  const invalidarContagens = useInvalidacaoAgrupada(JANELA_DAS_CONTAGENS_MS, JANELA_DAS_CONTAGENS_MS);
   const onChange = useCallback(
     (payload: unknown) => {
+      invalidarContagens(["conversation-counts"]);
       try {
         if (aplicarAtualizacaoNaLista(qc, queryKey, filters, payload)) return;
       } catch (erro) {
@@ -243,7 +268,7 @@ export function useConversationsRealtime(
       }
       invalidar(["conversations"]);
     },
-    [qc, queryKey, filters, invalidar],
+    [qc, queryKey, filters, invalidar, invalidarContagens],
   );
 
   // G4-01 (visibility_mode): a subscription postgres_changes HERDA a RLS de
@@ -299,6 +324,13 @@ export function useConversationsRealtime(
     ultimaEntrega,
     enabled: !!orgId,
   });
+
+  // Canal morto em silêncio: quem descobre é a rede de segurança da lista, e a
+  // contagem se cura no MESMO tique, sem esperar os 5 min do relógio dela.
+  const divergencias = seguranca.divergencias;
+  useEffect(() => {
+    if (divergencias > 0) void qc.invalidateQueries({ queryKey: ["conversation-counts"] });
+  }, [divergencias, qc]);
 
   return { ...query, realtimeStatus, seguranca };
 }
