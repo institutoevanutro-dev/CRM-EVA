@@ -67,7 +67,7 @@ Quando quem passou para pessoa foi alguém da EQUIPE (o "passar para pessoa" do 
 e a conversa vêm do próprio item da Central, nunca do payload do evento:
 
 ```
-Um paciente pediu para falar com uma pessoa
+Uma conversa precisa de uma pessoa
 Paciente: Vagner
 Abrir: <link da conversa no Inbox>
 ```
