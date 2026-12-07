@@ -1266,10 +1266,16 @@ export interface RunBeforeSendArgs {
   resposta?: boolean;
   now: Date;
   /**
-   * Relógio do instante gravado no `pacing_ledger`, lido DEPOIS do `send`. Um envio de
-   * várias bolhas (imagens da Resposta rápida do follow-up) termina segundos depois de
-   * `now`, e o próximo envio do número conta o throttle a partir do registro — a hora
-   * REAL do envio, como a campanha grava. Ausente = `now` (comportamento anterior).
+   * Relógio real, lido duas vezes — as duas metades do que a campanha faz
+   * (`lib/campanhas/rodada.ts`):
+   * - logo depois do lock, `max(now, clock())` é o instante que os gates julgam e de onde
+   *   o throttle conta. `now` foi lido antes da fila do número; quem esperou a vez atrás
+   *   de outro envio decidiria com a hora velha, e a espera cresceria a cada posição;
+   * - depois do `send`, é a hora gravada no `pacing_ledger`. Um envio de várias bolhas
+   *   (imagens da Resposta rápida do follow-up) termina segundos depois de `now`, e o
+   *   próximo envio do número conta o throttle a partir da última bolha.
+   * Todo chamador de produção passa (vigiado em `tests/unit/pacing-conta-da-ultima-bolha.test.ts`):
+   * quem não passa decide E grava a hora de antes da fila. Ausente = `now` nas duas leituras.
    */
   clock?: () => Date;
   /** injeções de teste (jitter determinístico + espera sem relógio real). */
@@ -1466,6 +1472,11 @@ export async function runBeforeSend(args: RunBeforeSendArgs): Promise<BeforeSend
     await client.query('begin');
     // Serialização por número: dois workers no MESMO channel_session esperam a vez.
     await client.query('select pg_advisory_xact_lock(hashtext($1))', [args.channelSessionId]);
+    // O relógio relido SOB o lock, como a campanha (`agoraSobLock`, lib/campanhas/rodada.ts).
+    // `args.now` foi lido antes da fila: quem esperou a vez atrás de um envio que gravou a
+    // hora real contaria o throttle a partir de um registro no futuro, e a espera cresceria
+    // a cada posição da fila (com o lock preso). Sem `clock`, nada muda.
+    const agora = args.clock ? new Date(Math.max(args.now.getTime(), args.clock().getTime())) : args.now;
 
     // Estado confiável carregado SOB o lock (os contadores de cap/janela de copies
     // são racy — precisam ver o que o worker anterior já efetivou).
@@ -1521,7 +1532,7 @@ export async function runBeforeSend(args: RunBeforeSendArgs): Promise<BeforeSend
       args.log,
     );
     const pacingState = await loadPacingState(client, args.tenantId, args.channelSessionId, {
-      now: args.now,
+      now: agora,
       timezone: pacingCfg.knobs.timezone,
       numberActivatedAt: pacingCfg.numberActivatedAt,
     });
@@ -1557,7 +1568,7 @@ export async function runBeforeSend(args: RunBeforeSendArgs): Promise<BeforeSend
     );
 
     const ctx: GateContext = {
-      now: args.now,
+      now: agora,
       body: args.body,
       optedOut,
       comHumano: !bloqueado && stop.comHumano,
@@ -1691,7 +1702,7 @@ export async function runBeforeSend(args: RunBeforeSendArgs): Promise<BeforeSend
       // nela. Ver `GateContext.spinningEnforced`. No canal sem `banRisk` nada lê
       // a janela, e guardar o texto do envio ali seria dado de paciente sem uso.
       if (spinningArmado(ctx)) {
-        await recordCopy(client, args.tenantId, args.channelSessionId, ctx.body, args.now);
+        await recordCopy(client, args.tenantId, args.channelSessionId, ctx.body, agora);
       }
     }
     await client.query('commit');

@@ -1363,7 +1363,8 @@ async function sendFixedOutbound(
       ...(modelo !== undefined ? { isTemplate: true } : {}),
       crmDailyLimit: null,
       now: clock(),
-      // Lido de novo depois do `send`: o pacing grava a hora da ÚLTIMA bolha.
+      // Relido sob o lock (o throttle conta da hora real, não da de antes da fila) e
+      // depois do `send` (o pacing grava a hora da ÚLTIMA bolha). Ver `RunBeforeSendArgs.clock`.
       clock,
       sleep: deps.sleep,
       lgpd: context.lgpd,
@@ -1391,8 +1392,10 @@ async function sendFixedOutbound(
         // (o handler confere o termo de uso), com `seq` próprio na identidade
         // `(job_id, seq)` — o retry do job não repete bolha já entregue. Entre as
         // bolhas, o throttle + jitter anti-ban do número. Depois da última, quem vem
-        // a seguir no número espaça a partir dela: a cadeia grava `clock()` lido após o `send`.
+        // a seguir no número espaça a partir dela: a cadeia grava `clock()` lido após o
+        // `send` e quem estava na fila decide com o relógio relido sob o lock.
         // ponytail: no teto do dia a sequência conta UM disparo, como a mensagem dividida (`split-message.ts`); por bolha exige recordSend no laço.
+        // ponytail: as pausas correm com o lock do número preso — 5 imagens (teto da 0383) prendem o lock até ~10 s mais os envios, e quem espera o lock além do query_timeout (60 s, `db/pool.ts`) falha a tentativa; soltar o lock entre bolhas exige o lock de sessão do #2426.
         const pausa = imagensDaResposta.length > 1 ? (await loadChannelKnobs(pool, tenantId, channelSessionId, runLog)).knobs : null;
         const dormir = deps.sleep ?? ((ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms)));
         let ultimo: Awaited<ReturnType<typeof channel.send>> | undefined;

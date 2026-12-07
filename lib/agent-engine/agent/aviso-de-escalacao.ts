@@ -73,6 +73,8 @@ export interface AvisoDeEscalacaoOpts {
   /** `contacts.is_blocked` lido no contexto deste turno (fonte confiável). */
   optedOutThisTurn: boolean;
   now: Date;
+  /** O relógio do turno, relido pela cadeia sob o lock do número (ver `RunBeforeSendArgs.clock`). */
+  clock?: () => Date;
   log: Logger;
   lgpd?: LgpdInput;
   agentId?: string | null;
@@ -126,6 +128,7 @@ export async function avisarLeadDaEscalacao(
       // daily_message_limit do CRM ainda não é lido no runtime.
       crmDailyLimit: null,
       now: opts.now,
+      ...(opts.clock !== undefined ? { clock: opts.clock } : {}),
       ...(opts.sleep !== undefined ? { sleep: opts.sleep } : {}),
       ...(opts.lgpd !== undefined ? { lgpd: opts.lgpd } : {}),
       ...(opts.agentId !== undefined ? { agentId: opts.agentId } : {}),
