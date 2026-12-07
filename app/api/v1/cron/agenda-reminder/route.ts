@@ -584,9 +584,16 @@ async function handle(req: NextRequest): Promise<Response> {
   let enviados = 0;
   let pulados = 0;
   const motivos: Record<string, number> = {};
+  // A mesma conta, por organização: é ela que vai para a auditoria (ver o fim).
+  // `daVez` é a da linha em exame; o laço é sequencial, uma linha por vez.
+  type Contagem = { enviados: number; pulados: number; motivos: Record<string, number> };
+  const porOrganizacao = new Map<string, Contagem>();
+  let daVez: Contagem = { enviados: 0, pulados: 0, motivos: {} };
   const pular = (motivo: string) => {
     pulados += 1;
     motivos[motivo] = (motivos[motivo] ?? 0) + 1;
+    daVez.pulados += 1;
+    daVez.motivos[motivo] = (daVez.motivos[motivo] ?? 0) + 1;
   };
 
   // Uma consulta por organização na rodada, não por compromisso: o fuso entra
@@ -611,6 +618,8 @@ async function handle(req: NextRequest): Promise<Response> {
   };
 
   for (const linha of linhas) {
+    daVez = porOrganizacao.get(linha.organization_id) ?? { enviados: 0, pulados: 0, motivos: {} };
+    porOrganizacao.set(linha.organization_id, daVez);
     const tipo = tipoDe(linha);
     if (!tipo) {
       pular("sem_tipo");
@@ -904,6 +913,7 @@ async function handle(req: NextRequest): Promise<Response> {
         } as Parameters<typeof sendMessageHandler>[2],
       );
       enviados += 1;
+      daVez.enviados += 1;
     } catch (err) {
       const mensagem = err instanceof Error ? err.message : String(err);
       logger.error("[agenda-reminder] envio falhou", { appointmentId: linha.id, error: mensagem, requestId });
@@ -914,13 +924,21 @@ async function handle(req: NextRequest): Promise<Response> {
   // Rodada que não avisou ninguém NÃO é mutação, e não audita — a lei está no
   // CLAUDE.md §Audit log, e `tests/unit/cron-audita-so-quando-ha-efeito.test.ts`
   // varre o AST de toda rota deste diretório atrás de `audit` incondicional.
-  if (enviados > 0) {
-    await audit({
-      action: "agenda.lembrete_enviado",
-      resourceType: "calendar_appointment",
-      requestId,
-      metadata: { enviados, pulados, motivos },
-    });
+  //
+  // Uma linha POR ORGANIZAÇÃO que teve envio, com a contagem DELA (enviados,
+  // pulados e motivos). Era uma só, sem organização e com a soma de todas: o
+  // Histórico lê por `organization_id` e nunca mostrava "enviou lembrete de
+  // consulta" a clínica nenhuma. A soma da rodada continua na resposta.
+  for (const [organizationId, contagem] of porOrganizacao) {
+    if (contagem.enviados > 0) {
+      await audit({
+        action: "agenda.lembrete_enviado",
+        organizationId,
+        resourceType: "calendar_appointment",
+        requestId,
+        metadata: contagem,
+      });
+    }
   }
 
   return ok({ examinados: linhas.length, enviados, pulados, motivos }, { requestId });

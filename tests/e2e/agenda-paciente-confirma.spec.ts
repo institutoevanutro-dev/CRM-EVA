@@ -354,6 +354,18 @@ test("o paciente responde SIM ao lembrete e a Agenda mostra a presença confirma
       });
     });
 
+    await test.step("2b · o lembrete enviado aparece no Histórico da clínica", async () => {
+      // A linha era gravada sem organização, e o Histórico lê por organização:
+      // "enviou lembrete de consulta" nunca aparecia para clínica nenhuma.
+      await page.goto("/app/audit");
+      const linha = page.getByRole("row").filter({ hasText: "enviou lembrete de consulta" }).first();
+      await expect(linha).toBeVisible({ timeout: 20_000 });
+      await linha.getByText("Ver", { exact: true }).click();
+      await expect(linha.getByText(/agenda\.lembrete_enviado\b/)).toBeVisible();
+      await expect(linha.getByText('"enviados":1')).toBeVisible();
+      await evidencia(page, info, "2b-lembrete-no-historico");
+    });
+
     await test.step("3 · antes da resposta, o cartão diz 'Sem confirmação'", async () => {
       const cartao = await cartaoNaGrade(page, f.lembrado);
       await expect(page.getByTestId(`lembrete-sem-resposta-${f.lembrado}`)).toBeVisible({ timeout: 20_000 });
