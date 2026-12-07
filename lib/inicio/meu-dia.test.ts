@@ -183,7 +183,7 @@ describe("agruparAvisos — separados por assunto", () => {
     expect(ROTULO_DO_ASSUNTO.handoff).not.toMatch(/pediu|solicitou|quer falar/i);
     expect(ROTULO_DO_ASSUNTO.handoff).toBe("Conversas que precisam de uma pessoa");
     // O espanhol também: `toBeTruthy` (abaixo) só cobra que a tradução exista.
-    expect(DICIONARIO[ROTULO_DO_ASSUNTO.handoff]?.es).not.toMatch(/pidió|solicitó|quiere hablar/i);
+    expect(DICIONARIO[ROTULO_DO_ASSUNTO.handoff!]?.es).not.toMatch(/pidió|solicitó|quiere hablar/i);
   });
 
   it("toda frase de assunto tem espanhol: a tela a traduz por t(rotulo), que o guarda de i18n não enxerga", () => {

@@ -18,6 +18,9 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { enviarPushDaOrg } from "@/lib/notifications/web_push";
 import { webPushInboundHandler } from "@/lib/notifications/push.handler";
 import type { EventRow } from "@/lib/event-log/dispatcher";
+import { KIND_LABEL } from "@/lib/ai/agent-inbox-copy";
+import { TITULO_DO_PEDIDO_DA_EQUIPE } from "@/lib/avisos-ao-responsavel/regras";
+import { DICIONARIO } from "@/lib/i18n/dicionario";
 
 const ORG = "11111111-1111-4111-8111-111111111111";
 
@@ -61,7 +64,7 @@ describe("aviso da Central → celular", () => {
     }) as never);
     await webPushInboundHandler.handle(evento("central.aviso_criado", { item_id: "i2" }));
     expect(vi.mocked(enviarPushDaOrg).mock.calls[0]![1]).toEqual({
-      title: "La IA pasó una conversación al equipo",
+      title: "Conversación que necesita a una persona",
       body: "Abre la conversación para responder al cliente.",
       tag: "aviso:i2",
       href: "/app/inbox/c1",
@@ -91,9 +94,26 @@ describe("aviso da Central → celular", () => {
     }) as never);
     await webPushInboundHandler.handle(evento("central.aviso_criado", { item_id: "i3" }));
     expect(vi.mocked(enviarPushDaOrg).mock.calls[0]![1]).toMatchObject({
-      title: "A IA passou uma conversa para a equipe",
+      title: "Conversa que precisa de uma pessoa",
       href: "/app/contacts/k1",
     });
+  });
+
+  it("passagem feita por alguém da equipe: o celular não diz que foi a IA", async () => {
+    // `kind = 'handoff'` não é só a passagem da IA: junta a de alguém da equipe e
+    // avisos em que ninguém passou nada (mensagem atrasada, urgência represada).
+    // O título do push é o rótulo do tipo, o mesmo da Central (`KIND_LABEL.handoff`).
+    for (const [locale, titulo] of [["pt-BR", KIND_LABEL.handoff], ["es", DICIONARIO[KIND_LABEL.handoff]!.es!]] as const) {
+      vi.mocked(enviarPushDaOrg).mockClear();
+      vi.mocked(createAdminClient).mockReturnValue(banco({
+        agent_inbox_items: { id: "i7", kind: "handoff", ref_kind: "conversation", ref_id: "c7", title: TITULO_DO_PEDIDO_DA_EQUIPE, body: null },
+        organizations: { locale },
+      }) as never);
+      await webPushInboundHandler.handle(evento("central.aviso_criado", { item_id: "i7" }));
+      const push = vi.mocked(enviarPushDaOrg).mock.calls[0]![1] as { title: string };
+      expect(push.title, locale).toBe(titulo);
+      expect(push.title, locale).not.toMatch(/\bIA\b|assistente|asistente|passou|pasó/i);
+    }
   });
 
   it("IA sem saldo e `other` + negócio: avisos que este fork não faz tocar ficam só na tela", async () => {

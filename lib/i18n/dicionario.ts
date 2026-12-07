@@ -11801,7 +11801,6 @@ export const DICIONARIO: Traducoes = {
   "O som precisa ser MP3, OGG ou WAV.": { es: "El sonido tiene que ser MP3, OGG o WAV." },
   "Aviso desconhecido.": { es: "Aviso desconocido." },
   // ─── lib/notifications/push-dos-avisos.ts (migration 0314) ───
-  "A IA passou uma conversa para a equipe": { es: "La IA pasó una conversación al equipo" },
   "Abra a conversa para responder o cliente.": { es: "Abre la conversación para responder al cliente." },
   // ─── Relatório por etiqueta (/app/tag-report) ───
   "Por etiqueta": { es: "Por etiqueta" },

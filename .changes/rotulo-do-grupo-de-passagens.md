@@ -8,4 +8,6 @@ No Início e na Central de avisos, os avisos vêm separados por assunto. O assun
 
 Na aba Resolvidos da Central, cada um desses avisos trazia "O assistente passou um atendimento para um humano", também quando quem passou foi alguém da equipe. Passa a ser "Conversa que precisa de uma pessoa".
 
-O título e o motivo de cada aviso continuam como eram. Para quem usa o sistema em espanhol, três tipos de aviso que apareciam em português ganharam tradução. Vem na atualização, sem precisar fazer nada.
+O aviso que chega ao celular dizia "A IA passou uma conversa para a equipe" nesses mesmos casos, e passa a dizer "Conversa que precisa de uma pessoa".
+
+O título e o motivo de cada aviso continuam como foram gravados. Para quem usa o sistema em espanhol, a frase que diz o tipo de três avisos (presença a confirmar, recuperação que precisa de decisão e comentário do Instagram parado) aparecia em português na aba Resolvidos e ganhou tradução. Vem na atualização, sem precisar fazer nada.

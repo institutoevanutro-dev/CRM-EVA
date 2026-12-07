@@ -29,8 +29,10 @@ describe("agent-inbox-copy — rótulos leigos dos avisos do runtime", () => {
     // (mensagem que chegou atrasada, urgência represada pelo limite de envio). "O
     // assistente passou um atendimento para um humano" era falso nos três últimos,
     // na linha de cada aviso da aba Resolvidos.
-    expect(kindLabel("handoff")).not.toMatch(/assistente|pediu|solicitou/i);
+    expect(kindLabel("handoff")).not.toMatch(/assistente|\bIA\b|passou|cliente|paciente|pediu|solicitou|quer falar/i);
     expect(kindLabel("handoff")).toBe("Conversa que precisa de uma pessoa");
+    // O espanhol também: a cerca geral (abaixo) só cobra que a tradução exista.
+    expect(DICIONARIO[KIND_LABEL.handoff]?.es).not.toMatch(/asistente|\bIA\b|pasó|cliente|paciente|pidió|solicitó|quiere hablar/i);
   });
 
   it("kind desconhecido cai no rótulo genérico sem quebrar", () => {
