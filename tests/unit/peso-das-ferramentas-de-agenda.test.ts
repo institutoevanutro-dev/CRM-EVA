@@ -22,9 +22,11 @@ import { allTools } from "@/lib/mcp/tools";
  */
 const TETO: Readonly<Record<string, { tokens: number; motivo: string }>> = {
   crm_find_free_slots: {
-    tokens: 978,
+    tokens: 1031,
     motivo:
-      "DeskcommCRM #5620 (+29 sobre 949): a descrição diz que `motivo: data_no_passado` é data que já passou, e não reserva",
+      "DeskcommCRM #5620 (+29 sobre 949): a descrição diz que `motivo: data_no_passado` é data que já passou, e não reserva; " +
+      "DeskcommCRM #2889 (+53): cada horário traz `dia` completo, `dia` deve ser OMITIDO em pedido aberto, e o esquema " +
+      "aceita null no `dia` e no `dias_a_frente` (anyOf), que é o que o GPT manda no opcional que não usa",
   },
   crm_find_and_book_appointment: { tokens: 928, motivo: "linha de base, medida quando a cerca nasceu (2026-12-07)" },
 };

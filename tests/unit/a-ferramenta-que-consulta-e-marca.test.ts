@@ -121,6 +121,8 @@ describe("crm_find_and_book_appointment", () => {
     // E o retorno diz QUAL horário esta chamada usou — o modelo não precisa deduzir.
     expect(r.inicio).toBe("2026-09-01T17:00:00.000Z");
     expect(String(r.quando)).toMatch(HORA_14);
+    // A data civil completa, com ano: `quando` é fala e não tem ano (DeskcommCRM #2889).
+    expect(r.dia).toBe("2026-09-01");
   });
 
   it("horário pedido fora da lista: NADA é marcado e a resposta traz os horários do dia", async () => {
