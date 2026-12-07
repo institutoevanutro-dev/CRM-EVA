@@ -18,6 +18,7 @@ import { SEM_CATEGORIA, SEM_ETAPA, SEM_MOEDA, SEM_MOTIVO } from "@/lib/metrics/p
 import { usePerdasMetrics } from "@/hooks/metrics/usePerdasMetrics";
 import { formatCents } from "@/lib/money";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { CarregandoEmBlocos } from "@/components/ui/carregando-em-blocos";
 import {
   Table,
   TableBody,
@@ -80,7 +81,7 @@ function Bloco({
 export function PerdasPanel() {
   const t = useT();
   const { data, isLoading, isError } = usePerdasMetrics();
-  if (isLoading) return <p className="text-sm text-muted-foreground">{t("Carregando…")}</p>;
+  if (isLoading) return <CarregandoEmBlocos rotulo={t("Carregando…")} />;
   if (isError || !data)
     return <p className="text-sm text-destructive">{t("Erro ao carregar o relatório de perdas.")}</p>;
 

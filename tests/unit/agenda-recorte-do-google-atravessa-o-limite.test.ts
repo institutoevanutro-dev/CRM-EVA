@@ -108,7 +108,11 @@ type Filtro = (linha: Linha) => boolean;
  * um dublê que ignorasse `gt` deixaria a solução certa passar pelo motivo
  * errado, e um que ignorasse `neq` traria `transparent` como ocupação.
  */
-function clienteFalso(tabelas: Record<string, Linha[]>): SupabaseClient {
+function clienteFalso(
+  tabelas: Record<string, Linha[]>,
+  /** Recorte que o sync do Google cobre; ausente = a RPC devolve `false` fixo. */
+  coberturaDoSync?: { window_start: string; window_end: string },
+): SupabaseClient {
   function daTabela(tabela: string) {
     const filtros: Filtro[] = [];
     const linhas = () => (tabelas[tabela] ?? []).filter((l) => filtros.every((f) => f(l)));
@@ -176,7 +180,18 @@ function clienteFalso(tabelas: Record<string, Linha[]>): SupabaseClient {
         error: null,
       };
     }
-    if (fn === "fn_google_coverage") return { data: false, error: null };
+    if (fn === "fn_google_coverage") {
+      if (!coberturaDoSync) return { data: false, error: null };
+      // O trecho do corpo SQL que decide o recorte (baseline, `fn_google_coverage`):
+      // parcial quando o sync começa depois de `p_start` OU acaba antes de `p_end`.
+      const { p_start, p_end } = args as unknown as { p_start: string; p_end: string };
+      return {
+        data:
+          Date.parse(coberturaDoSync.window_start) > Date.parse(p_start) ||
+          Date.parse(coberturaDoSync.window_end) < Date.parse(p_end),
+        error: null,
+      };
+    }
     throw new Error(`[dublê] rpc não prevista: ${fn}`);
   }
 
@@ -387,4 +402,138 @@ describe("a tela mostra — e o motor já recusava — o compromisso que atraves
   // view por conta própria — é
   // `tests/unit/ocupacao-do-google-vem-de-um-lugar-so.test.ts`, que varre a
   // classe inteira em vez das duas instâncias conhecidas.
+});
+
+/**
+ * ─── A BUSCA QUE TERMINA NO MEIO DO COMPROMISSO (DeskcommCRM #5667) ────────
+ *
+ * O recorte de cima prende o compromisso que ATRAVESSA a borda de ENTRADA. Este
+ * prende a borda de SAÍDA, que é o defeito da #5667: `ate` corta os INÍCIOS dos
+ * candidatos, então `04:00–04:30` continua sendo oferecido com `ate=04:05`
+ * (começa antes do fim). Mas o slot TERMINA em 04:30, e a leitura da ocupação
+ * parava em `ate + buffer_after` — o evento de 04:15–04:35 ficava fora da
+ * janela lida, e a grade oferecia um horário que a reserva recusa.
+ *
+ * Tipo de 30 min, grade de 30, sem buffers: o slot é exatamente a grade, e o
+ * compromisso começa 15 min depois do início do slot. As DUAS buscas provam o
+ * recorte: com `ate=05:00` o evento já estava dentro da leitura por acaso; com
+ * `ate=04:05` só a janela alargada o enxerga. A ausência do slot na busca larga
+ * é o controle que impede "a busca curta esconde tudo" de passar por conserto.
+ */
+describe("a busca que termina no meio do compromisso lê a ocupação inteira (#5667)", () => {
+  const MEIO_DO_SLOT = {
+    id: "ev-meio-do-slot",
+    starts_at: "2026-09-16T04:15:00.000Z",
+    ends_at: "2026-09-16T04:35:00.000Z",
+  };
+
+  /** 03:00Z = 00:00 local; 05:00Z = 02:00 local — dentro da jornada 00:00–23:00. */
+  const DE = new Date("2026-09-16T03:00:00.000Z");
+
+  const buscar = async (eventos: EventoDoGoogle[], ate: string) => {
+    const resultado = await horariosLivresDaOrg(clienteFalso(tabelas(eventos)), ORG, {
+      eventTypeId: TIPO_ID,
+      ownerUserId: DONO,
+      de: DE,
+      ate: new Date(ate),
+      agora: AGORA,
+    });
+    expect(resultado.ok).toBe(true);
+    return resultado.ok ? resultado.slots.map((s) => s.inicio.toISOString()) : [];
+  };
+
+  it.each([
+    ["a busca larga (03:00→05:00)", "2026-09-16T05:00:00.000Z"],
+    ["a busca que termina no meio (03:00→04:05)", "2026-09-16T04:05:00.000Z"],
+  ])("%s não oferece 04:00–04:30 e mantém 03:30–04:00", async (_nome, ate) => {
+    const oferecidas = await buscar([MEIO_DO_SLOT], ate);
+
+    // O slot que sobrepõe o compromisso: 04:00–04:30 cruza 04:15–04:35.
+    expect(oferecidas).not.toContain("2026-09-16T04:00:00.000Z");
+    // Sem esta metade, "a busca curta não oferece nada" passaria por conserto.
+    expect(oferecidas).toContain("2026-09-16T03:30:00.000Z");
+  });
+
+  it("CONTROLE: sem compromisso, 04:00–04:30 aparece com ate=05:00", async () => {
+    const oferecidas = await buscar([], "2026-09-16T05:00:00.000Z");
+    expect(oferecidas).toContain("2026-09-16T04:00:00.000Z");
+  });
+
+  it("limite ESTRITO: compromisso que ACABA no começo do slot não o bloqueia", async () => {
+    // 03:30–04:00 encosta em 04:00: com buffer zero, encostar não é sobrepor.
+    const oferecidas = await buscar(
+      [{ id: "ev-encosta", starts_at: "2026-09-16T03:30:00.000Z", ends_at: "2026-09-16T04:00:00.000Z" }],
+      "2026-09-16T04:05:00.000Z",
+    );
+    expect(oferecidas).toContain("2026-09-16T04:00:00.000Z");
+  });
+});
+
+/**
+ * ─── O PERÍODO ALÉM DA JANELA DE RESERVA CONTINUA AVISANDO ─────────────────
+ *
+ * O original (#5667) pôs o teto de `booking_window_days` no fim da leitura. Num
+ * período que começa depois de `agora + booking_window_days`, o fim ficava ANTES
+ * do começo: `fn_google_coverage` recebia `p_end < p_start` e afirmava cobertura
+ * total, e a ocupação lida vinha vazia (sem `fontesDefasadas`). Os dois avisos
+ * sumiam exatamente onde o cache do Google acaba (sync = agora + 90 dias) — e o
+ * encaixe fora da grade segue possível ali. Na `main` antes do porte, o fim era
+ * `ate` e os dois avisos apareciam.
+ *
+ * Cenário da tela: visão do mês de março de 2027 com agora = 07/12/2026, janela
+ * de reserva de 60 dias (o padrão do schema) e sync até 07/03/2027.
+ */
+describe("o período além da janela de reserva continua avisando (#5667, porte)", () => {
+  const AGORA_DEZ = new Date("2026-12-07T12:00:00.000Z");
+  const MARCO = { de: new Date("2027-03-01T03:00:00.000Z"), ate: new Date("2027-04-01T03:00:00.000Z") };
+  const SYNC = { window_start: "2026-12-07T11:00:00.000Z", window_end: "2027-03-07T11:00:00.000Z" };
+
+  const comJanela60 = (t: Record<string, Linha[]>) => {
+    t.calendar_event_types = t.calendar_event_types!.map((l) => ({ ...l, booking_window_days: 60 }));
+    return t;
+  };
+
+  it("a cobertura do Google é perguntada até o fim do período, e acusa o pedaço fora do sync", async () => {
+    const resultado = await horariosLivresDaOrg(clienteFalso(comJanela60(tabelas([])), SYNC), ORG, {
+      eventTypeId: TIPO_ID,
+      ownerUserId: DONO,
+      ...MARCO,
+      agora: AGORA_DEZ,
+    });
+    expect(resultado.ok).toBe(true);
+    if (!resultado.ok) return;
+    // Além da janela de reserva a grade não oferece nada — o aviso é o que sobra.
+    expect(resultado.slots).toEqual([]);
+    expect(resultado.googleCoberturaParcial).toBe(true);
+  });
+
+  it("CONTROLE: com o sync cobrindo o período inteiro, não há aviso", async () => {
+    const resultado = await horariosLivresDaOrg(
+      clienteFalso(comJanela60(tabelas([])), { ...SYNC, window_end: "2027-06-01T00:00:00.000Z" }),
+      ORG,
+      { eventTypeId: TIPO_ID, ownerUserId: DONO, ...MARCO, agora: AGORA_DEZ },
+    );
+    expect(resultado.ok).toBe(true);
+    if (!resultado.ok) return;
+    expect(resultado.googleCoberturaParcial).toBe(false);
+  });
+
+  it("o compromisso de uma conexão defasada nesse período acende `fontesDefasadas`", async () => {
+    const t = comJanela60(
+      tabelas([{ id: "ev-marco", starts_at: "2027-03-10T13:00:00.000Z", ends_at: "2027-03-10T14:00:00.000Z" }]),
+    );
+    t.calendar_selected_external_events = t.calendar_selected_external_events!.map((l) => ({
+      ...l,
+      calendar_connections: { user_id: DONO, status: "error" },
+    }));
+    const resultado = await horariosLivresDaOrg(clienteFalso(t, SYNC), ORG, {
+      eventTypeId: TIPO_ID,
+      ownerUserId: DONO,
+      ...MARCO,
+      agora: AGORA_DEZ,
+    });
+    expect(resultado.ok).toBe(true);
+    if (!resultado.ok) return;
+    expect(resultado.fontesDefasadas).toContain("error");
+  });
 });

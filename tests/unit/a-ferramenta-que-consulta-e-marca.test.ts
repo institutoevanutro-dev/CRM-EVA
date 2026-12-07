@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 
@@ -91,6 +91,15 @@ describe("crm_find_and_book_appointment", () => {
     vi.mocked(horariosLivresDaOrg).mockResolvedValue(SUCESSO);
     vi.mocked(idDoTipoPorSlug).mockResolvedValue({ id: "tipo-1" } as never);
     vi.mocked(handlers.marcarAgendamentoHandler).mockResolvedValue(COMPROMISSO as never);
+    // O relógio fica ANTES dos dias da agenda de mentira (setembro de 2026): com o
+    // relógio real, esses dias já passaram, e dia passado tem resposta própria
+    // (`data_no_passado`, #5620) — o caso "horário fora da lista" deixaria de ser medido.
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-08-31T12:00:00.000Z"));
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
   });
 
   it("horário livre: marca na MESMA chamada, com o instante que a agenda confirmou", async () => {
@@ -112,6 +121,8 @@ describe("crm_find_and_book_appointment", () => {
     // E o retorno diz QUAL horário esta chamada usou — o modelo não precisa deduzir.
     expect(r.inicio).toBe("2026-09-01T17:00:00.000Z");
     expect(String(r.quando)).toMatch(HORA_14);
+    // A data civil completa, com ano: `quando` é fala e não tem ano (DeskcommCRM #2889).
+    expect(r.dia).toBe("2026-09-01");
   });
 
   it("horário pedido fora da lista: NADA é marcado e a resposta traz os horários do dia", async () => {
