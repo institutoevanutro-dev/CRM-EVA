@@ -289,7 +289,8 @@ export function ImportContactsDialog({ open, onOpenChange }: Props) {
               <ErrosDaImportacao erros={resumo.errors} />
 
               {!enviando && (
-                <DialogFooter>
+                // Três botões em linha passam de 462px: sem quebrar, o diálogo rolava 22px de lado.
+                <DialogFooter className="flex-wrap gap-2 sm:space-x-0">
                   {parada && planilha && !parada.recusado ? (
                     <Button type="button" onClick={() => void rodar(planilha, parada.lote, resumo)}>
                       {t("Continuar de onde parou")}
