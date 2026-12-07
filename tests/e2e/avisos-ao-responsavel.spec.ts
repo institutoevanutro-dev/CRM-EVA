@@ -222,7 +222,7 @@ test("o caso clínico e o pedido de atendente viram tarefa e WhatsApp para quem 
       // A sanfona: o mesmo título também é o cabeçalho de um formulário dentro dela.
       await page.locator("summary").filter({ hasText: "Quando uma pessoa responde o cliente" }).click();
       const cartao = page.getByTestId("responsaveis-por-assunto");
-      for (const assunto of ["Clínico", "Pedido de atendente e o que não tiver dono"]) {
+      for (const assunto of ["Clínico", "Conversa que precisa de uma pessoa e o que não tiver dono"]) {
         await cartao.getByRole("combobox", { name: assunto }).click();
         await page.getByRole("option", { name: ATENDENTE }).click();
       }

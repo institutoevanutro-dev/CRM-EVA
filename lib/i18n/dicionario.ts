@@ -3154,8 +3154,8 @@ export const DICIONARIO: Traducoes = {
   "O que fazer:": { es: "Qué hacer:" },
   "O que mudou no resultado": { es: "Lo que cambió en el resultado" },
   "O que o agente deve saber": { es: "Lo que el agente debe saber" },
-  "O que o assistente passou para a equipe: conexões caídas, tarefas que falharam, atendimentos passados a pessoas.": {
-    es: "Lo que el asistente pasó al equipo: conexiones caídas, tareas que fallaron, atenciones pasadas a personas.",
+  "O que precisa da atenção da equipe: conexões caídas, tarefas que falharam, conversas que precisam de uma pessoa.": {
+    es: "Lo que necesita la atención del equipo: conexiones caídas, tareas que fallaron, conversaciones que necesitan a una persona.",
   },
   "O que os clientes mais quiseram, segundo o que o roteador entendeu de cada conversa.": {
     es: "Lo que los clientes más quisieron, según lo que el enrutador entendió de cada conversación.",
@@ -3352,8 +3352,8 @@ export const DICIONARIO: Traducoes = {
   "Quantas vezes o agente registrou que um cliente mudou de passo no atendimento — o sinal de que a conversa andou, e não só aconteceu. Inclui as mudanças para fechado e para perdido, então não leia como só progresso. Cartão movido à mão no quadro não entra aqui.": {
     es: "Cuántas veces el agente registró que un cliente cambió de paso en la atención — la señal de que la conversación avanzó, y no solo ocurrió. Incluye los cambios a cerrado y a perdido, así que no lo leas como solo progreso. La tarjeta movida a mano en el tablero no entra aquí.",
   },
-  "Conversas que o agente passou para um atendente humano, a cada 100 mensagens recebidas. Leia como estimativa: no geral o mesmo caso conta uma vez só, mesmo que o cliente peça ajuda várias vezes, mas em parte dos atendimentos ele pode contar mais de uma.": {
-    es: "Conversaciones que el agente pasó a una persona, cada 100 mensajes recibidos. Léelo como estimación: en general el mismo caso cuenta una sola vez, aunque el cliente pida ayuda varias veces, pero en parte de las atenciones puede contar más de una.",
+  "Conversas que precisaram de uma pessoa, a cada 100 mensagens recebidas. Leia como estimativa: no geral o mesmo caso conta uma vez só, mesmo que precise de ajuda várias vezes, mas em parte dos atendimentos ele pode contar mais de uma.": {
+    es: "Conversaciones que necesitaron a una persona, cada 100 mensajes recibidos. Léelo como estimación: en general el mismo caso cuenta una sola vez, aunque necesite ayuda varias veces, pero en parte de las atenciones puede contar más de una.",
   },
   "Não houve atendimento neste período, então os zeros abaixo querem dizer \"nada aconteceu\", e não \"foi mal\". Mude as datas acima para um período com movimento.": {
     es: "No hubo atención en este período, así que los ceros de abajo quieren decir \"no pasó nada\", y no \"salió mal\". Cambia las fechas de arriba a un período con movimiento.",
@@ -13307,7 +13307,7 @@ export const DICIONARIO: Traducoes = {
   "Quando a IA abre um atendimento, a pessoa do assunto recebe a tarefa e um aviso no WhatsApp dela, enviado pelo número da clínica.": {
     es: "Cuando la IA abre una atención, la persona del asunto recibe la tarea y un aviso en su WhatsApp, enviado desde el número de la clínica.",
   },
-  "Pedido de atendente e o que não tiver dono": { es: "Pedido de agente y lo que no tenga responsable" },
+  "Conversa que precisa de uma pessoa e o que não tiver dono": { es: "Conversación que necesita a una persona y lo que no tenga responsable" },
   "sem WhatsApp: não recebe aviso no celular": { es: "sin WhatsApp: no recibe aviso en el celular" },
   "Não foi possível salvar os responsáveis.": { es: "No se pudieron guardar los responsables." },
   "A pessoa escolhida antes não atende mais; este assunto vai para o padrão.": {

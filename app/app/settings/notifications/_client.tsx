@@ -45,7 +45,7 @@ export function NotificationPrefsClient() {
     }
     gravarCanal(category, channel, on);
     // O servidor precisa saber: é ele quem manda (ou não) o push de mensagem.
-    // A linha da IA inscreve o aparelho, com "Nova mensagem" do jeito que está.
+    // A linha da conversa que precisa de uma pessoa inscreve o aparelho, com "Nova mensagem" do jeito que está.
     if ((category === "message" || category === "handoff") && channel === "push") {
       void syncPushSubscription();
     }
