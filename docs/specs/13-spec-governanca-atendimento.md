@@ -98,7 +98,7 @@ create index if not exists idx_cae_conversation
 
 **DIRC** — *Derive?* Não: `conversations` só guarda o dono ATUAL
 (`assigned_to_user_id`); a história não é derivável do estado. *Reuse?*
-`api_audit_log` é genérico (payload jsonb, retenção própria, select admin-only) —
+`api_audit_log` é genérico (payload jsonb, retenção própria, select de gestor e admin desde a 0458) —
 sem `from/to/reason` tipados nem consulta eficiente por conversa;
 `crm_lead_activities` é timeline de LEAD, não de conversa. → **Create**.
 

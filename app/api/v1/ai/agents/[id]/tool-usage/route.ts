@@ -10,11 +10,13 @@
  * 0103); a leitura do que os números QUEREM DIZER vive em
  * `lib/ai/agents/uso-de-capacidades.ts`, pura e testada.
  *
- * Por que admin client: `audit_log_select` exige role `admin` no tenant, e esta
- * tela é de quem opera o agente (`manager`, mesma régua da aba de execuções).
- * Servir a leitura com o client do usuário devolveria zero linhas para um
- * manager — "nunca usada" indistinguível de "você não pode ver", que é o pior
- * tipo de mentira que uma tela pode contar. O que sai daqui é agregado: nome da
+ * Por que admin client: até a migration 0458, `audit_log_select` exigia role
+ * `admin` no tenant, e esta tela é de quem opera o agente (`manager`, mesma
+ * régua da aba de execuções). Servir a leitura com o client do usuário devolvia
+ * zero linhas para um manager — "nunca usada" indistinguível de "você não pode
+ * ver", que é o pior tipo de mentira que uma tela pode contar. Desde a 0458 o
+ * gestor também lê a auditoria; o service role ficou porque a régua desta tela
+ * continua sendo a da rota, não a da policy. O que sai daqui é agregado: nome da
  * capacidade e contagens, nunca o `metadata` cru do audit (que carrega os
  * argumentos da chamada). `organization_id` vem do cookie via `requireRole` e
  * filtra explicitamente, como manda o CLAUDE.md para todo uso de service role.

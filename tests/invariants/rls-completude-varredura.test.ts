@@ -280,6 +280,7 @@ const PROVA_PROPRIA: readonly Excecao[] = [
   { tabela: "bonus_stories_dia", razao: "tests/invariants/bonus-da-equipe.test.ts — \"stories: a organização lê, ninguém escreve pela sessão\": participante lê, outra organização lê 0, e o aprovador não escreve pela sessão" },
   { tabela: "responsaveis_por_assunto", razao: "tests/invariants/avisos-ao-responsavel-schema.test.ts — \"cada organização só lê as próprias linhas\": `set local role authenticated` com JWT de administrador desta organização lê só as linhas dela, nenhuma da outra (0456); authenticated só tem SELECT e o INSERT dá `permission denied`; anon não lê; sem privilégio de escrita para anon e authenticated (`has_table_privilege`); quem escreve é o servidor" },
   { tabela: "avisos_ao_responsavel", razao: "tests/invariants/avisos-ao-responsavel-schema.test.ts — \"cada organização só lê as próprias linhas\": `set local role authenticated` com JWT de administrador desta organização lê só as linhas dela, nenhuma da outra (0456); o UPDATE de authenticated dá `permission denied` e anon não lê; sem privilégio de escrita para anon e authenticated (`has_table_privilege`); quem escreve é o servidor" },
+  { tabela: "api_audit_log", razao: "tests/invariants/historico-visivel-ao-gestor.test.ts — \"o gestor lê o histórico da própria organização, e só dela\": `set local role authenticated` com JWT de gestor e de administrador lê só a linha da própria organização; atendente, prestador e leitor leem 0; o gestor da outra organização lê só a dele; o super-admin lê as duas; o gestor não insere, altera nem apaga (0458)" },
 ];
 
 /**
@@ -309,7 +310,6 @@ const DEBITO_CONHECIDO: readonly Excecao[] = [
   "ai_provider_credentials",
   "ai_purpose_bindings",
   "ai_router_members",
-  "api_audit_log",
   "api_tokens",
   "attendant_availability",
   "before_send_traces",
