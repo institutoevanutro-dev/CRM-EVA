@@ -214,6 +214,16 @@ describe("assuntosDaCentral — a Central inteira, um assunto por linha", () => 
     expect(g!.oldest_at).toBe("2026-12-06T11:59:59.999999+00:00");
   });
 
+  // O JavaScript só enxerga o milissegundo. Dois avisos no mesmo milissegundo
+  // empatam para ele, e o corte tem de ser o MAIOR dos dois, em qualquer ordem:
+  // com o menor, o outro ficaria aberto.
+  it("no mesmo milissegundo, o mais novo é o de mais microssegundos, em qualquer ordem", () => {
+    const menor = "2026-12-06T12:00:00.1234+00:00";
+    const maior = "2026-12-06T12:00:00.123456+00:00";
+    expect(assuntosDaCentral([a("handoff", "warn", menor), a("handoff", "warn", maior)])[0]!.newest_at).toBe(maior);
+    expect(assuntosDaCentral([a("handoff", "warn", maior), a("handoff", "warn", menor)])[0]!.newest_at).toBe(maior);
+  });
+
   it("aqui nenhum aviso some da soma: `other` e o tipo que este build não conhece também têm linha", () => {
     // No Início eles somam em "outros"; na Central cada aviso precisa de um lugar onde ser aberto.
     const r = assuntosDaCentral([

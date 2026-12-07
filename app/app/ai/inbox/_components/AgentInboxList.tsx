@@ -33,7 +33,7 @@ import { Bell, Check } from "@/lib/ui/icons";
 import { useT } from "@/hooks/i18n/useT";
 import { useFocoNaPrimeiraNova } from "@/hooks/ui/useFocoNaPrimeiraNova";
 import { ApiError } from "@/lib/api/types";
-import type { AssuntoDaCentral } from "@/lib/inicio/meu-dia";
+import { dataMaisNova, type AssuntoDaCentral } from "@/lib/inicio/meu-dia";
 
 const SEVERITY_VARIANT: Record<AgentInboxSeverity, "info" | "warning" | "error"> = {
   info: "info",
@@ -79,10 +79,7 @@ export function AgentInboxList({ canResolve }: { canResolve: boolean }) {
 
   // O aviso mais novo que a tela mostra: o lote fecha até ele, e o que chegar
   // depois da última leitura (até 30 s atrás) fica aberto.
-  const maisNovo = grupos.reduce<string | undefined>(
-    (m, g) => (!m || Date.parse(g.newest_at) > Date.parse(m) ? g.newest_at : m),
-    undefined,
-  );
+  const maisNovo = grupos.length ? grupos.map((g) => g.newest_at).reduce(dataMaisNova) : undefined;
   // Enquanto os abertos da clínica cabem na leitura da tela (a mesma do sino),
   // os avisos de cada assunto já estão nela: nenhum assunto busca a sua lista.
   const todosNaTela = data && abertos <= data.items.length ? data.items : null;

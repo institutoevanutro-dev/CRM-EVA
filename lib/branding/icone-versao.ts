@@ -27,6 +27,16 @@ export function versaoDoCaminho(caminho: string | null | undefined): string {
   return uuid ?? "d";
 }
 
+/**
+ * O símbolo da barra recolhida: o MESMO `/icon?v=` da aba, mas só quando há um
+ * ícone de verdade (enviado pela tela ou vindo da Conta). Com `d` (desenhado)
+ * devolve `null`: o `/icon` seria o ladrilho com a inicial, e a barra já sabe
+ * desenhar a inicial sozinha (porte do upstream #5740).
+ */
+export function simboloDaMarca(versao: string): string | null {
+  return versao === "d" ? null : `/icon?v=${versao}`;
+}
+
 export async function versaoDoIcone(): Promise<string> {
   const memo = g[chave];
   if (memo && memo.ate > Date.now()) return memo.valor;

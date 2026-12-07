@@ -198,8 +198,13 @@ function chain(tabela: string, op: string, payload?: unknown): Record<string, un
     {},
     {
       get(_t, prop) {
+        // `phone_number`: a conexão que cai aqui já esteve no ar. Sem número (e
+        // sem mensagem) ela seria o primeiro QR, que não avisa (porte do #5720).
         if (prop === "maybeSingle")
-          return async () => ({ data: { escalated_status: escalado }, error: null });
+          return async () => ({
+            data: { escalated_status: escalado, phone_number: "+5511999990001" },
+            error: null,
+          });
         if (prop === "then")
           return (ok: (v: unknown) => unknown) =>
             ok({ data: abertos.map((id) => ({ id })), error: null });
