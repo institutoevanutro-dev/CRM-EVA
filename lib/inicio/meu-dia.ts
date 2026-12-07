@@ -177,9 +177,12 @@ export const ROTULO_DO_ASSUNTO: Record<string, string> = {
   case_stale: "Atendimentos parados, esperando decisão",
   promise_unfulfilled: "Equipe prometeu retorno e não voltou",
   appointment_outcome_required: "Consultas sem resultado marcado (veio ou faltou)",
-  // Não diz QUEM pediu: o grupo junta toda passagem para a equipe (pedido do
-  // cliente, resposta sem confiança, cliente insatisfeito, teto de gasto com IA,
-  // passagem feita pela própria equipe). É o plural de `TITULO_DO_HANDOFF`.
+  // Não diz QUEM pediu nem quem passou: o tipo junta toda passagem para a equipe
+  // (pedido do cliente, resposta sem confiança, cliente insatisfeito, teto de gasto
+  // com IA, passagem feita pela própria equipe) e dois avisos em que ninguém passou
+  // nada (mensagem que chegou atrasada, urgência represada pelo limite de envio).
+  // Por isso "precisam de uma pessoa", e não "passadas para a equipe". É o plural
+  // de `TITULO_DO_HANDOFF`; o singular por aviso é `KIND_LABEL.handoff`.
   handoff: "Conversas que precisam de uma pessoa",
   followup_dead: "Mensagens de acompanhamento que pararam",
 };

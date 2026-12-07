@@ -20,7 +20,17 @@ describe("agent-inbox-copy — rótulos leigos dos avisos do runtime", () => {
   it("traduz kinds conhecidos do schema (agent_inbox_items.kind)", () => {
     expect(kindLabel("qr_rescan")).toContain("QR");
     expect(kindLabel("budget_exceeded")).toContain("orçamento");
-    expect(kindLabel("handoff")).toContain("humano");
+    expect(kindLabel("handoff")).toContain("pessoa");
+  });
+
+  it("o tipo das conversas que precisam de uma pessoa não afirma quem passou nem quem pediu", () => {
+    // `kind = 'handoff'` junta a passagem feita pelo assistente, a feita por alguém da
+    // equipe (`TITULO_DO_PEDIDO_DA_EQUIPE`) e dois avisos em que ninguém passou nada
+    // (mensagem que chegou atrasada, urgência represada pelo limite de envio). "O
+    // assistente passou um atendimento para um humano" era falso nos três últimos,
+    // na linha de cada aviso da aba Resolvidos.
+    expect(kindLabel("handoff")).not.toMatch(/assistente|pediu|solicitou/i);
+    expect(kindLabel("handoff")).toBe("Conversa que precisa de uma pessoa");
   });
 
   it("kind desconhecido cai no rótulo genérico sem quebrar", () => {
@@ -51,6 +61,13 @@ describe("agent-inbox-copy — rótulos leigos dos avisos do runtime", () => {
       expect(rotulo, `rótulo de '${k}' é o próprio identificador`).not.toBe(k);
       expect(rotulo, `rótulo de '${k}' vazou snake_case`).not.toMatch(/[a-z]+_[a-z]+/);
     }
+  });
+
+  it("todo rótulo de tipo tem espanhol: a tela o traduz por t(variável), que o guarda de i18n não enxerga", () => {
+    // `kindLabel(kind, t)` passa a frase ao tradutor por variável, então
+    // `tests/unit/i18n-espanhol-cobre-a-tela` não a alcança: sem esta cerca, um
+    // rótulo novo sem entrada no dicionário sai em português para quem escolheu espanhol.
+    for (const frase of Object.values(KIND_LABEL)) expect(DICIONARIO[frase]?.es, frase).toBeTruthy();
   });
 
   it("o item ambíguo se anuncia pelo que pede, não pelo genérico", () => {

@@ -175,12 +175,15 @@ describe("agruparAvisos — separados por assunto", () => {
   });
 
   it("o assunto das passagens para a equipe não afirma quem pediu", () => {
-    // O grupo junta TODA passagem (`kind = 'handoff'`): pedido do cliente, mas também
-    // resposta sem confiança, cliente insatisfeito, teto de gasto com IA e a passagem
-    // feita pela própria equipe. "Paciente pediu para falar com uma pessoa" era falso
-    // em todas menos uma, no Início e na Central.
+    // O grupo é o `kind = 'handoff'` inteiro: pedido do cliente, mas também resposta
+    // sem confiança, cliente insatisfeito, teto de gasto com IA, a passagem feita pela
+    // própria equipe e avisos em que ninguém passou nada (mensagem atrasada, urgência
+    // represada). "Paciente pediu para falar com uma pessoa" era falso em todos menos
+    // um, no Início e na Central.
     expect(ROTULO_DO_ASSUNTO.handoff).not.toMatch(/pediu|solicitou|quer falar/i);
     expect(ROTULO_DO_ASSUNTO.handoff).toBe("Conversas que precisam de uma pessoa");
+    // O espanhol também: `toBeTruthy` (abaixo) só cobra que a tradução exista.
+    expect(DICIONARIO[ROTULO_DO_ASSUNTO.handoff]?.es).not.toMatch(/pidió|solicitó|quiere hablar/i);
   });
 
   it("toda frase de assunto tem espanhol: a tela a traduz por t(rotulo), que o guarda de i18n não enxerga", () => {

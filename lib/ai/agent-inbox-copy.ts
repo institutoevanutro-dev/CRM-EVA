@@ -30,7 +30,10 @@ export const KIND_LABEL = {
   job_dead: "Uma tarefa do assistente falhou e parou de tentar",
   event_dead: "Um evento recebido não pôde ser processado",
   budget_exceeded: "O orçamento de IA foi atingido",
-  handoff: "O assistente passou um atendimento para um humano",
+  // Não diz quem passou nem quem pediu: o tipo junta a passagem do assistente, a
+  // de alguém da equipe e avisos em que ninguém passou nada (mensagem atrasada,
+  // urgência represada). É o singular do assunto (`ROTULO_DO_ASSUNTO.handoff`).
+  handoff: "Conversa que precisa de uma pessoa",
   promotion_review: "Proposta de melhoria do assistente aguardando sua revisão",
   judge_unaligned: "O avaliador de qualidade precisa de recalibragem",
   followup_dead: "Um fluxo de follow-up precisa de atenção",

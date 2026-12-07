@@ -9502,9 +9502,10 @@ export const DICIONARIO: Traducoes = {
   },
   "Um evento recebido não pôde ser processado": { es: "Un evento recibido no se pudo procesar" },
   "O orçamento de IA foi atingido": { es: "Se alcanzó el presupuesto de IA" },
-  "O assistente passou um atendimento para um humano": {
-    es: "El asistente pasó una atención a una persona",
-  },
+  "Conversa que precisa de uma pessoa": { es: "Conversación que necesita a una persona" },
+  "Confirme a presença no compromisso": { es: "Confirme la asistencia a la cita" },
+  "A recuperação precisa de uma decisão da equipe": { es: "La recuperación necesita una decisión del equipo" },
+  "Um comentário do Instagram está parado sem resposta": { es: "Un comentario de Instagram está detenido sin respuesta" },
   "Proposta de melhoria do assistente aguardando sua revisão": {
     es: "Propuesta de mejora del asistente esperando tu revisión",
   },
