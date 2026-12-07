@@ -370,6 +370,46 @@ interface SessaoParaVigiar {
   status: string | null;
   /** Decide o NOME do canal no título do aviso (`nomeDoCanal`). Omitido = WhatsApp. */
   provider?: string | null;
+  /**
+   * O NÚMERO da conexão, só quando ela está no PRIMEIRO pareamento por QR
+   * (`numeroNoPareamentoInicial`). `null` EXPLÍCITO cala o aviso; `undefined`
+   * (quem não leu a coluna, ou conexão que já esteve no ar) não muda nada.
+   */
+  phone_number?: string | null;
+}
+
+/**
+ * O número a passar para `sincronizarSaudeDaConexao` quando a conexão por QR
+ * está no PRIMEIRO pareamento (porte do upstream #5720).
+ *
+ * Abre o QR e não lê: a sessão nasce `SCAN_QR_CODE` e o WAHA a derruba em
+ * `FAILED` quando o código expira. Sem esta guarda, o webhook e o vigia abriam o
+ * crítico "precisa escanear o QR de novo" (e depois o "fora do ar (FAILED)")
+ * para quem está com o celular na mão olhando PARA o QR, sem número nenhum no
+ * ar para perder.
+ *
+ * Só vale para o transporte por QR, alcançável, em `SCAN_QR_CODE`/`FAILED`, e
+ * sem sinal de que a sessão já esteve em `WORKING`: o primeiro `WORKING` começa
+ * o aquecimento mesmo antes de o número ser espelhado, então aquecimento
+ * começado ou completo continua avisando. Fora disso devolve `undefined` e o
+ * aviso segue como sempre — inclusive `STARTING` preso, que nunca passa aqui.
+ */
+export function numeroNoPareamentoInicial(
+  s: {
+    provider?: string | null;
+    phone_number?: string | null;
+    warmup_started_at?: string | null;
+    is_warmup_complete?: boolean | null;
+  },
+  saude: Pick<SaudeObservada, "reachable" | "status">,
+): string | null | undefined {
+  const pareamentoInicial =
+    (s.provider ?? CHANNEL_PROVIDER_WAHA) === CHANNEL_PROVIDER_WAHA &&
+    s.warmup_started_at === null &&
+    s.is_warmup_complete === false &&
+    saude.reachable &&
+    (saude.status === "SCAN_QR_CODE" || saude.status === "FAILED");
+  return pareamentoInicial ? s.phone_number : undefined;
 }
 
 /**
@@ -419,7 +459,11 @@ export async function sincronizarSaudeDaConexao(
    */
   origem: "varredura" | "empurrao" | "renovacao" = "varredura",
 ): Promise<"avisado" | "ja_avisado" | "resolvido" | "sem_mudanca"> {
-  const aviso = avisoDaConexao(saude, apelido, sessao.provider);
+  // Sem número no primeiro pareamento por QR não há conexão fora do ar
+  // (`numeroNoPareamentoInicial`). Cair no ramo `!aviso` abaixo também fecha o
+  // aviso que a própria sessão tenha aberto antes — e ali segue valendo que só
+  // o empurrão fecha o episódio aberto pelo provedor.
+  const aviso = sessao.phone_number === null ? null : avisoDaConexao(saude, apelido, sessao.provider);
 
   const { data: linha } = await admin
     .from("channel_session_health")

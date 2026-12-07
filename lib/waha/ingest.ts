@@ -16,7 +16,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { audit } from "@/lib/audit";
 import { ehNumeroDeAvisoDaEquipe } from "@/lib/avisos-ao-responsavel/numero-da-equipe";
-import { sincronizarSaudeDaConexao } from "@/lib/channels/health";
+import { numeroNoPareamentoInicial, sincronizarSaudeDaConexao } from "@/lib/channels/health";
 import { marcarConversaComMensagem } from "@/lib/channels/marcar-conversa";
 import { aplicarEfeitosPosEntrada } from "@/lib/channels/pos-entrada";
 import { garantirLeadDaConversa } from "@/lib/leads/nascimento-do-lead";
@@ -1590,11 +1590,24 @@ async function handleSessionStatus(
     .eq("id", session.id)
     .maybeSingle();
 
+  // Veio do próprio transporte: se ele conseguiu nos contar, está alcançável.
+  const saude = { reachable: true, status, detail: null };
   await sincronizarSaudeDaConexao(
     admin,
-    { id: session.id, organization_id: session.organization_id, status },
-    // Veio do próprio transporte: se ele conseguiu nos contar, está alcançável.
-    { reachable: true, status, detail: null },
+    {
+      id: session.id,
+      organization_id: session.organization_id,
+      status,
+      // O primeiro QR aberto (ou expirado) não é queda — mesma regra do vigia.
+      // Sem a linha lida, `undefined`: quem não sabe o número avisa como sempre.
+      phone_number: apelidoRow
+        ? numeroNoPareamentoInicial(
+            { ...session, phone_number: apelidoRow.phone_number as string | null },
+            saude,
+          )
+        : undefined,
+    },
+    saude,
     (apelidoRow?.display_name as string | null) ??
       (apelidoRow?.phone_number as string | null) ??
       "sem nome",
