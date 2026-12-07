@@ -99,7 +99,7 @@ describe("Central de avisos: o aviso técnico em linguagem de gente", () => {
     });
 
   it.each([
-    ["o cliente pediu", "requested_human", "O cliente pediu para falar com uma pessoa."],
+    ["o cliente pediu", "requested_human", "O cliente pediu uma pessoa ou escreveu uma das palavras que chamam uma pessoa."],
     ["o assistente decidiu passar", "low_confidence", "O assistente achou melhor passar a conversa para uma pessoa."],
     ["etapa que pede uma pessoa", "critical_stage", "O atendimento chegou a uma etapa que precisa de uma pessoa para ser concluída."],
   ])("pedido de uma pessoa, %s: título que vale para os dois caminhos e motivo em frase", (_nome, codigo, frase) => {

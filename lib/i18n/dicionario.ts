@@ -9445,14 +9445,16 @@ export const DICIONARIO: Traducoes = {
     es: "Una persona necesita asumir esta conversación",
   },
   // O motivo da passagem, no lugar do código gravado no corpo (motivoDoHandoffEmFrase).
-  "O cliente pediu para falar com uma pessoa.": { es: "El cliente pidió hablar con una persona." },
+  "O cliente pediu uma pessoa ou escreveu uma das palavras que chamam uma pessoa.": {
+    es: "El cliente pidió una persona o escribió una de las palabras que llaman a una persona.",
+  },
   "O assistente achou melhor passar a conversa para uma pessoa.": {
     es: "El asistente prefirió pasar la conversación a una persona.",
   },
   "O atendimento chegou a uma etapa que precisa de uma pessoa para ser concluída.": {
     es: "La atención llegó a una etapa que necesita a una persona para concluirse.",
   },
-  "O cliente parece insatisfeito com o atendimento.": { es: "El cliente parece insatisfecho con la atención." },
+  "O cliente parece chateado ou insatisfeito.": { es: "El cliente parece molesto o insatisfecho." },
   "A conversa tocou em assunto jurídico.": { es: "La conversación tocó un asunto jurídico." },
   "A conversa tocou em reembolso.": { es: "La conversación tocó el tema de reembolso." },
   "O limite de gasto com IA foi atingido.": { es: "Se alcanzó el límite de gasto con IA." },

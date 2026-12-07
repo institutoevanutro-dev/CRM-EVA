@@ -166,12 +166,16 @@ export function textoDeGenteDoAviso(titulo: string): { titulo: string; corpo?: s
  * Os dois emissores do aviso (`performHumanHandoff` e `triggerHandoff`) começam o
  * corpo por "Motivo: <motivo>. ", e o motivo costuma ser um destes códigos. O
  * `Record` é sobre o tipo do emissor: código novo lá sem frase aqui não compila.
+ *
+ * `requested_human` sai também pela palavra que quem opera o agente cadastrou em
+ * "Palavras que chamam uma pessoa na hora" (`matchesHandoffKeyword`), sem o cliente
+ * ter pedido ninguém; por isso a frase não afirma só o pedido.
  */
 const FRASE_DO_MOTIVO: Record<HandoffReason, string> = {
-  requested_human: "O cliente pediu para falar com uma pessoa.",
+  requested_human: "O cliente pediu uma pessoa ou escreveu uma das palavras que chamam uma pessoa.",
   low_confidence: "O assistente achou melhor passar a conversa para uma pessoa.",
   critical_stage: "O atendimento chegou a uma etapa que precisa de uma pessoa para ser concluída.",
-  low_sentiment: "O cliente parece insatisfeito com o atendimento.",
+  low_sentiment: "O cliente parece chateado ou insatisfeito.",
   legal_mention: "A conversa tocou em assunto jurídico.",
   refund_mention: "A conversa tocou em reembolso.",
   orcamento_de_ia: "O limite de gasto com IA foi atingido.",

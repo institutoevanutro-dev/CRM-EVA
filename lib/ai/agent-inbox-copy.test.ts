@@ -1,5 +1,6 @@
 import fs from "node:fs";
 
+import ts from "typescript";
 import { describe, expect, it, vi } from "vitest";
 import { performHumanHandoff } from "@/lib/agent-engine/agent/human-handoff";
 import { DICIONARIO } from "@/lib/i18n/dicionario";
@@ -228,7 +229,7 @@ describe("o aviso de que uma pessoa precisa assumir, como o motor o grava", () =
   }
 
   it.each([
-    ["o cliente pediu uma pessoa (inbound-turn)", "requested_human", /^O cliente pediu/],
+    ["o cliente pediu uma pessoa, ou escreveu uma palavra que chama uma (inbound-turn)", "requested_human", /^O cliente pediu/],
     ["o assistente passou sem dizer por quê (a ferramenta)", "low_confidence", /^O assistente/],
     ["etapa que pede uma pessoa (a ferramenta)", "critical_stage", /etapa/],
   ])("%s: o título não diz quem pediu, e o motivo sai em frase", async (_nome, codigo, quem) => {
@@ -261,15 +262,85 @@ describe("o aviso de que uma pessoa precisa assumir, como o motor o grava", () =
     }
   });
 
-  it("o caminho do cliente grava mesmo `requested_human`, sem título próprio", () => {
-    const fonte = fs.readFileSync("lib/agent-engine/agent/inbound-turn.ts", "utf8");
-    expect(fonte).toMatch(/performHumanHandoff\([^;]*?reason: 'requested_human',\s+conversationSummary/);
-  });
-
-  it("motivo escrito por gente (a IA ou a equipe) fica como veio", async () => {
-    for (const escrito of ["pergunta sobre contrato", "desconto", "constructor", "suspected_optout"]) {
+  it("motivo escrito por extenso (a ferramenta aceita texto livre) fica como veio", async () => {
+    for (const escrito of ["pergunta sobre contrato", "desconto"]) {
       expect(motivoDoHandoffEmFrase((await gravado(escrito)).corpo), escrito).toBeNull();
     }
     expect(motivoDoHandoffEmFrase("")).toBeNull();
+  });
+
+  it("código que não é um dos sete motivos fica como veio, sem frase inventada", async () => {
+    for (const codigo of ["suspected_optout", "reply_cap_reached", "constructor"]) {
+      expect(motivoDoHandoffEmFrase((await gravado(codigo)).corpo), codigo).toBeNull();
+    }
+  });
+
+  it("o sinal de sentimento não sabe a causa: a frase não aponta o atendimento", () => {
+    expect(MOTIVO_DO_HANDOFF_EM_FRASE.get("low_sentiment")).not.toMatch(/atendimento/);
+  });
+});
+
+/**
+ * AS PASSAGENS DO MOTOR, LIDAS PELO AST.
+ *
+ * O título neutro e a frase do motivo só são verdade enquanto `inbound-turn.ts`
+ * fizer o que este arquivo supõe: as duas passagens "por pedido do cliente"
+ * gravam `requested_human`, com o título padrão do emissor, e disparam também
+ * pela palavra que quem opera o agente cadastrou em "Palavras que chamam uma
+ * pessoa na hora". A cerca anterior era uma regex, e a revisão a quebrou dos
+ * dois lados: ela seguia casando com título próprio acrescentado e com uma das
+ * chamadas trocada de motivo, e reprovava por aspas duplas ou campo fora de
+ * ordem. Pelo AST, aspas, ordem e quebra de linha não mudam a resposta.
+ */
+function passagensParaUmaPessoa(fonte: string): { motivo: string; tituloProprio: boolean; condicao: string }[] {
+  const arquivo = ts.createSourceFile("inbound-turn.ts", fonte, ts.ScriptTarget.Latest, true);
+  const achadas: { motivo: string; tituloProprio: boolean; condicao: string }[] = [];
+  const visitar = (no: ts.Node): void => {
+    if (ts.isCallExpression(no) && ts.isIdentifier(no.expression) && no.expression.text === "performHumanHandoff") {
+      const opcoes = no.arguments[2];
+      const campos = opcoes && ts.isObjectLiteralExpression(opcoes) ? [...opcoes.properties] : [];
+      const campo = (nome: string) => campos.find((c) => c.name && ts.isIdentifier(c.name) && c.name.text === nome);
+      const motivo = campo("reason");
+      const valor = motivo && ts.isPropertyAssignment(motivo) ? motivo.initializer : undefined;
+      let pai: ts.Node | undefined = no.parent;
+      while (pai && !ts.isIfStatement(pai)) pai = pai.parent;
+      achadas.push({
+        motivo: valor ? (ts.isStringLiteralLike(valor) ? valor.text : valor.getText(arquivo)) : "",
+        tituloProprio: campo("inboxTitle") !== undefined,
+        condicao: pai ? pai.expression.getText(arquivo) : "",
+      });
+    }
+    ts.forEachChild(no, visitar);
+  };
+  visitar(arquivo);
+  return achadas;
+}
+
+describe("as passagens por pedido do cliente em inbound-turn.ts", () => {
+  const FONTE = fs.readFileSync("lib/agent-engine/agent/inbound-turn.ts", "utf8");
+  const doCliente = (fonte: string) => passagensParaUmaPessoa(fonte).filter((p) => p.motivo === "requested_human");
+  const contar = (fonte: string) => ({
+    quantas: doCliente(fonte).length,
+    comTitulo: doCliente(fonte).filter((p) => p.tituloProprio).length,
+  });
+
+  it("são exatamente duas, e nenhuma tem título próprio: vale o título neutro do emissor", () => {
+    expect(contar(FONTE)).toEqual({ quantas: 2, comTitulo: 0 });
+  });
+
+  it("as duas disparam também pela palavra de quem opera o agente, e a frase do motivo diz isso", () => {
+    for (const p of doCliente(FONTE)) expect(p.condicao).toContain("matchesHandoffKeyword");
+    expect(MOTIVO_DO_HANDOFF_EM_FRASE.get("requested_human")).toMatch(/ ou escreveu uma das palavras que chamam uma pessoa/);
+  });
+
+  it("a cerca reprova o que tem de reprovar e não reprova o que é só forma (fonte adulterado)", () => {
+    const CAMPO = "reason: 'requested_human',";
+    expect(FONTE.split(CAMPO)).toHaveLength(3);
+    // título próprio acrescentado nas duas: o título neutro deixaria de ser o que a pessoa lê
+    expect(contar(FONTE.replaceAll(CAMPO, `${CAMPO} inboxTitle: 'Outro título',`))).toEqual({ quantas: 2, comTitulo: 2 });
+    // uma das duas com outro motivo
+    expect(contar(FONTE.replace(CAMPO, "reason: 'low_confidence',"))).toEqual({ quantas: 1, comTitulo: 0 });
+    // aspas duplas e um campo no meio: forma, não defeito
+    expect(contar(FONTE.replaceAll(CAMPO, 'reason: "requested_human", outroCampo: 1,'))).toEqual({ quantas: 2, comTitulo: 0 });
   });
 });
