@@ -139,6 +139,10 @@ async function marcarFonte(
 /**
  * Abre o aviso na Central. Sem `on conflict`: um aviso por tentativa é
  * ruidoso demais, então só abre quando não há um ABERTO para a mesma fonte.
+ *
+ * "Aberto" é o ESTADO (`open` ou `ack`), não a falta de data: há aviso
+ * resolvido sem `resolved_at` (os de antes da migration 0457), e ele passava
+ * por aberto para sempre — a fonte voltava a falhar e ninguém era avisado.
  */
 async function avisarNaCentral(
   organizationId: string,
@@ -154,7 +158,7 @@ async function avisarNaCentral(
       .eq("organization_id", organizationId)
       .eq("kind", "conhecimento_nao_indexado")
       .eq("ref_id", fonte.id)
-      .is("resolved_at", null)
+      .in("status", ["open", "ack"])
       .maybeSingle();
     if (jaAberto) return;
 
