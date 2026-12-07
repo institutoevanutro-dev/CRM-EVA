@@ -1601,7 +1601,8 @@ async function handleSessionStatus(
       // O primeiro QR aberto (ou expirado) não é queda — mesma regra do vigia.
       // Sem a linha lida, `undefined`: quem não sabe o número avisa como sempre.
       phone_number: apelidoRow
-        ? numeroNoPareamentoInicial(
+        ? await numeroNoPareamentoInicial(
+            admin,
             { ...session, phone_number: apelidoRow.phone_number as string | null },
             saude,
           )

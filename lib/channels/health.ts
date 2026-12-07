@@ -371,9 +371,9 @@ interface SessaoParaVigiar {
   /** Decide o NOME do canal no título do aviso (`nomeDoCanal`). Omitido = WhatsApp. */
   provider?: string | null;
   /**
-   * O NÚMERO da conexão, só quando ela está no PRIMEIRO pareamento por QR
-   * (`numeroNoPareamentoInicial`). `null` EXPLÍCITO cala o aviso; `undefined`
-   * (quem não leu a coluna, ou conexão que já esteve no ar) não muda nada.
+   * `null` EXPLÍCITO só quando a conexão está no PRIMEIRO pareamento por QR
+   * (`numeroNoPareamentoInicial`): cala o aviso. `undefined` (quem não leu a
+   * coluna, ou conexão que já esteve no ar) não muda nada.
    */
   phone_number?: string | null;
 }
@@ -389,27 +389,42 @@ interface SessaoParaVigiar {
  * ar para perder.
  *
  * Só vale para o transporte por QR, alcançável, em `SCAN_QR_CODE`/`FAILED`, e
- * sem sinal de que a sessão já esteve em `WORKING`: o primeiro `WORKING` começa
- * o aquecimento mesmo antes de o número ser espelhado, então aquecimento
- * começado ou completo continua avisando. Fora disso devolve `undefined` e o
- * aviso segue como sempre — inclusive `STARTING` preso, que nunca passa aqui.
+ * sem sinal DURÁVEL de que a sessão já esteve em `WORKING`. São dois:
+ *
+ *   - `phone_number` gravado — o número só é espelhado em `WORKING`
+ *     (`numeroObservadoDaSessao`), pela tela de Conexões e pelo assistente;
+ *   - alguma conversa por esta conexão — mensagem só passa por número no ar.
+ *
+ * O segundo existe porque o número pode faltar num canal que já atendeu: a
+ * trava de número único (23505) recusa o espelho, ou ninguém abriu a tela que
+ * espelha depois do pareamento. Neste fork o aquecimento NÃO serve de sinal —
+ * nada grava `warmup_started_at`. A consulta só roda no caso raro (sem número,
+ * QR aberto ou expirado); erro nela avisa como sempre.
+ *
+ * Devolve `null` (cala o aviso) ou `undefined` (o aviso segue como sempre —
+ * inclusive `STARTING` preso, que nunca passa aqui).
  */
-export function numeroNoPareamentoInicial(
-  s: {
-    provider?: string | null;
-    phone_number?: string | null;
-    warmup_started_at?: string | null;
-    is_warmup_complete?: boolean | null;
-  },
+export async function numeroNoPareamentoInicial(
+  admin: SupabaseClient,
+  s: { id: string; organization_id: string; provider?: string | null; phone_number: string | null },
   saude: Pick<SaudeObservada, "reachable" | "status">,
-): string | null | undefined {
-  const pareamentoInicial =
-    (s.provider ?? CHANNEL_PROVIDER_WAHA) === CHANNEL_PROVIDER_WAHA &&
-    s.warmup_started_at === null &&
-    s.is_warmup_complete === false &&
-    saude.reachable &&
-    (saude.status === "SCAN_QR_CODE" || saude.status === "FAILED");
-  return pareamentoInicial ? s.phone_number : undefined;
+): Promise<null | undefined> {
+  if (
+    !nuncaPareou(s) ||
+    !saude.reachable ||
+    (saude.status !== "SCAN_QR_CODE" && saude.status !== "FAILED")
+  ) {
+    return undefined;
+  }
+  // `conversations`, e não `messages`: as duas provam o mesmo e nenhuma tem
+  // índice em `channel_session_id`; a de conversas é ordens de grandeza menor.
+  const { data, error } = await admin
+    .from("conversations")
+    .select("id")
+    .eq("organization_id", s.organization_id)
+    .eq("channel_session_id", s.id)
+    .limit(1);
+  return error || (data ?? []).length > 0 ? undefined : null;
 }
 
 /**

@@ -7,7 +7,7 @@ titulo: Portes do projeto original de 06/12 — WhatsApp, base de conhecimento, 
 Um lote de correções pequenas trazidas do projeto original (DeskcommCRM). Vem na atualização, sem precisar fazer nada.
 
 - Conexão do WhatsApp presa em "Conectando…" volta a gerar aviso na Central e a ser religada sozinha. Antes, cada novo sinal da conexão zerava o relógio, e o prazo de 5 minutos nunca vencia. Portado do projeto original (DeskcommCRM, PR #5528 de webtecnica).
-- Conectar um número novo pelo QR não abre mais o aviso crítico falso de "escaneie o QR de novo" enquanto o código espera leitura ou expira. Número que já esteve conectado continua avisando. Portado do projeto original (DeskcommCRM, PR #5720 de samirhvbr).
+- Conectar um número novo pelo QR não abre mais o aviso crítico falso de "escaneie o QR de novo" enquanto o código espera leitura ou expira. Número que já esteve conectado (com o número gravado ou com alguma conversa) continua avisando, e o número conectado pelo assistente de primeiro acesso passa a ficar gravado na conexão. Portado do projeto original (DeskcommCRM, PR #5720 de samirhvbr).
 - Nota de voz gravada no Chrome do celular deixa de chegar com dezenas de segundos de silêncio antes da fala. Portado do projeto original (DeskcommCRM, PR #5681 de webtecnica).
 - Nos números da API oficial da Meta, mensagem com link (começando com http:// ou https://) passa a chegar com a prévia: miniatura, título e o vídeo do YouTube tocando dentro do WhatsApp. Texto sem link sai como antes. Portado do projeto original (DeskcommCRM, PR #5609 de felipedelvan).
 - Cartão de contato enviado pelo WhatsApp com nome que tem ";" ou "," chega inteiro na agenda do celular, sem cortar nem trocar a ordem. Portado do projeto original (DeskcommCRM, PR #5682 de webtecnica).

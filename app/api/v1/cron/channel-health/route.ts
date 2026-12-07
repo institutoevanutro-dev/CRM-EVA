@@ -120,8 +120,6 @@ type LinhaDeSessao = ChannelSessionRef & {
   status_reason: string | null;
   display_name: string | null;
   phone_number: string | null;
-  warmup_started_at: string | null;
-  is_warmup_complete: boolean | null;
   archived_at: string | null;
   last_status_change_at: string | null;
   metadata: unknown;
@@ -494,7 +492,7 @@ async function handle(req: NextRequest): Promise<Response> {
   const { data, error } = await admin
     .from("channel_sessions")
     .select(
-      `id, organization_id, status, display_name, phone_number, warmup_started_at, is_warmup_complete, archived_at, status_reason, last_status_change_at, metadata, ${CHANNEL_SESSION_REF_COLUMNS}`,
+      `id, organization_id, status, display_name, phone_number, archived_at, status_reason, last_status_change_at, metadata, ${CHANNEL_SESSION_REF_COLUMNS}`,
     )
     .is("archived_at", null)
     .limit(LIMITE);
@@ -616,7 +614,7 @@ async function handle(req: NextRequest): Promise<Response> {
           organization_id: s.organization_id,
           status: statusFinal,
           provider: s.provider,
-          phone_number: numeroNoPareamentoInicial(s, saude),
+          phone_number: await numeroNoPareamentoInicial(admin, s, saude),
         },
         // A IDADE do status vai junto: é o que separa um boot de trinta segundos
         // de uma sessão presa em `STARTING` há três dias (porte do DeskcommCRM

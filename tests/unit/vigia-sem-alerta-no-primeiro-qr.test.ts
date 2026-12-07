@@ -1,7 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import { GET as onboardingGet } from "@/app/api/v1/onboarding/whatsapp/session/route";
 import { GET } from "@/app/api/v1/cron/channel-health/route";
+import type * as Canais from "@/lib/channels";
 import { dispatchWahaEvent } from "@/lib/waha/ingest";
+import type * as ClienteWaha from "@/lib/waha/client";
 
 /**
  * O primeiro QR aberto (ou expirado) não é conexão fora do ar (porte do
@@ -12,12 +15,15 @@ import { dispatchWahaEvent } from "@/lib/waha/ingest";
  * webhook de status abriam o crítico "precisa escanear o QR de novo" na Central
  * — com push — para quem está com o celular na mão olhando para o QR. Estes
  * casos entram pela rota e pelo roteador do webhook reais e contam o aviso
- * GRAVADO; os controles provam que conexão já pareada, aquecimento começado,
- * transporte fora do ar e a API oficial continuam avisando.
+ * GRAVADO; os controles provam que conexão já pareada (com número OU com
+ * conversa, porque o número pode faltar num canal que já atendeu), transporte
+ * fora do ar e a API oficial continuam avisando.
  */
 const duble = vi.hoisted(() => {
   const db = {
     sessoes: [] as Array<Record<string, unknown>>,
+    conversas: [] as Array<Record<string, unknown>>,
+    erroConversas: null as { message: string } | null,
     telefone: null as string | null,
     ops: [] as Array<{ tabela: string; op: string; payload?: unknown }>,
     saude: null as unknown,
@@ -29,7 +35,16 @@ const duble = vi.hoisted(() => {
       {},
       {
         get(_alvo, prop) {
-          if (prop === "limit") return async () => ({ data: db.sessoes, error: null });
+          if (prop === "limit")
+            return async () =>
+              tabela === "conversations"
+                ? { data: db.erroConversas ? null : db.conversas, error: db.erroConversas }
+                : { data: db.sessoes, error: null };
+          if (prop === "eq")
+            return (coluna: string, valor: unknown) => {
+              db.ops.push({ tabela, op: "eq", payload: [coluna, valor] });
+              return proxy;
+            };
           if (prop === "maybeSingle")
             return async () => ({
               data: { escalated_status: null, display_name: "Vendas", phone_number: db.telefone },
@@ -53,16 +68,51 @@ const duble = vi.hoisted(() => {
     rpc: async () => ({ data: null, error: null }),
   };
 
-  return { db, admin, segredo: "segredo-de-cron-primeiro-qr" };
+  /** O assistente de primeiro acesso: o banco do usuário e o WAHA que ele consulta. */
+  const assistente = {
+    remoto: null as Record<string, unknown> | null,
+    escritas: [] as Array<Record<string, unknown>>,
+    erros: [] as Array<{ code: string; message: string } | null>,
+  };
+  const usuario = {
+    from: () => ({
+      update: (p: Record<string, unknown>) => {
+        assistente.escritas.push(p);
+        const erro = assistente.erros.shift() ?? null;
+        const q: Record<string, unknown> = {
+          eq: () => q,
+          is: () => q,
+          select: () => q,
+          maybeSingle: async () => (erro ? { data: null, error: erro } : { data: { id: "s1" }, error: null }),
+        };
+        return q;
+      },
+    }),
+  };
+
+  return { db, admin, assistente, usuario, segredo: "segredo-de-cron-primeiro-qr" };
 });
-const { db, admin } = duble;
+const { db, admin, assistente } = duble;
 
 vi.mock("@/lib/env", () => ({ env: { INTERNAL_CRON_SECRET: duble.segredo, INTERNAL_SECRET: "" } }));
 vi.mock("@/lib/audit", () => ({ audit: vi.fn() }));
 vi.mock("@/lib/logger", () => ({ logger: { warn: vi.fn(), error: vi.fn(), info: vi.fn(), debug: vi.fn() } }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: () => duble.admin }));
+vi.mock("@/lib/supabase/server", () => ({ createClient: async () => duble.usuario }));
+vi.mock("@/lib/auth/server", () => ({
+  loadAuthUser: async () => ({ id: "u1" }),
+  resolveActiveOrg: async () => ({ orgId: "org-1" }),
+  mfaEmDivida: async () => false,
+}));
+vi.mock("@/lib/channels/onboarding-session", () => ({
+  loadOnboardingChannel: async () => ({ id: "s1", organization_id: "org-1", waha_session_name: "sessao", status: "SCAN_QR_CODE", archived_at: null }),
+}));
+vi.mock("@/lib/waha/client", async (orig) => ({
+  ...(await orig<typeof ClienteWaha>()),
+  getWahaClient: () => ({ getVerifiedSession: async () => duble.assistente.remoto }),
+}));
 vi.mock("@/lib/channels", async (orig) => ({
-  ...(await orig<typeof import("@/lib/channels")>()),
+  ...(await orig<typeof Canais>()),
   getAdapter: () => ({ checkHealth: async () => duble.db.saude }),
   resolveSessionRef: () => "sessao",
 }));
@@ -74,6 +124,8 @@ function avisosGravados(): number {
 beforeEach(() => {
   db.ops = [];
   db.telefone = null;
+  db.conversas = [];
+  db.erroConversas = null;
 });
 
 describe("vigia de saúde no primeiro pareamento por QR", () => {
@@ -81,11 +133,12 @@ describe("vigia de saúde no primeiro pareamento por QR", () => {
     { cenario: "primeiro QR", provider: "waha", status: "SCAN_QR_CODE", avisos: 0 },
     { cenario: "primeiro QR expirado", provider: "waha", status: "FAILED", avisos: 0 },
     { cenario: "QR de conexão já pareada", provider: "waha", status: "SCAN_QR_CODE", telefone: "+5511999990001", avisos: 1 },
+    { cenario: "QR de conexão sem número que já conversou", provider: "waha", status: "SCAN_QR_CODE", conversou: true, avisos: 1 },
+    { cenario: "FAILED de conexão sem número que já conversou", provider: "waha", status: "FAILED", conversou: true, avisos: 1 },
+    { cenario: "consulta de conversas falhou", provider: "waha", status: "SCAN_QR_CODE", erroNaConsulta: true, avisos: 1 },
     { cenario: "transporte fora do ar", provider: "waha", status: null, avisos: 1 },
     { cenario: "API oficial sem número", provider: "meta_cloud", status: "FAILED", avisos: 1 },
-    { cenario: "aquecimento começado", provider: "waha", status: "FAILED", aquecimento: "2026-09-03T00:00:00Z", avisos: 1 },
-    { cenario: "aquecimento completo", provider: "waha", status: "FAILED", aquecido: true, avisos: 1 },
-  ])("$cenario abre $avisos aviso(s)", async ({ provider, status, telefone, aquecimento, aquecido, avisos }) => {
+  ])("$cenario abre $avisos aviso(s)", async ({ provider, status, telefone, conversou, erroNaConsulta, avisos }) => {
     db.sessoes = [
       {
         id: "s1",
@@ -94,14 +147,14 @@ describe("vigia de saúde no primeiro pareamento por QR", () => {
         status_reason: null,
         display_name: "Vendas",
         phone_number: telefone ?? null,
-        warmup_started_at: aquecimento ?? null,
-        is_warmup_complete: aquecido ?? false,
         archived_at: null,
         last_status_change_at: null,
         metadata: {},
         provider,
       },
     ];
+    if (conversou) db.conversas = [{ id: "c1" }];
+    if (erroNaConsulta) db.erroConversas = { message: "timeout" };
     db.saude = { reachable: status !== null, status, detail: status === null ? "ECONNREFUSED" : null };
 
     const res = await GET({ headers: new Headers({ authorization: `Bearer ${duble.segredo}` }) } as never);
@@ -111,31 +164,75 @@ describe("vigia de saúde no primeiro pareamento por QR", () => {
     });
     expect(avisosGravados()).toBe(avisos);
   });
+
+  it("a conversa procurada é a DESTA conexão, nesta organização", async () => {
+    db.sessoes = [
+      { id: "s1", organization_id: "org-1", status: "STARTING", display_name: "Vendas", phone_number: null, archived_at: null, metadata: {}, provider: "waha" },
+    ];
+    db.saude = { reachable: true, status: "SCAN_QR_CODE", detail: null };
+
+    await GET({ headers: new Headers({ authorization: `Bearer ${duble.segredo}` }) } as never);
+    const filtros = db.ops.filter((o) => o.tabela === "conversations" && o.op === "eq").map((o) => o.payload);
+    expect(filtros).toEqual([
+      ["organization_id", "org-1"],
+      ["channel_session_id", "s1"],
+    ]);
+  });
 });
 
 describe("webhook de status no primeiro pareamento por QR", () => {
-  async function despacha(status: string, sessao: Record<string, unknown>): Promise<void> {
+  async function despacha(status: string): Promise<void> {
     await dispatchWahaEvent(
       admin as never,
-      { id: "s1", organization_id: "org-1", status: null, ...sessao } as never,
+      { id: "s1", organization_id: "org-1", status: null, warmup_started_at: null, is_warmup_complete: false } as never,
       { event: "session.status", payload: { status } },
       "req-1",
     );
   }
 
-  it.each(["SCAN_QR_CODE", "FAILED"])("%s numa sessão sem número e sem aquecimento não avisa", async (status) => {
-    await despacha(status, { warmup_started_at: null, is_warmup_complete: false });
+  it.each(["SCAN_QR_CODE", "FAILED"])("%s numa sessão sem número e sem conversa não avisa", async (status) => {
+    await despacha(status);
     expect(avisosGravados()).toBe(0);
   });
 
   it("SCAN_QR_CODE numa conexão já pareada continua pedindo o QR", async () => {
     db.telefone = "+5511999990001";
-    await despacha("SCAN_QR_CODE", { warmup_started_at: null, is_warmup_complete: false });
+    await despacha("SCAN_QR_CODE");
     expect(avisosGravados()).toBe(1);
   });
 
-  it("FAILED sem número, mas com aquecimento começado, continua avisando", async () => {
-    await despacha("FAILED", { warmup_started_at: "2026-09-03T00:00:00Z", is_warmup_complete: false });
+  it.each(["SCAN_QR_CODE", "FAILED"])("%s sem número, mas com conversa já trocada, continua avisando", async (status) => {
+    db.conversas = [{ id: "c1" }];
+    await despacha(status);
     expect(avisosGravados()).toBe(1);
+  });
+});
+
+describe("assistente de primeiro acesso espelha o número do pareamento", () => {
+  beforeEach(() => {
+    assistente.escritas = [];
+    assistente.erros = [];
+  });
+
+  it("WORKING grava o número que o transporte atende", async () => {
+    assistente.remoto = { name: "sessao", status: "WORKING", me: { id: "5527999990000@c.us" } };
+    expect((await onboardingGet()).status).toBe(200);
+    expect(assistente.escritas).toEqual([expect.objectContaining({ status: "WORKING", phone_number: "5527999990000" })]);
+  });
+
+  it("fora de WORKING o `me` é de um pareamento velho e não é gravado", async () => {
+    assistente.remoto = { name: "sessao", status: "SCAN_QR_CODE", me: { id: "5527999990000@c.us" } };
+    expect((await onboardingGet()).status).toBe(200);
+    expect(assistente.escritas).toHaveLength(1);
+    expect(assistente.escritas[0]).not.toHaveProperty("phone_number");
+  });
+
+  it("número já ligado em outro canal (23505): o status grava mesmo assim", async () => {
+    assistente.remoto = { name: "sessao", status: "WORKING", me: { id: "5527999990000@c.us" } };
+    assistente.erros = [{ code: "23505", message: "duplicate key" }];
+    expect((await onboardingGet()).status).toBe(200);
+    expect(assistente.escritas).toHaveLength(2);
+    expect(assistente.escritas[1]).toEqual(expect.objectContaining({ status: "WORKING" }));
+    expect(assistente.escritas[1]).not.toHaveProperty("phone_number");
   });
 });
