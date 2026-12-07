@@ -17,6 +17,7 @@ import { deriveLgpdFromContact, type LgpdInput } from '../../guardrails/lgpd/leg
 import { isoLocalComOffset } from '@/lib/tempo/agora';
 import { nomeDoContato } from '@/lib/contacts/rotulo-do-contato';
 import { CORPO_INDISPONIVEL_NO_PROMPT, ehConteudoIndisponivel } from '@/lib/messaging/marcador-de-tipo';
+import { MARCADOR_NAO_LIDA } from '@/lib/messaging/media/derivable';
 import { createLogger } from '../../obs/logger';
 import { corpoComACitacao } from '../../agent/citacao-da-bolha';
 
@@ -315,6 +316,8 @@ export interface CorpoDaMensagemRow {
   media_url: string | null;
   media_storage_path: string | null;
   media_derived_text: string | null;
+  /** Ausente = a moldura do cliente, como antes (quem não lê a coluna). */
+  direction?: string | null;
 }
 
 /**
@@ -341,13 +344,17 @@ export function corpoDaMensagem(m: CorpoDaMensagemRow): string {
   // não o marcador cru (`lib/messaging/marcador-de-tipo.ts`).
   if (ehConteudoIndisponivel(m)) return CORPO_INDISPONIVEL_NO_PROMPT;
   const hasMedia = Boolean(m.media_storage_path || m.media_url);
-  const derived = m.media_derived_text;
+  const enviada = m.direction === 'outbound';
+  // O marcador de leitura falha diz "o cliente enviou": na mídia que NÓS
+  // enviamos ele vira o `[tipo]` de sempre (DeskcommCRM PR #5585).
+  const derived = enviada && m.media_derived_text === MARCADOR_NAO_LIDA ? null : m.media_derived_text;
   // Onda 3: legenda e derivado (transcrição/visão/pdf) COEXISTEM, e o derivado
   // vem ENQUADRADO (frameMediaBody) — sem isso o agente caía no reflexo
   // "não consigo ver mídia" mesmo tendo o conteúdo. Sem derivado, marcador [tipo].
-  return derived
-    ? frameMediaBody(m.type, m.body, derived)
-    : (m.body ?? (hasMedia ? `[${m.type}]` : ''));
+  // A mídia que enviamos (áudio da equipe) leva a moldura de saída: a do cliente
+  // punha na boca dele a fala do atendente.
+  if (!derived) return m.body ?? (hasMedia ? `[${m.type}]` : '');
+  return enviada ? frameMidiaEnviada(m.type, m.body, derived) : frameMediaBody(m.type, m.body, derived);
 }
 
 const logger = createLogger();
@@ -378,7 +385,7 @@ async function resolverCitacoes(
   let porId: Map<string, string>;
   try {
     const { rows } = await db.query<CorpoDaMensagemRow & { id: string }>(
-      `select id, type, body, media_url, media_storage_path, media_derived_text
+      `select id, direction, type, body, media_url, media_storage_path, media_derived_text
        from messages
        where organization_id = $1 and conversation_id = $2 and id = any($3::uuid[])`,
       [tenantId, conversationId, ids],
@@ -473,6 +480,19 @@ export function frameMediaBody(type: string, caption: string | null, derived: st
       `consegue ver/ouvir mídia. Comente ou use o conteúdo naturalmente.]`,
   ];
   if (caption && caption.trim() !== '') parts.push(`Legenda do cliente: ${caption.trim()}`);
+  parts.push(`Conteúdo: ${derived}`);
+  return parts.join('\n');
+}
+
+/**
+ * O derivado de uma mídia que NÓS enviamos (áudio da equipe pela Inbox ou pelo
+ * celular). `frameMediaBody` diz "Mídia do cliente: ele enviou…", e na linha de
+ * saída isso atribuía ao cliente a fala do atendente. Portado do projeto
+ * original (DeskcommCRM, PR #5585 de mbiero). @internal exposto p/ teste.
+ */
+export function frameMidiaEnviada(type: string, caption: string | null, derived: string): string {
+  const parts = [`[Mídia enviada por nós: ${MEDIA_NOUN[type] ?? 'uma mídia'}, já processada.]`];
+  if (caption && caption.trim() !== '') parts.push(`Legenda: ${caption.trim()}`);
   parts.push(`Conteúdo: ${derived}`);
   return parts.join('\n');
 }

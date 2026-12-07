@@ -2155,6 +2155,7 @@ export async function deteccoesDeterministicasDoAssistido(
         : new WahaChannelAdapter(pool, { ...deps.crmCfg, agentActorId: agent.agentId }),
       optedOutThisTurn,
       now: clock(),
+      clock,
       log,
       ...(lgpd !== undefined ? { lgpd } : {}),
       agentId: agent.agentId,
@@ -2312,6 +2313,7 @@ export async function runAgentTurn(
               pool,
             ),
             now: deps.clock?.() ?? new Date(),
+            clock: deps.clock ?? ((): Date => new Date()),
             log: logDaEscolta,
             ...(deps.knobs.disclosureMode !== undefined
               ? { disclosureMode: deps.knobs.disclosureMode }
@@ -3004,6 +3006,7 @@ async function executarTurnoDoAgente(
       channel: liveChannel(),
       optedOutThisTurn,
       now: clock(),
+      clock,
       log: runLog,
       lgpd,
       agentId: agentConfig?.agentId ?? null,
@@ -3905,6 +3908,7 @@ async function executarTurnoDoAgente(
             resposta: eTurnoDeResposta(liveJob()),
             crmDailyLimit: null,
             now: clock(),
+            clock,
             sleep: deps.sleep,
             lgpd,
             casesEnabled: agentConfig?.casesEnabled,
@@ -4137,6 +4141,7 @@ async function executarTurnoDoAgente(
           resposta: eTurnoDeResposta(liveJob()),
           crmDailyLimit: null,
           now: clock(),
+          clock,
           sleep: deps.sleep,
           lgpd,
           send: (finalBody: string) => {
@@ -4464,6 +4469,7 @@ async function executarTurnoDoAgente(
             // aqui quando o drain expuser o limite da sessão.
             crmDailyLimit: null,
             now: clock(),
+            clock,
             sleep: deps.sleep,
             lgpd,
             casesEnabled: agentConfig?.casesEnabled,

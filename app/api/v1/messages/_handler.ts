@@ -44,6 +44,7 @@ import { conferirDefinicao } from "@/lib/channels/conferir-definicao";
 import { slotKey } from "@/lib/channels/meta/build-components";
 import { nomeDeArquivoLimpo, nomeDoAnexoParaEnviar } from "@/lib/messaging/media/nome-de-arquivo";
 import { isMediaPathOwnedBy } from "@/lib/messaging/media/upload-validation";
+import { pedeTranscricaoDoAudioEnviado } from "@/lib/messaging/media/derivable";
 import { escolherVariante, tipoDaMidia } from "@/lib/midias/envio";
 import { variantesDoItem } from "@/lib/midias/esquemas";
 import {
@@ -842,6 +843,12 @@ export async function sendMessageHandler(
     media_library_item_id: input.media_library_item_id ?? null,
     sent_via: ctx.actor.type !== "user" ? ("ai" as const) : ("user" as const),
     sent_by_user_id: ctx.actor.type === "user" ? ctx.actor.id : null,
+    // O áudio da equipe em GRUPO não vira texto: `skipped` é o desfecho
+    // terminal de quem desistiu de propósito, e é o que tira o "Transcrevendo…"
+    // do balão (portado do projeto original, DeskcommCRM PR #5585 de mbiero).
+    ...(c.is_group && input.type === "audio" && ctx.actor.type === "user"
+      ? { media_derived_status: "skipped" }
+      : {}),
     sent_at: now,
     metadata: {
       ...metadataDoChamador,
@@ -862,7 +869,11 @@ export async function sendMessageHandler(
     .select(MSG_COLS)
     .single();
 
+  // Replay do mesmo envio (23505 no id interno): o pedido de transcrição já
+  // saiu na primeira passada, e repeti-lo pagaria a mesma leitura duas vezes.
+  let ehReplay = false;
   if (insErr?.code === "23505" && ctx.internalMessageId) {
+    ehReplay = true;
     const existing = await supabase
       .from("messages")
       .select(MSG_COLS)
@@ -890,6 +901,41 @@ export async function sendMessageHandler(
     );
   }
   let message = created as unknown as Message;
+
+  // O áudio que a equipe gravou vira texto como o do cliente (ver
+  // `pedeTranscricaoDoAudioEnviado`): um evento em `event_log`, consumido pelo
+  // `media-derive-worker` de sempre. Pedido ANTES do envio ao canal, porque a
+  // leitura é do arquivo no bucket e não depende de o canal aceitar. Não espera
+  // nem derruba o envio. A transcrição fica na linha (balão da equipe e
+  // histórico da IA); não é enviada ao cliente.
+  if (
+    !ehReplay &&
+    !c.is_group &&
+    pedeTranscricaoDoAudioEnviado({
+      type: message.type,
+      mediaStoragePath: message.media_storage_path,
+      sentVia: message.sent_via,
+      jaTemTexto: message.media_derived_status === "ready",
+    })
+  ) {
+    void supabase
+      .rpc("emit_event", {
+        p_event_type: "media.derive_requested",
+        p_entity_kind: "message",
+        p_entity_id: message.id,
+        p_payload: { message_id: message.id },
+        p_metadata: { source: "inbox_outbound_audio", request_id: ctx.requestId },
+        p_organization_id: c.organization_id,
+      })
+      .then(({ error }) => {
+        if (error)
+          logger.warn("[messages.send] pedido de transcrição do áudio da equipe falhou", {
+            code: error.code,
+            organization_id: c.organization_id,
+            message_id: message.id,
+          });
+      });
+  }
 
   // O canal vem da SESSÃO (migration 0087), não de um literal. O fallback só
   // alcança o caso em que o embed não trouxe a sessão — impossível hoje

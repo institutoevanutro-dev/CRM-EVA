@@ -353,6 +353,7 @@ describe("resposta pronta no turno de inbound", () => {
       channel: canal(),
       optedOutThisTurn: false,
       now: AGORA,
+      clock: () => AGORA,
       log: m.createLogger(),
       pendentes: ["Quanto custa a limpeza?"],
       embed: embedFalso,

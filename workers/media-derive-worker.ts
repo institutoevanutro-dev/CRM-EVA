@@ -101,6 +101,11 @@ export async function deriveMessageMedia(row: EventRow): Promise<HandlerResult> 
   const msg = data as MessageRow | null;
   if (!msg) return { consumer_key, status: "skipped", detail: "no media" };
 
+  // O aviso da Central diz "o cliente enviou" e "o agente responde avisando":
+  // nenhuma das duas vale para a mídia que NÓS enviamos (o áudio que a equipe
+  // grava na Inbox, DeskcommCRM PR #5585). A falha dela fica no status da linha.
+  const avisar: typeof avisarMidiaNaoLida = msg.direction === "outbound" ? async () => {} : avisarMidiaNaoLida;
+
   // Desistir DE PROPÓSITO grava `skipped` (terminal em DERIVACAO_TERMINADA).
   // Sem a marca, a linha ficava com status null para sempre e o drain do turno,
   // que espera a mídia da CONVERSA, segurava a resposta do texto seguinte até o
@@ -294,6 +299,7 @@ export async function deriveMessageMedia(row: EventRow): Promise<HandlerResult> 
       origemDaVisao,
       // A mesma chave efetiva do turno do agente (`credentials.ts`): o `.env` desliga.
       normalizarChaveDeOrcamento(env.AI_BUDGET_ENFORCEMENT),
+      avisar,
     );
 
     const text = await deriveMediaText(msg.type, buffer, msg.media_mime ?? "application/octet-stream", deps);
@@ -378,7 +384,7 @@ export async function deriveMessageMedia(row: EventRow): Promise<HandlerResult> 
       // "chave errada" de "modelo que sua conta não assina" — duas ações
       // diferentes para quem opera. Mas entra no FIM, como detalhe técnico:
       // é inglês de API, e quem lê a Central não programa.
-      await avisarMidiaNaoLida(
+      await avisar(
         msg.organization_id,
         rotuloDoTipo,
         "a leitura deu erro em todas as tentativas, ao abrir o arquivo ou ao chamar o provedor de IA",
@@ -446,6 +452,8 @@ function buildDeriveDeps(
   origemDoModelo = "padrao",
   /** A chave efetiva do teto de gasto (a mesma do turno do agente). */
   chaveDoOrcamento: ChaveDeOrcamento = "on",
+  /** Quem abre o aviso na Central; calado na mídia que nós enviamos. */
+  avisar: typeof avisarMidiaNaoLida = avisarMidiaNaoLida,
 ): DeriveDeps {
   const registry = createDefaultRegistry();
   // O gate de orçamento do seam, não uma cópia: mesmo veredito, mesmo item
@@ -471,7 +479,7 @@ function buildDeriveDeps(
       return false;
     } catch (err) {
       if (!(err instanceof LlmBudgetExceededError)) throw err;
-      await avisarMidiaNaoLida(
+      await avisar(
         orgId,
         rotulo,
         "o limite de gasto com IA deste mês foi atingido e a IA está configurada para parar nele, então o arquivo não foi enviado ao provedor",
@@ -541,7 +549,7 @@ function buildDeriveDeps(
         ? `o modelo ${llm.defaultModel ?? "configurado"} não enxerga imagens`
         : `não sei se o modelo ${llm.defaultModel ?? "configurado"} enxerga imagens, ` +
           `então não arrisquei enviar a foto — escolha um modelo do catálogo em Agente de IA → Provedores`;
-      await avisarMidiaNaoLida(orgId, rotulo, motivo);
+      await avisar(orgId, rotulo, motivo);
       return MARCADOR_NAO_LIDA;
     }
     // O endereço é escolhido por quem administra a instalação (o campo de
@@ -554,7 +562,7 @@ function buildDeriveDeps(
     // ANTES da checagem de destino, porque aqui nem o endereço mais público do
     // mundo torna a saída aceitável — o que está errado é de quem é a chave.
     if (baseUrlDaVisao && chaveEhDaInstalacao) {
-      await avisarMidiaNaoLida(
+      await avisar(
         orgId,
         rotulo,
         "o endereço de IA configurado para esta empresa só é usado com a credencial dela: cadastre a chave da empresa em Agente de IA e Provedores, ou tire o endereço próprio para voltar ao provedor padrão da instalação",
@@ -564,7 +572,7 @@ function buildDeriveDeps(
     if (baseUrlDaVisao) {
       const recusa = await motivoDaRecusaDeDestino(baseUrlDaVisao);
       if (recusa) {
-        await avisarMidiaNaoLida(
+        await avisar(
           orgId,
           rotulo,
           "o endereço configurado para a visão não foi aceito como destino, então não enviei a imagem nem a chave para lá — confira o endereço do provedor em Agente de IA e Provedores",
@@ -576,7 +584,7 @@ function buildDeriveDeps(
     }
     const factory = registry[llm.provider];
     if (!factory) {
-      await avisarMidiaNaoLida(orgId, rotulo, `o provedor ${llm.provider} não está disponível nesta instalação`);
+      await avisar(orgId, rotulo, `o provedor ${llm.provider} não está disponível nesta instalação`);
       return MARCADOR_NAO_LIDA;
     }
     const modelo = llm.defaultModel ?? "";
@@ -642,7 +650,7 @@ function buildDeriveDeps(
       // como se ele não existisse. O aviso é o que dá ao operador a chance
       // de cadastrar a chave — sem ele, o sintoma é indistinguível de "o
       // agente é ruim".
-      await avisarMidiaNaoLida(orgId, "áudio", "falta uma chave da OpenAI para transcrever");
+      await avisar(orgId, "áudio", "falta uma chave da OpenAI para transcrever");
       return MARCADOR_NAO_LIDA;
     },
   };
@@ -673,7 +681,7 @@ function buildDeriveDeps(
         ? await motivoDaRecusaDeDestino(enderecoDoServico)
         : null;
       if (recusa) {
-        await avisarMidiaNaoLida(
+        await avisar(
           orgId,
           "áudio",
           "o endereço configurado para a transcrição não foi aceito como destino, então não enviei o áudio nem a chave para lá — confira TRANSCRIPTION_BASE_URL",

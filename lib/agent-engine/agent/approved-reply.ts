@@ -64,6 +64,7 @@ export function createApprovedReplyHandler(
           optedOutThisTurn: false,
           crmDailyLimit: rows[0].daily_message_limit,
           now: new Date(),
+          clock: () => new Date(),
           // A RESPOSTA aprovada responde a uma mensagem recebida — é um turno de
           // resposta (#1984): a janela que vale é a de `resposta_*`, não a de
           // disparo. Sem isto, a resposta aprovada seria vetada pelo

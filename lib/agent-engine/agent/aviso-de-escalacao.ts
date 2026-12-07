@@ -73,6 +73,12 @@ export interface AvisoDeEscalacaoOpts {
   /** `contacts.is_blocked` lido no contexto deste turno (fonte confiável). */
   optedOutThisTurn: boolean;
   now: Date;
+  /**
+   * O relógio do turno, relido pela cadeia sob o lock do número (ver `RunBeforeSendArgs.clock`).
+   * Obrigatório de propósito: um aviso sem ele decide com a hora de antes da fila e grava
+   * essa hora velha, e o próximo envio do número sai colado nele. O tsc cobra de todo chamador.
+   */
+  clock: () => Date;
   log: Logger;
   lgpd?: LgpdInput;
   agentId?: string | null;
@@ -126,6 +132,7 @@ export async function avisarLeadDaEscalacao(
       // daily_message_limit do CRM ainda não é lido no runtime.
       crmDailyLimit: null,
       now: opts.now,
+      clock: opts.clock,
       ...(opts.sleep !== undefined ? { sleep: opts.sleep } : {}),
       ...(opts.lgpd !== undefined ? { lgpd: opts.lgpd } : {}),
       ...(opts.agentId !== undefined ? { agentId: opts.agentId } : {}),
