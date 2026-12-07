@@ -98,6 +98,25 @@ function jornada(org: string, usuario: string, janelas: Array<{ unit_id?: string
   );
 }
 
+/**
+ * Hoje no fuso do NAVEGADOR do teste (`timezoneId` do playwright.config). É com
+ * esse relógio que a tela calcula a idade. O Node do runner fica em UTC no CI, e
+ * das 21h às 24h de Brasília o dia dele já é o seguinte: em 11/03 a idade
+ * esperada saía um ano acima da que a tela mostra.
+ */
+function hojeDoNavegador(): { ano: number; mes: number; dia: number } {
+  const [ano, mes, dia] = new Intl.DateTimeFormat("en-CA", {
+    timeZone: test.info().project.use.timezoneId,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  })
+    .format(new Date())
+    .split("-")
+    .map(Number);
+  return { ano: ano!, mes: mes!, dia: dia! };
+}
+
 async function clinica() {
   const org = await inserir("organizations", {
     slug: `agenda-visual-${randomUUID()}`,
@@ -141,7 +160,7 @@ async function clinica() {
   ])
     if (r.error) throw r.error;
   // Dois homônimos: a lista da busca tem de separá-los.
-  const ano = new Date().getFullYear();
+  const { ano } = hojeDoNavegador();
   const helena = await inserir("contacts", {
     organization_id: org,
     name: "Helena Fictícia Prado",
@@ -255,8 +274,8 @@ test("procedimento, unidade e paciente: a tela oferece só o que é do profissio
   await page.getByRole("combobox", { name: "Paciente" }).fill("Helena");
   const lista = page.getByRole("listbox");
   await expect(lista.getByRole("option")).toHaveCount(2, { timeout: 15_000 });
-  const ano = new Date().getFullYear();
-  const idadePrado = new Date() >= new Date(ano, 2, 12) ? 34 : 33;
+  const hoje = hojeDoNavegador();
+  const idadePrado = hoje.mes > 3 || (hoje.mes === 3 && hoje.dia >= 12) ? 34 : 33;
   await expect(lista.getByRole("option", { name: /Helena Fictícia Prado/ })).toContainText(`${idadePrado} anos`);
   await expect(lista.getByRole("option", { name: /Helena Fictícia Prado/ })).toContainText("(27) 99999-0101");
   await foto(page, "2-busca-com-homonimos-1280x800-claro");
@@ -274,7 +293,7 @@ test("procedimento, unidade e paciente: a tela oferece só o que é do profissio
   await expect(cartao).toHaveAttribute("data-contact-id", f.helena);
   await expect(cartao).toContainText("(27) 99999-0101");
   await expect(cartao).toContainText("helena.prado@exemplo.test");
-  await expect(cartao).toContainText(`12/03/${ano - 34}`);
+  await expect(cartao).toContainText(`12/03/${hoje.ano - 34}`);
   await expect(cartao.locator('[data-dado="ultima"]')).toContainText("Avaliação facial", { timeout: 15_000 });
 
   // ── Dia, horário, canal: confirma na unidade do Centro.

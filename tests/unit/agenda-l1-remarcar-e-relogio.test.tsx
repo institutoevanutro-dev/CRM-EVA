@@ -165,13 +165,13 @@ const TIPOS = [
 const HOJE = "2030-01-15";
 const QUARTA = "2030-01-16";
 
-function montar(hoje = HOJE) {
+function montar(hoje = HOJE, fuso = "America/Sao_Paulo") {
   const cliente = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={cliente}>
       <AgendaClient
-        fusoDaAgenda="America/Sao_Paulo"
-        fusoDeApresentacao="America/Sao_Paulo"
+        fusoDaAgenda={fuso}
+        fusoDeApresentacao={fuso}
         hojeNaOrganizacao={hoje}
         googleConfigurado={false}
         faltaNoGoogle={[]}
@@ -272,6 +272,53 @@ describe("achado 13: 'Ver na agenda' limpa o horário escolhido", () => {
 
     fireEvent.click(screen.getByTestId("novo-agendamento"));
     expect(await screen.findByTestId("painel-dublê")).toHaveAttribute("data-instante", "");
+  });
+});
+
+/**
+ * Ressalvas da revisão do #709. A organização fica em TÓQUIO de propósito:
+ * nenhuma máquina de teste está lá (esta roda em São Paulo, o CI em UTC), então
+ * o dia do navegador e o da organização discordam nos dois lugares.
+ */
+describe("o dia de um compromisso é o da organização, não o do navegador", () => {
+  // 08:00 de quarta em Tóquio é 23:00 de TERÇA em UTC (e 20:00 de terça em São Paulo).
+  const abrirNoBlocoDaManha = async () => {
+    montar(HOJE, "Asia/Tokyo");
+    fireEvent.click(screen.getByTestId(`bloco-${QUARTA}-08:00`));
+    expect(await screen.findByTestId("painel-dublê")).toHaveAttribute("data-instante", "2030-01-15T23:00:00.000Z");
+  };
+
+  it("'Ver na agenda' leva ao dia em que o compromisso acontece na organização", async () => {
+    await abrirNoBlocoDaManha();
+    fireEvent.click(screen.getByRole("button", { name: "ver na agenda" }));
+    fireEvent.click(screen.getByTestId("visao-dia"));
+    expect(screen.getByTestId("periodo").textContent).toContain("16 de janeiro");
+  });
+
+  it("fechar o painel depois de marcar leva ao mesmo dia", async () => {
+    await abrirNoBlocoDaManha();
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "confirmar" }));
+    });
+    expect(marcar).toHaveBeenCalledTimes(1);
+    fireEvent.keyDown(document.activeElement ?? document.body, { key: "Escape" });
+    expect(screen.queryByTestId("painel-dublê")).toBeNull();
+    fireEvent.click(screen.getByTestId("visao-dia"));
+    expect(screen.getByTestId("periodo").textContent).toContain("16 de janeiro");
+  });
+});
+
+describe("as setas do período na visão Mês", () => {
+  it("de 31 de janeiro, a seta seguinte mostra fevereiro (30 dias depois já era março)", () => {
+    montar("2030-01-31");
+    fireEvent.click(screen.getByTestId("visao-mes"));
+    expect(screen.getByTestId("periodo").textContent).toContain("janeiro");
+    fireEvent.click(screen.getByTestId("periodo-seguinte"));
+    expect(screen.getByTestId("periodo").textContent).toContain("fevereiro");
+    fireEvent.click(screen.getByTestId("periodo-seguinte"));
+    expect(screen.getByTestId("periodo").textContent).toContain("março");
+    fireEvent.click(screen.getByTestId("periodo-anterior"));
+    expect(screen.getByTestId("periodo").textContent).toContain("fevereiro");
   });
 });
 

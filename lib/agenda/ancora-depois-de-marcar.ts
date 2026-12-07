@@ -44,9 +44,10 @@
 /**
  * @param instanteMarcado ISO do compromisso recém-criado nesta abertura do
  *   painel, ou `null` quando nada foi marcado.
- * @param inicioDoDia Normalmente `startOfDay` do date-fns. Recebido como
- *   parâmetro para esta regra não depender da biblioteca de datas — o que a
- *   torna testável sem fuso, sem relógio e sem import pesado.
+ * @param inicioDoDia O dia daquele instante, como a tela o entende: na Agenda,
+ *   o dia no fuso da ORGANIZAÇÃO (o `startOfDay` do navegador levava ao dia
+ *   vizinho quem abre a Agenda de outro fuso). Recebido como parâmetro para
+ *   esta regra não depender de fuso nem de biblioteca de datas.
  * @returns O novo valor da âncora, ou `null` para **não mexer** na grade.
  */
 export function ancoraAoFecharPainel(

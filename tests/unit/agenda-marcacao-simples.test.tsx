@@ -251,6 +251,37 @@ describe("Novo agendamento: profissional antes do procedimento", () => {
     expect(screen.queryByTestId("sem-procedimento-do-profissional")).toBeNull();
   });
 
+  // Ressalvas da revisão do #712: a TRANSIÇÃO (a lista chega depois de o
+  // formulário abrir) não tinha teste, só os dois estados parados.
+  const quandoAListaChega = (pessoas: Pessoa[], tipos = TIPOS) => {
+    const onProfissional = vi.fn();
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const tela = (lista: Pessoa[]) => (
+      <QueryClientProvider client={qc}>
+        <MarcacaoSimples {...propsBase()} profissionalId={BETO} tipos={tipos} onProfissional={onProfissional} pessoas={lista} />
+      </QueryClientProvider>
+    );
+    const { rerender } = render(tela([]));
+    expect(onProfissional).not.toHaveBeenCalled();
+    rerender(tela(pessoas));
+    return onProfissional;
+  };
+
+  it("a lista chega COM o profissional do bloco: ele continua escolhido e aparece pelo nome", () => {
+    const onProfissional = quandoAListaChega(PESSOAS);
+    expect(onProfissional).not.toHaveBeenCalled();
+    expect((screen.getByTestId("profissional-da-marcacao") as HTMLSelectElement).value).toBe(BETO);
+  });
+
+  it("a lista chega SEM o profissional do bloco (ele não tem procedimento): aí sim é limpo", () => {
+    const onProfissional = quandoAListaChega(
+      PESSOAS,
+      TIPOS.filter((t) => t.donoId === ANA),
+    );
+    expect(onProfissional).toHaveBeenCalledTimes(1);
+    expect(onProfissional).toHaveBeenCalledWith("");
+  });
+
   it("ninguém com procedimento: o aviso explica e aponta onde cadastrar", () => {
     montarMarcacao({ tipos: [] });
     const aviso = screen.getByTestId("sem-procedimento-do-profissional");
@@ -386,6 +417,13 @@ describe("unidade: só onde o profissional atende", () => {
     ]);
     expect(screen.getByTestId("unidades-sem-jornada")).toBeInTheDocument();
     expect(screen.getByTestId("confirmar-marcacao")).toBeEnabled();
+  });
+
+  // Enquanto a lista de pessoas não chega não se sabe a jornada de ninguém, e
+  // o aviso dizia que a jornada "não diz em que unidade ele atende".
+  it("a lista de pessoas ainda não chegou: a jornada do profissional não é acusada de nada", () => {
+    montarMarcacao({ ...comHorario, profissionalId: BETO, pessoas: [] });
+    expect(screen.queryByTestId("unidades-sem-jornada")).toBeNull();
   });
 
   it("sem profissional, a unidade espera por ele", () => {

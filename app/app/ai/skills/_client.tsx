@@ -18,7 +18,7 @@ import {
   type SkillsState,
 } from "@/hooks/ai/useSkills";
 import { useT } from "@/hooks/i18n/useT";
-import { nomeDaHabilidade } from "@/lib/ai/nome-da-habilidade";
+import { nomeDaHabilidadeNaTela } from "@/lib/ai/nome-da-habilidade";
 import { FUSO_PADRAO } from "@/lib/tempo/fusos";
 import { ConfirmarNaTela } from "@/components/inbox/ConfirmarNaTela";
 
@@ -53,12 +53,14 @@ export function SkillsClient({ initialState }: Props) {
   const fileInputRef = React.useRef<HTMLInputElement>(null);
   const [pendingName, setPendingName] = React.useState<string | null>(null);
   const [desinstalando, setDesinstalando] = React.useState<string | null>(null);
+  // O mesmo nome na lista, na pergunta e nos avisos: o identificador fica no `title`.
+  const nome = (identificador: string) => nomeDaHabilidadeNaTela(identificador, t);
 
   function handleInstall(name: string) {
     setPendingName(name);
     install.mutate(name, {
       onSuccess: () => {
-        toast.success(`${t("Habilidade")} "${name}" ${t("instalada — já vale para os agentes desta organização.")}`);
+        toast.success(`${t("Habilidade")} "${nome(name)}" ${t("instalada — já vale para os agentes desta organização.")}`);
         setPendingName(null);
       },
       onError: (err) => {
@@ -72,7 +74,7 @@ export function SkillsClient({ initialState }: Props) {
     setPendingName(name);
     uninstall.mutate(name, {
       onSuccess: () => {
-        toast.success(`${t("Habilidade")} "${name}" ${t("desinstalada.")}`);
+        toast.success(`${t("Habilidade")} "${nome(name)}" ${t("desinstalada.")}`);
         setPendingName(null);
       },
       onError: (err) => {
@@ -88,7 +90,7 @@ export function SkillsClient({ initialState }: Props) {
     if (!file) return;
     importSkill.mutate(file, {
       onSuccess: (res) => {
-        toast.success(`${t("Habilidade")} "${res.data.name}" ${t("enviada e instalada com sucesso.")}`);
+        toast.success(`${t("Habilidade")} "${nome(res.data.name)}" ${t("enviada e instalada com sucesso.")}`);
       },
       onError: showApiError,
     });
@@ -142,7 +144,7 @@ export function SkillsClient({ initialState }: Props) {
                 >
                   <div className="flex flex-wrap items-center gap-2">
                     <PuzzlePiece className="text-accent" aria-hidden />
-                    <span className="font-medium" title={skill.name}>{t(nomeDaHabilidade(skill.name))}</span>
+                    <span className="font-medium" title={skill.name}>{nome(skill.name)}</span>
                     <Badge variant={skill.source === "catalog" ? "info" : "neutral"} className="leading-4">
                       {skill.source === "catalog" ? t("do catálogo") : t("manual")}
                     </Badge>
@@ -171,7 +173,7 @@ export function SkillsClient({ initialState }: Props) {
           <ConfirmarNaTela
             aberto={desinstalando !== null}
             onAbertoChange={(v) => !v && setDesinstalando(null)}
-            titulo={`${t("Desinstalar")} "${t(nomeDaHabilidade(desinstalando ?? ""))}"?`}
+            titulo={`${t("Desinstalar")} "${nome(desinstalando ?? "")}"?`}
             descricao={t("Os agentes deixam de usar esta habilidade na hora. Para voltar, é preciso instalar de novo.")}
             acao={t("Desinstalar")}
             destrutiva
@@ -210,7 +212,7 @@ export function SkillsClient({ initialState }: Props) {
                 >
                   <div className="flex flex-wrap items-center gap-2">
                     <PuzzlePiece aria-hidden />
-                    <span className="font-medium" title={skill.name}>{t(nomeDaHabilidade(skill.name))}</span>
+                    <span className="font-medium" title={skill.name}>{nome(skill.name)}</span>
                   </div>
                   {skill.description && <p className="text-text-muted">{skill.description}</p>}
                   {canManage && (
