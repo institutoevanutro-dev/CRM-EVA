@@ -156,6 +156,9 @@ const COPY: Record<string, { variant: Variant; msg?: string }> = {
   prontuario_indisponivel: { variant: "warning" },
   prontuario_sem_acesso_ao_crm: { variant: "warning" },
   prontuario_configuracao: { variant: "error" },
+  // «Só depois da equipe» com pausar/cancelar: nada quebrou, a combinação não
+  // envia. Sem `msg`: a rota diz o que escolher.
+  trigger_handoff_conflict: { variant: "warning" },
 };
 
 /**

@@ -1,6 +1,7 @@
 import { protecaoAgendaSupabase } from "@/lib/agenda/protecao-followup";
 import { contatoEstaOculto } from "@/lib/inbox/contato-oculto";
 import { lerTagsInternas } from "@/lib/contacts/tags-internas";
+import { normalizarTag } from "@/lib/contacts/tag-normalizada";
 import { assertServiceBoundarySupabase } from "@/lib/atendimento/origem";
 import { StaleServiceBoundaryError, parseServiceBoundary, assertCurrentServiceBoundary, type ServiceBoundary } from "@/lib/atendimento/fronteira";
 /**
@@ -88,6 +89,20 @@ import { StaleServiceBoundaryError, parseServiceBoundary, assertCurrentServiceBo
  * (`skipped_silencio_desde_a_nossa_resposta`). Mesma posição e mesma falha
  * aberta; régua em `silencio-desde-a-nossa-resposta.ts`.
  *
+ * Só depois da equipe (opcional, `trigger_config.params.so_depois_da_equipe`):
+ * só entra quem a equipe atendeu por último — a nossa última mensagem depois da
+ * última do contato foi escrita por uma pessoa (`skipped_sem_fala_da_equipe`).
+ * Pergunta por quem passou pelas guardas acima e, ao contrário delas, falha
+ * FECHADA: sem a prova, ninguém do ponteiro entra naquele tick. Régua em
+ * `silencio-depois-da-equipe.ts`. Nesses ponteiros a segunda trava mede da fala
+ * decisiva da EQUIPE, não da entrada: quem escreveu no sábado e foi respondido
+ * na segunda ainda entra. A fala só vale como resposta até
+ * `PRAZO_DA_RESPOSTA_DA_EQUIPE_MS` (7 dias) depois da entrada; fora disso,
+ * `skipped_silencio_antigo`. O limiar também mede da fala da equipe, sem
+ * depender da guarda anterior, que falha aberta
+ * (`skipped_silencio_desde_a_nossa_resposta`). A primeira trava (vigência,
+ * versão, acesso da IA) segue medindo a entrada. Os outros ponteiros não mudam.
+ *
  * agent_id: cada pointer é gateado por `resolveAgentForAutomaticTrigger`, que
  * devolve o agente publicado que ARMA o pointer (menor uuid se >1) — esse
  * agent_id é PINADO no enrollment (persona + exibição na fila). `null` = gate-out.
@@ -95,7 +110,12 @@ import { StaleServiceBoundaryError, parseServiceBoundary, assertCurrentServiceBo
  * `segments`: única primitiva de segmentação já modelada no schema é
  * `contacts.tags` (GIN index `idx_contacts_tags_gin` já existe) — interpretado
  * como overlap entre `trigger_config.params.segments` e `contacts.tags`.
- * `segments` vazio/ausente = todos os contatos silenciosos da org.
+ * `segments` vazio/ausente = todos os contatos silenciosos da org. A etiqueta do
+ * contato é gravada normalizada (migration 0324) e o segmento não era: um
+ * segmento "VIP" nunca casava com a etiqueta "vip". O segmento é lido pela MESMA
+ * `normalizarTag`, item a item, para valer também o que já está gravado; sem
+ * descartar o que vira vazio, que encurtaria a lista e, no limite, faria uma
+ * lista só de espaços virar "todos".
  */
 import type { SupabaseClient } from "@supabase/supabase-js";
 
@@ -112,6 +132,7 @@ import { contatosQueORetornoSegura, folgaDepoisDoRetorno } from "./retorno-segur
 import { contatosQueSoResponderamAAutomacao, type CandidatoDoSilencio } from "./resposta-a-automacao";
 import { contatosQueSoReagiramACasoAberto } from "./reacao-a-caso-aberto";
 import { contatosSemSilencioDesdeANossaResposta } from "./silencio-desde-a-nossa-resposta";
+import { PRAZO_DA_RESPOSTA_DA_EQUIPE_MS, contatosCujaUltimaFalaFoiDaEquipe } from "./silencio-depois-da-equipe";
 import { logger } from "@/lib/logger";
 
 /**
@@ -152,6 +173,8 @@ export interface SilencePointer {
   version_since?: string;
   /** Teto de recomeço em horas (`params.reentrada_minima_horas`). Ausente = sem teto. */
   reentrada_minima_horas?: number;
+  /** Só quem a equipe atendeu por último (`params.so_depois_da_equipe`). Ausente = todo silencioso. */
+  so_depois_da_equipe?: boolean;
 }
 
 /** DB surface o sweep precisa — narrow por consumidor (mesma doutrina de `AdminClient`/`ReactivityAdminClient`/`FollowupGateDb`). */
@@ -214,6 +237,14 @@ export interface SilenceSweepDb {
     cutoffIso: string,
   ): Promise<Set<string>>;
   /**
+   * Com `so_depois_da_equipe`: dos contatos que passaram pelas guardas acima, os
+   * que a equipe atendeu por último, com o `sent_at` dessa fala (ver
+   * `silencio-depois-da-equipe.ts`). Devolve só os PROVADOS e pode lançar. Sem o
+   * método, ninguém prova: a varredura não inscreve ninguém do ponteiro (falha
+   * fechada).
+   */
+  loadContatosComUltimaFalaDaEquipe?(orgId: string, contatos: ContatoEmSilencio[]): Promise<Map<string, string>>;
+  /**
    * Dentre `contactIds`, quais têm um enrollment TERMINAL (completed,
    * cancelled ou dead) deste pointer CONCLUÍDO depois de `cutoffIso` — ainda
    * em cooldown, não podem ser reinscritos agora. Enrollment VIVO fica de fora
@@ -275,7 +306,11 @@ export interface SilenceSweepSummary {
    * aconteceu", fora da auditoria.
    */
   skipped_before_activation: number;
-  /** Silêncio mais velho que limiar + atraso máximo (segunda trava). Fora da auditoria. */
+  /**
+   * Silêncio mais velho que limiar + atraso máximo (segunda trava). Com
+   * `so_depois_da_equipe`, medido da fala da equipe, e também a fala que saiu
+   * mais de 7 dias depois da entrada. Fora da auditoria.
+   */
   skipped_silencio_antigo: number;
   /** Já inscrito neste ponteiro neste silêncio — "nada aconteceu", fora da auditoria. */
   skipped_same_episode: number;
@@ -298,6 +333,11 @@ export interface SilenceSweepSummary {
   skipped_reacao_a_caso_aberto: number;
   /** Ainda espera a nossa resposta, ou a nossa última fala é mais nova que o limiar. Não audita sozinho. */
   skipped_silencio_desde_a_nossa_resposta: number;
+  /**
+   * Com `so_depois_da_equipe`: a nossa última fala não foi de uma pessoa da
+   * equipe, ou não deu para provar (falha fechada). Não audita sozinho.
+   */
+  skipped_sem_fala_da_equipe: number;
 }
 
 export interface SilenceSweepDeps {
@@ -338,6 +378,7 @@ export async function runSilenceSweep(deps: SilenceSweepDeps): Promise<SilenceSw
     skipped_resposta_a_automacao: 0,
     skipped_reacao_a_caso_aberto: 0,
     skipped_silencio_desde_a_nossa_resposta: 0,
+    skipped_sem_fala_da_equipe: 0,
   };
 
   const pointers = await db.loadActiveSilencePointers();
@@ -378,13 +419,17 @@ export async function runSilenceSweep(deps: SilenceSweepDeps): Promise<SilenceSw
     // paradas desde 02/11 inscritas de uma vez). O teto (limiar + atraso
     // máximo) é a segunda trava, para o que nenhum marco cobre.
     const teto = Date.parse(cutoffIso) - atrasoMaximoMs;
+    // Só depois da equipe: o teto mede da fala da equipe (no laço), e ela só é
+    // resposta até o prazo depois da entrada — então a entrada pode ser até o
+    // prazo mais velha que o teto. Os outros ponteiros medem da entrada.
+    const tetoDaEntrada = pointer.so_depois_da_equipe ? teto - PRAZO_DA_RESPOSTA_DA_EQUIPE_MS : teto;
     const vigencia = Math.max(Date.parse(pointer.active_since), Date.parse(pointer.version_since ?? "") || -Infinity);
-    const piso = new Date(Math.max(vigencia, teto)).toISOString();
+    const piso = new Date(Math.max(vigencia, tetoDaEntrada)).toISOString();
     const contatos = (
       await db.loadSilentContacts(pointer.organization_id, cutoffIso, pointer.segments, piso)
     ).filter((c) => {
       const em = Date.parse(c.ultima_entrada_em);
-      if (em < teto) {
+      if (em < tetoDaEntrada) {
         summary.skipped_silencio_antigo++;
         return false;
       }
@@ -479,6 +524,30 @@ export async function runSilenceSweep(deps: SilenceSweepDeps): Promise<SilenceSw
       "silencio_desde_a_nossa_resposta",
       lerNossaResposta && ((orgId: string, cs: ContatoEmSilencio[]) => lerNossaResposta(orgId, cs, cutoffIso)),
     );
+    // Só depois da equipe: pergunta por quem passou pelas guardas acima e, ao
+    // contrário delas, falha FECHADA. O parâmetro estreita o público que o dono
+    // escolheu; sem provar que a nossa última fala foi de uma pessoa, ninguém
+    // deste ponteiro entra, e o tick seguinte pergunta de novo.
+    let daEquipe: Map<string, string> | null = null;
+    const entradaDe = new Map<string, number>();
+    if (pointer.so_depois_da_equipe) {
+      const barrados = [soReagiram, reagiuACaso, semSilencioDesdeANossa];
+      const perguntar = contatos.filter((c) => vaoAoInsert.has(c.contact_id) && !barrados.some((b) => b.has(c.contact_id)));
+      for (const c of perguntar) entradaDe.set(c.contact_id, Date.parse(c.ultima_entrada_em));
+      daEquipe = new Map();
+      if (perguntar.length > 0) {
+        try {
+          // Adapter sem o método (dublê de teste) também não prova.
+          daEquipe = (await db.loadContatosComUltimaFalaDaEquipe?.(pointer.organization_id, perguntar)) ?? daEquipe;
+        } catch (err) {
+          logger.error("[followup.silence-sweep] so_depois_da_equipe falhou; ninguém deste ponteiro entra neste tick", {
+            organization_id: pointer.organization_id,
+            pointer_id: pointer.id,
+            error: err instanceof Error ? err.message : String(err),
+          });
+        }
+      }
+    }
 
     for (const contactId of contactIds) {
       // O mesmo contador do 23505: quem já está vivo é `skipped_existing`,
@@ -502,6 +571,26 @@ export async function runSilenceSweep(deps: SilenceSweepDeps): Promise<SilenceSw
       if (semSilencioDesdeANossa.has(contactId)) {
         summary.skipped_silencio_desde_a_nossa_resposta++;
         continue;
+      }
+      if (daEquipe) {
+        const falaDaEquipe = daEquipe.get(contactId);
+        if (falaDaEquipe === undefined) {
+          summary.skipped_sem_fala_da_equipe++;
+          continue;
+        }
+        const falaEm = Date.parse(falaDaEquipe);
+        // O limiar também mede da fala da equipe: a guarda do silêncio desde a
+        // nossa resposta falha aberta, e sem isto quem a equipe respondeu há
+        // 10 minutos entraria.
+        if (falaEm > Date.parse(cutoffIso)) {
+          summary.skipped_silencio_desde_a_nossa_resposta++;
+          continue;
+        }
+        // A segunda trava medida da fala da equipe, que só é resposta até o prazo.
+        if (!(falaEm >= teto && falaEm - (entradaDe.get(contactId) ?? NaN) <= PRAZO_DA_RESPOSTA_DA_EQUIPE_MS)) {
+          summary.skipped_silencio_antigo++;
+          continue;
+        }
       }
       const { inserted } = await db.insertEnrollment({
         organization_id: pointer.organization_id,
@@ -616,12 +705,13 @@ export function createSupabaseSilenceSweepDb(admin: SupabaseClient): SilenceSwee
           organization_id: row.organization_id,
           active_version_id: row.active_version_id,
           threshold_minutes: parsed.data.params.threshold_minutes,
-          segments: parsed.data.params.segments ?? [],
+          segments: (parsed.data.params.segments ?? []).map(normalizarTag),
           active_since: row.active_since,
           ...(row.versao?.created_at ? { version_since: row.versao.created_at } : {}),
           ...(parsed.data.params.reentrada_minima_horas !== undefined
             ? { reentrada_minima_horas: parsed.data.params.reentrada_minima_horas }
             : {}),
+          ...(parsed.data.params.so_depois_da_equipe ? { so_depois_da_equipe: true } : {}),
         });
       }
       return pointers;
@@ -903,6 +993,16 @@ export function createSupabaseSilenceSweepDb(admin: SupabaseClient): SilenceSwee
         candidatos.push({ contactId: c.contact_id, conversationId: boundary.conversation_id, inboundAt: c.ultima_entrada_em });
       }
       return contatosSemSilencioDesdeANossaResposta(admin, orgId, candidatos, cutoffIso);
+    },
+
+    loadContatosComUltimaFalaDaEquipe(orgId, contatos) {
+      const candidatos: CandidatoDoSilencio[] = [];
+      for (const c of contatos) {
+        const boundary = origins.get(`${orgId}:${c.contact_id}`);
+        if (!boundary) continue;
+        candidatos.push({ contactId: c.contact_id, conversationId: boundary.conversation_id, inboundAt: c.ultima_entrada_em });
+      }
+      return contatosCujaUltimaFalaFoiDaEquipe(admin, orgId, candidatos);
     },
 
     async loadTriggerNodeId(orgId, versionId) {

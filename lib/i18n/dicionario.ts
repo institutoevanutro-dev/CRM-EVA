@@ -2242,6 +2242,9 @@ export const DICIONARIO: Traducoes = {
   "Fluxo desativado.": { es: "Flujo desactivado." },
   "Fluxo revertido para a versão anterior.": { es: "Flujo revertido a la versión anterior." },
   "Gatilho atualizado.": { es: "Disparador actualizado." },
+  "Gatilho salvo; o fluxo agora segue mesmo com a equipe atendendo.": {
+    es: "Disparador guardado; el flujo ahora sigue aunque el equipo esté atendiendo.",
+  },
   "Regra de quando a equipe assume atualizada.": { es: "Regla de cuándo asume el equipo actualizada." },
   "Follow-up pausado.": { es: "Seguimiento pausado." },
   "Follow-up retomado.": { es: "Seguimiento reanudado." },
@@ -2438,6 +2441,9 @@ export const DICIONARIO: Traducoes = {
   "Cancelar quando a equipe assume": { es: "Cancelar cuando el equipo asume" },
   "Seguir mesmo com a equipe atendendo": { es: "Seguir aunque el equipo esté atendiendo" },
   "Quando a equipe assume a conversa": { es: "Cuando el equipo asume la conversación" },
+  "Com «Só quando a última mensagem foi de alguém da equipe» no gatilho, esta regra impede todo envio. Escolha «Seguir mesmo com a equipe atendendo».": {
+    es: "Con «Solo cuando el último mensaje fue de alguien del equipo» en el disparador, esta regla impide todo envío. Elige «Seguir aunque el equipo esté atendiendo».",
+  },
   Desativar: { es: "Desactivar" },
   "Voltar à versão anterior": { es: "Volver a la versión anterior" },
   "Voltar à versão anterior?": { es: "¿Volver a la versión anterior?" },
@@ -2483,8 +2489,26 @@ export const DICIONARIO: Traducoes = {
   "minutos.": { es: "minutos." },
   "Segmentos (tags, opcional)": { es: "Segmentos (tags, opcional)" },
   "ex: vip, carrinho-abandonado": { es: "ej: vip, carrito-abandonado" },
+  "Só quando a última mensagem foi de alguém da equipe": { es: "Solo cuando el último mensaje fue de alguien del equipo" },
+  "Conta a mensagem que uma pessoa da equipe escreveu pelo Inbox ou pelo celular. Mensagem da IA, de outro fluxo, lembrete, campanha e resposta automática não contam.": {
+    es: "Cuenta el mensaje que una persona del equipo escribió por el Inbox o por el celular. Los mensajes de la IA, de otro flujo, recordatorios, campañas y respuestas automáticas no cuentan.",
+  },
+  "Ao salvar, o fluxo passa a «Seguir mesmo com a equipe atendendo»: nos outros modos, a própria mensagem da equipe interromperia o fluxo antes do primeiro envio.": {
+    es: "Al guardar, el flujo pasa a «Seguir aunque el equipo esté atendiendo»: en los otros modos, el propio mensaje del equipo interrumpiría el flujo antes del primer envío.",
+  },
+  "Salvar e passar a «Seguir mesmo com a equipe atendendo»": { es: "Guardar y pasar a «Seguir aunque el equipo esté atendiendo»" },
   "Recomeçar no máximo a cada __ horas": { es: "Reiniciar como máximo cada __ horas" },
   "vazio = sem limite": { es: "vacío = sin límite" },
+  "Público deste fluxo (opcional)": { es: "Público de este flujo (opcional)" },
+  "ex.: empresas, não pessoas físicas": { es: "ej.: empresas, no personas físicas" },
+  "Antes da primeira mensagem, o agente lê a conversa e não envia a quem está fora deste público.": {
+    es: "Antes del primer mensaje, el agente lee la conversación y no envía a quien está fuera de este público.",
+  },
+  "Etiqueta para quem está fora do público (opcional)": { es: "Etiqueta para quien está fuera del público (opcional)" },
+  "ex.: outro-fluxo": { es: "ej.: otro-flujo" },
+  "O contato recebe esta etiqueta. Um fluxo de silêncio ativo com ela nos segmentos, escolhido num agente publicado com follow-up habilitado, o pega quando o silêncio do contato está entre o tempo desse fluxo e 24 horas a mais, e só se o contato calou depois de esse fluxo entrar no ar. Dê a ele um tempo igual ou maior que o deste. Se nenhum fluxo assim usar a etiqueta, o motivo na fila avisa.": {
+    es: "El contacto recibe esta etiqueta. Un flujo de silencio activo con ella en los segmentos, elegido en un agente publicado con el seguimiento habilitado, lo toma cuando el silencio del contacto está entre el tiempo de ese flujo y 24 horas más, y solo si el contacto se calló después de que ese flujo entró en funcionamiento. Dale un tiempo igual o mayor que el de este. Si ningún flujo así usa la etiqueta, el motivo en la cola lo avisa.",
+  },
   "Número inteiro de horas, de 1 a": { es: "Número entero de horas, de 1 a" },
   "Cancelar se o lead responder": { es: "Cancelar si el lead responde" },
   "Salvar gatilho": { es: "Guardar disparador" },
@@ -3484,6 +3508,15 @@ export const DICIONARIO: Traducoes = {
   },
   "O follow-up trava no mesmo passo: o cliente respondeu, mas o fluxo não segue para lugar nenhum.": {
     es: "El seguimiento se traba en el mismo paso: el cliente respondió, pero el flujo no avanza a ningún lado.",
+  },
+  "Ler a conversa antes do primeiro follow-up": {
+    es: "Leer la conversación antes del primer seguimiento",
+  },
+  "Antes da primeira mensagem de um follow-up de silêncio, lê a conversa: não envia quando o cliente já marcou horário ou já pagou, e espera quando há uma promessa no prazo, para ler de novo na hora combinada.": {
+    es: "Antes del primer mensaje de un seguimiento por silencio, lee la conversación: no envía cuando el cliente ya reservó un horario o ya pagó, y espera cuando hay una promesa dentro del plazo, para volver a leer a la hora acordada.",
+  },
+  "A primeira mensagem do follow-up sai sem ler a conversa, como antes, e o evento do envio diz que a leitura falhou.": {
+    es: "El primer mensaje del seguimiento sale sin leer la conversación, como antes, y el evento del envío dice que la lectura falló.",
   },
   "Escolher a hora do follow-up": {
     es: "Elegir la hora del seguimiento",
@@ -6995,6 +7028,10 @@ export const DICIONARIO: Traducoes = {
   "a janela estava fechada": { es: "la ventana estaba cerrada" },
   "a janela estava fechada; envia em {ate}": { es: "la ventana estaba cerrada; envía el {ate}" },
   "Adiado: a equipe ainda vai responder um caso aberto": { es: "Pospuesto: el equipo aún va a responder un caso abierto" },
+  "Esperou: o agente leu a conversa e viu uma promessa no prazo": {
+    es: "Esperó: el agente leyó la conversación y vio una promesa dentro del plazo",
+  },
+  "lê a conversa de novo em {ate}": { es: "vuelve a leer la conversación el {ate}" },
   "envia em {ate}": { es: "envía el {ate}" },
   "Segurou o fluxo por causa de um retorno agendado": { es: "Frenó el flujo por un regreso programado" },
   "volta a andar em {ate}, depois do retorno": { es: "vuelve a avanzar el {ate}, después del regreso" },
@@ -8781,6 +8818,8 @@ export const DICIONARIO: Traducoes = {
   "{{voltas}}": { es: "{{voltas}}" },
   "viram o número da volta.": { es: "se vuelven el número de la vuelta." },
   "pelo modelo de reserva: a IA não escreveu a mensagem": { es: "por la plantilla de respaldo: la IA no escribió el mensaje" },
+  "sem ler a conversa antes: a leitura falhou e a mensagem saiu mesmo assim": { es: "sin leer la conversación antes: la lectura falló y el mensaje salió igual" },
+  "a promessa já tinha esperado o limite, e a mensagem saiu": { es: "la promesa ya había esperado el límite, y el mensaje salió" },
   "Sequência encerrada: uma pessoa da equipe está atendendo esta conversa.": { es: "Secuencia finalizada: una persona del equipo está atendiendo esta conversación." },
   "A IA não enviou a mensagem e o modelo de reserva também foi recusado pelas regras do atendimento.": { es: "La IA no envió el mensaje y la plantilla de respaldo también fue rechazada por las reglas de atención." },
   "Variáveis do contato:": { es: "Variables del contacto:" },
@@ -10496,6 +10535,7 @@ export const DICIONARIO: Traducoes = {
   "dados inválidos": { es: "datos inválidos" },
   // ─── Fase A: mensagens de erro de rotas de API (codemod + revisão manual) ───
   "A decisão não pôde ser registrada. Nada foi enviado ao cliente.": { es: "La decisión no pudo ser registrada. No se envió nada al cliente." },
+  "Não foi possível conferir o contato e os envios agendados. Nada foi decidido; tente de novo.": { es: "No fue posible revisar el contacto y los envíos programados. No se decidió nada; intenta de nuevo." },
   "A etapa escolhida para o gatilho não existe mais neste funil — escolha outra.": { es: "La etapa elegida para el disparador ya no existe en este embudo — elige otra." },
   "A proposta mudou desde que você a leu. Confira a nova antes de decidir.": { es: "La propuesta cambió desde que la leíste. Revisa la nueva antes de decidir." },
   "A régua do abandono precisa ser um número inteiro de horas entre 1 e 2160.": { es: "La regla de abandono debe ser un número entero de horas entre 1 y 2160." },
@@ -10523,6 +10563,9 @@ export const DICIONARIO: Traducoes = {
   "Erro ao publicar versão da memória.": { es: "Error al publicar versión de la memoria." },
   "Escolha a etapa do funil que dispara este fluxo antes de publicar.": { es: "Elige la etapa del embudo que dispara este flujo antes de publicar." },
   "O número escolhido para o envio não existe nesta conta. Escolha outro.": { es: "El número elegido para el envío no existe en esta cuenta. Elige otro." },
+  "Não dá para combinar «Só quando a última mensagem foi de alguém da equipe» com pausar ou cancelar quando a equipe assume: a própria mensagem da equipe encerraria o fluxo antes do primeiro envio. Escolha «Seguir mesmo com a equipe atendendo» ou desligue essa opção do gatilho.": {
+    es: "No se puede combinar «Solo cuando el último mensaje fue de alguien del equipo» con pausar o cancelar cuando el equipo asume: el propio mensaje del equipo terminaría el flujo antes del primer envío. Elige «Seguir aunque el equipo esté atendiendo» o desactiva esa opción del disparador.",
+  },
   "O número escolhido para o envio foi excluído. Escolha outro.": { es: "El número elegido para el envío fue eliminado. Elige otro." },
   "O acompanhamento só sai por número de WhatsApp. Escolha outro.": { es: "El seguimiento solo sale por un número de WhatsApp. Elige otro." },
   "Enviar pelo número/canal": { es: "Enviar por el número/canal" },
@@ -10533,6 +10576,7 @@ export const DICIONARIO: Traducoes = {
   "O da conversa (padrão)": { es: "El de la conversación (predeterminado)" },
   "Se o contato ainda não tem conversa neste número, ela é criada no envio. As travas e a janela de envio que valem são as deste número.": { es: "Si el contacto aún no tiene conversación en este número, se crea en el envío. Los bloqueos y la ventana de envío que valen son los de este número." },
   "Segurou o envio: o número já abriu as conversas novas permitidas hoje": { es: "Frenó el envío: el número ya abrió las conversaciones nuevas permitidas hoy" },
+  "Segurou o envio: o número atingiu o limite de mensagens de hoje": { es: "Frenó el envío: el número alcanzó el límite de mensajes de hoy" },
   "tenta de novo em {ate}": { es: "lo intenta de nuevo el {ate}" },
   "Esta automação não tem mais nenhuma ação de webhook — não há o que reenviar.": { es: "Esta automatización ya no tiene ninguna acción de webhook — no hay nada que reenviar." },
   "Esta conversa está encerrada — não há atendimento automático a pausar.": { es: "Esta conversación está cerrada — no hay atención automática que pausar." },

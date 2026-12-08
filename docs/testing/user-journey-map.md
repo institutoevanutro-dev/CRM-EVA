@@ -423,6 +423,43 @@ pelo critério que já estava escrito lá: decisão humana não colapsa.
 
 ---
 
+## J9d — O primeiro follow-up de silêncio lê a conversa antes de sair `[P1]` (2026-12-08)
+
+Contexto do código: `lib/agent-engine/agent/followup-porteiro.ts` (o porteiro) e
+`porteiroDoPrimeiroEnvio` em `lib/agent-engine/agent/followup-turn.ts`. Achado
+medido numa clínica em 07/12/2026: o antirresfriamento mandou a primeira mensagem
+a quem a equipe tinha acabado de agendar pelo celular e a quem pagava a taxa. A
+revisão de 08/12/2026 separou o fechado da promessa: recusar encerra a inscrição,
+e promessa é o lead que o follow-up existe para retomar.
+
+| # | Caso | Expectativa | Resultado |
+|---|------|-------------|-----------|
+| J9d.1 | A equipe confirmou data e hora, ou o contato aceitou um horário | nada sai; a inscrição encerra com "O agente leu a conversa e não enviou: …" na fila e no histórico | PASS (unit, modelo simulado) |
+| J9d.2 | O contato já pagou ou mandou o comprovante | nada sai; encerra com o motivo | PASS (unit, modelo simulado) |
+| J9d.3 | Promessa no prazo: o contato ficou de pagar ou de dar retorno, pediu outro dia; a equipe ficou de ligar | nada sai agora; o envio é adiado e o agente lê de novo na hora combinada (sem data, 24 h depois da promessa); cada espera de 1 h a 7 dias, no máximo 5 esperas e nunca além de 30 dias desde a inscrição (depois sai, e o histórico diz que a promessa esperou o limite); mensagens do contato durante a espera não encerram a inscrição nem abrem aviso (com "Cancelar se o lead responder" desligado, o padrão) | PASS (unit, modelo simulado) |
+| J9d.3a | Enquanto o passo espera (porteiro ou janela), o agente agenda um retorno; a lista e o cancelamento de retornos (MCP) | o agente agenda; a lista mostra só o retorno; cancelar o passo como retorno é "não encontrado", e ele segue esperando | PASS (`tests/invariants/retorno-anti-morte.test.ts`, Postgres; `tests/unit/retorno-crm-passo-de-fluxo-nao-e-retorno.test.ts`) |
+| J9d.3b | Passo escrito pela IA com a janela de envio do número fechada | fecha como adiado, com a hora da abertura no histórico, e volta nela; a inscrição não morre na espera | PASS (`tests/invariants/followup-ia-janela-do-canal.test.ts`, Postgres, handler real) |
+| J9d.3c | Passo escrito pela IA com o número no limite de mensagens do dia (aquecimento ou teto diário) | fecha como adiado (`warmup_cap`/`daily_cap`), "Segurou o envio: o número atingiu o limite de mensagens de hoje" no histórico, e volta na abertura do dia seguinte; nada sai e a inscrição não morre | PASS (`tests/invariants/followup-ia-teto-do-numero.test.ts`, Postgres, ponte real) |
+| J9d.3d | Fluxo de silêncio: o passo adiado volta e o agente tem um retorno marcado com o contato (vivo, ou disparado há menos que a folga) | não sai; adia até o retorno mais a folga (o limiar do fluxo, no mínimo 4 h), "Segurou o fluxo por causa de um retorno agendado" no histórico; sem retorno, ou depois da folga, sai | PASS (`tests/invariants/followup-passo-segurado-pelo-retorno.test.ts`, Postgres, inclusive o caminho de produção) |
+| J9d.3e | A inscrição termina com o passo esperando (a equipe cancela, conclui, o sistema encerra, outro gatilho a cancela porque a reserva foi excluída, ou o fluxo é excluído e a inscrição é apagada) | a volta agendada do passo é desligada, com o motivo; o retorno do agente e a volta de outra inscrição ficam; pausar não desliga | PASS (`tests/invariants/followup-volta-morre-com-a-inscricao.test.ts`, Postgres, sessão do gestor, apagada pela sessão e em cascata pelo ponteiro; gatilhos da migration 0459) |
+| J9d.3f | "Retomar" no card de um negócio parado, com o passo esperando, ou com a conferência dos envios falhando | com o passo (e com retorno + passo) a decisão é gravada e a retomada não sai por cima; a conferência falhou: erro na tela, a sugestão continua aberta e nada é agendado | PASS (`tests/api/reativacao-le-antes-de-decidir.test.ts`, rota real com banco em memória); a tela não foi dirigida |
+| J9d.4 | Promessa vencida, ou o contato só parou de responder | sai como antes | PASS (unit, modelo simulado) |
+| J9d.5 | A leitura falha (provedor fora do ar ou sem crédito, orçamento esgotado, resposta ilegível) | tenta de novo enquanto há tentativa; sem crédito, orçamento ou na última tentativa, sai como antes e o histórico diz "sem ler a conversa antes" | PASS (unit) |
+| J9d.6 | Pela tela: o motivo na coluna "Nó atual / Motivo" e a espera no histórico | aparecem | NÃO RODADO (sem Playwright; rota e histórico por unit) |
+| J9d.7 | Com "Público deste fluxo", a conversa mostra que o contato não é desse público | nada sai (vale mais que uma promessa, e mesmo sem `enviar` na resposta do modelo); o contato recebe a etiqueta configurada, com `contact.tag_added`; a inscrição encerra com o motivo | PASS (unit, modelo simulado; etiqueta contra o baseline) |
+| J9d.8 | Nenhum outro fluxo de silêncio ativo, escolhido num agente publicado com follow-up habilitado, tem a etiqueta nos segmentos | o motivo diz que a etiqueta não leva o contato a lugar nenhum | PASS (unit; a régua da consulta contra o baseline) |
+| J9d.9 | Outro fluxo tem a etiqueta nos segmentos | ele pega o contato quando o silêncio está entre o tempo dele e 24 h a mais, só se o contato calou depois de ele entrar no ar e se um agente publicado com follow-up habilitado o escolheu; a dica do campo diz isso | PASS (dica e regra por leitura do código; a passagem de ponta a ponta não rodada) |
+| J9d.10 | Segmento do gatilho de silêncio escrito com maiúscula ("VIP") | casa com a etiqueta "vip", também nos fluxos já salvos | PASS (unit da leitura do ponteiro) |
+
+**Limite declarado:** o julgamento de um modelo de verdade (fechado × promessa ×
+silêncio) não foi medido: os testes simulam a resposta do modelo. Os nós antes do
+primeiro envio (mover etapa, etiqueta) rodam também para quem o porteiro recusa, e
+uma inscrição criada por regra de automação ou pela API num fluxo de silêncio
+também passa pela leitura. A passagem pela etiqueta não inscreve direto no outro
+fluxo: depende da janela dele (J9d.9).
+
+---
+
 ## J9c — A sequência por silêncio não recomeça sozinha `[P1]` (2026-10-06)
 
 Contexto do código: `lib/followup/silence-sweep.ts` (varredura a cada minuto) e a
@@ -442,6 +479,7 @@ contato calado era inscrito de novo no minuto seguinte, para sempre.
 | J9c.7 | Mais de 1000 conversas abertas | todas consideradas (keyset até a página vazia) | PASS (unit) |
 | J9c.8 | Pela tela, ponta a ponta | `followup-journey` e `j20-elegibilidade-followup` recuam a vigência que semeiam | NÃO RODADO localmente — prova no `e2e` do CI |
 | J9c.9 | Contato só responde com emoji (sem letra nem dígito) a mensagem automática — regra de automação, lembrete da Agenda, campanha ou texto fixo de fluxo (pós-consulta) — em até 48 h, sem nada com conteúdo nas 48 h antes dela | não entra no fluxo de silêncio; com conteúdo no período, entra | PASS (unit) |
+| J9c.10 | Fluxo de silêncio com «Só quando a última mensagem foi de alguém da equipe»; a nossa última mensagem depois da última do contato foi da IA, de outro fluxo, de lembrete, campanha ou regra, resposta automática do WhatsApp Business ou eco do nosso envio | não entra; entra só quando foi de uma pessoa, pelo Inbox ou pelo celular; leitura que falha = ninguém do fluxo entra naquele minuto (falha fechada). O teto do silêncio mede da fala da equipe: escreveu no sábado 18h, a equipe respondeu na segunda 9h, entra na quarta depois das 9h (limiar 48 h); fala da equipe mais de 7 dias depois da entrada é mensagem nova e não conta; o limiar também mede da fala da equipe (respondida há 10 minutos não entra). Com «Pausar» ou «Cancelar quando a equipe assume», o botão do gatilho vira «Salvar e passar a «Seguir mesmo com a equipe atendendo»» e grava gatilho e regra num PATCH só; a API recusa (422) a combinação vinda por outro caminho, e a barra avisa ao lado do seletor | PASS por partes, nenhuma pela tela de verdade: a régua, o teto, o limiar e a falha fechada em unit (varredura com dublê, `lib/followup/silencio-depois-da-equipe.test.ts`); o 422 no estado final em teste de rota com Supabase de mentira (`tests/api/followup-flows.test.ts`); o botão que leva a regra, o PATCH com os dois campos, nada perdido e a regra nova no cache que a barra lê em jsdom (`TriggerConfigControl-depois-da-equipe.test.tsx`); o aviso da barra em jsdom (`PublishBar.test.tsx`); o 422 como aviso laranja só no mapa de toasts (`ApiErrorToast.test.tsx`). Nenhum teste de tela recebe o 422. Playwright NÃO RODADO; Postgres real NÃO RODADO |
 
 **Limite declarado:** "qualquer resposta encerra a sequência" só vale com
 "cancelar ao responder" ligado no gatilho (vem desligado).
@@ -450,6 +488,16 @@ contato calado era inscrito de novo no minuto seguinte, para sempre.
 e o motivo só aparece como `skipped_resposta_a_automacao` no metadata de
 `followup.silence_sweep_run` quando o tick já audita por outro efeito. Não há
 inscrição manual pela tela; a conversa segue no Inbox para a recepção.
+
+**Limite declarado (J9c.10):** com «Pausar» ou «Cancelar quando a equipe assume»,
+a mesma fala da equipe que inscreve o contato barra o primeiro envio. O botão do
+gatilho leva a regra junto («Salvar e passar a…»), o servidor recusa a combinação
+vinda por outro caminho (422, mude o patch o gatilho ou a regra) e a barra avisa ao
+lado do seletor. Ainda sobram dois caminhos para a combinação gravada: a linha
+editada por fora da tela (banco, versão antiga) e dois PATCH simultâneos, cada um
+conferindo o estado lido antes de o outro gravar; nos dois, o aviso da barra é o
+que sobra. Quem a equipe respondeu e o filtro recusa volta a ser lido a cada minuto
+enquanto estiver na janela (até 7 dias além do teto); a falha de leitura só vai ao log.
 
 ---
 

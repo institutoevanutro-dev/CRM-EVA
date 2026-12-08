@@ -26,6 +26,7 @@ import {
 import { showApiError } from "@/components/feedback/ApiErrorToast";
 import { ConfirmarNaTela } from "@/components/inbox/ConfirmarNaTela";
 import { ApiError } from "@/lib/api/types";
+import { soDepoisDaEquipeSemSeguir } from "@/lib/followup/api-schemas";
 import type { FlowGraph } from "@/lib/followup/graph-schema";
 import type { PublishValidationError } from "@/lib/followup/validate-publish";
 import { useT } from "@/hooks/i18n/useT";
@@ -159,7 +160,7 @@ export function PublishBar({
         {/* O gatilho, o horário e a regra da equipe gravam na hora, no fluxo que está no
             ar; os blocos só passam a valer com "Publicar". */}
         <span className="text-xs text-muted-foreground">{t("Valem na hora:")}</span>
-        <TriggerConfigControl flowId={flowId} triggerConfig={flow.trigger_config} />
+        <TriggerConfigControl flowId={flowId} triggerConfig={flow.trigger_config} handoffPolicy={flow.handoff_policy} />
         <HorarioDoFluxoControl
           flowId={flowId}
           sendWindow={flow.send_window ?? null}
@@ -178,6 +179,12 @@ export function PublishBar({
             ))}
           </SelectContent>
         </Select>
+        {/* O PATCH já recusa a combinação; isto cobre o que foi gravado antes ou por fora. */}
+        {soDepoisDaEquipeSemSeguir(flow.trigger_config, flow.handoff_policy) && (
+          <span className="max-w-xs text-xs text-warning-fg" data-testid="aviso-so-depois-da-equipe-barra">
+            {t("Com «Só quando a última mensagem foi de alguém da equipe» no gatilho, esta regra impede todo envio. Escolha «Seguir mesmo com a equipe atendendo».")}
+          </span>
+        )}
 
         <Button type="button" variant="secondary" size="sm" disabled={!dirty || busy} onClick={onSave}>
           {save.isPending ? t("Salvando…") : t("Salvar")}

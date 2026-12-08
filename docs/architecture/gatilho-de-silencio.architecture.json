@@ -23,15 +23,18 @@
     { "id": "varredura", "lane": "motor", "col": 2, "type": "service", "label": "runSilenceSweep — sem retroativo, teto de idade, episódio, vivo em outro fluxo, resposta a automática, insert" },
     { "id": "resposta-a-automacao", "lane": "motor", "col": 3, "type": "service", "label": "contatosQueSoResponderamAAutomacao — só emoji a mensagem automática nossa (48 h)" },
     { "id": "silencio-desde-a-nossa-resposta", "lane": "motor", "col": 0, "type": "service", "label": "contatosSemSilencioDesdeANossaResposta — o silêncio conta da nossa última fala entregue" },
+    { "id": "silencio-depois-da-equipe", "lane": "motor", "col": 5, "type": "service", "label": "contatosCujaUltimaFalaFoiDaEquipe — com so_depois_da_equipe, só quem a equipe atendeu por último (falha fechada), com o horário dessa fala" },
     { "id": "rota-acesso", "lane": "api", "col": 3, "type": "service", "label": "PATCH channel-sessions/[id]/ai-access — abrir ou fechar a IA no canal" },
     { "id": "ponteiros", "lane": "dados", "col": 0, "type": "database", "label": "followup_flow_pointers.active_since + trg_followup_ponteiro_marca_vigencia" },
     { "id": "conversas", "lane": "dados", "col": 1, "type": "database", "label": "conversations + messages inbound carimbadas (keyset por id, até a página vazia)" },
     { "id": "inscricoes", "lane": "dados", "col": 2, "type": "database", "label": "followup_enrollments — idx_one_live e idx_pointer_contact_cooldown (0411 do original)" },
-    { "id": "canais", "lane": "dados", "col": 3, "type": "database", "label": "channel_sessions.ai_access_since + trg_canal_marca_acesso_da_ia (0418)" }
+    { "id": "canais", "lane": "dados", "col": 3, "type": "database", "label": "channel_sessions.ai_access_since + trg_canal_marca_acesso_da_ia (0418)" },
+    { "id": "porteiro", "lane": "motor", "col": 4, "type": "service", "label": "followup-porteiro — o primeiro envio lê a conversa no turno do worker (ponto de IA followup_porteiro)" },
+    { "id": "contatos", "lane": "dados", "col": 4, "type": "database", "label": "contacts.tags — fn_contato_adicionar_etiquetas (0386) + contact.tag_added" }
   ],
   "edges": [
     { "id": "editor-rotas", "from": "editor", "to": "rotas-fluxo", "label": "publicar, desativar, salvar gatilho" },
-    { "id": "rotas-ponteiro", "from": "rotas-fluxo", "to": "ponteiros", "label": "trigger avança active_since só em status, kind ou segments" },
+    { "id": "rotas-ponteiro", "from": "rotas-fluxo", "to": "ponteiros", "label": "trigger avança active_since só em status, kind ou segments; PATCH recusa (422) so_depois_da_equipe sem «Seguir mesmo com a equipe atendendo», no estado final" },
     { "id": "cron-varredura", "from": "cron", "to": "varredura", "label": "mesmo tick do motor" },
     { "id": "varredura-gate", "from": "varredura", "to": "gate", "label": "null = gate-out" },
     { "id": "varredura-le-ponteiro", "from": "varredura", "to": "ponteiros", "label": "lê active_since e o created_at da versão ativa: silêncio anterior não conta" },
@@ -42,8 +45,16 @@
     { "id": "varredura-resposta-a-automacao", "from": "varredura", "to": "resposta-a-automacao", "label": "só emoji a automática e nada com conteúdo nas 48 h antes: não inscreve; leitura falhou = segue sem a guarda" },
     { "id": "varredura-silencio-desde-a-nossa-resposta", "from": "varredura", "to": "silencio-desde-a-nossa-resposta", "label": "resposta ainda devida ou nossa última fala mais nova que o limiar: não inscreve; leitura falhou = segue sem a guarda" },
     { "id": "silencio-desde-a-nossa-resposta-le-conversas", "from": "silencio-desde-a-nossa-resposta", "to": "conversas", "label": "última saída entregue depois do inbound, sem o eco automático do celular (10 s)" },
+    { "id": "varredura-silencio-depois-da-equipe", "from": "varredura", "to": "silencio-depois-da-equipe", "label": "params.so_depois_da_equipe: pergunta por quem passou pelas outras guardas; sem prova ou leitura falhou = ninguém do ponteiro entra no tick; o teto mede da fala da equipe, que só é resposta até 7 dias depois da entrada" },
+    { "id": "silencio-depois-da-equipe-le-conversas", "from": "silencio-depois-da-equipe", "to": "conversas", "label": "última saída entregue depois do inbound: user ou celular sem marca de IA/automação; resposta automática (10 s) e eco não contam" },
     { "id": "resposta-a-automacao-le-conversas", "from": "resposta-a-automacao", "to": "conversas", "label": "última saída entregue antes da resposta (marcas de autoria) + entradas da conversa" },
     { "id": "varredura-insere", "from": "varredura", "to": "inscricoes", "label": "uma por episódio; 23505 cobre a corrida" },
-    { "id": "inscricoes-fila", "from": "inscricoes", "to": "fila", "label": "a pessoa vê a sequência uma vez por silêncio" }
+    { "id": "inscricoes-fila", "from": "inscricoes", "to": "fila", "label": "a pessoa vê a sequência uma vez por silêncio; a cancelada mostra o motivo" },
+    { "id": "inscricoes-porteiro", "from": "inscricoes", "to": "porteiro", "label": "nenhum action_sent na inscrição de silêncio: primeiro envio, a leitura é devida" },
+    { "id": "porteiro-le-conversas", "from": "porteiro", "to": "conversas", "label": "lê a conversa de agora, inclusive a fala da equipe pelo celular" },
+    { "id": "porteiro-encerra", "from": "porteiro", "to": "inscricoes", "label": "algo fechado (horário marcado, pagamento feito ou comprovante): encerra com o motivo (turn_skipped + cancel_reason); promessa no prazo: adia o envio (action_deferred + job reagendado) e lê de novo na hora combinada (com 'Cancelar se o lead responder' desligado, o padrão, a mensagem do contato na espera não a encerra: o motor volta a inscrição para essa hora), até 5 esperas e 30 dias desde a inscrição, e depois sai marcado teto_da_espera; leitura falhou de vez = sai como antes, marcado sem_leitura" },
+    { "id": "porteiro-le-ponteiro", "from": "porteiro", "to": "ponteiros", "label": "lê o público do fluxo e a etiqueta de quem está fora dele (trigger_config.params), opcionais; fora do público, confere se outro fluxo de silêncio ativo, armado por um agente publicado (o gate da varredura), tem a etiqueta nos segmentos" },
+    { "id": "porteiro-etiqueta", "from": "porteiro", "to": "contatos", "label": "fora do público (vence a promessa): põe a etiqueta configurada, numa instrução com o contact.tag_added; nada sai; sem outro fluxo armado com a etiqueta, o motivo da recusa diz isso" },
+    { "id": "varredura-le-contatos", "from": "varredura", "to": "contatos", "label": "segments, normalizados como etiqueta (minúsculas, sem espaço nas pontas), casam com contacts.tags: o fluxo da etiqueta pega o contato numa varredura seguinte se o silêncio dele ainda couber na janela desse fluxo (do limiar até FOLLOWUP_SILENCIO_ATRASO_MAXIMO_HORAS além, padrão 24 h, e nada calado antes de o fluxo valer); episódio por ponteiro" }
   ]
 }

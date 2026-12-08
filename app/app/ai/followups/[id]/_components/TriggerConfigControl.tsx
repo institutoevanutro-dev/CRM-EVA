@@ -20,6 +20,9 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
+import { Textarea } from "@/components/ui/textarea";
+import { normalizarTag, TAMANHO_MAXIMO_DA_TAG } from "@/lib/contacts/tag-normalizada";
+import { soDepoisDaEquipeSemSeguir } from "@/lib/followup/api-schemas";
 import { useUpdateTriggerConfig } from "@/hooks/followup/useFollowupFlow";
 import { useEtapasDeGatilho } from "@/hooks/followup/useEtapasDeGatilho";
 import { canaisQueEnviam, channelLabel, useChannelSessions } from "@/hooks/channels/useChannelSessions";
@@ -63,6 +66,12 @@ interface TriggerFormState {
   segments: string;
   /** `params.reentrada_minima_horas` como texto do campo; "" = sem limite. */
   reentradaHoras: string;
+  /** `params.publico`: para quem o fluxo é; "" = sem público (o porteiro não julga). */
+  publico: string;
+  /** `params.etiqueta_fora_do_publico`; só vai ao banco com público. */
+  etiquetaForaDoPublico: string;
+  /** `params.so_depois_da_equipe`: só entra quem a equipe atendeu por último. Desligado = a chave sai. */
+  soDepoisDaEquipe: boolean;
   stageId: string;
   cancelOnReply: boolean;
   eventTypeIds: string[];
@@ -77,6 +86,8 @@ const DEFAULT_THRESHOLD_MINUTES = 60;
 const MIN_THRESHOLD_MINUTES = 5;
 /** Mesmo teto do schema (`reentrada_minima_horas`, api-schemas.ts). */
 const MAX_REENTRADA_HORAS = 720;
+/** Mesmo teto do schema (`PUBLICO_MAX`, api-schemas.ts). */
+const MAX_PUBLICO = 300;
 
 const KIND_LABEL: Record<TriggerKind, string> = {
   appointment_no_show:"Falta confirmada pela equipe",
@@ -112,7 +123,11 @@ function parseTriggerConfig(raw: Record<string, unknown>): TriggerFormState {
             ? "webhook"
             : "manual";
   const params =
-    (raw.params as { threshold_minutes?: number; segments?: string[]; reentrada_minima_horas?: number; stage_id?: string; event_type_ids?: string[]; channel_session_id?: string } | undefined) ?? {};
+    (raw.params as {
+      threshold_minutes?: number; segments?: string[]; reentrada_minima_horas?: number; publico?: string;
+      etiqueta_fora_do_publico?: string; so_depois_da_equipe?: boolean; stage_id?: string; event_type_ids?: string[];
+      channel_session_id?: string;
+    } | undefined) ?? {};
   return {
     kind,
     eventTypeIds: Array.isArray(params.event_type_ids) ? params.event_type_ids : [],
@@ -124,6 +139,10 @@ function parseTriggerConfig(raw: Record<string, unknown>): TriggerFormState {
     segments: kind === "silence" && Array.isArray(params.segments) ? params.segments.join(", ") : "",
     reentradaHoras:
       kind === "silence" && typeof params.reentrada_minima_horas === "number" ? String(params.reentrada_minima_horas) : "",
+    publico: kind === "silence" && typeof params.publico === "string" ? params.publico : "",
+    etiquetaForaDoPublico:
+      kind === "silence" && typeof params.etiqueta_fora_do_publico === "string" ? params.etiqueta_fora_do_publico : "",
+    soDepoisDaEquipe: kind === "silence" && params.so_depois_da_equipe === true,
     stageId: kind === "stage_change" && typeof params.stage_id === "string" ? params.stage_id : "",
     cancelOnReply: raw.cancel_on_reply === true,
   };
@@ -152,12 +171,18 @@ function toTriggerConfig(form: TriggerFormState): Record<string, unknown> {
     .split(",")
     .map((s) => s.trim())
     .filter(Boolean);
+  const publico = form.publico.trim();
+  // Normalizada como o contato a guarda: é com ela que os segmentos casam.
+  const etiqueta = publico ? normalizarTag(form.etiquetaForaDoPublico) : "";
   return {
     kind: "silence",
     params: {
       threshold_minutes: form.thresholdMinutes,
       ...(segments.length > 0 ? { segments } : {}),
       ...(form.reentradaHoras.trim() ? { reentrada_minima_horas: Number(form.reentradaHoras) } : {}),
+      ...(publico ? { publico } : {}),
+      ...(etiqueta ? { etiqueta_fora_do_publico: etiqueta } : {}),
+      ...(form.soDepoisDaEquipe ? { so_depois_da_equipe: true } : {}),
     },
     ...cancelOnReply,
   };
@@ -192,9 +217,11 @@ function summaryLabel(
 interface Props {
   flowId: string;
   triggerConfig: Record<string, unknown>;
+  /** `handoff_policy` do fluxo: o "só depois da equipe" só envia com `allow`. Ausente = sem o aviso. */
+  handoffPolicy?: "pause" | "cancel" | "allow";
 }
 
-export function TriggerConfigControl({ flowId, triggerConfig }: Props) {
+export function TriggerConfigControl({ flowId, triggerConfig, handoffPolicy }: Props) {
   const t = useT();
   const update = useUpdateTriggerConfig(flowId);
   const [open, setOpen] = useState(false);
@@ -239,17 +266,28 @@ export function TriggerConfigControl({ flowId, triggerConfig }: Props) {
     form.cancelOnReply !== saved.cancelOnReply ||
     (form.kind === "silence" && (form.thresholdMinutes !== saved.thresholdMinutes ||
         form.segments !== saved.segments ||
-        form.reentradaHoras !== saved.reentradaHoras)) ||
+        form.reentradaHoras !== saved.reentradaHoras ||
+        form.publico !== saved.publico ||
+        form.etiquetaForaDoPublico !== saved.etiquetaForaDoPublico ||
+        form.soDepoisDaEquipe !== saved.soDepoisDaEquipe)) ||
     (form.kind === "stage_change" && form.stageId !== saved.stageId);
+
+  // Com o filtro «só depois da equipe» e pausar/cancelar, o PATCH recusa o
+  // gatilho sozinho, e ir ao seletor da barra fecha o painel e descarta a
+  // edição. O botão leva a regra junto, numa chamada só.
+  const passaASeguir = handoffPolicy !== undefined && soDepoisDaEquipeSemSeguir(toTriggerConfig(form), handoffPolicy);
 
   const onSave = () => {
     if (thresholdInvalid || stageInvalid || reentradaInvalid) return;
-    update.mutate(toTriggerConfig(form), {
-      onSuccess: () => {
-        setSaved(form);
-        setOpen(false);
+    update.mutate(
+      { trigger_config: toTriggerConfig(form), ...(passaASeguir ? { handoff_policy: "allow" as const } : {}) },
+      {
+        onSuccess: () => {
+          setSaved(form);
+          setOpen(false);
+        },
       },
-    });
+    );
   };
 
   // Agrupa por funil preservando a ordem em que as etapas chegaram (ordem do
@@ -422,6 +460,27 @@ export function TriggerConfigControl({ flowId, triggerConfig }: Props) {
                 />
               </div>
               <div className="space-y-2">
+                <div className="flex items-center justify-between gap-2">
+                  <Label htmlFor="trigger-so-depois-da-equipe">{t("Só quando a última mensagem foi de alguém da equipe")}</Label>
+                  <Switch
+                    id="trigger-so-depois-da-equipe"
+                    checked={form.soDepoisDaEquipe}
+                    onCheckedChange={(checked) => setForm((f) => ({ ...f, soDepoisDaEquipe: checked }))}
+                  />
+                </div>
+                <p className="text-xs text-muted-foreground">
+                  {t("Conta a mensagem que uma pessoa da equipe escreveu pelo Inbox ou pelo celular. Mensagem da IA, de outro fluxo, lembrete, campanha e resposta automática não contam.")}
+                </p>
+                {/* Com pausar/cancelar, a mesma fala da equipe que inscreve o
+                    contato barra o primeiro envio (`humano_respondeu` em
+                    bloqueios-obrigatorios.ts). O aviso diz o que o botão faz. */}
+                {passaASeguir && (
+                  <p className="text-xs text-warning-fg" data-testid="aviso-so-depois-da-equipe">
+                    {t("Ao salvar, o fluxo passa a «Seguir mesmo com a equipe atendendo»: nos outros modos, a própria mensagem da equipe interromperia o fluxo antes do primeiro envio.")}
+                  </p>
+                )}
+              </div>
+              <div className="space-y-2">
                 <Label htmlFor="trigger-reentrada">{t("Recomeçar no máximo a cada __ horas")}</Label>
                 <Input
                   id="trigger-reentrada"
@@ -440,6 +499,35 @@ export function TriggerConfigControl({ flowId, triggerConfig }: Props) {
                   </p>
                 )}
               </div>
+              <div className="space-y-2">
+                <Label htmlFor="trigger-publico">{t("Público deste fluxo (opcional)")}</Label>
+                <Textarea
+                  id="trigger-publico"
+                  rows={2}
+                  maxLength={MAX_PUBLICO}
+                  placeholder={t("ex.: empresas, não pessoas físicas")}
+                  value={form.publico}
+                  onChange={(e) => setForm((f) => ({ ...f, publico: e.target.value }))}
+                />
+                <p className="text-xs text-muted-foreground">
+                  {t("Antes da primeira mensagem, o agente lê a conversa e não envia a quem está fora deste público.")}
+                </p>
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="trigger-etiqueta-fora">{t("Etiqueta para quem está fora do público (opcional)")}</Label>
+                <Input
+                  id="trigger-etiqueta-fora"
+                  maxLength={TAMANHO_MAXIMO_DA_TAG}
+                  disabled={!form.publico.trim()}
+                  placeholder={t("ex.: outro-fluxo")}
+                  value={form.etiquetaForaDoPublico}
+                  // Uma etiqueta só: o campo de segmentos do outro fluxo separa por vírgula.
+                  onChange={(e) => setForm((f) => ({ ...f, etiquetaForaDoPublico: e.target.value.replace(/,/g, "") }))}
+                />
+                <p className="text-xs text-muted-foreground">
+                  {t("O contato recebe esta etiqueta. Um fluxo de silêncio ativo com ela nos segmentos, escolhido num agente publicado com follow-up habilitado, o pega quando o silêncio do contato está entre o tempo desse fluxo e 24 horas a mais, e só se o contato calou depois de esse fluxo entrar no ar. Dê a ele um tempo igual ou maior que o deste. Se nenhum fluxo assim usar a etiqueta, o motivo na fila avisa.")}
+                </p>
+              </div>
             </>
           )}
 
@@ -453,15 +541,21 @@ export function TriggerConfigControl({ flowId, triggerConfig }: Props) {
             />
           </div>
 
+          {/* Altura automática com piso: o rótulo longo quebra em duas linhas
+              em vez de vazar do painel de 320 px. */}
           <Button
             type="button"
             size="sm"
-            className="w-full"
-            disabled={!dirty || thresholdInvalid || stageInvalid || reentradaInvalid || update.isPending}
+            className="h-auto min-h-11 w-full whitespace-normal py-2 text-center lg:h-auto lg:min-h-8"
+            disabled={(!dirty && !passaASeguir) || thresholdInvalid || stageInvalid || reentradaInvalid || update.isPending}
             onClick={onSave}
             data-testid="trigger-config-save"
           >
-            {update.isPending ? t("Salvando…") : t("Salvar gatilho")}
+            {update.isPending
+              ? t("Salvando…")
+              : passaASeguir
+                ? t("Salvar e passar a «Seguir mesmo com a equipe atendendo»")
+                : t("Salvar gatilho")}
           </Button>
           <p className="text-xs text-muted-foreground">{t("Vale na hora, no fluxo que está no ar.")}</p>
         </div>

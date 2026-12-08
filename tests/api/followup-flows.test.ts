@@ -503,6 +503,50 @@ describe("PATCH /api/v1/ai/followup-flows/:id", () => {
     expect(body.data.name).toBe("Novo nome");
   });
 
+  describe("«só depois da equipe» exige «Seguir mesmo com a equipe atendendo» (o estado final decide)", () => {
+    const COM_O_FILTRO = { kind: "silence", params: { threshold_minutes: 2880, so_depois_da_equipe: true } };
+    const ID = "33333333-3333-4333-8333-333333333333";
+
+    async function recusado(res: Response) {
+      expect(res.status).toBe(422);
+      const body = (await res.json()) as { error: { code: string; message: string } };
+      expect(body.error.code).toBe("trigger_handoff_conflict");
+      expect(body.error.message).toContain("Seguir mesmo com a equipe atendendo");
+      expect(vi.mocked(audit)).not.toHaveBeenCalled();
+    }
+
+    it("ligar o filtro num fluxo que pausa quando a equipe assume → 422, nada gravado", async () => {
+      const linha = pointerRow();
+      session("manager", makeDb([linha], []));
+      const { PATCH } = await import("@/app/api/v1/ai/followup-flows/[id]/route");
+      await recusado(await PATCH(req("PATCH", { trigger_config: COM_O_FILTRO }), ctx(ID)));
+      expect(linha.trigger_config).toEqual({ kind: "manual" });
+    });
+
+    it("patch só da regra: trocar «Seguir» por cancelar com o filtro ligado → 422, a regra fica", async () => {
+      const linha = pointerRow({ handoff_policy: "allow", trigger_config: COM_O_FILTRO });
+      session("manager", makeDb([linha], []));
+      const { PATCH } = await import("@/app/api/v1/ai/followup-flows/[id]/route");
+      await recusado(await PATCH(req("PATCH", { handoff_policy: "cancel" }), ctx(ID)));
+      expect(linha.handoff_policy).toBe("allow");
+    });
+
+    it("o filtro e «Seguir» no mesmo patch → 200, grava os dois", async () => {
+      const linha = pointerRow();
+      session("manager", makeDb([linha], []));
+      const { PATCH } = await import("@/app/api/v1/ai/followup-flows/[id]/route");
+      const res = await PATCH(req("PATCH", { trigger_config: COM_O_FILTRO, handoff_policy: "allow" }), ctx(ID));
+      expect(res.status).toBe(200);
+      expect(linha).toMatchObject({ handoff_policy: "allow", trigger_config: COM_O_FILTRO });
+    });
+
+    it("patch que não toca gatilho nem regra não é barrado, mesmo com a combinação já gravada", async () => {
+      session("manager", makeDb([pointerRow({ trigger_config: COM_O_FILTRO })], []));
+      const { PATCH } = await import("@/app/api/v1/ai/followup-flows/[id]/route");
+      expect((await PATCH(req("PATCH", { name: "Outro nome" }), ctx(ID))).status).toBe(200);
+    });
+  });
+
   it("nome já usado na mesma org → 409 conflict", async () => {
     const db = makeDb(
       [

@@ -128,6 +128,39 @@ describe("descreveEvento", () => {
     expect(descreveEvento(evento({ event_type: "action_sent", payload: {} }), nos, "pt-BR").detalhe).toBeNull();
   });
 
+  it("primeiro envio que saiu sem a leitura da conversa (porteiro) é dito no detalhe, nos dois idiomas", () => {
+    const semLeitura = evento({ event_type: "action_sent", payload: { porteiro: "sem_leitura" } });
+    expect(descreveEvento(semLeitura, nos, "pt-BR").detalhe).toBe(
+      "sem ler a conversa antes: a leitura falhou e a mensagem saiu mesmo assim",
+    );
+    expect(descreveEvento(semLeitura, nos, "es").detalhe).toBe(
+      "sin leer la conversación antes: la lectura falló y el mensaje salió igual",
+    );
+    const juntas = evento({ event_type: "action_sent", payload: { via: "modelo_de_reserva", porteiro: "sem_leitura" } });
+    expect(descreveEvento(juntas, nos, "pt-BR").detalhe).toBe(
+      "pelo modelo de reserva: a IA não escreveu a mensagem; sem ler a conversa antes: a leitura falhou e a mensagem saiu mesmo assim",
+    );
+  });
+
+  it("primeiro envio que saiu porque a promessa já esperou o limite (porteiro) é dito no detalhe, nos dois idiomas", () => {
+    const teto = evento({ event_type: "action_sent", payload: { porteiro: "teto_da_espera" } });
+    expect(descreveEvento(teto, nos, "pt-BR").detalhe).toBe("a promessa já tinha esperado o limite, e a mensagem saiu");
+    expect(descreveEvento(teto, nos, "es").detalhe).toBe("la promesa ya había esperado el límite, y el mensaje salió");
+  });
+
+  it("a espera do porteiro (promessa no prazo) diz quando relê e por quê, nos dois idiomas", () => {
+    const espera = evento({
+      event_type: "action_deferred",
+      payload: { until: "2026-12-09T12:00:00.000Z", reason: "porteiro_espera", motivo: "o contato ficou de pagar amanhã" },
+    });
+    const pt = descreveEvento(espera, nos, "pt-BR");
+    expect(pt.titulo).toBe("Esperou: o agente leu a conversa e viu uma promessa no prazo");
+    expect(pt.detalhe).toMatch(/^lê a conversa de novo em .+; o contato ficou de pagar amanhã$/);
+    expect(descreveEvento(espera, nos, "es").detalhe).toMatch(/^vuelve a leer la conversación el .+; o contato ficou de pagar amanhã$/);
+    // Não é a janela de horário: a frase da janela não aparece.
+    expect(pt.detalhe).not.toContain("janela");
+  });
+
   it("segurar pelo retorno agendado é dito como espera, não como falha", () => {
     const r = descreveEvento(
       evento({ event_type: "held_by_return", payload: { next_eval_at: "2026-10-03T12:00:00.000Z" } }),
@@ -136,6 +169,39 @@ describe("descreveEvento", () => {
     );
     expect(r.titulo).toBe("Segurou o fluxo por causa de um retorno agendado");
     expect(r.detalhe).toMatch(/^volta a andar em .+, depois do retorno$/);
+  });
+
+  it("o passo de IA segurado pelo teto de envios do número diz o teto e quando tenta de novo, com espanhol", () => {
+    for (const reason of ["warmup_cap", "daily_cap"]) {
+      for (const idioma of ["pt-BR", "es"] as const) {
+        const r = descreveEvento(
+          evento({ event_type: EVENTO_ACAO_ADIADA, payload: { until: "2026-12-11T07:00:00.000Z", reason } }),
+          nos,
+          idioma,
+        );
+        expect(r.titulo).toBe("Segurou o envio: o número atingiu o limite de mensagens de hoje");
+        expect(DICIONARIO[r.titulo]?.es).toBeTruthy();
+        expect(r.detalhe).not.toContain("{ate}");
+        expect(r.detalhe).not.toContain("janela");
+        if (idioma === "pt-BR") expect(r.detalhe).toMatch(/^tenta de novo em /);
+      }
+    }
+  });
+
+  it("o passo adiado que um retorno segurou na volta é dito como o held_by_return, com espanhol", () => {
+    for (const idioma of ["pt-BR", "es"] as const) {
+      const r = descreveEvento(
+        evento({ event_type: EVENTO_ACAO_ADIADA, payload: { until: "2026-12-10T11:30:00.000Z", reason: "retorno" } }),
+        nos,
+        idioma,
+      );
+      expect(r.titulo).toBe("Segurou o fluxo por causa de um retorno agendado");
+      expect(DICIONARIO[r.titulo]?.es).toBeTruthy();
+      expect(r.detalhe).not.toContain("{ate}");
+      expect(r.detalhe).not.toContain("janela");
+      if (idioma === "pt-BR") expect(r.detalhe).toMatch(/^volta a andar em .+, depois do retorno$/);
+      else expect(r.detalhe).not.toContain("volta a andar");
+    }
   });
 
   it("a falha carrega a mensagem E o passo — nunca uma sem a outra", () => {
