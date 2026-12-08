@@ -43,14 +43,30 @@ afterAll(async () => {
 
 const SILENCIO = { kind: "silence", params: { threshold_minutes: 180 } };
 
-async function outroFluxo(org: string, trigger: unknown, status = "active") {
+/** Outro fluxo da organização; `armado`: um agente publicado com follow-up habilitado o escolhe (o gate da varredura). */
+async function outroFluxo(org: string, trigger: unknown, status = "active", armado = true) {
   const versao = (await pool.query<{ id: string }>(
     `insert into followup_flow_versions (organization_id, graph) values ($1, $2) returning id`,
     [org, JSON.stringify({ nodes: [], edges: [] })],
   )).rows[0]!.id;
-  await pool.query(
-    `insert into followup_flow_pointers (organization_id, name, status, active_version_id, trigger_config) values ($1, $2, $3, $4, $5)`,
+  const ponteiro = (await pool.query<{ id: string }>(
+    `insert into followup_flow_pointers (organization_id, name, status, active_version_id, trigger_config) values ($1, $2, $3, $4, $5) returning id`,
     [org, `Outro ${randomUUID()}`, status, versao, JSON.stringify(trigger)],
+  )).rows[0]!.id;
+  if (!armado) return;
+  const canal = (await pool.query<{ id: string }>(
+    `insert into channel_sessions (organization_id, provider, waha_session_name, status, webhook_secret_encrypted)
+     values ($1, 'waha', $2, 'WORKING', '\\x00'::bytea) returning id`,
+    [org, `porteiro-${randomUUID()}`],
+  )).rows[0]!.id;
+  const agente = (await pool.query<{ id: string }>(
+    `insert into ai_agents (organization_id, name, system_prompt) values ($1, $2, 'Prompt') returning id`,
+    [org, `Agente ${randomUUID()}`],
+  )).rows[0]!.id;
+  await pool.query(
+    `insert into ai_agent_versions (organization_id, agent_id, version_number, system_prompt, provider, model, channel_session_id, status, followup)
+     values ($1, $2, 1, 'Prompt', 'anthropic', 'claude-sonnet-4-6', $3, 'published', $4)`,
+    [org, agente, canal, { enabled: true, flow_pointer_ids: [ponteiro] }],
   );
 }
 
@@ -98,9 +114,27 @@ describe("porteiroPendente — contra o baseline", () => {
     await pool.query(`update followup_enrollments set started_at = '2026-11-20T12:00:00Z' where organization_id = $1 and id = $2`, [c.org, c.inscricao]);
     expect(await porteiroDaInscricao(pool, c.ids)).toEqual({
       inscritaEm: new Date("2026-11-20T12:00:00Z"),
+      esperas: 0,
       publico: null,
       etiquetaForaDoPublico: null,
     });
+  });
+
+  it("conta só as esperas do porteiro: o adiamento da janela de horário não gasta o teto de esperas", async () => {
+    const c = await cenario(SILENCIO);
+    const adiamento = (chave: string, reason: string) =>
+      pool.query(
+        `insert into followup_enrollment_events (organization_id, enrollment_id, node_id, event_type, payload, idempotency_key)
+         values ($1, $2, 'primeiro', 'action_deferred', $3, $4)`,
+        [c.org, c.inscricao, { reason, until: "2026-12-10T12:00:00Z" }, chave],
+      );
+    await adiamento("primeiro:0:adiado:job-a", "porteiro_espera");
+    await adiamento("primeiro:0:adiado:job-b", "porteiro_espera");
+    await adiamento("primeiro:0:adiado:job-c", "outside_window");
+    expect((await porteiroDaInscricao(pool, c.ids))?.esperas).toBe(2);
+    // As esperas de outra inscrição não contam.
+    const outra = await cenario(SILENCIO);
+    expect((await porteiroDaInscricao(pool, outra.ids))?.esperas).toBe(0);
   });
 
   it("depois do primeiro action_sent da inscrição, não lê mais", async () => {
@@ -154,6 +188,7 @@ describe("o público do fluxo — contra o baseline", () => {
     const c = await cenario(COM_PUBLICO);
     expect(await porteiroDaInscricao(pool, c.ids)).toEqual({
       inscritaEm: expect.any(Date),
+      esperas: 0,
       publico: "adultos que procuram tratamento de pele",
       etiquetaForaDoPublico: "infantil",
     });
@@ -196,8 +231,10 @@ describe("o público do fluxo — contra o baseline", () => {
       params: { threshold_minutes: 240, segments, ...extra },
     });
     // Não contam: o próprio fluxo (acima), fluxo desligado, gatilho que a
-    // varredura recusa e fluxo de outra organização.
+    // varredura recusa, fluxo que nenhum agente publicado arma e fluxo de outra
+    // organização.
     await outroFluxo(c.org, comAEtiqueta(["infantil"]), "disabled");
+    await outroFluxo(c.org, comAEtiqueta(["infantil"]), "active", false);
     await outroFluxo(c.org, comAEtiqueta(["infantil"], { campo_que_nao_existe: true }));
     const outra = await cenario(SILENCIO);
     await outroFluxo(outra.org, comAEtiqueta(["infantil"]));

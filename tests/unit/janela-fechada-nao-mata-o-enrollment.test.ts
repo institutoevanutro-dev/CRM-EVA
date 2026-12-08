@@ -54,6 +54,7 @@ import {
   type EnrollmentRow,
 } from "@/lib/followup/node-handlers";
 import { completeTurnForEnrollment, type TurnBridgeAdminClient } from "@/lib/followup/turn-bridge";
+import { applyReactivityEvent, type ReactivityAdminClient } from "@/lib/followup/reactivity";
 
 // ---------------------------------------------------------------------------
 // Bloco 1 — o turno REPORTA o adiamento (a origem do silêncio)
@@ -579,6 +580,90 @@ describe("o dead-man da ação mede ociosidade, não espera", () => {
 
     expect(l.enrollment.status).toBe("active");
     expect(l.avisos).toHaveLength(0);
+  });
+
+  it("⭐ a resposta do contato durante a espera do porteiro não gasta o dead-man", async () => {
+    // A espera do porteiro dura dias e acontece quando a conversa anda (uma
+    // promessa no prazo). Com `cancel_on_reply` desligado, cada mensagem do
+    // contato acorda a ação (`acordarPorInbound`). Antes o motor rechecava, e
+    // cada recheck contava para o dead-man: na 8ª mensagem (ou ~11 h depois da
+    // 1ª) a inscrição morria com `action_turn_never_completed`, aviso falso na
+    // Central, e o job da releitura achava a inscrição morta.
+    const l = loja();
+    await l.tick();
+    const QUATRO_DIAS = new Date(SEXTA_18H.getTime() + 4 * 24 * 3_600_000);
+    await completeTurnForEnrollment(
+      l.db,
+      ORG,
+      "enr-1",
+      "a1",
+      { kind: "deferred", until: QUATRO_DIAS, reason: "porteiro_espera", motivo: "o contato ficou de pagar" },
+      l.relogio,
+      "job-1",
+    );
+    const passos = l.enrollment.steps_taken;
+
+    const reacao: ReactivityAdminClient = {
+      loadConversationContactId: async () => LEAD,
+      loadContactBlocked: async () => false,
+      loadLiveEnrollmentsForContact: async () => [
+        {
+          id: l.enrollment.id,
+          status: l.enrollment.status,
+          current_node_id: l.enrollment.current_node_id,
+          steps_taken: l.enrollment.steps_taken,
+          pointer_id: l.enrollment.pointer_id,
+          handoff_policy: "allow",
+          trigger_config: { kind: "silence", params: { threshold_minutes: 240 } },
+          updated_at: l.enrollment.updated_at,
+        },
+      ],
+      insertEnrollmentEvent: (evento) => l.db.insertEnrollmentEvent(evento),
+      updateEnrollment: (id, org, patch) => l.db.updateEnrollment(id, org, patch),
+      agoraNoBanco: async () => l.relogio().toISOString(),
+    };
+    const mensagemDoContato = async (n: number) => {
+      const agora = l.relogio().toISOString();
+      await applyReactivityEvent(reacao, l.relogio, {
+        id: `ev-${n}`,
+        organization_id: ORG,
+        event_type: "message.received",
+        entity_kind: "message",
+        entity_id: null,
+        payload: { contact_id: LEAD, sent_at: agora },
+        metadata: {},
+        consumed_by: [],
+        attempts: 0,
+        created_at: agora,
+      });
+      const resumo = await l.tick();
+      expect(resumo.dead, `inscrição morta na ${n}ª mensagem do contato`).toBe(0);
+    };
+
+    // Uma mensagem no 1º dia e mais 7 seguidas.
+    l.avancaPara(new Date(SEXTA_18H.getTime() + 24 * 3_600_000));
+    for (let n = 1; n <= 8; n++) {
+      await mensagemDoContato(n);
+      l.avancaPara(new Date(l.relogio().getTime() + 60_000));
+    }
+    expect(l.enrollment.next_eval_at, "a mensagem tirou a inscrição da hora da releitura").toBe(QUATRO_DIAS.toISOString());
+
+    for (let i = 0; i < 400 && l.relogio().getTime() < QUATRO_DIAS.getTime(); i++) {
+      const resumo = await l.tick();
+      expect(resumo.dead, `inscrição morta ${i} ticks depois das mensagens`).toBe(0);
+      const proximo = l.enrollment.next_eval_at;
+      const salto = proximo !== null ? Math.max(Date.parse(proximo), l.relogio().getTime() + 60_000) : l.relogio().getTime() + 60_000;
+      l.avancaPara(new Date(Math.min(salto, QUATRO_DIAS.getTime())));
+    }
+
+    expect(l.enrollment.status).toBe("active");
+    expect(l.enrollment.steps_taken, "a espera virou passo").toBe(passos);
+    expect(l.events.filter((e) => e.event_type === "action_recheck")).toHaveLength(0);
+    expect(l.avisos).toHaveLength(0);
+
+    // No 4º dia o job da releitura acha a inscrição viva, e o envio fecha o passo.
+    await completeTurnForEnrollment(l.db, ORG, "enr-1", "a1", { kind: "sent" }, l.relogio, "job-1");
+    expect(l.enrollment.current_node_id).toBe("e1");
   });
 
   it("controle: sem adiamento nenhum, o dead-man continua matando o turno que nunca fecha", async () => {

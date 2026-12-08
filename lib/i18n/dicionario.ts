@@ -2506,8 +2506,8 @@ export const DICIONARIO: Traducoes = {
   },
   "Etiqueta para quem está fora do público (opcional)": { es: "Etiqueta para quien está fuera del público (opcional)" },
   "ex.: outro-fluxo": { es: "ej.: otro-flujo" },
-  "O contato recebe esta etiqueta. Um fluxo de silêncio ativo com ela nos segmentos o pega quando o silêncio do contato está entre o tempo desse fluxo e 24 horas a mais, e só se o contato calou depois de esse fluxo entrar no ar. Dê a ele um tempo igual ou maior que o deste. Se nenhum fluxo ativo usar a etiqueta, o motivo na fila avisa.": {
-    es: "El contacto recibe esta etiqueta. Un flujo de silencio activo con ella en los segmentos lo toma cuando el silencio del contacto está entre el tiempo de ese flujo y 24 horas más, y solo si el contacto se calló después de que ese flujo entró en funcionamiento. Dale un tiempo igual o mayor que el de este. Si ningún flujo activo usa la etiqueta, el motivo en la cola lo avisa.",
+  "O contato recebe esta etiqueta. Um fluxo de silêncio ativo com ela nos segmentos, escolhido num agente publicado com follow-up habilitado, o pega quando o silêncio do contato está entre o tempo desse fluxo e 24 horas a mais, e só se o contato calou depois de esse fluxo entrar no ar. Dê a ele um tempo igual ou maior que o deste. Se nenhum fluxo assim usar a etiqueta, o motivo na fila avisa.": {
+    es: "El contacto recibe esta etiqueta. Un flujo de silencio activo con ella en los segmentos, elegido en un agente publicado con el seguimiento habilitado, lo toma cuando el silencio del contacto está entre el tiempo de ese flujo y 24 horas más, y solo si el contacto se calló después de que ese flujo entró en funcionamiento. Dale un tiempo igual o mayor que el de este. Si ningún flujo así usa la etiqueta, el motivo en la cola lo avisa.",
   },
   "Número inteiro de horas, de 1 a": { es: "Número entero de horas, de 1 a" },
   "Cancelar se o lead responder": { es: "Cancelar si el lead responde" },
@@ -8819,6 +8819,7 @@ export const DICIONARIO: Traducoes = {
   "viram o número da volta.": { es: "se vuelven el número de la vuelta." },
   "pelo modelo de reserva: a IA não escreveu a mensagem": { es: "por la plantilla de respaldo: la IA no escribió el mensaje" },
   "sem ler a conversa antes: a leitura falhou e a mensagem saiu mesmo assim": { es: "sin leer la conversación antes: la lectura falló y el mensaje salió igual" },
+  "a promessa já tinha esperado o limite, e a mensagem saiu": { es: "la promesa ya había esperado el límite, y el mensaje salió" },
   "Sequência encerrada: uma pessoa da equipe está atendendo esta conversa.": { es: "Secuencia finalizada: una persona del equipo está atendiendo esta conversación." },
   "A IA não enviou a mensagem e o modelo de reserva também foi recusado pelas regras do atendimento.": { es: "La IA no envió el mensaje y la plantilla de respaldo también fue rechazada por las reglas de atención." },
   "Variáveis do contato:": { es: "Variables del contacto:" },

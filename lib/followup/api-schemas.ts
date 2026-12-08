@@ -61,8 +61,10 @@ export const triggerConfigSchema = z.discriminatedUnion("kind", [
       // Para quem é o fluxo, em palavras do dono. O porteiro do primeiro envio
       // (`followup-porteiro.ts`) lê a conversa e não envia a quem está fora.
       publico: z.string().trim().min(1).max(PUBLICO_MAX).optional(),
-      // A etiqueta que o contato fora do público recebe; um fluxo com ela nos
-      // segmentos passa a cuidar dele. Só vale com `publico`.
+      // A etiqueta que o contato fora do público recebe. Outro fluxo de silêncio
+      // com ela nos segmentos só o pega nas condições da varredura (ver "O
+      // PÚBLICO DO FLUXO" em `followup-porteiro.ts`); se nenhum fluxo armado a
+      // usa, o motivo da recusa avisa. Só vale com `publico`.
       etiqueta_fora_do_publico: z.string().trim().min(1).max(TAMANHO_MAXIMO_DA_TAG).optional(),
       // Só inscreve quem a equipe atendeu por último: a nossa última mensagem
       // depois da última do contato foi escrita por uma pessoa

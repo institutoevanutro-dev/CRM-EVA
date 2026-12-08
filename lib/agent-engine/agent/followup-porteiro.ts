@@ -56,7 +56,8 @@
  * envio (o mesmo adiamento da janela de horário) e lê a conversa de novo no
  * momento combinado, ou 24 h depois da promessa sem data; vencida, é silêncio
  * comum e a mensagem sai. Cada espera vai de 1 h a 7 dias, e o porteiro não
- * espera além de 30 dias desde a inscrição: passado isso, a mensagem sai.
+ * espera além de 30 dias desde a inscrição nem mais de 5 vezes (cada espera é
+ * uma leitura paga): passado isso, a mensagem sai, marcada `teto_da_espera`.
  *
  * ═══ O PÚBLICO DO FLUXO (opcional) ═══
  *
@@ -68,8 +69,10 @@
  * com o motivo. Um fluxo de silêncio ativo com essa etiqueta nos segmentos o
  * pega numa varredura seguinte, se o silêncio dele ainda couber no tempo desse
  * fluxo (até `FOLLOWUP_SILENCIO_ATRASO_MAXIMO_HORAS` além do limiar dele, sem
- * retroativo). Quando nenhum outro fluxo de silêncio ativo usa a etiqueta, o
- * motivo diz isso: a passagem é configuração do dono, e a falha dela aparece.
+ * retroativo) e se um agente publicado com follow-up habilitado o escolheu (o
+ * gate da varredura). Quando nenhum outro fluxo assim usa a etiqueta, o motivo
+ * diz isso: a passagem é configuração do dono, e a falha dela aparece. Se a
+ * consulta desse aviso falhar, a recusa segue sem ele.
  * Falha ao pôr a etiqueta NÃO é falha de leitura: a leitura já disse "fora do
  * público", e sair o passo seria o defeito que o campo existe para evitar. Ela
  * lança como qualquer erro de banco do turno, e a fila tenta de novo.
@@ -107,6 +110,8 @@ export async function porteiroPendente(
 export interface FluxoDoPorteiro {
   /** `started_at`: conta o teto das esperas por promessa. */
   inscritaEm: Date | null;
+  /** Quantas vezes o porteiro já adiou o envio nesta inscrição. */
+  esperas: number;
   publico: string | null;
   /** Já normalizada como etiqueta de contato; só existe com `publico`. */
   etiquetaForaDoPublico: string | null;
@@ -120,6 +125,7 @@ export async function porteiroDaInscricao(
   const { rows } = await db.query<{
     porteiro_pendente: boolean | null;
     inscrita_em?: string | Date | null;
+    esperas?: number | string | null;
     publico?: string | null;
     etiqueta_fora_do_publico?: string | null;
   }>(
@@ -132,6 +138,11 @@ export async function porteiroDaInscricao(
                              where l.organization_id = e.organization_id
                                and l.job_id = $3) as porteiro_pendente,
             e.started_at as inscrita_em,
+            (select count(*) from followup_enrollment_events ev
+              where ev.organization_id = e.organization_id
+                and ev.enrollment_id = e.id
+                and ev.event_type = 'action_deferred'
+                and ev.payload->>'reason' = '${MOTIVO_DA_ESPERA_DO_PORTEIRO}')::int as esperas,
             p.trigger_config->'params'->>'publico' as publico,
             p.trigger_config->'params'->>'etiqueta_fora_do_publico' as etiqueta_fora_do_publico
        from followup_enrollments e
@@ -145,6 +156,7 @@ export async function porteiroDaInscricao(
   const etiqueta = publico && linha.etiqueta_fora_do_publico ? normalizarTag(linha.etiqueta_fora_do_publico) : '';
   return {
     inscritaEm: linha.inscrita_em ? new Date(linha.inscrita_em) : null,
+    esperas: Number(linha.esperas ?? 0),
     publico,
     etiquetaForaDoPublico: etiqueta || null,
   };
@@ -163,14 +175,17 @@ export const ESPERA_MINIMA_HORAS = 1;
 export const ESPERA_MAXIMA_HORAS = 7 * 24;
 /** Teto de todas as esperas, contado da inscrição: depois dele, a mensagem sai. */
 export const ESPERA_TOTAL_MAXIMA_DIAS = 30;
+/** Teto de esperas por inscrição: cada uma é uma leitura paga, e 30 dias de esperas de 1 h davam ~720. */
+export const ESPERAS_MAXIMAS = 5;
 /** O `reason` do adiamento (`action_deferred`) quando quem adia é o porteiro. */
 export const MOTIVO_DA_ESPERA_DO_PORTEIRO = 'porteiro_espera';
 
 /**
  * Quando ler de novo: daqui a `esperarHoras`, sem passar do teto contado da
- * inscrição. `null` = o teto já venceu, e a mensagem sai.
+ * inscrição. `null` = um dos tetos venceu (30 dias ou `ESPERAS_MAXIMAS`), e a mensagem sai.
  */
-export function quandoLerDeNovo(esperarHoras: number, inscritaEm: Date | null, agora: Date): Date | null {
+export function quandoLerDeNovo(esperarHoras: number, inscritaEm: Date | null, agora: Date, esperas = 0): Date | null {
+  if (esperas >= ESPERAS_MAXIMAS) return null;
   const teto = (inscritaEm ?? agora).getTime() + ESPERA_TOTAL_MAXIMA_DIAS * 24 * 3_600_000;
   if (teto <= agora.getTime()) return null;
   return new Date(Math.min(agora.getTime() + esperarHoras * 3_600_000, teto));
@@ -277,14 +292,14 @@ export function textoDaRecusaDoPorteiro(motivo: string): string {
 
 /**
  * A recusa por público: o motivo do agente e, quando houve, a etiqueta que o
- * contato recebeu. `semFluxo`: nenhum outro fluxo de silêncio ativo usa a
+ * contato recebeu. `semFluxo`: nenhum outro fluxo que a varredura arme usa a
  * etiqueta, e a equipe precisa saber que ela não leva o contato a lugar nenhum.
  */
 export function textoForaDoPublico(motivo: string, etiqueta: string | null, semFluxo = false): string {
   const base = textoDaRecusaDoPorteiro(`o contato está fora do público deste fluxo (${motivo})`);
   if (!etiqueta) return `${base}.`;
   return semFluxo
-    ? `${base}; recebeu a etiqueta "${etiqueta}", mas nenhum outro fluxo de silêncio ativo usa essa etiqueta nos segmentos.`
+    ? `${base}; recebeu a etiqueta "${etiqueta}", mas nenhum outro fluxo de silêncio ativo, escolhido num agente publicado com follow-up habilitado, usa essa etiqueta nos segmentos.`
     : `${base}; recebeu a etiqueta "${etiqueta}".`;
 }
 
@@ -292,7 +307,9 @@ export function textoForaDoPublico(motivo: string, etiqueta: string | null, semF
  * Algum OUTRO fluxo de silêncio ativo da organização tem esta etiqueta nos
  * segmentos? Lido com a MESMA régua da varredura (`loadActiveSilencePointers`):
  * ponteiro ativo com versão, gatilho que passa no `triggerConfigSchema`, cada
- * segmento pela `normalizarTag`. Não garante a passagem (o silêncio ainda tem de
+ * segmento pela `normalizarTag`, e o gate do agente
+ * (`isPointerEnabledForAutomaticTrigger`: um agente publicado com follow-up
+ * habilitado escolheu o fluxo). Não garante a passagem (o silêncio ainda tem de
  * caber no tempo do outro fluxo), mas o "não" é certo: sem nenhum, a etiqueta
  * não leva o contato a lugar nenhum.
  */
@@ -307,7 +324,15 @@ export async function algumFluxoUsaAEtiqueta(
         and p.status = 'active'
         and p.active_version_id is not null
         and p.id is distinct from (select e.pointer_id from followup_enrollments e
-                                    where e.organization_id = $1 and e.id = $2)`,
+                                    where e.organization_id = $1 and e.id = $2)
+        -- O gate da varredura (agent-followup-gate.ts): sem agente publicado
+        -- com follow-up habilitado escolhendo este fluxo, ele não arma.
+        and exists (select 1 from ai_agent_versions v
+                     where v.organization_id = p.organization_id
+                       and v.status = 'published'
+                       and v.followup->'enabled' = 'true'::jsonb
+                       and jsonb_typeof(v.followup->'flow_pointer_ids') = 'array'
+                       and v.followup->'flow_pointer_ids' ? p.id::text)`,
     [input.organizationId, input.enrollmentId],
   );
   return rows.some((r) => {

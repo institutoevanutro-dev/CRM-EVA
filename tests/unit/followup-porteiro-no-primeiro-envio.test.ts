@@ -11,7 +11,8 @@
  *    sai, e o motivo encerra a inscrição;
  *  - PROMESSA no prazo (o contato ficou de mandar o comprovante, a equipe ficou
  *    de ligar) → nada sai agora: o envio é adiado e a conversa é lida de novo na
- *    hora combinada, sem passar do teto contado da inscrição;
+ *    hora combinada, sem passar do teto contado da inscrição nem de 5 esperas
+ *    (teto vencido: a mensagem sai, marcada `teto_da_espera`);
  *  - promessa vencida ou silêncio comum → sai como hoje;
  *  - a leitura falhou → a fila tenta de novo; na última tentativa (ou com erro
  *    que não melhora tentando) o passo sai como antes, marcado `sem_leitura`;
@@ -19,7 +20,8 @@
  *    contato não é desse público → nada sai, e ele recebe a etiqueta
  *    configurada para um fluxo dela o pegar. A marca vale mesmo sem `enviar`
  *    na resposta (lê-la como ilegível levaria à falha aberta, que envia), e o
- *    motivo avisa quando nenhum outro fluxo de silêncio ativo usa a etiqueta.
+ *    motivo avisa quando nenhum outro fluxo que a varredura arme usa a etiqueta
+ *    (se essa consulta falhar, a recusa segue sem o aviso).
  *
  * Toda conversa daqui é inventada.
  */
@@ -33,6 +35,7 @@ import type * as BeforeSendModule from '@/lib/agent-engine/guardrails/before-sen
 import type { LeadContext, LeadContextMessage } from '@/lib/agent-engine/edge/crm/get-lead-context';
 import type { JobRow } from '@/lib/agent-engine/queue/queue';
 import {
+  ESPERAS_MAXIMAS,
   ESPERA_MAXIMA_HORAS,
   ESPERA_TOTAL_MAXIMA_DIAS,
   buildPorteiroMessage,
@@ -105,11 +108,14 @@ function fakePool(
     pendente?: boolean;
     is_blocked?: boolean;
     inscritaEm?: Date;
+    esperas?: number;
     publico?: string;
     etiqueta?: string;
     etiquetaFalha?: boolean;
     /** `trigger_config` dos OUTROS fluxos ativos; ausente = um fluxo de silêncio com a etiqueta. */
     outrosFluxos?: unknown[];
+    /** A consulta dos outros fluxos falha (banco fora do ar). */
+    outrosFluxosFalha?: boolean;
   } = {},
 ) {
   const query = vi.fn(async (sql: string, _params?: unknown[]): Promise<{ rows: Array<Record<string, unknown>>; rowCount?: number }> => {
@@ -117,6 +123,7 @@ function fakePool(
       return { rows: [{
         porteiro_pendente: e.pendente ?? true,
         inscrita_em: (e.inscritaEm ?? new Date(Date.now() - HORA)).toISOString(),
+        esperas: e.esperas ?? 0,
         publico: e.publico ?? null,
         etiqueta_fora_do_publico: e.etiqueta ?? null,
       }] };
@@ -126,6 +133,7 @@ function fakePool(
       return { rows: [{ resultado: { tags: ['retomada', e.etiqueta], adicionadas: [e.etiqueta] }, evento: 'evento-1' }] };
     }
     if (sql.includes('p.id is distinct from')) {
+      if (e.outrosFluxosFalha) throw new Error('banco indisponível');
       const outros = e.outrosFluxos ?? [{ kind: 'silence', params: { threshold_minutes: 240, segments: [e.etiqueta] } }];
       return { rows: outros.map((trigger_config) => ({ trigger_config })) };
     }
@@ -368,7 +376,23 @@ describe('worker: promessa no prazo adia e relê; nunca encerra o lead frio', ()
     const pool = fakePool({ inscritaEm });
     await criarHandler(d.deps)(job({ fixed_body: 'Oi' }), pool, ctx);
     expect(d.send).toHaveBeenCalledTimes(1);
-    expect(resultado(d.complete)).toEqual({ kind: 'sent' });
+    expect(resultado(d.complete)).toEqual({ kind: 'sent', porteiro: 'teto_da_espera' });
+    expect(reagendado(pool)).toBeNull();
+  });
+
+  it(`o porteiro adia no máximo ${ESPERAS_MAXIMAS} vezes: depois disso a promessa não segura mais, e a mensagem sai`, async () => {
+    // Cada espera é uma leitura paga: sem o teto, 30 dias de esperas de 1 h davam ~720.
+    veredito({ enviar: false, esperar_horas: 1, motivo: 'o contato ficou de dar retorno' });
+    const ainda = deps();
+    await criarHandler(ainda.deps)(job({ fixed_body: 'Oi' }), fakePool({ esperas: ESPERAS_MAXIMAS - 1 }), ctx);
+    expect(resultado(ainda.complete)).toMatchObject({ kind: 'deferred', reason: 'porteiro_espera' });
+
+    veredito({ enviar: false, esperar_horas: 1, motivo: 'o contato ficou de dar retorno' });
+    const d = deps();
+    const pool = fakePool({ esperas: ESPERAS_MAXIMAS });
+    await criarHandler(d.deps)(job({ fixed_body: 'Oi' }), pool, ctx);
+    expect(d.send).toHaveBeenCalledTimes(1);
+    expect(resultado(d.complete)).toEqual({ kind: 'sent', porteiro: 'teto_da_espera' });
     expect(reagendado(pool)).toBeNull();
   });
 
@@ -529,6 +553,15 @@ describe('worker: o público do fluxo (opcional, configurado pelo dono)', () => 
     expect(resultado(d.complete)).toEqual({ kind: 'skipped', reason: textoForaDoPublico('é para uma criança', 'infantil') });
   });
 
+  it('a consulta dos outros fluxos falhou: a recusa segue sem o aviso, sem relançar (o aviso não vale outra leitura)', async () => {
+    veredito({ enviar: false, fora_do_publico: true, motivo: 'é para uma criança' });
+    const d = deps();
+    const pool = fakePool({ publico: PUBLICO, etiqueta: 'infantil', outrosFluxosFalha: true });
+    await criarHandler(d.deps)(job({ fixed_body: 'Oi' }), pool, ctx);
+    expect(d.send).not.toHaveBeenCalled();
+    expect(resultado(d.complete)).toEqual({ kind: 'skipped', reason: textoForaDoPublico('é para uma criança', 'infantil') });
+  });
+
   it('falhar ao pôr a etiqueta NÃO abre: lança como erro de banco, e nada sai nem na última tentativa', async () => {
     veredito({ enviar: false, fora_do_publico: true, motivo: 'é para uma criança' });
     const d = deps();
@@ -589,6 +622,8 @@ describe('peças puras do porteiro', () => {
     expect(quandoLerDeNovo(48, quase, agora)).toEqual(new Date(agora.getTime() + 6 * HORA));
     expect(quandoLerDeNovo(48, new Date(agora.getTime() - ESPERA_TOTAL_MAXIMA_DIAS * dia), agora)).toBeNull();
     expect(quandoLerDeNovo(10, null, agora)).toEqual(new Date(agora.getTime() + 10 * HORA));
+    expect(quandoLerDeNovo(10, null, agora, ESPERAS_MAXIMAS - 1)).toEqual(new Date(agora.getTime() + 10 * HORA));
+    expect(quandoLerDeNovo(10, null, agora, ESPERAS_MAXIMAS)).toBeNull();
   });
 
   it('a mensagem ao modelo leva a regra, o agora no fuso e a conversa inteira do contexto', () => {
@@ -623,7 +658,7 @@ describe('peças puras do porteiro', () => {
       'O agente leu a conversa e não enviou: o contato está fora do público deste fluxo (é para uma criança); recebeu a etiqueta "infantil".',
     );
     expect(textoForaDoPublico('é para uma criança', 'infantil', true)).toBe(
-      'O agente leu a conversa e não enviou: o contato está fora do público deste fluxo (é para uma criança); recebeu a etiqueta "infantil", mas nenhum outro fluxo de silêncio ativo usa essa etiqueta nos segmentos.',
+      'O agente leu a conversa e não enviou: o contato está fora do público deste fluxo (é para uma criança); recebeu a etiqueta "infantil", mas nenhum outro fluxo de silêncio ativo, escolhido num agente publicado com follow-up habilitado, usa essa etiqueta nos segmentos.',
     );
     expect(textoForaDoPublico('é para uma criança', null)).toBe(
       'O agente leu a conversa e não enviou: o contato está fora do público deste fluxo (é para uma criança).',
@@ -639,9 +674,9 @@ describe('peças puras do porteiro', () => {
     ];
     const query = vi.fn(async (_sql: string, _params: unknown[]) => ({ rows: respostas.shift()! }));
     const ids = { organizationId: ORG, enrollmentId: ENR, jobId: 'job-1' };
-    expect(await porteiroDaInscricao({ query } as never, ids)).toEqual({ inscritaEm: null, publico: PUBLICO, etiquetaForaDoPublico: 'infantil' });
-    expect(await porteiroDaInscricao({ query } as never, ids)).toEqual({ inscritaEm: null, publico: null, etiquetaForaDoPublico: null });
-    expect(await porteiroDaInscricao({ query } as never, ids)).toEqual({ inscritaEm: null, publico: null, etiquetaForaDoPublico: null });
+    expect(await porteiroDaInscricao({ query } as never, ids)).toEqual({ inscritaEm: null, esperas: 0, publico: PUBLICO, etiquetaForaDoPublico: 'infantil' });
+    expect(await porteiroDaInscricao({ query } as never, ids)).toEqual({ inscritaEm: null, esperas: 0, publico: null, etiquetaForaDoPublico: null });
+    expect(await porteiroDaInscricao({ query } as never, ids)).toEqual({ inscritaEm: null, esperas: 0, publico: null, etiquetaForaDoPublico: null });
     expect(await porteiroDaInscricao({ query } as never, ids)).toBeNull();
     expect(query.mock.calls[0]![0]).toContain("trigger_config->'params'->>'publico'");
     expect(query.mock.calls[0]![0]).toContain("trigger_config->'params'->>'etiqueta_fora_do_publico'");
