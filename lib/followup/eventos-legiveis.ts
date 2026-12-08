@@ -466,6 +466,18 @@ export function descreveEvento(
           ...motor,
         };
       }
+      if (p.reason === "retorno") {
+        // `MOTIVO_DO_ADIAMENTO_PELO_RETORNO` (`retorno-segura-o-fluxo.ts`, só
+        // servidor): a volta do passo achou um retorno agendado pelo agente. É o
+        // `held_by_return` do motor, dito do mesmo jeito.
+        return {
+          titulo: "Segurou o fluxo por causa de um retorno agendado",
+          detalhe: ate
+            ? traduzir("volta a andar em {ate}, depois do retorno", idioma as Idioma).replace("{ate}", ate)
+            : null,
+          ...motor,
+        };
+      }
       if (p.reason === "caso_aguardando_equipe") {
         return {
           titulo: "Adiado: a equipe ainda vai responder um caso aberto",
