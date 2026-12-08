@@ -380,7 +380,7 @@ describe("createSupabaseSilenceSweepDb — so_depois_da_equipe ligado na produç
 describe("o teto do silêncio com «só depois da equipe»", () => {
   const H = 3_600_000;
 
-  function varrer(opts: { so?: boolean; entrada: string; fala?: string; agora: string }) {
+  function varrer(opts: { so?: boolean; entrada: string; fala?: string; agora: string; vigencia?: string; acessoDaIa?: string }) {
     const pisos: Array<string | undefined> = [];
     const perguntados: string[][] = [];
     const insert = vi.fn(async () => ({ inserted: true }));
@@ -393,13 +393,20 @@ describe("o teto do silêncio com «só depois da equipe»", () => {
           active_version_id: "v-1",
           threshold_minutes: 2880,
           segments: ["retomar"],
-          active_since: "2026-01-01T00:00:00.000Z",
+          active_since: opts.vigencia ?? "2026-01-01T00:00:00.000Z",
           ...(opts.so ? { so_depois_da_equipe: true } : {}),
         },
       ],
       loadSilentContacts: async (_org, _corte, _segmentos, desde) => {
         pisos.push(desde);
-        return [{ contact_id: "c-1", ultima_entrada_em: opts.entrada, ultima_entrada_gravada_em: opts.entrada }];
+        return [
+          {
+            contact_id: "c-1",
+            ultima_entrada_em: opts.entrada,
+            ultima_entrada_gravada_em: opts.entrada,
+            ...(opts.acessoDaIa ? { acesso_da_ia_desde: opts.acessoDaIa } : {}),
+          },
+        ];
       },
       loadUltimaInscricaoNoPonteiro: async () => new Map(),
       loadContatosComInscricaoViva: async () => new Set(),
@@ -463,6 +470,50 @@ describe("o teto do silêncio com «só depois da equipe»", () => {
     });
     expect(insert).not.toHaveBeenCalled();
     expect(summary.skipped_silencio_antigo).toBe(1);
+  });
+
+  // O dublê não tem a guarda do silêncio desde a nossa resposta: é o caso em
+  // que ela falha aberta, e a varredura fica só com a fala da equipe.
+  it("a fala da equipe mais nova que o limiar (respondeu há 10 minutos) → fica de fora, mesmo sem a guarda vizinha", async () => {
+    const { summary, insert } = await varrer({
+      so: true,
+      entrada: "2026-12-07T11:00:00.000Z",
+      fala: "2026-12-09T12:20:00.000Z",
+      agora: "2026-12-09T12:30:00.000Z",
+    });
+    expect(insert).not.toHaveBeenCalled();
+    expect(summary.skipped_silencio_desde_a_nossa_resposta).toBe(1);
+  });
+
+  // A primeira trava do "sem retroativo" segue medindo a ENTRADA: o mesmo fim
+  // de semana, com o fluxo ligado no domingo 00h, não cobra quem calou antes.
+  it("sem retroativo: a entrada antes da vigência do ponteiro fica de fora, e o piso da leitura é a vigência", async () => {
+    const { summary, insert, pisos, perguntados } = await varrer({
+      so: true,
+      vigencia: "2026-12-06T00:00:00.000Z",
+      entrada: "2026-12-05T21:00:00.000Z",
+      fala: "2026-12-07T12:00:00.000Z",
+      agora: "2026-12-09T12:30:00.000Z",
+    });
+    expect(insert).not.toHaveBeenCalled();
+    expect(summary.skipped_before_activation).toBe(1);
+    expect(pisos).toEqual(["2026-12-06T00:00:00.000Z"]);
+    expect(perguntados, "nem chega a perguntar pela equipe").toEqual([]);
+  });
+
+  it("sem retroativo: a entrada antes do acesso da IA no canal fica de fora (o piso não leva o acesso, que é por conversa)", async () => {
+    const { summary, insert, pisos, perguntados } = await varrer({
+      so: true,
+      acessoDaIa: "2026-12-06T00:00:00.000Z",
+      entrada: "2026-12-05T21:00:00.000Z",
+      fala: "2026-12-07T12:00:00.000Z",
+      agora: "2026-12-09T12:30:00.000Z",
+    });
+    expect(insert).not.toHaveBeenCalled();
+    expect(summary.skipped_before_activation).toBe(1);
+    // A vigência aqui é antiga: o piso é o teto da entrada (domingo 9h30 − 7 dias).
+    expect(pisos).toEqual(["2026-11-29T12:30:00.000Z"]);
+    expect(perguntados).toEqual([]);
   });
 
   it("ponteiro SEM o parâmetro: o teto segue medido pela entrada, e o mesmo fim de semana fica de fora", async () => {

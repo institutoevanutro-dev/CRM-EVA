@@ -272,14 +272,22 @@ export function TriggerConfigControl({ flowId, triggerConfig, handoffPolicy }: P
         form.soDepoisDaEquipe !== saved.soDepoisDaEquipe)) ||
     (form.kind === "stage_change" && form.stageId !== saved.stageId);
 
+  // Com o filtro «só depois da equipe» e pausar/cancelar, o PATCH recusa o
+  // gatilho sozinho, e ir ao seletor da barra fecha o painel e descarta a
+  // edição. O botão leva a regra junto, numa chamada só.
+  const passaASeguir = handoffPolicy !== undefined && soDepoisDaEquipeSemSeguir(toTriggerConfig(form), handoffPolicy);
+
   const onSave = () => {
     if (thresholdInvalid || stageInvalid || reentradaInvalid) return;
-    update.mutate(toTriggerConfig(form), {
-      onSuccess: () => {
-        setSaved(form);
-        setOpen(false);
+    update.mutate(
+      { trigger_config: toTriggerConfig(form), ...(passaASeguir ? { handoff_policy: "allow" as const } : {}) },
+      {
+        onSuccess: () => {
+          setSaved(form);
+          setOpen(false);
+        },
       },
-    });
+    );
   };
 
   // Agrupa por funil preservando a ordem em que as etapas chegaram (ordem do
@@ -465,11 +473,10 @@ export function TriggerConfigControl({ flowId, triggerConfig, handoffPolicy }: P
                 </p>
                 {/* Com pausar/cancelar, a mesma fala da equipe que inscreve o
                     contato barra o primeiro envio (`humano_respondeu` em
-                    bloqueios-obrigatorios.ts): o PATCH recusa salvar, e o aviso
-                    vem antes. A regra é a mesma da rota. */}
-                {handoffPolicy !== undefined && soDepoisDaEquipeSemSeguir(toTriggerConfig(form), handoffPolicy) && (
+                    bloqueios-obrigatorios.ts). O aviso diz o que o botão faz. */}
+                {passaASeguir && (
                   <p className="text-xs text-warning-fg" data-testid="aviso-so-depois-da-equipe">
-                    {t("Para funcionar, mude o seletor da barra do fluxo para «Seguir mesmo com a equipe atendendo». Nos outros modos, a própria mensagem da equipe interrompe o fluxo antes do primeiro envio.")}
+                    {t("Ao salvar, o fluxo passa a «Seguir mesmo com a equipe atendendo»: nos outros modos, a própria mensagem da equipe interromperia o fluxo antes do primeiro envio.")}
                   </p>
                 )}
               </div>
@@ -533,15 +540,21 @@ export function TriggerConfigControl({ flowId, triggerConfig, handoffPolicy }: P
             />
           </div>
 
+          {/* Altura automática com piso: o rótulo longo quebra em duas linhas
+              em vez de vazar do painel de 320 px. */}
           <Button
             type="button"
             size="sm"
-            className="w-full"
+            className="h-auto min-h-11 w-full whitespace-normal py-2 text-center lg:h-auto lg:min-h-8"
             disabled={!dirty || thresholdInvalid || stageInvalid || reentradaInvalid || update.isPending}
             onClick={onSave}
             data-testid="trigger-config-save"
           >
-            {update.isPending ? t("Salvando…") : t("Salvar gatilho")}
+            {update.isPending
+              ? t("Salvando…")
+              : passaASeguir
+                ? t("Salvar e passar a «Seguir mesmo com a equipe atendendo»")
+                : t("Salvar gatilho")}
           </Button>
           <p className="text-xs text-muted-foreground">{t("Vale na hora, no fluxo que está no ar.")}</p>
         </div>

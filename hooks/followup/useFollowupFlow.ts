@@ -147,15 +147,21 @@ export function useRollbackFollowupFlow(id: string) {
   });
 }
 
-/** PATCH trigger_config — controle de gatilho (Manual/Silêncio) na PublishBar. */
+/**
+ * PATCH trigger_config — controle de gatilho (Manual/Silêncio) na PublishBar.
+ * Com `handoff_policy`, as duas mudanças vão no MESMO PATCH: a rota decide o
+ * estado final, e o gatilho sozinho seria recusado. A resposta traz a regra
+ * nova, e o `setQueryData` abaixo a leva à barra.
+ */
 export function useUpdateTriggerConfig(id: string) {
   const t = useT();
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: async (trigger_config: Record<string, unknown>) => {
-      const res = await apiClient.patch<SingleResponse>(`/api/v1/ai/followup-flows/${id}`, {
-        trigger_config,
-      });
+    mutationFn: async (patch: {
+      trigger_config: Record<string, unknown>;
+      handoff_policy?: FollowupFlowDetailRow["handoff_policy"];
+    }) => {
+      const res = await apiClient.patch<SingleResponse>(`/api/v1/ai/followup-flows/${id}`, patch);
       return res.data;
     },
     onSuccess: (updated) => {

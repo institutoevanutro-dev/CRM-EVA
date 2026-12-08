@@ -97,8 +97,10 @@ import { StaleServiceBoundaryError, parseServiceBoundary, assertCurrentServiceBo
  * decisiva da EQUIPE, não da entrada: quem escreveu no sábado e foi respondido
  * na segunda ainda entra. A fala só vale como resposta até
  * `PRAZO_DA_RESPOSTA_DA_EQUIPE_MS` (7 dias) depois da entrada; fora disso,
- * `skipped_silencio_antigo`. A primeira trava (vigência, versão, acesso da IA)
- * segue medindo a entrada. Os outros ponteiros não mudam.
+ * `skipped_silencio_antigo`. O limiar também mede da fala da equipe, sem
+ * depender da guarda anterior, que falha aberta
+ * (`skipped_silencio_desde_a_nossa_resposta`). A primeira trava (vigência,
+ * versão, acesso da IA) segue medindo a entrada. Os outros ponteiros não mudam.
  *
  * agent_id: cada pointer é gateado por `resolveAgentForAutomaticTrigger`, que
  * devolve o agente publicado que ARMA o pointer (menor uuid se >1) — esse
@@ -570,8 +572,15 @@ export async function runSilenceSweep(deps: SilenceSweepDeps): Promise<SilenceSw
           summary.skipped_sem_fala_da_equipe++;
           continue;
         }
-        // A segunda trava medida da fala da equipe, que só é resposta até o prazo.
         const falaEm = Date.parse(falaDaEquipe);
+        // O limiar também mede da fala da equipe: a guarda do silêncio desde a
+        // nossa resposta falha aberta, e sem isto quem a equipe respondeu há
+        // 10 minutos entraria.
+        if (falaEm > Date.parse(cutoffIso)) {
+          summary.skipped_silencio_desde_a_nossa_resposta++;
+          continue;
+        }
+        // A segunda trava medida da fala da equipe, que só é resposta até o prazo.
         if (!(falaEm >= teto && falaEm - (entradaDe.get(contactId) ?? NaN) <= PRAZO_DA_RESPOSTA_DA_EQUIPE_MS)) {
           summary.skipped_silencio_antigo++;
           continue;

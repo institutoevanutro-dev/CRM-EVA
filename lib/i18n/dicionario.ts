@@ -2492,9 +2492,10 @@ export const DICIONARIO: Traducoes = {
   "Conta a mensagem que uma pessoa da equipe escreveu pelo Inbox ou pelo celular. Mensagem da IA, de outro fluxo, lembrete, campanha e resposta automática não contam.": {
     es: "Cuenta el mensaje que una persona del equipo escribió por el Inbox o por el celular. Los mensajes de la IA, de otro flujo, recordatorios, campañas y respuestas automáticas no cuentan.",
   },
-  "Para funcionar, mude o seletor da barra do fluxo para «Seguir mesmo com a equipe atendendo». Nos outros modos, a própria mensagem da equipe interrompe o fluxo antes do primeiro envio.": {
-    es: "Para que funcione, cambia el selector de la barra del flujo a «Seguir aunque el equipo esté atendiendo». En los otros modos, el propio mensaje del equipo interrumpe el flujo antes del primer envío.",
+  "Ao salvar, o fluxo passa a «Seguir mesmo com a equipe atendendo»: nos outros modos, a própria mensagem da equipe interromperia o fluxo antes do primeiro envio.": {
+    es: "Al guardar, el flujo pasa a «Seguir aunque el equipo esté atendiendo»: en los otros modos, el propio mensaje del equipo interrumpiría el flujo antes del primer envío.",
   },
+  "Salvar e passar a «Seguir mesmo com a equipe atendendo»": { es: "Guardar y pasar a «Seguir aunque el equipo esté atendiendo»" },
   "Recomeçar no máximo a cada __ horas": { es: "Reiniciar como máximo cada __ horas" },
   "vazio = sem limite": { es: "vacío = sin límite" },
   "Público deste fluxo (opcional)": { es: "Público de este flujo (opcional)" },

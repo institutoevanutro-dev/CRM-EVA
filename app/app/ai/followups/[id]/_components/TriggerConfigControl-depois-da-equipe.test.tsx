@@ -24,6 +24,8 @@ vi.mock("@/lib/api/client", () => ({
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn(), warning: vi.fn() } }));
 vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (s: string) => s }));
 
+import { type FollowupFlowDetailRow, useFollowupFlow } from "@/hooks/followup/useFollowupFlow";
+
 import { TriggerConfigControl } from "./TriggerConfigControl";
 
 const ROTULO = "Só quando a última mensagem foi de alguém da equipe";
@@ -55,6 +57,8 @@ async function alternarESalvar(
   await user.click(screen.getByTestId("trigger-config-save"));
   await waitFor(() => expect(patchMock).toHaveBeenCalledTimes(1));
   const [, body] = patchMock.mock.calls[0]!;
+  // Sem a regra da equipe na tela (prop ausente), o patch leva só o gatilho.
+  expect(Object.keys(body as object)).toEqual(["trigger_config"]);
   return (body as { trigger_config: { params: Record<string, unknown> } }).trigger_config.params;
 }
 
@@ -86,6 +90,67 @@ describe("gatilho de silêncio · só depois da equipe", () => {
     montar(ligado, "allow");
     await user.click(screen.getByTestId("trigger-config-button"));
     expect(screen.queryByTestId("aviso-so-depois-da-equipe")).toBeNull();
+  });
+
+  it("com «Pausar», ligar o filtro faz o botão levar a regra junto: um PATCH com os dois campos, e nada do que foi editado se perde", async () => {
+    const LINHA: FollowupFlowDetailRow = {
+      id: FLUXO,
+      name: "Retomar atendidos",
+      status: "active",
+      active_version_id: null,
+      draft_graph: null,
+      handoff_policy: "pause",
+      trigger_config: SILENCIO,
+      send_window: null,
+      created_at: "2026-12-01T00:00:00.000Z",
+      updated_at: "2026-12-01T00:00:00.000Z",
+      versions_count: 1,
+      previous_version_id: null,
+    };
+    // A rota grava o patch e devolve a linha inteira, como o `select` do PATCH.
+    patchMock.mockImplementation(async (_url: unknown, body: object) => ({ data: { ...LINHA, ...body } }));
+    // A ligação da tela: a barra e o gatilho leem o fluxo do mesmo cache (FlowCanvas → PublishBar).
+    function Tela() {
+      const { data } = useFollowupFlow(FLUXO, { initialData: LINHA });
+      return (
+        <>
+          <span data-testid="regra-da-barra">{data!.handoff_policy}</span>
+          <TriggerConfigControl flowId={FLUXO} triggerConfig={data!.trigger_config} handoffPolicy={data!.handoff_policy} />
+        </>
+      );
+    }
+    const cliente = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } });
+    const user = userEvent.setup();
+    render(
+      <QueryClientProvider client={cliente}>
+        <Tela />
+      </QueryClientProvider>,
+    );
+
+    await user.click(screen.getByTestId("trigger-config-button"));
+    const minutos = screen.getByLabelText("Minutos de silêncio");
+    await user.clear(minutos);
+    await user.type(minutos, "1440");
+    expect(screen.getByTestId("trigger-config-save")).toHaveTextContent("Salvar gatilho");
+    await user.click(screen.getByLabelText(ROTULO));
+
+    expect(screen.getByTestId("trigger-config-save")).toHaveTextContent("Salvar e passar a «Seguir mesmo com a equipe atendendo»");
+    expect(screen.getByTestId("aviso-so-depois-da-equipe")).toHaveTextContent("Ao salvar, o fluxo passa a «Seguir mesmo com a equipe atendendo»");
+    await user.click(screen.getByTestId("trigger-config-save"));
+
+    await waitFor(() => expect(screen.getByTestId("regra-da-barra")).toHaveTextContent("allow"));
+    expect(patchMock).toHaveBeenCalledTimes(1);
+    expect(patchMock).toHaveBeenCalledWith(`/api/v1/ai/followup-flows/${FLUXO}`, {
+      trigger_config: { kind: "silence", params: { threshold_minutes: 1440, segments: ["retomar"], so_depois_da_equipe: true } },
+      handoff_policy: "allow",
+    });
+
+    // Reaberto, o painel mostra o que foi editado, e com «Seguir» o botão volta ao normal.
+    await user.click(screen.getByTestId("trigger-config-button"));
+    expect(screen.getByLabelText("Minutos de silêncio")).toHaveValue(1440);
+    expect(screen.getByLabelText(ROTULO)).toHaveAttribute("data-state", "checked");
+    expect(screen.queryByTestId("aviso-so-depois-da-equipe")).toBeNull();
+    expect(screen.getByTestId("trigger-config-save")).toHaveTextContent("Salvar gatilho");
   });
 
   it("não existe fora do gatilho de silêncio", async () => {
