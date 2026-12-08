@@ -120,9 +120,17 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<Response> {
   // confirmações repetidas" — e vale igual aqui. Na prática é raro (lead com
   // follow-up agendado está `em_voo`, não `em_risco`, e não recebe proposta),
   // mas o raro acontece quando o agente agenda ENTRE a proposta e o clique.
+  //
+  // Aqui o passo de fluxo re-agendado (espera do porteiro, janela fechada)
+  // CONTA como pendente, ao contrário da leitura de retorno
+  // (`PASSO_DE_FLUXO_NO_PAYLOAD` em `lib/followup/retorno.ts`): ele é um envio
+  // a caminho, e a reativação junto dele seriam duas mensagens. `limit(1)` e não
+  // `maybeSingle()`: com duas linhas (um retorno e um passo adiado) o
+  // `maybeSingle` devolve erro com `data` nulo, que se lia como "nada pendente",
+  // e a reativação saía junto. Erro na leitura também não agenda.
   let envioAgendado = false;
   if (decision === "accept" && contactId) {
-    const { data: pendente } = await supabase
+    const { data: pendentes, error: pendenteErr } = await supabase
       .from("cron_jobs")
       .select("id")
       .eq("organization_id", orgId)
@@ -131,8 +139,8 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<Response> {
       .eq("job_kind", "followup_turn")
       .eq("enabled", true)
       .gt("next_run_at", new Date().toISOString())
-      .maybeSingle();
-    if (!pendente) {
+      .limit(1);
+    if (!pendenteErr && (pendentes ?? []).length === 0) {
       const { error: cronErr } = await supabase.from("cron_jobs").insert({
         organization_id: orgId,
         contact_id: contactId,
