@@ -286,7 +286,11 @@ export function registroDeProducao(): DepsDoAviso["registro"] {
           organizationId: org,
           resourceType: "avisos_ao_responsavel",
           resourceId: aviso.id,
-          metadata: { origem: aviso.origem, responsavel_user_id: aviso.responsavel_user_id },
+          metadata: {
+            origem: aviso.origem,
+            responsavel_user_id: aviso.responsavel_user_id,
+            channel_session_id: aviso.channel_session_id,
+          },
         }),
       ),
   };

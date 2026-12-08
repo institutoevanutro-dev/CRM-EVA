@@ -198,7 +198,7 @@ export function rotuloDaEntrega(e: EntregaDoAviso | null): { chave: string; hora
       if (e.erro === ERRO_ENVIO_INCERTO) return { chave: "aviso talvez enviado: o WhatsApp não confirmou", hora: null };
       // O número existe na equipe, mas não tem conta no WhatsApp (≠ `sem_whatsapp`: sem número cadastrado).
       if (e.erro === ERRO_NUMERO_SEM_WHATSAPP) return { chave: "não avisado: o número não tem WhatsApp", hora: null };
-      // A conversa é de um canal que não manda aviso (ex.: Instagram): nada saiu.
+      // Nenhum número pôde levar o aviso (conversa no Instagram, ou no oficial sem número de texto livre): nada saiu.
       if (e.erro === ERRO_CANAL_SEM_SUPORTE) return { chave: "não avisado: este canal não envia avisos", hora: null };
       // Saiu da fila por tempo. Inclui o aviso reservado por um worker que morreu
       // no meio do envio — então PODE ter saído; o rótulo não promete que não.

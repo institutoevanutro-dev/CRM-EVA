@@ -110,7 +110,8 @@ export interface DepsDoAviso {
     tarefaFechada(org: string, tarefa: TarefaGravada, status: "done" | "cancelled"): Promise<void>;
     avisoEntregue(
       org: string,
-      aviso: { id: string; origem: OrigemDoAviso; responsavel_user_id: string | null },
+      /** `channel_session_id`: o número que ENVIOU, que pode não ser o da conversa. */
+      aviso: { id: string; origem: OrigemDoAviso; responsavel_user_id: string | null; channel_session_id: string },
     ): Promise<void>;
   };
 }
@@ -437,6 +438,7 @@ export async function entregar(
     id: aviso.id,
     origem: aviso.origem,
     responsavel_user_id: aviso.responsavel_user_id,
+    channel_session_id: canal.id,
   });
   return "enviado";
 }
@@ -510,7 +512,7 @@ export async function enviarTeste(deps: DepsDoAviso, org: string, userId: string
   if (!recebeAviso(membro.role)) return { tipo: "nao_atende" };
   if (!membro.whatsapp_avisos) return { tipo: "sem_numero" };
 
-  const canal = await canalDoTeste(deps.db, org);
+  const canal = await primeiroNumeroDeTextoLivre(deps.db, org);
   if (canal.tipo !== "pronto") return { tipo: "sem_canal" };
   // Estourar o teto é desfecho incerto (pode ter saído), como o envio que lança.
   const comTeto: DepsDoAviso["enviar"] = async (o, c, d, t) => {
@@ -906,8 +908,13 @@ type LinhaDoCanal = Record<string, unknown> & { id: string; status: string; arqu
 const COLUNAS_DO_CANAL = `id, status, archived_at is not null as arquivado, ${CHANNEL_SESSION_REF_COLUMNS}`;
 
 /**
- * O número da clínica por onde a conversa anda. Só sai por canal que manda
- * texto livre sem modelo (Decisão do plano 6); os outros terminam em
+ * O número da clínica por onde o aviso sai. Só sai por canal que manda texto
+ * livre sem modelo (Decisão do plano 6). A conversa num número de texto livre
+ * usa o próprio número. A conversa num número que só manda modelo usa o
+ * primeiro número de texto livre da organização (decisão do André, 08/12/2026:
+ * na clínica que atende pelo número oficial, nenhum aviso chegava ao celular).
+ * O ritmo, a janela e a trava são os do número que envia; quem RECEBE continua
+ * decidido pelo número da conversa (`escolherDono`). Sem número de texto livre,
  * `canal_sem_suporte` e o aviso fica na Central.
  */
 async function canalDaConversa(
@@ -923,21 +930,30 @@ async function canalDaConversa(
         and id = (select channel_session_id from conversations where organization_id = $1 and id = $2)`,
     [org, conversationId],
   );
-  return rows[0] ? canalDaLinha(rows[0]) : { tipo: "sem_suporte" };
+  const linha = rows[0];
+  if (!linha) return { tipo: "sem_suporte" };
+  const soModelo =
+    transportaMensagem(linha.provider) &&
+    capabilitiesOf(linha.provider as ChannelProvider).requiresTemplates;
+  return soModelo ? primeiroNumeroDeTextoLivre(db, org) : canalDaLinha(linha);
 }
 
-/** O teste não tem conversa: o primeiro número da clínica, de pé, que o aviso usaria. */
-async function canalDoTeste(db: Queryable, org: string): Promise<CanalDaConversa> {
+/**
+ * O primeiro número de texto livre da organização, não arquivado: o de pé antes
+ * do caído, depois por ordem de criação. Serve ao "Enviar teste" e à conversa
+ * num número que só manda modelo. Só caídos: caído (o aviso espera e tenta de novo).
+ */
+async function primeiroNumeroDeTextoLivre(db: Queryable, org: string): Promise<CanalDaConversa> {
   const { rows } = await db.query<LinhaDoCanal>(
     `select ${COLUNAS_DO_CANAL}
        from channel_sessions
-      where organization_id = $1 and archived_at is null and status = 'WORKING'
-      order by created_at, id`,
+      where organization_id = $1 and archived_at is null
+      order by status = 'WORKING' desc, created_at, id`,
     [org],
   );
   for (const linha of rows) {
     const canal = canalDaLinha(linha);
-    if (canal.tipo === "pronto") return canal;
+    if (canal.tipo !== "sem_suporte") return canal;
   }
   return { tipo: "sem_suporte" };
 }

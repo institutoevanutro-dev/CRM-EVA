@@ -3115,6 +3115,7 @@ Pedido do André: o atendimento que a IA abre tem de ter DONO, e o dono tem de f
 | J46.8 `[P1]` | O caso é resolvido | A tarefa fecha | E2E (dreno + banco) |
 | J46.9 `[P1]` | Fora da janela, sem número, número caído, 3 falhas | O aviso espera ou fica na Central | INVARIANTE (`avisos-ao-responsavel-motor`) |
 | J46.10 `[P1]` | Uma pessoa da equipe clica "passar para pessoa" num caso; ou a IA pede pessoa numa conversa já atribuída | O pedido da equipe não vira tarefa nem WhatsApp (fica na Central); o da IA vai a quem já tem a conversa | INVARIANTE (`avisos-ao-responsavel-motor`) |
+| J46.11 `[P1]` (08/12) | A IA abre um caso numa conversa do número oficial (só modelo) | O aviso sai pelo primeiro número da clínica conectado por QR, com a trava e o ritmo dele; quem recebe segue o número da conversa; a auditoria do aviso entregue grava o número que enviou. Com um número por QR caído e outro de pé, sai pelo de pé. Nenhum número por QR conectado (só caídos): o aviso espera e tenta de novo. Nenhum número por QR: "não avisado: este canal não envia avisos". A conversa num número por QR segue avisando pelo próprio número | INVARIANTE (`avisos-ao-responsavel-motor`) |
 
 **O que esta jornada NÃO tem:** WhatsApp real (o receptor faz o papel do WAHA), Safari de verdade, a IA abrindo o caso e pedindo a pessoa (a spec grava as linhas que o motor da IA gravaria), o lembrete de caso parado pela tela e o fechamento da tarefa do pedido de atendente (cobertos nos invariantes `avisos-ao-responsavel-motor` e `avisos-ao-responsavel-fechamento`).
 
