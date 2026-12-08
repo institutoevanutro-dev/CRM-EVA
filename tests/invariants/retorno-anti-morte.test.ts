@@ -4,6 +4,7 @@ import pg from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { applyScheduleFollowup } from "@/lib/agent-engine/agent/schedule-followup";
+import { scheduleCronJob } from "@/lib/agent-engine/cron/scheduler";
 import { cancelaRetorno, listaRetornos, situacaoDoRetorno } from "@/lib/followup/retorno";
 import { criaRetornoDbPg } from "@/lib/followup/retorno-pg";
 
@@ -241,5 +242,58 @@ describe("o baseline entrega as colunas ao clone (é ele que o self-host aplica)
     expect(
       psql(`select count(*) from pg_indexes where indexname = 'idx_cron_jobs_retorno_vivo';`),
     ).toBe("1");
+  });
+});
+
+describe("o passo de fluxo adiado não é retorno (espera do porteiro, janela fechada)", () => {
+  // Outro contato, para não mexer nos retornos dos blocos acima.
+  const CONTATO_2 = "0102aaaa-4444-4444-8444-000000000002";
+  const LEAD_2 = "0102aaaa-5555-4555-8555-000000000002";
+  let passoId = "";
+
+  beforeAll(async () => {
+    psql(`
+      insert into contacts (id, organization_id, name)
+      values ('${CONTATO_2}', '${ORG_A}', 'Cliente 0102 dois') on conflict (id) do nothing;
+      insert into crm_leads (id, organization_id, pipeline_id, stage_id, contact_id, title, status)
+      values ('${LEAD_2}', '${ORG_A}', '${PIPELINE}', '${STAGE}', '${CONTATO_2}', 'Negócio 0102 dois', 'open')
+      on conflict (id) do nothing;
+    `);
+    // A mesma chamada que `rescheduleReentry` (followup-turn.ts) faz ao adiar o passo.
+    const passo = await scheduleCronJob(pool, ORG_A, {
+      leadId: CONTATO_2,
+      spec: { kind: "at", at: new Date("2026-08-04T18:00:00Z") },
+      jobKind: "followup_turn",
+      payload: { followup_enrollment_id: "insc-0102", node_id: "no-1", reschedule_of: "job-0102" },
+      staggerWindowMs: 0,
+    });
+    passoId = passo.id;
+  });
+
+  it("com o passo adiado, schedule_followup agenda, e a lista não mostra o passo", async () => {
+    const db = criaRetornoDbPg(pool);
+    expect(await db.buscaRetornoVivo(ORG_A, CONTATO_2)).toBeNull();
+
+    const r = await applyScheduleFollowup(
+      pool,
+      { clock: () => AGORA, knobs: JANELA },
+      { tenantId: ORG_A, leadId: CONTATO_2, agentId: AGENTE },
+      { reason: "reconfirmar a consulta", promised_at: DAQUI_A_DOIS_DIAS, promise: "confirmo na quarta", context_snapshot: null },
+    );
+    expect(r.ok).toBe(true);
+
+    const lista = await listaRetornos(db, { orgId: ORG_A, contactId: CONTATO_2 });
+    expect(lista).toHaveLength(1);
+    expect(lista[0]!.id).not.toBe(passoId);
+    expect(psql(`select count(*) from cron_jobs where contact_id = '${CONTATO_2}' and enabled;`)).toBe("2");
+  });
+
+  it("cancelar o passo como retorno é 'não encontrado', e ele segue ligado", async () => {
+    const db = criaRetornoDbPg(pool);
+    expect(await db.buscaPorId(ORG_A, passoId)).toBeNull();
+    const r = await cancelaRetorno(db, { agora: AGORA }, { orgId: ORG_A, retornoId: passoId }, { motivo: "teste" });
+    expect(r).toEqual({ ok: false, codigo: "nao_encontrado" });
+    expect(await db.marcaCancelado(ORG_A, passoId, AGORA, "teste")).toBe(false);
+    expect(psql(`select enabled::text || '|' || coalesce(cancelled_at::text, '') from cron_jobs where id = '${passoId}';`)).toBe("true|");
   });
 });

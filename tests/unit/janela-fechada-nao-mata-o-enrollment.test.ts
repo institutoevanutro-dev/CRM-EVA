@@ -259,9 +259,11 @@ describe("o turno de envio devolve o ADIAMENTO ao enrollment", () => {
 
   it("⭐ passo escrito pela IA: a janela do CANAL fechada no turno do agente também avisa o enrollment", async () => {
     // O caminho principal do follow-up: passo sem texto fixo, só orientação. É o
-    // `runAgentTurn` que encontra a janela anti-ban do número fechada, re-agenda
-    // o job e encerra com o erro de job resolvido. Sem reconhecer ESSE erro, o
-    // turno nunca fechava e o dead-man matava a inscrição antes da abertura.
+    // `runAgentTurn` que encontra a janela anti-ban do número fechada. Com
+    // `reagendaQuemChama` ele só lança o erro com a abertura; o passo re-agenda a
+    // volta com o job ainda preso e fecha como adiado. Se o turno movesse o mesmo
+    // job, a trava sairia junto e o fechamento falharia contra o banco
+    // (`tests/invariants/followup-ia-janela-do-canal.test.ts`).
     const { TurnoAdiadoPelaJanelaError } = await import("@/lib/agent-engine/agent/inbound-turn");
     runAgentTurn.mockImplementationOnce(async () => {
       throw new TurnoAdiadoPelaJanelaError(SEGUNDA_09H);
@@ -274,12 +276,16 @@ describe("o turno de envio devolve o ADIAMENTO ao enrollment", () => {
       prompt_hint: "retome",
     };
 
-    // O job já foi re-agendado pelo turno: o erro segue para o worker, que
-    // no-opa como antes. O que muda é o enrollment saber da espera.
-    await expect(criarHandler(deps)(job(payload), fakePool(), { workerId: "w1" })).rejects.toBeInstanceOf(
-      TurnoAdiadoPelaJanelaError,
-    );
+    await criarHandler(deps)(job(payload), fakePool(), { workerId: "w1" });
 
+    expect((runAgentTurn.mock.calls[0] as unknown[])[4]).toMatchObject({ reagendaQuemChama: true });
+    expect(scheduleCronJob, "a volta do passo não foi re-agendada").toHaveBeenCalledTimes(1);
+    const volta = (scheduleCronJob.mock.calls[0] as unknown[])[2] as {
+      spec: { kind: string; at: Date };
+      payload: Record<string, unknown>;
+    };
+    expect(volta.spec.at.toISOString()).toBe(SEGUNDA_09H.toISOString());
+    expect(volta.payload.reschedule_of).toBe("job-1");
     expect(completeFollowupTurn, "o adiamento do turno da IA não voltou para o enrollment").toHaveBeenCalledTimes(1);
     const entrada = (completeFollowupTurn.mock.calls[0] as unknown[])[1] as {
       result: { kind: string; until?: Date };

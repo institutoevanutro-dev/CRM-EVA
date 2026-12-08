@@ -98,6 +98,11 @@ import { renderAgora } from '@/lib/tempo/agora';
  * saiu — a decisão já foi tomada na tentativa que começou o envio. Uma coluna
  * booleana calculada no banco: quem não responde a esta pergunta (inscrição
  * sumida, outro gatilho) cai em `false`, o comportamento de antes.
+ *
+ * O custo, declarado: nessa retentativa o envio sai sem reler, e o
+ * `action_sent` perde a marca da tentativa que decidiu (`sem_leitura` ou
+ * `teto_da_espera`), que não é guardada em lugar nenhum antes do envio. Perde-se
+ * só o rastro no histórico; mensagem em dobro não sai (o `send_ledger` segura).
  */
 export async function porteiroPendente(
   db: Queryable,
