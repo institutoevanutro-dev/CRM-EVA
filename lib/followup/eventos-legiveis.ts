@@ -455,6 +455,17 @@ export function descreveEvento(
           ...motor,
         };
       }
+      if (p.reason === "porteiro_espera") {
+        // O porteiro do follow-up de silêncio viu uma promessa no prazo
+        // (`followup-porteiro.ts`): esperar NÃO é encerrar, ele lê a conversa
+        // de novo na hora combinada. O motivo é a frase do agente.
+        const volta = ate ? traduzir("lê a conversa de novo em {ate}", idioma as Idioma).replace("{ate}", ate) : null;
+        return {
+          titulo: "Esperou: o agente leu a conversa e viu uma promessa no prazo",
+          detalhe: [volta, texto(p.motivo)].filter((parte) => parte).join("; ") || null,
+          ...motor,
+        };
+      }
       if (p.reason === "caso_aguardando_equipe") {
         return {
           titulo: "Adiado: a equipe ainda vai responder um caso aberto",

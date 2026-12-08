@@ -1,8 +1,9 @@
 import { describe, it, expect } from "vitest";
 
 import { boaNoticia, montaLacunas } from "@/components/ai/EvolutionGaps";
-import { descricaoResultado, taxaDeAjuda } from "@/app/app/ai/evolution/_client";
+import { descricaoResultado, SIGNIFICA_AJUDA, taxaDeAjuda } from "@/app/app/ai/evolution/_client";
 import { aggregateEvolution, type EvolutionInput } from "@/lib/ai/evolution/aggregate";
+import { DICIONARIO } from "@/lib/i18n/dicionario";
 
 /**
  * Estes dois pedaços são INALCANÇÁVEIS pela tela nas orgs que temos: basta um
@@ -188,5 +189,18 @@ describe("taxaDeAjuda — o zero tem que ser zero de verdade", () => {
 
   it("acima de 0,1 mostra o número", () => {
     expect(taxaDeAjuda(0.059)).toBe("5,9 a cada 100");
+  });
+});
+
+describe("o que significa 'Casos que precisaram de uma pessoa'", () => {
+  it("não diz que foi o agente quem passou nem que o cliente pediu", () => {
+    // O numerador é todo aviso `kind = 'handoff'` mais `ai.handoff_triggered`
+    // (`app/api/v1/ai/evolution/route.ts`): entram a passagem feita por alguém da
+    // equipe e avisos em que ninguém passou nada (mensagem que chegou atrasada,
+    // urgência represada). O rótulo do cartão já era neutro; a explicação, não.
+    expect(SIGNIFICA_AJUDA).not.toMatch(/agente passou|assistente passou|cliente pe[çd]/i);
+    expect(SIGNIFICA_AJUDA).toMatch(/^Conversas que precisaram de uma pessoa, a cada 100 mensagens recebidas\./);
+    expect(DICIONARIO[SIGNIFICA_AJUDA]?.es).toBeTruthy();
+    expect(DICIONARIO[SIGNIFICA_AJUDA]?.es).not.toMatch(/agente pasó|asistente pasó|cliente pida/i);
   });
 });

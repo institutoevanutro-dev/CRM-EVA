@@ -15,6 +15,7 @@ import {
   vetosPorExecucao,
   type AtritoRaw,
 } from "@/lib/metrics/atrito";
+import { traduzir } from "@/lib/i18n/dicionario";
 
 /**
  * O GATE DA REGRA 3.3 — toda eficiência publicada com sua contra-métrica.
@@ -147,6 +148,36 @@ describe("regra 3.3 — nenhuma eficiência é publicada sozinha", () => {
   it("a taxa de contorno é publicada — mede a ferramenta sendo evitada", () => {
     const automacao = pares.find((p) => p.chave === "automacao");
     expect(automacao?.danos.map((d) => d.chave)).toContain("taxa_de_contorno");
+  });
+
+  it("a nota das passagens não culpa a confiança do cliente — o número conta passagem por qualquer motivo", () => {
+    // `pedidos_de_humano` conta as atividades `handoff_triggered`, e
+    // `performHumanHandoff` grava essa linha por qualquer motivo: teto de gasto
+    // com IA, suspeita de opt-out, robô do outro lado, a passagem feita pela
+    // equipe e o "Assumir eu" dos casos. Dizer "confiança perdida" atribuía ao
+    // cliente o que foi limite de gasto ou ação da própria equipe.
+    //
+    // E o número é PISO: a atividade só nasce quando há um negócio do contato
+    // para recebê-la. A nota não pode prometer "toda passagem" — nem "negócio
+    // aberto": `performHumanHandoff` exige um aberto, mas `triggerHandoff`
+    // grava no mais recente, aberto ou não. O que vale nos dois é "sem negócio".
+    const notaEm = (t?: (texto: string) => string) =>
+      montarPares(RAW, t)
+        .find((p) => p.chave === "automacao")
+        ?.danos.find((d) => d.chave === "pedidos_de_humano")?.nota;
+
+    expect(notaEm()).toMatch(/por qualquer motivo/);
+    expect(notaEm()).not.toMatch(/confiança perdida/i);
+    expect(notaEm()).not.toMatch(/toda passagem/i);
+    expect(notaEm()).toMatch(/sem negócio não entra/);
+    expect(notaEm()).not.toMatch(/negócio aberto/);
+
+    const es = notaEm((texto) => traduzir(texto, "es"));
+    expect(es).toMatch(/por cualquier motivo/);
+    expect(es).not.toMatch(/confianza perdida/i);
+    expect(es).not.toMatch(/todo pase/i);
+    expect(es).toMatch(/sin negocio no entra/);
+    expect(es).not.toMatch(/negocio abierto/);
   });
 });
 

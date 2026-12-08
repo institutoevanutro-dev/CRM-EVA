@@ -57,9 +57,10 @@ export type TurnResult =
   /**
    * O envio NÃO saiu e NÃO foi recusado: está estacionado até `until` porque a
    * janela está fechada. O turno já re-agendou o job para esse instante — o que
-   * falta é o enrollment saber disso. Ver `EVENTO_ACAO_ADIADA`.
+   * falta é o enrollment saber disso. Ver `EVENTO_ACAO_ADIADA`. `motivo`: a
+   * frase de quem adiou por julgamento (o porteiro do follow-up), para o histórico.
    */
-  | { kind: "deferred"; until: Date; reason: string }
+  | { kind: "deferred"; until: Date; reason: string; motivo?: string }
   /** Plano de tempo do fluxo inteiro, proposto no acionamento — cru, antes do clamp. */
   | { kind: "planned"; propostas: PropostaDeEspera[]; modelo: string };
 
@@ -162,7 +163,12 @@ export async function completeTurnForEnrollment(
     const evento = {
       node_id: node.id,
       event_type: EVENTO_ACAO_ADIADA,
-      payload: { until: result.until.toISOString(), next_eval_at: voltaEm.toISOString(), reason: result.reason },
+      payload: {
+        until: result.until.toISOString(),
+        next_eval_at: voltaEm.toISOString(),
+        reason: result.reason,
+        ...(result.motivo ? { motivo: result.motivo } : {}),
+      },
       idempotency_key: `${node.id}:${enrollment.steps_taken}:adiado:${jobId ?? result.until.toISOString()}`,
     };
     await db.assertServiceBoundary?.(enrollment);

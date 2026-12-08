@@ -78,9 +78,13 @@ const SIGNIFICA_MUDANCAS =
  * mesma razão. "Conta uma vez só" seria verdade para metade do número, e "modo
  * antigo do sistema" seria jargão que o dono da clínica não sabe se o afeta — a
  * frase entrega a CONSEQUÊNCIA (leia como estimativa) e para por aí.
+ *
+ * Não diz QUEM passou nem quem pediu: o numerador é todo aviso `kind = 'handoff'`
+ * (a passagem da IA, a de alguém da equipe e avisos em que ninguém passou nada).
+ * Exportada para o teste da frase (`tests/unit/evolution-gaps-copy.test.ts`).
  */
-const SIGNIFICA_AJUDA =
-  "Conversas que o agente passou para um atendente humano, a cada 100 mensagens recebidas. Leia como estimativa: no geral o mesmo caso conta uma vez só, mesmo que o cliente peça ajuda várias vezes, mas em parte dos atendimentos ele pode contar mais de uma.";
+export const SIGNIFICA_AJUDA =
+  "Conversas que precisaram de uma pessoa, a cada 100 mensagens recebidas. Leia como estimativa: no geral o mesmo caso conta uma vez só, mesmo que precise de ajuda várias vezes, mas em parte dos atendimentos ele pode contar mais de uma.";
 
 /**
  * Uma ajuda em 5.000 mensagens é 0,02 a cada 100 — com uma casa decimal isso

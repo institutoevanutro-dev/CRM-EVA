@@ -423,6 +423,32 @@ pelo critério que já estava escrito lá: decisão humana não colapsa.
 
 ---
 
+## J9d — O primeiro follow-up de silêncio lê a conversa antes de sair `[P1]` (2026-12-08)
+
+Contexto do código: `lib/agent-engine/agent/followup-porteiro.ts` (o porteiro) e
+`porteiroDoPrimeiroEnvio` em `lib/agent-engine/agent/followup-turn.ts`. Achado
+medido numa clínica em 07/12/2026: o antirresfriamento mandou a primeira mensagem
+a quem a equipe tinha acabado de agendar pelo celular e a quem pagava a taxa. A
+revisão de 08/12/2026 separou o fechado da promessa: recusar encerra a inscrição,
+e promessa é o lead que o follow-up existe para retomar.
+
+| # | Caso | Expectativa | Resultado |
+|---|------|-------------|-----------|
+| J9d.1 | A equipe confirmou data e hora, ou o contato aceitou um horário | nada sai; a inscrição encerra com "O agente leu a conversa e não enviou: …" na fila e no histórico | PASS (unit, modelo simulado) |
+| J9d.2 | O contato já pagou ou mandou o comprovante | nada sai; encerra com o motivo | PASS (unit, modelo simulado) |
+| J9d.3 | Promessa no prazo: o contato ficou de pagar ou de dar retorno, pediu outro dia; a equipe ficou de ligar | nada sai agora; o envio é adiado e o agente lê de novo na hora combinada (sem data, 24 h depois da promessa); cada espera de 1 h a 7 dias, nunca além de 30 dias desde a inscrição | PASS (unit, modelo simulado) |
+| J9d.4 | Promessa vencida, ou o contato só parou de responder | sai como antes | PASS (unit, modelo simulado) |
+| J9d.5 | A leitura falha (provedor fora do ar ou sem crédito, orçamento esgotado, resposta ilegível) | tenta de novo enquanto há tentativa; sem crédito, orçamento ou na última tentativa, sai como antes e o histórico diz "sem ler a conversa antes" | PASS (unit) |
+| J9d.6 | Pela tela: o motivo na coluna "Nó atual / Motivo" e a espera no histórico | aparecem | NÃO RODADO (sem Playwright; rota e histórico por unit) |
+
+**Limite declarado:** o julgamento de um modelo de verdade (fechado × promessa ×
+silêncio) não foi medido: os testes simulam a resposta do modelo. Os nós antes do
+primeiro envio (mover etapa, etiqueta) rodam também para quem o porteiro recusa, e
+uma inscrição criada por regra de automação ou pela API num fluxo de silêncio
+também passa pela leitura.
+
+---
+
 ## J9c — A sequência por silêncio não recomeça sozinha `[P1]` (2026-10-06)
 
 Contexto do código: `lib/followup/silence-sweep.ts` (varredura a cada minuto) e a
@@ -3069,3 +3095,15 @@ Pedido do André: o atendimento que a IA abre tem de ter DONO, e o dono tem de f
 | J46.10 `[P1]` | Uma pessoa da equipe clica "passar para pessoa" num caso; ou a IA pede pessoa numa conversa já atribuída | O pedido da equipe não vira tarefa nem WhatsApp (fica na Central); o da IA vai a quem já tem a conversa | INVARIANTE (`avisos-ao-responsavel-motor`) |
 
 **O que esta jornada NÃO tem:** WhatsApp real (o receptor faz o papel do WAHA), Safari de verdade, a IA abrindo o caso e pedindo a pessoa (a spec grava as linhas que o motor da IA gravaria), o lembrete de caso parado pela tela e o fechamento da tarefa do pedido de atendente (cobertos nos invariantes `avisos-ao-responsavel-motor` e `avisos-ao-responsavel-fechamento`).
+
+## J47 — O gestor abre o Histórico de alterações `[P1]` (2026-12-07)
+
+Achado da revisão do PR 724: o menu e a tela do Histórico aceitavam o gestor, mas a policy `audit_log_select` só entregava linha ao administrador, e o gestor via a lista vazia, sem erro. Migration 0458; por decisão do André, o gestor vê tudo o que o administrador vê, inclusive o dado pessoal que a auditoria guarda.
+
+| Caso | O que a pessoa faz | Resultado esperado | Situação |
+|---|---|---|---|
+| J47.1 `[P1]` | O gestor entra com e-mail e senha e abre Histórico de alterações | A linha gravada na clínica dele aparece; o estado vazio não aparece | E2E (`historico-do-gestor.spec.ts`, no CI) |
+| J47.2 `[P1]` | Atendente, prestador e leitor; gestor de outra clínica | Não leem a linha desta clínica | INVARIANTE (`historico-visivel-ao-gestor`) |
+| J47.3 `[P1]` | Quem atualiza um banco com a policy antiga | Recebe a do gestor; reaplicar não recria a policy | INVARIANTE (`historico-visivel-ao-gestor`) |
+
+**O que esta jornada NÃO tem:** Safari de verdade e a exportação em CSV clicada pela tela (a rota é a mesma régua, `requireRole("manager")`, e lê pela mesma policy).

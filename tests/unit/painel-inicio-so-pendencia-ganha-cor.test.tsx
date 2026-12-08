@@ -59,7 +59,7 @@ const AVISOS: Avisos = {
   total: 139,
   grupos: [
     { kind: "case_stale", rotulo: "Atendimentos parados, esperando decisão", total: 50 },
-    { kind: "handoff", rotulo: "Paciente pediu para falar com uma pessoa", total: 27 },
+    { kind: "handoff", rotulo: "Conversas que precisam de uma pessoa", total: 27 },
   ],
   outros: 62,
 };
@@ -195,7 +195,7 @@ describe("painel Início — Meu dia claro", () => {
     const linhas = within(cartao("Avisos, separados por assunto")).getAllByRole("link").filter((a) => a.closest("li"));
     expect(linhas.map((a) => a.textContent?.replace(/Abrir →$/, ""))).toEqual([
       "50Atendimentos parados, esperando decisão",
-      "27Paciente pediu para falar com uma pessoa",
+      "27Conversas que precisam de uma pessoa",
       "62Outros avisos do sistema",
     ]);
     for (const a of linhas) expect(a).toHaveAttribute("href", "/app/ai/inbox");

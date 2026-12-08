@@ -79,6 +79,16 @@ describe("porteiroPendente — contra o baseline", () => {
     expect(await porteiroPendente(pool, c.ids)).toBe(true);
   });
 
+  it("devolve o started_at da inscrição: é dele que conta o teto das esperas por promessa", async () => {
+    const c = await cenario(SILENCIO);
+    await pool.query(`update followup_enrollments set started_at = '2026-11-20T12:00:00Z' where organization_id = $1 and id = $2`, [c.org, c.inscricao]);
+    expect(await porteiroDaInscricao(pool, c.ids)).toEqual({
+      inscritaEm: new Date("2026-11-20T12:00:00Z"),
+      publico: null,
+      etiquetaForaDoPublico: null,
+    });
+  });
+
   it("depois do primeiro action_sent da inscrição, não lê mais", async () => {
     const c = await cenario(SILENCIO);
     await pool.query(
@@ -129,6 +139,7 @@ describe("o público do fluxo — contra o baseline", () => {
   it("o porteiro lê o público e a etiqueta que o dono gravou", async () => {
     const c = await cenario(COM_PUBLICO);
     expect(await porteiroDaInscricao(pool, c.ids)).toEqual({
+      inscritaEm: expect.any(Date),
       publico: "adultos que procuram tratamento de pele",
       etiquetaForaDoPublico: "infantil",
     });
@@ -163,4 +174,3 @@ describe("o público do fluxo — contra o baseline", () => {
     expect(await eventos(b.org, a.contato)).toHaveLength(0);
   });
 });
-

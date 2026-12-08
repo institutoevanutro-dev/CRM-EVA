@@ -458,6 +458,25 @@ describe("a ponte ESTACIONA o enrollment em vez de deixá-lo rechecando", () => 
     expect(l.enrollment.steps_taken).toBe(4);
   });
 
+  it("o adiamento do porteiro (promessa no prazo) leva a frase dele ao evento; o da janela não leva", async () => {
+    const porteiro = loja({ current_node_id: "a1", steps_taken: 0 });
+    await completeTurnForEnrollment(
+      porteiro.db,
+      ORG,
+      "enr-1",
+      "a1",
+      { kind: "deferred", until: SEGUNDA_09H, reason: "porteiro_espera", motivo: "o contato ficou de pagar amanhã" },
+      () => SEXTA_18H,
+      "job-1",
+    );
+    expect(porteiro.events[0]!.payload).toMatchObject({ reason: "porteiro_espera", motivo: "o contato ficou de pagar amanhã" });
+    expect(porteiro.enrollment.status).toBe("active");
+
+    const janela = loja({ current_node_id: "a1", steps_taken: 0 });
+    await completeTurnForEnrollment(janela.db, ORG, "enr-1", "a1", { kind: "deferred", until: SEGUNDA_09H, reason: "outside_window" }, () => SEXTA_18H, "job-1");
+    expect(janela.events[0]!.payload).not.toHaveProperty("motivo");
+  });
+
   it("o MESMO job adiando duas vezes é um adiamento só (retry pós-crash)", async () => {
     const l = loja({ current_node_id: "a1", steps_taken: 4 });
     const adiar = () =>

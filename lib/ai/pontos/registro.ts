@@ -344,7 +344,7 @@ export const PONTOS_DE_IA: readonly PontoDeIa[] = [
     id: "followup_porteiro",
     rotulo: "Ler a conversa antes do primeiro follow-up",
     oQueFaz:
-      "Antes da primeira mensagem de um follow-up de silêncio, lê a conversa e segura o envio quando o cliente já marcou horário, está pagando ou combinou o próximo passo com a equipe.",
+      "Antes da primeira mensagem de um follow-up de silêncio, lê a conversa: não envia quando o cliente já marcou horário ou já pagou, e espera quando há uma promessa no prazo, para ler de novo na hora combinada.",
     papel: "entender",
     exige: {},
     emissor: "lib/agent-engine/agent/followup-porteiro.ts",
