@@ -246,7 +246,7 @@
       "col": 3,
       "type": "table",
       "label": "followup_enrollments",
-      "sublabel": "migration 0459: trg_followup_volta_morre_com_a_inscricao (inscrição terminou ⇒ a volta do passo dela desliga)"
+      "sublabel": "migration 0459: trg_followup_volta_morre_com_a_inscricao (+ _apagada): inscrição terminou ou foi apagada ⇒ a volta do passo dela desliga"
     },
     {
       "id": "passoAdiado",
@@ -298,7 +298,7 @@
     { "id": "r38", "from": "rotaRecomeco", "to": "inicioDoRadar", "label": "grava ou limpa o instante" },
     { "id": "r39", "from": "rotaRecomeco", "to": "audit", "label": "radar.recomecado / radar.recomeco_desfeito, com o instante anterior" },
     { "id": "r40", "from": "inicioDoRadar", "to": "radarLib", "label": "sem atividade desde o instante ⇒ fora do radar; atividade nova traz de volta" },
-    { "id": "r41", "from": "inscricoes", "to": "cronjobs", "label": "terminou (cancelada, concluída, morta) ⇒ desliga a volta do passo dela, com o motivo; pausar não; o retorno do agente fica" },
+    { "id": "r41", "from": "inscricoes", "to": "cronjobs", "label": "terminou (cancelada, concluída, morta) ou apagada (fluxo excluído) ⇒ desliga a volta do passo dela, com o motivo; pausar não; o retorno do agente fica" },
     { "id": "r42", "from": "cron", "to": "passoAdiado", "label": "a volta do passo vence → o turno do worker" },
     { "id": "r43", "from": "passoAdiado", "to": "cronjobs", "label": "lê o retorno do contato: vivo, ou disparado há menos que a folga ⇒ segura o passo até o retorno + folga (limiar do fluxo, mínimo 4 h)" },
     { "id": "r44", "from": "passoAdiado", "to": "regra", "label": "SQL_SO_RETORNO: só o retorno de verdade segura, nunca o passo de outra inscrição" },
