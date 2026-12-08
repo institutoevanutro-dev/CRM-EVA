@@ -8,6 +8,14 @@ Se você roda o DeskcommCRM numa VPS, **leia a seção da versão para a qual es
 
 ## [Não lançado]
 
+## [6.5.0] — 2026-12-08
+
+### Alterado
+
+- **O aviso ao responsável chega ao celular também quando a conversa é no número oficial** Quando a conversa com o paciente era no número oficial do WhatsApp (o que só manda mensagem por modelo aprovado), o aviso ao responsável não saía: a tarefa nascia, mas o WhatsApp não chegava ao celular, e Casos dizia "não avisado: este canal não envia avisos".
+
+  Agora o aviso sai pelo primeiro WhatsApp da clínica conectado por QR, no horário e no ritmo desse número. Quem recebe o aviso continua decidido pelo número da conversa. O texto do aviso (o título do caso, o primeiro nome do paciente e o link) fica também no histórico desse WhatsApp por QR, no celular e no WhatsApp Web dele, que em geral são os da recepção. A conversa num número conectado por QR continua avisando pelo próprio número. Com um número por QR desconectado e outro conectado, o aviso sai pelo conectado; se nenhum estiver conectado, ele espera e tenta de novo; sem nenhum número por QR, nada muda. Vem na atualização, sem precisar fazer nada.
+
 ## [6.4.0] — 2026-12-08
 
 ### Adicionado
@@ -10982,7 +10990,8 @@ Primeira versão marcada do DeskcommCRM. O projeto vinha sendo desenvolvido publ
 
 - **Node 22 é obrigatório para desenvolvimento.** A suíte de invariantes instancia o cliente do Supabase, que exige o `WebSocket` global — nativo apenas a partir do Node 22. Isso não afeta quem apenas hospeda: a VPS roda a imagem pronta.
 
-[Não lançado]: https://github.com/melgarafael/DeskcommCRM/compare/v6.4.0...HEAD
+[Não lançado]: https://github.com/melgarafael/DeskcommCRM/compare/v6.5.0...HEAD
+[6.5.0]: https://github.com/melgarafael/DeskcommCRM/compare/v6.4.0...v6.5.0
 [6.4.0]: https://github.com/melgarafael/DeskcommCRM/compare/v6.3.3...v6.4.0
 [6.3.3]: https://github.com/melgarafael/DeskcommCRM/compare/v6.3.2...v6.3.3
 [6.3.2]: https://github.com/melgarafael/DeskcommCRM/compare/v6.3.1...v6.3.2
