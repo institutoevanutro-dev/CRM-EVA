@@ -297,3 +297,19 @@ describe("schema do gatilho: público e etiqueta de quem está fora dele", () =>
     }
   });
 });
+
+describe("schema do gatilho: so_depois_da_equipe", () => {
+  const base = { kind: "silence", params: { threshold_minutes: 2880, segments: ["retomar"] } } as const;
+  const com = (v: unknown) => ({ ...base, params: { ...base.params, so_depois_da_equipe: v } });
+
+  it("opcional e booleano: ligado, desligado e ausente valem (o sweep e o motor leem por este schema estrito)", () => {
+    for (const valor of [true, false]) expect(triggerConfigSchema.safeParse(com(valor)).success, String(valor)).toBe(true);
+    expect(triggerConfigSchema.safeParse(base).success).toBe(true);
+  });
+
+  it("recusa o que não é booleano", () => {
+    for (const ruim of ["true", 1, null, "sim"]) {
+      expect(triggerConfigSchema.safeParse(com(ruim)).success, String(ruim)).toBe(false);
+    }
+  });
+});

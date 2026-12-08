@@ -442,6 +442,7 @@ contato calado era inscrito de novo no minuto seguinte, para sempre.
 | J9c.7 | Mais de 1000 conversas abertas | todas consideradas (keyset até a página vazia) | PASS (unit) |
 | J9c.8 | Pela tela, ponta a ponta | `followup-journey` e `j20-elegibilidade-followup` recuam a vigência que semeiam | NÃO RODADO localmente — prova no `e2e` do CI |
 | J9c.9 | Contato só responde com emoji (sem letra nem dígito) a mensagem automática — regra de automação, lembrete da Agenda, campanha ou texto fixo de fluxo (pós-consulta) — em até 48 h, sem nada com conteúdo nas 48 h antes dela | não entra no fluxo de silêncio; com conteúdo no período, entra | PASS (unit) |
+| J9c.10 | Fluxo de silêncio com «Só quando a última mensagem foi de alguém da equipe»; a nossa última mensagem depois da última do contato foi da IA, de outro fluxo, de lembrete, campanha ou regra, resposta automática do WhatsApp Business ou eco do nosso envio | não entra; entra só quando foi de uma pessoa, pelo Inbox ou pelo celular; leitura que falha = ninguém do fluxo entra naquele minuto (falha fechada) | PASS (unit + jsdom da tela); Playwright NÃO RODADO |
 
 **Limite declarado:** "qualquer resposta encerra a sequência" só vale com
 "cancelar ao responder" ligado no gatilho (vem desligado).
@@ -450,6 +451,10 @@ contato calado era inscrito de novo no minuto seguinte, para sempre.
 e o motivo só aparece como `skipped_resposta_a_automacao` no metadata de
 `followup.silence_sweep_run` quando o tick já audita por outro efeito. Não há
 inscrição manual pela tela; a conversa segue no Inbox para a recepção.
+
+**Limite declarado (J9c.10):** com «Pausar» ou «Cancelar quando a equipe assume»,
+a mesma fala da equipe que inscreve o contato barra o primeiro envio. A tela avisa
+ao lado do interruptor; o servidor aceita a combinação.
 
 ---
 

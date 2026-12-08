@@ -64,6 +64,10 @@ export const triggerConfigSchema = z.discriminatedUnion("kind", [
       // A etiqueta que o contato fora do público recebe; um fluxo com ela nos
       // segmentos passa a cuidar dele. Só vale com `publico`.
       etiqueta_fora_do_publico: z.string().trim().min(1).max(TAMANHO_MAXIMO_DA_TAG).optional(),
+      // Só inscreve quem a equipe atendeu por último: a nossa última mensagem
+      // depois da última do contato foi escrita por uma pessoa
+      // (silencio-depois-da-equipe.ts). Ausente = todo silencioso, como antes.
+      so_depois_da_equipe: z.boolean().optional(),
     }),
     ...CANCEL_ON_REPLY,
   }),

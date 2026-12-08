@@ -2485,6 +2485,13 @@ export const DICIONARIO: Traducoes = {
   "minutos.": { es: "minutos." },
   "Segmentos (tags, opcional)": { es: "Segmentos (tags, opcional)" },
   "ex: vip, carrinho-abandonado": { es: "ej: vip, carrito-abandonado" },
+  "Só quando a última mensagem foi de alguém da equipe": { es: "Solo cuando el último mensaje fue de alguien del equipo" },
+  "Conta a mensagem que uma pessoa da equipe escreveu pelo Inbox ou pelo celular. Mensagem da IA, de outro fluxo, lembrete, campanha e resposta automática não contam.": {
+    es: "Cuenta el mensaje que una persona del equipo escribió por el Inbox o por el celular. Los mensajes de la IA, de otro flujo, recordatorios, campañas y respuestas automáticas no cuentan.",
+  },
+  "Para funcionar, mude o seletor da barra do fluxo para «Seguir mesmo com a equipe atendendo». Nos outros modos, a própria mensagem da equipe interrompe o fluxo antes do primeiro envio.": {
+    es: "Para que funcione, cambia el selector de la barra del flujo a «Seguir aunque el equipo esté atendiendo». En los otros modos, el propio mensaje del equipo interrumpe el flujo antes del primer envío.",
+  },
   "Recomeçar no máximo a cada __ horas": { es: "Reiniciar como máximo cada __ horas" },
   "vazio = sem limite": { es: "vacío = sin límite" },
   "Público deste fluxo (opcional)": { es: "Público de este flujo (opcional)" },

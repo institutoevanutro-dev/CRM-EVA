@@ -69,6 +69,8 @@ interface TriggerFormState {
   publico: string;
   /** `params.etiqueta_fora_do_publico`; só vai ao banco com público. */
   etiquetaForaDoPublico: string;
+  /** `params.so_depois_da_equipe`: só entra quem a equipe atendeu por último. Desligado = a chave sai. */
+  soDepoisDaEquipe: boolean;
   stageId: string;
   cancelOnReply: boolean;
   eventTypeIds: string[];
@@ -122,7 +124,8 @@ function parseTriggerConfig(raw: Record<string, unknown>): TriggerFormState {
   const params =
     (raw.params as {
       threshold_minutes?: number; segments?: string[]; reentrada_minima_horas?: number; publico?: string;
-      etiqueta_fora_do_publico?: string; stage_id?: string; event_type_ids?: string[]; channel_session_id?: string;
+      etiqueta_fora_do_publico?: string; so_depois_da_equipe?: boolean; stage_id?: string; event_type_ids?: string[];
+      channel_session_id?: string;
     } | undefined) ?? {};
   return {
     kind,
@@ -138,6 +141,7 @@ function parseTriggerConfig(raw: Record<string, unknown>): TriggerFormState {
     publico: kind === "silence" && typeof params.publico === "string" ? params.publico : "",
     etiquetaForaDoPublico:
       kind === "silence" && typeof params.etiqueta_fora_do_publico === "string" ? params.etiqueta_fora_do_publico : "",
+    soDepoisDaEquipe: kind === "silence" && params.so_depois_da_equipe === true,
     stageId: kind === "stage_change" && typeof params.stage_id === "string" ? params.stage_id : "",
     cancelOnReply: raw.cancel_on_reply === true,
   };
@@ -177,6 +181,7 @@ function toTriggerConfig(form: TriggerFormState): Record<string, unknown> {
       ...(form.reentradaHoras.trim() ? { reentrada_minima_horas: Number(form.reentradaHoras) } : {}),
       ...(publico ? { publico } : {}),
       ...(etiqueta ? { etiqueta_fora_do_publico: etiqueta } : {}),
+      ...(form.soDepoisDaEquipe ? { so_depois_da_equipe: true } : {}),
     },
     ...cancelOnReply,
   };
@@ -211,9 +216,11 @@ function summaryLabel(
 interface Props {
   flowId: string;
   triggerConfig: Record<string, unknown>;
+  /** `handoff_policy` do fluxo: o "só depois da equipe" só envia com `allow`. Ausente = sem o aviso. */
+  handoffPolicy?: "pause" | "cancel" | "allow";
 }
 
-export function TriggerConfigControl({ flowId, triggerConfig }: Props) {
+export function TriggerConfigControl({ flowId, triggerConfig, handoffPolicy }: Props) {
   const t = useT();
   const update = useUpdateTriggerConfig(flowId);
   const [open, setOpen] = useState(false);
@@ -260,7 +267,8 @@ export function TriggerConfigControl({ flowId, triggerConfig }: Props) {
         form.segments !== saved.segments ||
         form.reentradaHoras !== saved.reentradaHoras ||
         form.publico !== saved.publico ||
-        form.etiquetaForaDoPublico !== saved.etiquetaForaDoPublico)) ||
+        form.etiquetaForaDoPublico !== saved.etiquetaForaDoPublico ||
+        form.soDepoisDaEquipe !== saved.soDepoisDaEquipe)) ||
     (form.kind === "stage_change" && form.stageId !== saved.stageId);
 
   const onSave = () => {
@@ -441,6 +449,27 @@ export function TriggerConfigControl({ flowId, triggerConfig }: Props) {
                   value={form.segments}
                   onChange={(e) => setForm((f) => ({ ...f, segments: e.target.value }))}
                 />
+              </div>
+              <div className="space-y-2">
+                <div className="flex items-center justify-between gap-2">
+                  <Label htmlFor="trigger-so-depois-da-equipe">{t("Só quando a última mensagem foi de alguém da equipe")}</Label>
+                  <Switch
+                    id="trigger-so-depois-da-equipe"
+                    checked={form.soDepoisDaEquipe}
+                    onCheckedChange={(checked) => setForm((f) => ({ ...f, soDepoisDaEquipe: checked }))}
+                  />
+                </div>
+                <p className="text-xs text-muted-foreground">
+                  {t("Conta a mensagem que uma pessoa da equipe escreveu pelo Inbox ou pelo celular. Mensagem da IA, de outro fluxo, lembrete, campanha e resposta automática não contam.")}
+                </p>
+                {/* Com pausar/cancelar, a mesma fala da equipe que inscreve o
+                    contato barra o primeiro envio (`humano_respondeu` em
+                    bloqueios-obrigatorios.ts): o fluxo inscreveria e nunca enviaria. */}
+                {form.soDepoisDaEquipe && handoffPolicy !== undefined && handoffPolicy !== "allow" && (
+                  <p className="text-xs text-warning-fg" data-testid="aviso-so-depois-da-equipe">
+                    {t("Para funcionar, mude o seletor da barra do fluxo para «Seguir mesmo com a equipe atendendo». Nos outros modos, a própria mensagem da equipe interrompe o fluxo antes do primeiro envio.")}
+                  </p>
+                )}
               </div>
               <div className="space-y-2">
                 <Label htmlFor="trigger-reentrada">{t("Recomeçar no máximo a cada __ horas")}</Label>

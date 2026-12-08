@@ -159,7 +159,7 @@ export function PublishBar({
         {/* O gatilho, o horário e a regra da equipe gravam na hora, no fluxo que está no
             ar; os blocos só passam a valer com "Publicar". */}
         <span className="text-xs text-muted-foreground">{t("Valem na hora:")}</span>
-        <TriggerConfigControl flowId={flowId} triggerConfig={flow.trigger_config} />
+        <TriggerConfigControl flowId={flowId} triggerConfig={flow.trigger_config} handoffPolicy={flow.handoff_policy} />
         <HorarioDoFluxoControl
           flowId={flowId}
           sendWindow={flow.send_window ?? null}
