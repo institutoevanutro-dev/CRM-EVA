@@ -239,6 +239,22 @@
       "type": "table",
       "label": "organizations.settings.radar.desde",
       "sublabel": "migration 0370: fn_definir_inicio_do_radar grava num comando, com o relógio do banco"
+    },
+    {
+      "id": "inscricoes",
+      "lane": "banco",
+      "col": 3,
+      "type": "table",
+      "label": "followup_enrollments",
+      "sublabel": "migration 0459: trg_followup_volta_morre_com_a_inscricao (inscrição terminou ⇒ a volta do passo dela desliga)"
+    },
+    {
+      "id": "passoAdiado",
+      "lane": "motor",
+      "col": 5,
+      "type": "worker",
+      "label": "followup-turn — a volta do passo adiado",
+      "sublabel": "retornoQueSeguraOPasso: no fluxo de silêncio, um retorno do contato segura o passo até depois dele"
     }
   ],
   "edges": [
@@ -281,7 +297,12 @@
     { "id": "r37", "from": "radar", "to": "rotaRecomeco", "label": "\"Recomeçar o radar a partir de agora\" (admin), com confirmação e desfazer" },
     { "id": "r38", "from": "rotaRecomeco", "to": "inicioDoRadar", "label": "grava ou limpa o instante" },
     { "id": "r39", "from": "rotaRecomeco", "to": "audit", "label": "radar.recomecado / radar.recomeco_desfeito, com o instante anterior" },
-    { "id": "r40", "from": "inicioDoRadar", "to": "radarLib", "label": "sem atividade desde o instante ⇒ fora do radar; atividade nova traz de volta" }
+    { "id": "r40", "from": "inicioDoRadar", "to": "radarLib", "label": "sem atividade desde o instante ⇒ fora do radar; atividade nova traz de volta" },
+    { "id": "r41", "from": "inscricoes", "to": "cronjobs", "label": "terminou (cancelada, concluída, morta) ⇒ desliga a volta do passo dela, com o motivo; pausar não; o retorno do agente fica" },
+    { "id": "r42", "from": "cron", "to": "passoAdiado", "label": "a volta do passo vence → o turno do worker" },
+    { "id": "r43", "from": "passoAdiado", "to": "cronjobs", "label": "lê o retorno do contato: vivo, ou disparado há menos que a folga ⇒ segura o passo até o retorno + folga (limiar do fluxo, mínimo 4 h)" },
+    { "id": "r44", "from": "passoAdiado", "to": "regra", "label": "SQL_SO_RETORNO: só o retorno de verdade segura, nunca o passo de outra inscrição" },
+    { "id": "r45", "from": "passoAdiado", "to": "inscricoes", "label": "action_deferred (motivo retorno) + a volta reagendada; o histórico diz até quando" }
   ],
   "cards": [
     {

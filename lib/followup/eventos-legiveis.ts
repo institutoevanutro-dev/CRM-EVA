@@ -466,6 +466,27 @@ export function descreveEvento(
           ...motor,
         };
       }
+      if (p.reason === "warmup_cap" || p.reason === "daily_cap") {
+        // O teto de envios do número (aquecimento ou diário) barrou o passo de
+        // IA: volta quando o teto abrir, sem gastar o passo.
+        return {
+          titulo: "Segurou o envio: o número atingiu o limite de mensagens de hoje",
+          detalhe: ate ? traduzir("tenta de novo em {ate}", idioma as Idioma).replace("{ate}", ate) : null,
+          ...motor,
+        };
+      }
+      if (p.reason === "retorno") {
+        // `MOTIVO_DO_ADIAMENTO_PELO_RETORNO` (`retorno-segura-o-fluxo.ts`, só
+        // servidor): a volta do passo achou um retorno agendado pelo agente. É o
+        // `held_by_return` do motor, dito do mesmo jeito.
+        return {
+          titulo: "Segurou o fluxo por causa de um retorno agendado",
+          detalhe: ate
+            ? traduzir("volta a andar em {ate}, depois do retorno", idioma as Idioma).replace("{ate}", ate)
+            : null,
+          ...motor,
+        };
+      }
       if (p.reason === "caso_aguardando_equipe") {
         return {
           titulo: "Adiado: a equipe ainda vai responder um caso aberto",

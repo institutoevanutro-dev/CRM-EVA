@@ -588,14 +588,23 @@ export class JobSettledError extends Error {
 }
 
 /**
- * O turno encontrou a janela anti-ban do canal fechada e re-agendou o job para
- * `abertura`. É um `JobSettledError` (o worker no-opa igual), mas carrega o
- * instante: o follow-up precisa dizê-lo ao enrollment, senão o dead-man lê a
- * espera como worker morto.
+ * O turno não pôde falar agora e sabe quando poderá: a janela anti-ban do canal
+ * fechada, a IA pausada na organização ou o teto de envios do número
+ * (aquecimento ou diário). É um `JobSettledError` (o worker no-opa igual), mas
+ * carrega o instante e o motivo: o follow-up precisa dizê-los ao enrollment,
+ * senão o dead-man lê a espera como worker morto. Sem `reagendaQuemChama` o
+ * turno já re-agendou o próprio job para `abertura`; com ela, não re-agendou
+ * nada, e quem chamou re-agenda com o job ainda preso.
  */
 export class TurnoAdiadoPelaJanelaError extends JobSettledError {
-  constructor(readonly abertura: Date) {
-    super('fora da janela anti-ban — job reagendado para a abertura da janela');
+  constructor(
+    readonly abertura: Date,
+    /** O `reason` do `action_deferred`: `fora_da_janela`, `ia_pausada_na_organizacao`, `warmup_cap` ou `daily_cap`. */
+    readonly motivo: string = 'fora_da_janela',
+  ) {
+    // "fora da janela anti-ban" segue no texto da janela: é o que os testes e
+    // quem lê o log procuram. Não diz quem re-agendou, porque depende de quem chamou.
+    super(`${motivo === 'fora_da_janela' ? 'fora da janela anti-ban' : motivo} — turno adiado até ${abertura.toISOString()}`);
   }
 }
 
@@ -1945,8 +1954,9 @@ export interface AgentTurnInput {
    */
   corteDaAnotacao?: CorteDaAnotacao | null;
   /**
-   * Turno adiado (`TurnoAdiadoPelaJanelaError`): o turno NÃO re-agenda o job, só
-   * lança o erro com o instante, e quem chamou re-agenda com o job ainda preso.
+   * Turno adiado (`TurnoAdiadoPelaJanelaError`: janela anti-ban, IA pausada,
+   * teto de envios do número): o turno NÃO re-agenda o job, só lança o erro com
+   * o instante e o motivo, e quem chamou re-agenda com o job ainda preso.
    * O passo de IA do fluxo precisa disso: `rescheduleJob` move o mesmo job e
    * solta a trava, e o fechamento do passo (`action_deferred`) já não acha o job
    * vigente (StaleServiceBoundaryError).
@@ -2576,7 +2586,7 @@ async function executarTurnoDoAgente(
     }
     runLog.info('turno adiado — IA pausada na organização', { kind: liveJob().kind, proxima: volta.toISOString() });
     // O mesmo erro "já resolvido" do adiamento pela janela: os irmãos seguem pending.
-    throw new TurnoAdiadoPelaJanelaError(volta);
+    throw new TurnoAdiadoPelaJanelaError(volta, 'ia_pausada_na_organizacao');
   }
 
   // JANELA ANTI-BAN (7h–22h por padrão, fuso do tenant): fora dela o turno é
@@ -6557,11 +6567,16 @@ async function executarTurnoDoAgente(
       // turno, e o TS reabre a união (perde o `!== null`) depois de qualquer chamada — o
       // valor JÁ CHECADO não muda, só a inferência precisa de um nome que não reatribui.
       const veto = pacingCapVeto;
-      await rescheduleJob(pool, liveJob().id, ctx.workerId, {
-        acquiredAt: claimOfJob(liveJob())?.acquired_at,
-        delayMs: Math.max(veto.nextAllowedAt.getTime() - clock().getTime(), 1_000),
-        reason: `cap de envio (${veto.code}) atingido — turno adiado para a próxima abertura`,
-      });
+      // Com `reagendaQuemChama` (o passo de IA do fluxo) quem re-agenda é quem
+      // chamou, com o job preso: mover o mesmo job aqui soltava a trava, o passo
+      // não fechava como adiado e o dead-man matava a inscrição.
+      if (!input.reagendaQuemChama) {
+        await rescheduleJob(pool, liveJob().id, ctx.workerId, {
+          acquiredAt: claimOfJob(liveJob())?.acquired_at,
+          delayMs: Math.max(veto.nextAllowedAt.getTime() - clock().getTime(), 1_000),
+          reason: `cap de envio (${veto.code}) atingido — turno adiado para a próxima abertura`,
+        });
+      }
       runLog.info('turno adiado — cap de envio atingido antes de qualquer mensagem sair', {
         code: veto.code,
         proxima_abertura: veto.nextAllowedAt.toISOString(),
@@ -6597,9 +6612,7 @@ async function executarTurnoDoAgente(
           });
         });
       }
-      throw new JobSettledError(
-        'cap de envio atingido — job reagendado para a próxima abertura, sem mensagem enviada',
-      );
+      throw new TurnoAdiadoPelaJanelaError(veto.nextAllowedAt, veto.code);
     }
 
     runLog.info('turno do agente concluído', {

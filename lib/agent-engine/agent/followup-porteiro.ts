@@ -313,9 +313,11 @@ export function textoForaDoPublico(motivo: string, etiqueta: string | null, semF
  * segmentos? Lido com a MESMA régua da varredura (`loadActiveSilencePointers`):
  * ponteiro ativo com versão, gatilho que passa no `triggerConfigSchema`, cada
  * segmento pela `normalizarTag`, e o gate do agente (um agente publicado com
- * follow-up habilitado escolheu o fluxo). O gate é a mesma regra de
- * `isPointerEnabledForAutomaticTrigger` (`agent-followup-gate.ts`), replicada em
- * SQL, não chamada: mudar as duas juntas. Não garante a passagem (o silêncio
+ * follow-up habilitado escolheu o fluxo). O gate é a regra do adaptador
+ * `loadEnabledPublishedFollowupAgents` (`createSupabaseFollowupGateDb`, em
+ * `agent-followup-gate.ts`), que a varredura consulta por
+ * `resolveAgentForAutomaticTrigger`; aqui ela é replicada em SQL, não chamada:
+ * mudar as duas juntas. Não garante a passagem (o silêncio
  * ainda tem de caber no tempo do outro fluxo), mas o "não" é certo: sem nenhum,
  * a etiqueta não leva o contato a lugar nenhum.
  */
@@ -331,8 +333,9 @@ export async function algumFluxoUsaAEtiqueta(
         and p.active_version_id is not null
         and p.id is distinct from (select e.pointer_id from followup_enrollments e
                                     where e.organization_id = $1 and e.id = $2)
-        -- O gate da varredura (isPointerEnabledForAutomaticTrigger, em
-        -- agent-followup-gate.ts), replicado aqui em SQL: mudar os dois juntos.
+        -- O gate da varredura: a regra do adaptador loadEnabledPublishedFollowupAgents
+        -- (agent-followup-gate.ts), que ela consulta por resolveAgentForAutomaticTrigger,
+        -- replicada aqui em SQL: mudar os dois juntos.
         -- Sem agente publicado com follow-up habilitado escolhendo o fluxo, ele não arma.
         and exists (select 1 from ai_agent_versions v
                      where v.organization_id = p.organization_id

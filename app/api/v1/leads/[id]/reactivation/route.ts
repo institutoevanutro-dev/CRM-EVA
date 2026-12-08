@@ -26,6 +26,7 @@ import { emitLeadActivity } from "@/lib/leads/activity-emitter";
 import { registraFalhaDeAtividade } from "@/lib/leads/activity-write-failure";
 import { createClient } from "@/lib/supabase/server";
 import { traduzir } from "@/lib/i18n/dicionario";
+import { logger } from "@/lib/logger";
 
 export const dynamic = "force-dynamic";
 
@@ -59,6 +60,59 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<Response> {
   const { decision, proposal_id } = parsed.data;
 
   const supabase = await createClient();
+  const falhaNaLeitura = (tabela: string, erro: string): Response => {
+    logger.error("reativação: leitura antes da decisão falhou", { request_id: requestId, organization_id: orgId, lead_id: leadId, tabela, erro });
+    return fail(
+      "internal_error",
+      t("Não foi possível conferir o contato e os envios agendados. Nada foi decidido; tente de novo."),
+      500,
+      { requestId },
+    );
+  };
+
+  // ── AS LEITURAS VÊM ANTES DA DECISÃO ────────────────────────────────────
+  //
+  // O UPDATE abaixo gasta a proposta. Com as leituras depois dele, uma que
+  // falhasse devolvia 200 sem envio, e o segundo clique dava 409: a retomada
+  // aprovada nunca saía, e ninguém via. Lida antes, a falha volta 500 com a
+  // proposta ainda aberta.
+  const { data: lead, error: leadErr } = await supabase
+    .from("crm_leads")
+    .select("contact_id")
+    .eq("id", leadId)
+    .eq("organization_id", orgId)
+    .maybeSingle();
+  if (leadErr) return falhaNaLeitura("crm_leads", leadErr.message);
+  const contactId = (lead as { contact_id: string | null } | null)?.contact_id ?? null;
+
+  // ⚠️ NÃO agenda se o contato JÁ tem um follow-up pendente. A guarda existe no
+  // agendador do agente com a razão escrita lá — "evita bombardear o lead com
+  // confirmações repetidas" — e vale igual aqui. Na prática é raro (lead com
+  // follow-up agendado está `em_voo`, não `em_risco`, e não recebe proposta),
+  // mas o raro acontece quando o agente agenda ENTRE a proposta e o clique.
+  //
+  // Aqui o passo de fluxo re-agendado (espera do porteiro, janela fechada)
+  // CONTA como pendente, ao contrário da leitura de retorno
+  // (`PASSO_DE_FLUXO_NO_PAYLOAD` em `lib/followup/retorno.ts`): ele é um envio
+  // a caminho, e a reativação junto dele seriam duas mensagens. `limit(1)` e não
+  // `maybeSingle()`: com duas linhas (um retorno e um passo adiado) o
+  // `maybeSingle` devolve erro com `data` nulo, que se lia como "nada pendente",
+  // e a reativação saía junto.
+  let temPendente = false;
+  if (decision === "accept" && contactId) {
+    const { data: pendentes, error: pendenteErr } = await supabase
+      .from("cron_jobs")
+      .select("id")
+      .eq("organization_id", orgId)
+      .eq("contact_id", contactId)
+      .eq("kind", "at")
+      .eq("job_kind", "followup_turn")
+      .eq("enabled", true)
+      .gt("next_run_at", new Date().toISOString())
+      .limit(1);
+    if (pendenteErr) return falhaNaLeitura("cron_jobs", pendenteErr.message);
+    temPendente = (pendentes ?? []).length > 0;
+  }
 
   // O UPDATE condicional É a trava: `status = 'pending'` no WHERE. Ler-e-depois-
   // escrever deixaria a janela em que o watcher vence a proposta no meio.
@@ -100,13 +154,6 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<Response> {
     return fail("not_found", t("Sugestão não encontrada."), 404, { requestId });
   }
 
-  const { data: lead } = await supabase
-    .from("crm_leads")
-    .select("contact_id")
-    .eq("id", leadId)
-    .maybeSingle();
-  const contactId = (lead as { contact_id: string | null } | null)?.contact_id ?? null;
-
   // ── O ENVIO, pelo caminho que JÁ EXISTE ─────────────────────────────────
   //
   // `cron_jobs` + `followup_turn` é como toda mensagem agendada sai deste
@@ -114,51 +161,27 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<Response> {
   // de "esfriando": funcionaria hoje e divergiria no primeiro ajuste de
   // anti-banimento, janela de envio ou throttle — e a divergência apareceria
   // como "algumas mensagens ignoram o horário permitido".
-  //
-  // ⚠️ NÃO agenda se o contato JÁ tem um follow-up pendente. A guarda existe no
-  // agendador do agente com a razão escrita lá — "evita bombardear o lead com
-  // confirmações repetidas" — e vale igual aqui. Na prática é raro (lead com
-  // follow-up agendado está `em_voo`, não `em_risco`, e não recebe proposta),
-  // mas o raro acontece quando o agente agenda ENTRE a proposta e o clique.
-  //
-  // Aqui o passo de fluxo re-agendado (espera do porteiro, janela fechada)
-  // CONTA como pendente, ao contrário da leitura de retorno
-  // (`PASSO_DE_FLUXO_NO_PAYLOAD` em `lib/followup/retorno.ts`): ele é um envio
-  // a caminho, e a reativação junto dele seriam duas mensagens. `limit(1)` e não
-  // `maybeSingle()`: com duas linhas (um retorno e um passo adiado) o
-  // `maybeSingle` devolve erro com `data` nulo, que se lia como "nada pendente",
-  // e a reativação saía junto. Erro na leitura também não agenda.
   let envioAgendado = false;
-  if (decision === "accept" && contactId) {
-    const { data: pendentes, error: pendenteErr } = await supabase
-      .from("cron_jobs")
-      .select("id")
-      .eq("organization_id", orgId)
-      .eq("contact_id", contactId)
-      .eq("kind", "at")
-      .eq("job_kind", "followup_turn")
-      .eq("enabled", true)
-      .gt("next_run_at", new Date().toISOString())
-      .limit(1);
-    if (!pendenteErr && (pendentes ?? []).length === 0) {
-      const { error: cronErr } = await supabase.from("cron_jobs").insert({
-        organization_id: orgId,
-        contact_id: contactId,
-        kind: "at",
-        job_kind: "followup_turn",
-        // Agora: a pessoa acabou de autorizar. Adiar seria transformar uma
-        // decisão em promessa, que é o que a wave inteira combate.
-        next_run_at: new Date().toISOString(),
-        payload: {
-          reason: "Retomada de contato autorizada por um humano",
-          promise: null,
-          promised_at: null,
-          source: "reactivation",
-          proposal_id,
-        },
-      });
-      envioAgendado = !cronErr;
-    }
+  if (decision === "accept" && contactId && !temPendente) {
+    const { error: cronErr } = await supabase.from("cron_jobs").insert({
+      organization_id: orgId,
+      contact_id: contactId,
+      kind: "at",
+      job_kind: "followup_turn",
+      // Agora: a pessoa acabou de autorizar. Adiar seria transformar uma
+      // decisão em promessa, que é o que a wave inteira combate.
+      next_run_at: new Date().toISOString(),
+      payload: {
+        reason: "Retomada de contato autorizada por um humano",
+        promise: null,
+        promised_at: null,
+        source: "reactivation",
+        proposal_id,
+      },
+    });
+    // A decisão já foi gravada: a falha aqui não a desfaz, mas não fica muda.
+    if (cronErr) logger.error("reativação aprovada sem o envio agendado", { request_id: requestId, organization_id: orgId, lead_id: leadId, erro: cronErr.message });
+    envioAgendado = !cronErr;
   }
 
   const atividade = await emitLeadActivity(supabase, {
@@ -207,9 +230,11 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<Response> {
       // versão anterior respondia `true` sem agendar nada — comentário protege
       // quem edita, contrato protege quem consome, e são pessoas diferentes.
       //
-      // `false` numa aceitação é estado REAL, não erro: o contato já tinha
-      // follow-up pendente, ou o negócio não tem contato. Quem consome precisa
-      // distinguir "autorizado e a caminho" de "autorizado e parado".
+      // `false` numa aceitação: o contato já tinha follow-up pendente, o
+      // negócio não tem contato, ou a gravação do envio falhou depois da
+      // decisão (aí com `logger.error`). Leitura que falha não chega aqui: volta
+      // 500 antes de gastar a proposta. Quem consome precisa distinguir
+      // "autorizado e a caminho" de "autorizado e parado".
       envio_agendado: envioAgendado,
     },
     { requestId },
