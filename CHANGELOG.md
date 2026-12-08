@@ -8,6 +8,32 @@ Se você roda o DeskcommCRM numa VPS, **leia a seção da versão para a qual es
 
 ## [Não lançado]
 
+## [6.4.0] — 2026-12-08
+
+### Adicionado
+
+- **O follow-up de silêncio pode dizer para quem é, e quem está fora recebe uma etiqueta** No gatilho de silêncio entram dois campos opcionais: "Público deste fluxo" e "Etiqueta para quem está fora do público". Com o público preenchido, a mesma leitura da conversa que o agente faz antes da primeira mensagem julga também se o contato é desse público. Se não for, nada sai (vale mais que uma promessa de retorno), o contato recebe a etiqueta configurada e a inscrição encerra com o motivo na fila de follow-ups. Sem o público, nada muda.
+
+  Um fluxo de silêncio ativo com essa etiqueta nos segmentos, escolhido num agente publicado com follow-up habilitado, pega o contato quando o silêncio dele está entre o tempo desse outro fluxo e 24 horas a mais, e só se o contato calou depois de esse fluxo entrar no ar: dê a ele um tempo de silêncio igual ou maior que o do primeiro. Se nenhum outro fluxo assim usar a etiqueta, o motivo na fila diz isso.
+
+- **O follow-up de silêncio pode chamar só quem a equipe atendeu e deixou parado** No gatilho de silêncio entra o interruptor "Só quando a última mensagem foi de alguém da equipe". Ligado, o fluxo só começa quando a última mensagem enviada ao contato, depois da última dele, foi escrita por uma pessoa da equipe, pelo Inbox ou pelo celular. Mensagem da IA, de outro fluxo, lembrete, campanha, regra de automação, resposta automática do WhatsApp Business e o eco do próprio envio não contam. Serve para retomar quem a equipe atendeu e deixou parado, sem chamar de novo quem já recebeu a sequência de outro fluxo do mesmo segmento. O tempo de silêncio conta da mensagem da equipe, e não da mensagem do contato: quem escreveu no sábado e foi respondido na segunda ainda entra. A mensagem da equipe só vale como resposta até 7 dias depois da última do contato; depois disso é mensagem nova e não conta. Se não der para conferir a conversa, o contato não entra naquele minuto e a varredura tenta de novo no seguinte. O interruptor só funciona com "Seguir mesmo com a equipe atendendo". Num fluxo em "Pausar" ou "Cancelar quando a equipe assume", o botão do gatilho vira "Salvar e passar a «Seguir mesmo com a equipe atendendo»" e grava as duas mudanças de uma vez; por outro caminho, a combinação é recusada com explicação. Desligado, nada muda.
+
+### Alterado
+
+- **O follow-up de silêncio lê a conversa antes da primeira mensagem** Antes da primeira mensagem de um follow-up de silêncio, o agente lê a conversa. Não envia quando ela mostra algo fechado: o contato já marcou horário, já pagou ou já mandou o comprovante. Quando há uma promessa ainda no prazo (o contato ficou de pagar ou de dar retorno, pediu para falar outro dia, a equipe ficou de ligar), ele espera e lê a conversa de novo na hora combinada, ou 24 horas depois da promessa quando não há data; promessa vencida é silêncio comum, e a mensagem sai. Cada espera vai até 7 dias; o agente espera no máximo 5 vezes e nunca além de 30 dias desde a inscrição, e depois disso a mensagem sai (o histórico diz que a promessa já tinha esperado o limite). Se o contato escrever durante a espera, a inscrição continua esperando a hora combinada (com "Cancelar se o lead responder" desligado, o padrão). Serve sobretudo a quem atende pelo celular ou por outra plataforma e agenda fora do CRM: nesses casos, a conversa é o único lugar onde isso aparece. Quem só parou de responder recebe a mensagem como antes.
+
+  A inscrição que não enviou encerra com o motivo, que aparece na fila de follow-ups (coluna "Nó atual / Motivo") e no histórico da inscrição; a espera também aparece no histórico, com a hora em que o agente lê de novo. A fila passa a mostrar o motivo de toda inscrição cancelada, no lugar do passo em que ela parou.
+
+  A leitura é uma chamada de IA a mais por follow-up de silêncio, só no primeiro envio (e mais uma a cada espera), e tem ponto próprio na tela de provedores ("Ler a conversa antes do primeiro follow-up"). Se a leitura falhar de vez (provedor fora do ar ou sem crédito, orçamento de IA esgotado), a mensagem sai como saía antes, e o histórico da inscrição diz que ela saiu sem a leitura. Vem na atualização, sem precisar fazer nada.
+
+### Corrigido
+
+- **O passo de follow-up que espera a janela de horário não morre mais quando o contato escreve, nem aparece na fila como promessa** Quando um passo de follow-up esperava a janela de horário abrir, uma mensagem do contato nessa espera fazia o sistema conferir o envio de novo a cada poucos minutos. Depois de algumas horas, ou de algumas mensagens seguidas, ele dava o passo como travado: encerrava a inscrição e abria na Central o aviso de que o fluxo parou de tentar, e a mensagem nunca saía. Agora a inscrição volta a esperar a hora marcada, e o passo sai quando ela chega. Isso vale quando "Cancelar se o lead responder" está desligado, como vem na maioria dos fluxos; no fluxo de falta confirmada ele fica sempre ligado, e a mensagem do contato encerra a recuperação, como antes. O passo escrito pela IA, quando a janela de envio do número estava fechada ou o número já tinha atingido o limite de mensagens do dia, nem registrava a espera, e numa espera longa a inscrição também era encerrada; agora ele espera como os outros, e o histórico da inscrição diz por quê. Num fluxo de silêncio, o passo que esperava também passa a respeitar o retorno que o agente agendou com o contato, como os outros passos já respeitavam: segura o fluxo até depois do retorno. Quando a inscrição termina (cancelada pela equipe, concluída ou encerrada pelo sistema) ou o fluxo é excluído, a volta agendada do passo é desligada junto; antes ela ficava ligada até a hora marcada, e o contato aparecia no Radar como "em voo". A fila de follow-ups também mostrava esse passo uma segunda vez, como "promessa", e cancelar essa linha travava a inscrição do mesmo jeito. Agora ele aparece só pela inscrição. O mesmo engano valia para os retornos do agente: enquanto o passo esperava, o agente ouvia que já havia um retorno marcado e não agendava o dele, e a lista e o cancelamento de retornos pelo MCP mostravam e cancelavam o passo. Agora só o retorno de verdade aparece ali.
+
+- **"Retomar" num negócio parado não segue mais às cegas quando o sistema não consegue conferir o contato ou o que já está agendado** Ao clicar em "Retomar" no card de um negócio que parou de responder, o sistema confere o contato e se já existe mensagem agendada para ele. Se a conferência do contato falhava, a sugestão era dada como aceita sem agendar nada e sem aviso, e um segundo clique dizia que ela já tinha sido decidida: a retomada nunca saía. Se a dos envios falhava, a retomada saía mesmo assim, às vezes por cima de outra mensagem. Agora, nos dois casos, aparece um erro, a sugestão continua no card e dá para clicar de novo. Quando o contato tinha ao mesmo tempo um retorno do agente e um passo de follow-up esperando, a conferência dos envios também falhava, e a retomada saía junto deles; agora ela não sai por cima.
+
+- **Segmento do gatilho de silêncio escrito com maiúscula passa a casar com a etiqueta** As etiquetas do contato são gravadas em minúsculas, e os segmentos do gatilho de silêncio eram comparados como foram digitados: um segmento "VIP" nunca casava com a etiqueta "vip", e o fluxo não pegava ninguém. Agora o segmento é comparado do mesmo jeito que a etiqueta, inclusive nos fluxos já salvos. Um fluxo que tinha segmento com maiúscula passa a pegar os contatos com essa etiqueta, como pega os outros, sem ir atrás de silêncio antigo.
+
 ## [6.3.3] — 2026-12-08
 
 ### Corrigido
@@ -10956,7 +10982,8 @@ Primeira versão marcada do DeskcommCRM. O projeto vinha sendo desenvolvido publ
 
 - **Node 22 é obrigatório para desenvolvimento.** A suíte de invariantes instancia o cliente do Supabase, que exige o `WebSocket` global — nativo apenas a partir do Node 22. Isso não afeta quem apenas hospeda: a VPS roda a imagem pronta.
 
-[Não lançado]: https://github.com/melgarafael/DeskcommCRM/compare/v6.3.3...HEAD
+[Não lançado]: https://github.com/melgarafael/DeskcommCRM/compare/v6.4.0...HEAD
+[6.4.0]: https://github.com/melgarafael/DeskcommCRM/compare/v6.3.3...v6.4.0
 [6.3.3]: https://github.com/melgarafael/DeskcommCRM/compare/v6.3.2...v6.3.3
 [6.3.2]: https://github.com/melgarafael/DeskcommCRM/compare/v6.3.1...v6.3.2
 [6.3.1]: https://github.com/melgarafael/DeskcommCRM/compare/v6.3.0...v6.3.1
