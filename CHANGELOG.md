@@ -8,6 +8,12 @@ Se você roda o DeskcommCRM numa VPS, **leia a seção da versão para a qual es
 
 ## [Não lançado]
 
+## [6.3.2] — 2026-12-08
+
+### Corrigido
+
+- **O gestor passa a ver o Histórico de alterações** O menu já mostrava "Histórico de alterações" para quem tem o papel de gestor, e a tela dizia "Visível para gestores e administradores", mas a lista abria vazia para o gestor: só o administrador recebia as linhas. Agora o gestor vê o mesmo que o administrador, sempre só da própria clínica, e a exportação em CSV passa a funcionar para ele. Isso inclui o que o histórico guarda de dados pessoais: valores antigos de contatos (também de pacientes já anonimizados), o que a IA recebeu nas ferramentas, os pedidos da LGPD e o IP de quem fez cada alteração. Atendente e leitor continuam sem acesso. Vem na atualização, sem precisar fazer nada.
+
 ## [6.3.1] — 2026-12-07
 
 ### Corrigido
@@ -10930,7 +10936,8 @@ Primeira versão marcada do DeskcommCRM. O projeto vinha sendo desenvolvido publ
 
 - **Node 22 é obrigatório para desenvolvimento.** A suíte de invariantes instancia o cliente do Supabase, que exige o `WebSocket` global — nativo apenas a partir do Node 22. Isso não afeta quem apenas hospeda: a VPS roda a imagem pronta.
 
-[Não lançado]: https://github.com/melgarafael/DeskcommCRM/compare/v6.3.1...HEAD
+[Não lançado]: https://github.com/melgarafael/DeskcommCRM/compare/v6.3.2...HEAD
+[6.3.2]: https://github.com/melgarafael/DeskcommCRM/compare/v6.3.1...v6.3.2
 [6.3.1]: https://github.com/melgarafael/DeskcommCRM/compare/v6.3.0...v6.3.1
 [6.3.0]: https://github.com/melgarafael/DeskcommCRM/compare/v6.2.1...v6.3.0
 [6.2.1]: https://github.com/melgarafael/DeskcommCRM/compare/v6.2.0...v6.2.1
