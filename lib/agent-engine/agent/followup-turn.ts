@@ -1011,14 +1011,15 @@ async function runFlowDrivenTurn(
       });
       result = await resultadoDoEnvioDoFollowup(pool, job.organization_id, job.id);
     } catch (err) {
-      // A janela anti-ban do canal fechou no turno da IA. Com `reagendaQuemChama`
-      // o job continua preso: a volta é re-agendada aqui e o passo fecha como
-      // adiado (`action_deferred`), como no porteiro e na janela de horário. Se o
-      // turno re-agendasse o mesmo job, a trava sairia junto e o fechamento
-      // falharia, e o dead-man leria a espera como worker morto.
+      // O turno da IA não pôde falar agora (janela anti-ban do canal, IA
+      // pausada, teto de envios do número). Com `reagendaQuemChama` o job
+      // continua preso: a volta é re-agendada aqui e o passo fecha como adiado
+      // (`action_deferred`, com o motivo do turno), como no porteiro e na janela
+      // de horário. Se o turno re-agendasse o mesmo job, a trava sairia junto e
+      // o fechamento falharia, e o dead-man leria a espera como worker morto.
       if (err instanceof TurnoAdiadoPelaJanelaError) {
         await rescheduleReentry(pool, { tenantId: target.tenantId, leadId: target.leadId, jobId: job.id, at: err.abertura, payload: job.payload });
-        await fechar({ kind: 'deferred', until: err.abertura, reason: 'fora_da_janela' });
+        await fechar({ kind: 'deferred', until: err.abertura, reason: err.motivo });
         return;
       }
       // Erro na ÚLTIMA tentativa, sem nada da IA aceito nem esperando o canal:

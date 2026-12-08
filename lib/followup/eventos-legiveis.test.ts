@@ -171,6 +171,23 @@ describe("descreveEvento", () => {
     expect(r.detalhe).toMatch(/^volta a andar em .+, depois do retorno$/);
   });
 
+  it("o passo de IA segurado pelo teto de envios do número diz o teto e quando tenta de novo, com espanhol", () => {
+    for (const reason of ["warmup_cap", "daily_cap"]) {
+      for (const idioma of ["pt-BR", "es"] as const) {
+        const r = descreveEvento(
+          evento({ event_type: EVENTO_ACAO_ADIADA, payload: { until: "2026-12-11T07:00:00.000Z", reason } }),
+          nos,
+          idioma,
+        );
+        expect(r.titulo).toBe("Segurou o envio: o número atingiu o limite de mensagens de hoje");
+        expect(DICIONARIO[r.titulo]?.es).toBeTruthy();
+        expect(r.detalhe).not.toContain("{ate}");
+        expect(r.detalhe).not.toContain("janela");
+        if (idioma === "pt-BR") expect(r.detalhe).toMatch(/^tenta de novo em /);
+      }
+    }
+  });
+
   it("o passo adiado que um retorno segurou na volta é dito como o held_by_return, com espanhol", () => {
     for (const idioma of ["pt-BR", "es"] as const) {
       const r = descreveEvento(

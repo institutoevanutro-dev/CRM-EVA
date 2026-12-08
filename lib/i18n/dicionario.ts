@@ -10549,6 +10549,7 @@ export const DICIONARIO: Traducoes = {
   "O da conversa (padrão)": { es: "El de la conversación (predeterminado)" },
   "Se o contato ainda não tem conversa neste número, ela é criada no envio. As travas e a janela de envio que valem são as deste número.": { es: "Si el contacto aún no tiene conversación en este número, se crea en el envío. Los bloqueos y la ventana de envío que valen son los de este número." },
   "Segurou o envio: o número já abriu as conversas novas permitidas hoje": { es: "Frenó el envío: el número ya abrió las conversaciones nuevas permitidas hoy" },
+  "Segurou o envio: o número atingiu o limite de mensagens de hoje": { es: "Frenó el envío: el número alcanzó el límite de mensajes de hoy" },
   "tenta de novo em {ate}": { es: "lo intenta de nuevo el {ate}" },
   "Esta automação não tem mais nenhuma ação de webhook — não há o que reenviar.": { es: "Esta automatización ya no tiene ninguna acción de webhook — no hay nada que reenviar." },
   "Esta conversa está encerrada — não há atendimento automático a pausar.": { es: "Esta conversación está cerrada — no hay atención automática que pausar." },

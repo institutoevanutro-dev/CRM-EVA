@@ -294,6 +294,31 @@ describe("o turno de envio devolve o ADIAMENTO ao enrollment", () => {
     expect(entrada.result.until?.toISOString()).toBe(SEGUNDA_09H.toISOString());
   });
 
+  it("o teto de envios do número no turno da IA fecha o passo como adiado com o motivo do turno", async () => {
+    // Mesmo contrato da janela do canal: o teto (aquecimento ou diário) barrou
+    // tudo, o turno só lança o erro, e o motivo chega ao `action_deferred`.
+    const { TurnoAdiadoPelaJanelaError } = await import("@/lib/agent-engine/agent/inbound-turn");
+    runAgentTurn.mockImplementationOnce(async () => {
+      throw new TurnoAdiadoPelaJanelaError(SEGUNDA_09H, "daily_cap");
+    });
+    const { deps, completeFollowupTurn } = depsComCallback();
+    const payload = {
+      followup_enrollment_id: PAYLOAD_DE_FLUXO.followup_enrollment_id,
+      node_id: "a1",
+      purpose: "send_message",
+      prompt_hint: "retome",
+    };
+
+    await criarHandler(deps)(job(payload), fakePool(), { workerId: "w1" });
+
+    expect(scheduleCronJob, "a volta do passo não foi re-agendada").toHaveBeenCalledTimes(1);
+    const entrada = (completeFollowupTurn.mock.calls[0] as unknown[])[1] as {
+      result: { kind: string; until?: Date; reason?: string };
+    };
+    expect(entrada.result).toMatchObject({ kind: "deferred", reason: "daily_cap" });
+    expect(entrada.result.until?.toISOString()).toBe(SEGUNDA_09H.toISOString());
+  });
+
   it("controle positivo: com a janela ABERTA o mesmo caminho reporta 'sent'", async () => {
     // Sem isto, um handler que parasse de chamar o callback deixaria o caso
     // acima vermelho por morte do instrumento, e não por regressão do conserto.
