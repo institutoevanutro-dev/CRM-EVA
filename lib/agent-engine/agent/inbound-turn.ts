@@ -602,7 +602,9 @@ export class TurnoAdiadoPelaJanelaError extends JobSettledError {
     /** O `reason` do `action_deferred`: `fora_da_janela`, `ia_pausada_na_organizacao`, `warmup_cap` ou `daily_cap`. */
     readonly motivo: string = 'fora_da_janela',
   ) {
-    super(`turno adiado (${motivo}) até ${abertura.toISOString()}`);
+    // "fora da janela anti-ban" segue no texto da janela: é o que os testes e
+    // quem lê o log procuram. Não diz quem re-agendou, porque depende de quem chamou.
+    super(`${motivo === 'fora_da_janela' ? 'fora da janela anti-ban' : motivo} — turno adiado até ${abertura.toISOString()}`);
   }
 }
 
