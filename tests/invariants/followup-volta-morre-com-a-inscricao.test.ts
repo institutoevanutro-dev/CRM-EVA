@@ -17,7 +17,8 @@ import { GOV_MANAGER, GOV_ORG, lastLine, seedGov, sql, writeCountAs } from "./go
  *  - cancelar pela sessão do gestor (o caminho da rota de cancelar) desliga a
  *    volta da inscrição, com `cancelled_at` e o motivo, e só ela: o retorno do
  *    agente e a volta de outra inscrição ficam;
- *  - concluir e morrer (o motor, sem sessão) também desligam;
+ *  - concluir e morrer (o motor, sem sessão) também desligam, e o cancelamento
+ *    feito por outro gatilho (a reserva da inscrição foi excluída) também;
  *  - pausar não desliga: a inscrição continua viva;
  *  - a cura do apêndice desliga a volta que já tinha ficado ligada antes do
  *    gatilho existir, e reaplicar o bloco não quebra nem repete efeito.
@@ -30,6 +31,7 @@ const contato = (n: number) => `${P}0000000000c${n}`;
 const inscricao = (n: number) => `${P}0000000000e${n}`;
 const volta = (n: number) => `${P}0000000000a${n}`;
 const retorno = (n: number) => `${P}0000000000b${n}`;
+const RESERVA = `${P}000000000003`;
 
 const MOTIVO = "Inscrição do follow-up encerrada";
 
@@ -65,7 +67,7 @@ beforeAll(() => {
   seedGov();
   sql(`
     insert into public.contacts (id, organization_id, display_name) values
-      ${[1, 2, 3, 4, 5, 6].map((n) => `('${contato(n)}', '${GOV_ORG}', 'Contato Exemplo ${n}')`).join(",\n      ")}
+      ${[1, 2, 3, 4, 5, 6, 7].map((n) => `('${contato(n)}', '${GOV_ORG}', 'Contato Exemplo ${n}')`).join(",\n      ")}
       on conflict (id) do nothing;
     insert into public.followup_flow_versions (id, organization_id, graph) values ('${VERSAO}', '${GOV_ORG}', '{}'::jsonb)
       on conflict (id) do nothing;
@@ -96,6 +98,22 @@ describe("a volta do passo morre com a inscrição", () => {
     cenario(n);
     sql(`${encerrar(n, status)};`);
     expect(estado(volta(n))).toEqual({ ligada: false, cancelada: true, motivo: MOTIVO });
+  });
+
+  it("cancelada por outro gatilho (a reserva da inscrição foi excluída): também desliga", () => {
+    cenario(7);
+    sql(`
+      delete from public.calendar_appointments where id = '${RESERVA}';
+      insert into public.calendar_appointments (id, organization_id, contact_id, title, starts_at, ends_at, time_zone, status)
+        values ('${RESERVA}', '${GOV_ORG}', '${contato(7)}', 'Consulta exemplo', now() + interval '3 days',
+                now() + interval '3 days 30 minutes', 'America/Sao_Paulo', 'confirmed');
+      update public.followup_enrollments set appointment_id = '${RESERVA}' where id = '${inscricao(7)}';
+    `);
+    // A FK `on delete set null` zera a reserva e o BEFORE `followup_reserva_desvinculada` cancela a
+    // inscrição sem `status` no SET: um gatilho `after update of status` não dispararia.
+    sql(`delete from public.calendar_appointments where id = '${RESERVA}';`);
+    expect(lastLine(sql(`select status from public.followup_enrollments where id = '${inscricao(7)}';`))).toBe("cancelled");
+    expect(estado(volta(7))).toEqual({ ligada: false, cancelada: true, motivo: MOTIVO });
   });
 
   it("pausar não desliga: a inscrição continua viva", () => {

@@ -43,8 +43,13 @@ end;
 $$;
 revoke all on function public.fn_followup_volta_morre_com_a_inscricao() from public, anon, authenticated;
 
+-- Sem lista de colunas, de propósito: `after update of status` só dispara
+-- quando `status` está no SET do UPDATE, e dois gatilhos BEFORE encerram a
+-- inscrição sem isso: `fn_followup_revision` (o compromisso sumiu ou o contato
+-- mudou) e `followup_reserva_desvinculada` (a FK zerou a reserva). A volta
+-- ficaria ligada. O WHEN olha a linha final e só deixa passar a transição.
 create or replace trigger trg_followup_volta_morre_com_a_inscricao
-  after update of status on public.followup_enrollments
+  after update on public.followup_enrollments
   for each row
   when (new.status in ('completed', 'cancelled', 'dead')
         and old.status not in ('completed', 'cancelled', 'dead'))
