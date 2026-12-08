@@ -448,14 +448,16 @@ create policy "<tabela>_select_owner_or_manager" on public.<tabela>
 Pra `api_audit_log` e similares.
 
 ```sql
--- SELECT: admin do tenant ou platform admin
+-- SELECT: gestor ou administrador do tenant, ou platform admin.
+-- Era só admin até a migration 0458: a tela e as rotas do Histórico já
+-- aceitavam o gestor, e o banco devolvia a lista vazia a ele.
 create policy "audit_log_select" on public.api_audit_log
   for select
   using (
     public.fn_is_platform_admin()
     or (
       organization_id in (select public.fn_user_org_ids())
-      and public.fn_role_at_least(organization_id, 'admin')
+      and public.fn_role_at_least(organization_id, 'manager')
     )
   );
 
@@ -824,7 +826,7 @@ create unique index idx_recovery_unique on public.user_recovery_codes(user_id, c
 | conversations | reassign | ❌ | ❌ | ✅ | ✅ | ✅ |
 | conversations | observe (read-only) | ✅ | ✅ | ✅ | ✅ | ✅ |
 | **messages** | send | ❌ | ✅ (own claim) | ✅ | ✅ | ✅ |
-| **audit_log** | read | ❌ | ❌ | ❌ | ✅ | ✅ |
+| **audit_log** | read | ❌ | ❌ | ✅ (desde a 0458) | ✅ | ✅ |
 | **lgpd.data_request** | execute | ❌ | ❌ | ❌ | ✅ | ✅ |
 | **lgpd.redact** | execute | ❌ | ❌ | ❌ | ✅ | ✅ |
 | **webhooks** (Spec 06) | manage | ❌ | ❌ | ❌ | ✅ | ✅ |
