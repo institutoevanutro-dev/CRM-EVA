@@ -45,7 +45,7 @@ interface Props {
 }
 
 /**
- * O selo "Oculto do Inbox", para quem abre a conversa ou a ficha de um oculto.
+ * O selo "Oculto das Conversas", para quem abre a conversa ou a ficha de um oculto.
  * Não quebra linha: no cabeçalho da conversa, apertado, ele virava uma pílula de
  * três linhas no Safari (medido em 1280px); quem encolhe ali é o nome, que trunca.
  */
@@ -58,7 +58,7 @@ export function SeloDeOculto({ className }: { className?: string }) {
       data-testid="selo-oculto-do-inbox"
     >
       <EyeSlash size={12} aria-hidden />
-      {t("Oculto do Inbox")}
+      {t("Oculto das Conversas")}
     </Badge>
   );
 }
@@ -85,7 +85,7 @@ export function OcultarDoInbox({ contactId, conversationId, nome, oculto, varian
         className={variante === "item" ? "w-full justify-start gap-2 px-2" : "shrink-0 gap-1.5"}
       >
         <Eye size={16} aria-hidden />
-        {t("Mostrar no Inbox")}
+        {t("Mostrar nas Conversas")}
       </Button>
     );
   }
@@ -104,12 +104,12 @@ export function OcultarDoInbox({ contactId, conversationId, nome, oculto, varian
           className={variante === "item" ? "w-full justify-start gap-2 px-2" : "w-11 px-0 lg:w-8"}
           disabled={definir.isPending}
           onClick={() => setPerguntando(true)}
-          aria-label={t("Ocultar do Inbox")}
-          title={t("Ocultar do Inbox")}
+          aria-label={t("Ocultar das Conversas")}
+          title={t("Ocultar das Conversas")}
           data-testid="ocultar-do-inbox"
         >
           <EyeSlash size={16} aria-hidden />
-          {variante === "item" && <span>{t("Ocultar do Inbox")}</span>}
+          {variante === "item" && <span>{t("Ocultar das Conversas")}</span>}
         </Button>
       ) : (
         <Button
@@ -120,7 +120,7 @@ export function OcultarDoInbox({ contactId, conversationId, nome, oculto, varian
           data-testid="ocultar-do-inbox"
         >
           <EyeSlash size={16} weight="bold" aria-hidden />
-          <span>{t("Ocultar do Inbox")}</span>
+          <span>{t("Ocultar das Conversas")}</span>
         </Button>
       )}
       <AlertDialog open={perguntando} onOpenChange={setPerguntando}>
@@ -129,7 +129,7 @@ export function OcultarDoInbox({ contactId, conversationId, nome, oculto, varian
             {/* `wrap-anywhere`: o nome pode ser um @ do Instagram sem espaço
                 nenhum, e sem isto ele empurraria o diálogo para fora da tela. */}
             <AlertDialogTitle className="wrap-anywhere">
-              {t("Ocultar do Inbox")}: {nome}?
+              {t("Ocultar das Conversas")}: {nome}?
             </AlertDialogTitle>
             <AlertDialogDescription asChild>
               <div className="space-y-2 text-sm text-text-muted">
@@ -157,7 +157,7 @@ export function OcultarDoInbox({ contactId, conversationId, nome, oculto, varian
                 definir.mutate(pedido, { onSuccess: () => setPerguntando(false) });
               }}
             >
-              {t("Ocultar do Inbox")}
+              {t("Ocultar das Conversas")}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

@@ -154,7 +154,7 @@ export function TestarClient({ nome, agenteId, versaoId }: Props) {
               </p>
               <p className="whitespace-pre-wrap text-sm">{desfecho.texto}</p>
               <p className="text-xs text-muted-foreground">
-                {t("Esta conversa não foi enviada a ninguém e não aparece no seu inbox.")}
+                {t("Esta conversa não foi enviada a ninguém e não aparece nas suas Conversas.")}
               </p>
             </div>
           )}

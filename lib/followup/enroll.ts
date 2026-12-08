@@ -89,7 +89,7 @@ export async function enrollFollowupFlow(
     return {
       ok: false,
       code: "contact_hidden",
-      message: "Este contato está oculto do Inbox e não entra em follow-up.",
+      message: "Este contato está oculto das Conversas e não entra em follow-up.",
       status: 422,
     };
   }

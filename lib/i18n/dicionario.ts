@@ -43,10 +43,10 @@ export const DICIONARIO: Traducoes = {
   "A IA está atendendo normalmente.": { es: "La IA está atendiendo con normalidad." },
   "Pausar a IA": { es: "Pausar la IA" },
   "Pausar a IA em todas as conversas?": { es: "¿Pausar la IA en todas las conversaciones?" },
-  "Nenhum agente responde e nenhum follow-up sai até você religar. As mensagens ficam na Caixa de entrada para a equipe, e os lembretes da agenda continuam saindo.": { es: "Ningún agente responde y ningún seguimiento sale hasta que la reactives. Los mensajes quedan en la Bandeja de entrada para el equipo, y los recordatorios de la agenda siguen saliendo." },
+  "Nenhum agente responde e nenhum follow-up sai até você religar. As mensagens ficam em Conversas para a equipe, e os lembretes da agenda continuam saindo.": { es: "Ningún agente responde y ningún seguimiento sale hasta que la reactives. Los mensajes quedan en Conversaciones para el equipo, y los recordatorios de la agenda siguen saliendo." },
   "A IA está pausada desde": { es: "La IA está pausada desde" },
   "A IA está pausada": { es: "La IA está pausada" },
-  "Nenhum agente responde e os follow-ups esperam. As mensagens que chegarem ficam na Caixa de entrada para a equipe.": { es: "Ningún agente responde y los seguimientos esperan. Los mensajes que lleguen quedan en la Bandeja de entrada para el equipo." },
+  "Nenhum agente responde e os follow-ups esperam. As mensagens que chegarem ficam em Conversas para a equipe.": { es: "Ningún agente responde y los seguimientos esperan. Los mensajes que lleguen quedan en Conversaciones para el equipo." },
   "Religar a IA": { es: "Reactivar la IA" },
   "Adiado: a IA está pausada (botão no Início)": { es: "Aplazado: la IA está pausada (botón en Inicio)" },
   "confere de novo em {ate}": { es: "vuelve a revisar el {ate}" },
@@ -112,8 +112,8 @@ export const DICIONARIO: Traducoes = {
   "Novas mensagens · Ir para o fim": { es: "Mensajes nuevos · Ir al final" },
   // Configurações › Etiquetas: contato interno (#2353 do original).
   "Etiquetas de contato interno": { es: "Etiquetas de contacto interno" },
-  "Para equipe, sócio, família ou fornecedor. O contato com uma destas etiquetas não vira card no funil e não recebe mensagens automáticas da IA nem dos acompanhamentos. A conversa continua normal no Inbox, e a equipe responde por lá como sempre. Uma etiqueta por linha.": {
-    es: "Para equipo, socio, familia o proveedor. El contacto con una de estas etiquetas no se convierte en tarjeta en el embudo y no recibe mensajes automáticos de la IA ni de los seguimientos. La conversación sigue normal en el Inbox, y el equipo responde allí como siempre. Una etiqueta por línea.",
+  "Para equipe, sócio, família ou fornecedor. O contato com uma destas etiquetas não vira card no funil e não recebe mensagens automáticas da IA nem dos acompanhamentos. A conversa continua normal em Conversas, e a equipe responde por lá como sempre. Uma etiqueta por linha.": {
+    es: "Para equipo, socio, familia o proveedor. El contacto con una de estas etiquetas no se convierte en tarjeta en el embudo y no recibe mensajes automáticos de la IA ni de los seguimientos. La conversación sigue normal en Conversaciones, y el equipo responde allí como siempre. Una etiqueta por línea.",
   },
   "Em branco, nenhum contato é interno, como antes.": { es: "En blanco, ningún contacto es interno, como antes." },
   "Lista salva.": { es: "Lista guardada." },
@@ -624,7 +624,7 @@ export const DICIONARIO: Traducoes = {
   "Este canal usa autorizações por origem. Ativar o modo de teste substitui essa regra pela lista abaixo.": { es: "Este canal usa autorizaciones por origen. Activar el modo de prueba sustituye esa regla por la lista de abajo." },
   "Números autorizados para teste": { es: "Números autorizados para prueba" },
   "Um telefone com DDI por linha. Lista vazia no modo de teste bloqueia todas as respostas automáticas.": { es: "Un teléfono con prefijo internacional por línea. Una lista vacía en modo de prueba bloquea todas las respuestas automáticas." },
-  "As mensagens continuam chegando ao Inbox, e sua equipe pode responder manualmente. Os testes são mensagens reais no WhatsApp, com os custos normais de uso.": { es: "Los mensajes siguen llegando al Inbox y tu equipo puede responder manualmente. Las pruebas son mensajes reales en WhatsApp, con los costos normales de uso." },
+  "As mensagens continuam chegando em Conversas, e sua equipe pode responder manualmente. Os testes são mensagens reais no WhatsApp, com os custos normais de uso.": { es: "Los mensajes siguen llegando a Conversaciones y tu equipo puede responder manualmente. Las pruebas son mensajes reales en WhatsApp, con los costos normales de uso." },
   "O agente precisa estar publicado e vinculado a este canal. Bloqueios do contato e atendimento humano continuam sendo respeitados.": { es: "El agente debe estar publicado y vinculado a este canal. Se siguen respetando los bloqueos del contacto y la atención humana." },
   "Salvar lista de teste": { es: "Guardar lista de prueba" },
   "Ativar modo de teste": { es: "Activar modo de prueba" },
@@ -1042,9 +1042,9 @@ export const DICIONARIO: Traducoes = {
   "Respostas rápidas": { es: "Respuestas rápidas" },
   "Prepara no compositor: você revisa e envia": { es: "Lo prepara en el editor: tú revisas y envías" },
   "Buscar resposta": { es: "Buscar respuesta" },
-  "Mostrar na barra do Inbox": { es: "Mostrar en la barra del Inbox" },
-  "Desmarcado, a resposta sai da barra do Inbox e continua no atalho /.": {
-    es: "Sin marcar, la respuesta sale de la barra del Inbox y sigue en el atajo /.",
+  "Mostrar na barra das Conversas": { es: "Mostrar en la barra de Conversaciones" },
+  "Desmarcado, a resposta sai da barra das Conversas e continua no atalho /.": {
+    es: "Sin marcar, la respuesta sale de la barra de Conversaciones y sigue en el atajo /.",
   },
   "sem próximo passo": { es: "sin próximo paso" },
   "Nenhuma resposta com esse nome.": { es: "Ninguna respuesta con ese nombre." },
@@ -1295,7 +1295,7 @@ export const DICIONARIO: Traducoes = {
   "Tags (separadas por vírgula)": { es: "Etiquetas (separadas por coma)" },
   Salvar: { es: "Guardar" },
   vazio: { es: "vacío" },
-  "Abrir conversa no Inbox": { es: "Abrir conversación en el Inbox" },
+  "Abrir na tela de Conversas": { es: "Abrir en la pantalla de Conversaciones" },
 
   // ─── Contatos ───
   "Buscar contatos…": { es: "Buscar contactos…" },
@@ -2490,8 +2490,8 @@ export const DICIONARIO: Traducoes = {
   "Segmentos (tags, opcional)": { es: "Segmentos (tags, opcional)" },
   "ex: vip, carrinho-abandonado": { es: "ej: vip, carrito-abandonado" },
   "Só quando a última mensagem foi de alguém da equipe": { es: "Solo cuando el último mensaje fue de alguien del equipo" },
-  "Conta a mensagem que uma pessoa da equipe escreveu pelo Inbox ou pelo celular. Mensagem da IA, de outro fluxo, lembrete, campanha e resposta automática não contam.": {
-    es: "Cuenta el mensaje que una persona del equipo escribió por el Inbox o por el celular. Los mensajes de la IA, de otro flujo, recordatorios, campañas y respuestas automáticas no cuentan.",
+  "Conta a mensagem que uma pessoa da equipe escreveu pela tela de Conversas ou pelo celular. Mensagem da IA, de outro fluxo, lembrete, campanha e resposta automática não contam.": {
+    es: "Cuenta el mensaje que una persona del equipo escribió por la pantalla de Conversaciones o por el celular. Los mensajes de la IA, de otro flujo, recordatorios, campañas y respuestas automáticas no cuentan.",
   },
   "Ao salvar, o fluxo passa a «Seguir mesmo com a equipe atendendo»: nos outros modos, a própria mensagem da equipe interromperia o fluxo antes do primeiro envio.": {
     es: "Al guardar, el flujo pasa a «Seguir aunque el equipo esté atendiendo»: en los otros modos, el propio mensaje del equipo interrumpiría el flujo antes del primer envío.",
@@ -3425,8 +3425,8 @@ export const DICIONARIO: Traducoes = {
   "Escreve a resposta que o cliente lê no WhatsApp, consultando o material do seu negócio e usando as ferramentas do CRM.": {
     es: "Escribe la respuesta que el cliente lee en WhatsApp, consultando el material de tu negocio y usando las herramientas del CRM.",
   },
-  "O cliente manda mensagem e ninguém responde. A conversa fica parada na Caixa de entrada sem aviso.": {
-    es: "El cliente manda un mensaje y nadie responde. La conversación queda detenida en la Bandeja de entrada sin aviso.",
+  "O cliente manda mensagem e ninguém responde. A conversa fica parada em Conversas sem aviso.": {
+    es: "El cliente manda un mensaje y nadie responde. La conversación queda detenida en Conversaciones sin aviso.",
   },
   "Trabalhar o funil": {
     es: "Trabajar el embudo",
@@ -4593,8 +4593,8 @@ export const DICIONARIO: Traducoes = {
   "O contato pediu para não receber mensagens (opt-out).": {
     es: "El contacto pidió no recibir mensajes (opt-out).",
   },
-  "O contato foi ocultado do Inbox pela equipe: automação não escreve para ele.": {
-    es: "El contacto fue ocultado del Inbox por el equipo: la automatización no le escribe.",
+  "O contato foi ocultado das Conversas pela equipe: automação não escreve para ele.": {
+    es: "El contacto fue ocultado de Conversaciones por el equipo: la automatización no le escribe.",
   },
   "O contato não tem telefone cadastrado.": { es: "El contacto no tiene teléfono registrado." },
   "O contato tem horário marcado na agenda; esta automação foi configurada para não enviar quando isso acontece.": {
@@ -5086,7 +5086,7 @@ export const DICIONARIO: Traducoes = {
   "Verificação recusada.": { es: "Verificación rechazada." },
   "Verificação aprovada.": { es: "Verificación aprobada." },
 
-  "Continua no inbox:": { es: "Sigue en el inbox:" },
+  "Continua em Conversas:": { es: "Sigue en Conversaciones:" },
   "Fica salvo, mas sem número — para de atender:": {
     es: "Queda guardado, pero sin número — deja de atender:",
   },
@@ -5095,7 +5095,7 @@ export const DICIONARIO: Traducoes = {
   },
   "Canal excluído.": { es: "Canal eliminado." },
   "Canal removido.": { es: "Canal eliminado." },
-  "no inbox.": { es: "en el inbox." },
+  "na tela de Conversas.": { es: "en la pantalla de Conversaciones." },
   "Canal removido. O que estava ligado a ele continua guardado.": {
     es: "Canal eliminado. Lo que estaba ligado a él sigue guardado.",
   },
@@ -6681,8 +6681,8 @@ export const DICIONARIO: Traducoes = {
   "Ele está pensando...": { es: "Está pensando..." },
   "Mandar mensagem": { es: "Enviar mensaje" },
   "respondeu": { es: "respondió" },
-  "Esta conversa não foi enviada a ninguém e não aparece no seu inbox.": {
-    es: "Esta conversación no se envió a nadie y no aparece en tu bandeja de entrada.",
+  "Esta conversa não foi enviada a ninguém e não aparece nas suas Conversas.": {
+    es: "Esta conversación no se envió a nadie y no aparece en tus Conversaciones.",
   },
   "Ele não conseguiu responder — e é melhor descobrir isso agora do que com um cliente de verdade.": {
     es: "No pudo responder — y es mejor descubrir esto ahora que con un cliente de verdad.",
@@ -7115,7 +7115,7 @@ export const DICIONARIO: Traducoes = {
   // ─── Contacts: lista, ficha, timeline, LGPD ───
   "Erro ao carregar contato.": { es: "Error al cargar el contacto." },
   "Contato anonimizado (LGPD)": { es: "Contacto anonimizado (LGPD)" },
-  "Oculto do Inbox pela equipe": { es: "Ocultado del Inbox por el equipo" },
+  "Oculto das Conversas pela equipe": { es: "Oculto de Conversaciones por el equipo" },
   "edição bloqueada.": { es: "edición bloqueada." },
   "Visão geral": { es: "Visión general" },
   "Última atividade": { es: "Última actividad" },
@@ -7192,8 +7192,8 @@ export const DICIONARIO: Traducoes = {
   "{nome} está com a IA pausada. Quem fica passa a ser atendido só pela equipe até alguém devolver ao automático.": {
     es: "{nome} tiene la IA en pausa. La que se queda pasa a ser atendida solo por el equipo hasta que alguien la devuelva al automático.",
   },
-  "{nome} está oculta do Inbox. Quem fica continua no Inbox, e a IA pode responder.": {
-    es: "{nome} está oculta del Inbox. La que se queda sigue en el Inbox, y la IA puede responder.",
+  "{nome} está oculta das Conversas. Quem fica continua nas Conversas, e a IA pode responder.": {
+    es: "{nome} está oculta de Conversaciones. La que se queda sigue en Conversaciones, y la IA puede responder.",
   },
   "O número {tel} não passa para quem fica: a ficha guarda um telefone só. Se chegar mensagem desse número, pode nascer uma ficha nova. Se é o número que a pessoa usa, troque o telefone depois de juntar.": {
     es: "El número {tel} no pasa a la que se queda: la ficha guarda un solo teléfono. Si llega un mensaje de ese número, puede nacer una ficha nueva. Si es el número que la persona usa, cambia el teléfono después de juntar.",
@@ -7297,7 +7297,7 @@ export const DICIONARIO: Traducoes = {
   "Anonimizando…": { es: "Anonimizando…" },
   "Anonimizar permanentemente": { es: "Anonimizar permanentemente" },
   "Abrir conversa com": { es: "Abrir conversación con" },
-  "no Inbox": { es: "en el Inbox" },
+  "na tela de Conversas": { es: "en la pantalla de Conversaciones" },
   "sem ler": { es: "sin leer" },
   "Selecione…": { es: "Selecciona…" },
   "Formato E.164": { es: "Formato E.164" },
@@ -7434,9 +7434,9 @@ export const DICIONARIO: Traducoes = {
   // ─── App-root-other: páginas de erro, legais e convite (fora do IdiomaProvider) ───
   "403 — Sem permissão": { es: "403 — Sin permiso" },
   "Você não tem acesso a essa área.": { es: "No tienes acceso a esta área." },
-  "Voltar pra Inbox": { es: "Volver a la Bandeja" },
+  "Voltar para Conversas": { es: "Volver a Conversaciones" },
   "404 — Página não encontrada": { es: "404 — Página no encontrada" },
-  "Verifique o link ou volte pra inbox.": { es: "Verifica el enlace o vuelve a la bandeja." },
+  "Verifique o link ou volte para Conversas.": { es: "Verifica el enlace o vuelve a Conversaciones." },
   "500 — Erro interno": { es: "500 — Error interno" },
   "Algo quebrou do nosso lado. Já registramos o ocorrido; tente de novo em instantes.": {
     es: "Algo se rompió de nuestro lado. Ya registramos lo ocurrido; intenta de nuevo en unos instantes.",
@@ -8044,7 +8044,7 @@ export const DICIONARIO: Traducoes = {
   "Selecionar": { es: "Seleccionar" },
   "Selecionar todos em": { es: "Seleccionar todos en" },
   "Desmarcar todos em": { es: "Desmarcar todos en" },
-  "Abrir esta conversa no Inbox": { es: "Abrir esta conversación en la Bandeja" },
+  "Abrir esta conversa na tela de Conversas": { es: "Abrir esta conversación en la pantalla de Conversaciones" },
   "conversa sem mensagens": { es: "conversación sin mensajes" },
   "Valor inválido": { es: "Valor inválido" },
   "Lead atualizado": { es: "Lead actualizado" },
@@ -8489,6 +8489,8 @@ export const DICIONARIO: Traducoes = {
   "arquivou": { es: "archivó" },
   "assumiu": { es: "asumió" },
   "bloqueou um contato": { es: "bloqueó un contacto" },
+  "ocultou um contato das Conversas": { es: "ocultó un contacto de Conversaciones" },
+  "trouxe um contato de volta às Conversas": { es: "trajo un contacto de vuelta a Conversaciones" },
   "cancelou": { es: "canceló" },
   "conectou": { es: "conectó" },
   "convidou alguém para a equipe": { es: "invitó a alguien al equipo" },
@@ -8785,7 +8787,7 @@ export const DICIONARIO: Traducoes = {
   "Origem padrão": { es: "Origen predeterminado" },
   "Todo contato novo que chegar por esta conta nasce com este valor.": { es: "Todo contacto nuevo que llegue por esta cuenta nace con este valor." },
   "Não foi possível desconectar a conta.": { es: "No se pudo desconectar la cuenta." },
-  "As mensagens do Direct das contas conectadas entram no Inbox e viram lead no funil.": { es: "Los mensajes del Direct de las cuentas conectadas entran al Inbox y se vuelven lead en el embudo." },
+  "As mensagens do Direct das contas conectadas entram em Conversas e viram lead no funil.": { es: "Los mensajes del Direct de las cuentas conectadas entran a Conversaciones y se vuelven lead en el embudo." },
   "Não foi possível carregar as contas do Instagram.": { es: "No se pudieron cargar las cuentas de Instagram." },
   "Conta do Instagram": { es: "Cuenta de Instagram" },
   "Recebendo mensagens": { es: "Recibiendo mensajes" },
@@ -9068,7 +9070,7 @@ export const DICIONARIO: Traducoes = {
   "Fluxo de follow-up": { es: "Flujo de follow-up" },
   "Fluxo excluído.": { es: "Flujo eliminado." },
   "Iniciar conversa com": { es: "Iniciar conversación con" },
-  "Iniciar conversa no Inbox": { es: "Iniciar conversación en el Inbox" },
+  "Iniciar conversa na tela de Conversas": { es: "Iniciar conversación en la pantalla de Conversaciones" },
   "Isso remove": { es: "Esto elimina" },
   "Novo campo": { es: "Nuevo campo" },
   "Opções do campo": { es: "Opciones del campo" },
@@ -11441,15 +11443,15 @@ export const DICIONARIO: Traducoes = {
   // A tela nasceu com dez chamadas `t()` e o espanhol ficou para trás: a lista
   // inteira caía no português em plena tela traduzida (o conferidor de chaves
   // só enxerga o que já está escrito, e a tela é nova). Vocabulário herdado do
-  // resto do dicionário — `funil` é `embudo`, `Inbox` continua `Inbox`.
-  "As etiquetas que os agentes, o Inbox e o funil usam nesta organização. Renomear ou juntar corrige também as regras de agente que escrevem a etiqueta, na mesma operação.": {
-    es: "Las etiquetas que usan los agentes, el Inbox y el embudo en esta organización. Renombrar o unir corrige también las reglas de agente que escriben la etiqueta, en la misma operación.",
+  // resto do dicionário — `funil` é `embudo`, a tela `Conversas` é `Conversaciones`.
+  "As etiquetas que os agentes, as Conversas e o funil usam nesta organização. Renomear ou juntar corrige também as regras de agente que escrevem a etiqueta, na mesma operação.": {
+    es: "Las etiquetas que usan los agentes, Conversaciones y el embudo en esta organización. Renombrar o unir corrige también las reglas de agente que escriben la etiqueta, en la misma operación.",
   },
   "Não foi possível carregar as etiquetas agora. Recarregue a página.": {
     es: "No se pudieron cargar las etiquetas ahora. Recarga la página.",
   },
-  "Nenhuma etiqueta nesta organização ainda. Elas aparecem aqui conforme os agentes, o Inbox e o funil usarem.": {
-    es: "Aún no hay ninguna etiqueta en esta organización. Aparecen aquí a medida que los agentes, el Inbox y el embudo las usen.",
+  "Nenhuma etiqueta nesta organização ainda. Elas aparecem aqui conforme os agentes, as Conversas e o funil usarem.": {
+    es: "Aún no hay ninguna etiqueta en esta organización. Aparecen aquí a medida que los agentes, Conversaciones y el embudo las usen.",
   },
   "Etiquetas da organização e onde são usadas": {
     es: "Etiquetas de la organización y dónde se usan",
@@ -11854,8 +11856,8 @@ export const DICIONARIO: Traducoes = {
     es: "Qué tema ocupó la operación en el período — y cuánto tiempo esperó.",
   },
   "Nenhuma conversa com etiqueta no período": { es: "Ninguna conversación con etiqueta en el período" },
-  "Etiquete as conversas na Inbox para ver aqui qual assunto ocupou a operação — ou aumente o período.": {
-    es: "Etiquete las conversaciones en la Inbox para ver aquí qué tema ocupó la operación — o amplíe el período.",
+  "Etiquete as conversas para ver aqui qual assunto ocupou a operação — ou aumente o período.": {
+    es: "Etiquete las conversaciones para ver aquí qué tema ocupó la operación — o amplíe el período.",
   },
   Iniciadas: { es: "Iniciadas" },
   Abertas: { es: "Abiertas" },
@@ -12276,10 +12278,10 @@ export const DICIONARIO: Traducoes = {
   "Outras": { es: "Otras" },
   "Textos prontos para responder mais rápido; pessoais ou compartilhados com a equipe.": { es: "Textos listos para responder más rápido; personales o compartidos con el equipo." },
   "Para agrupar na lista, comece pelo assunto: ATENDIMENTO · Saudação.": { es: "Para agrupar en la lista, empiece por el asunto: ATENCIÓN · Saludo." },
-  "No Inbox, digite / e o atalho para achar esta resposta (ex.: /oi).": { es: "En el Inbox, escriba / y el atajo para encontrar esta respuesta (ej.: /hola)." },
+  "Em Conversas, digite / e o atalho para achar esta resposta (ex.: /oi).": { es: "En Conversaciones, escriba / y el atajo para encontrar esta respuesta (ej.: /hola)." },
   "Não foi possível carregar as respostas.": { es: "No se pudieron cargar las respuestas." },
   "Nenhuma resposta rápida ainda": { es: "Ninguna respuesta rápida todavía" },
-  "Salve aqui os textos que a equipe manda todo dia. No Inbox, digite / para usar.": { es: "Guarde aquí los textos que el equipo envía todos los días. En el Inbox, escriba / para usarlos." },
+  "Salve aqui os textos que a equipe manda todo dia. Em Conversas, digite / para usar.": { es: "Guarde aquí los textos que el equipo envía todos los días. En Conversaciones, escriba / para usarlos." },
   "Primeiro nome": { es: "Primer nombre" },
   "Todos os pacientes e contatos da clínica, num lugar só.": { es: "Todos los pacientes y contactos de la clínica, en un solo lugar." },
   "Todas as etiquetas": { es: "Todas las etiquetas" },
@@ -12468,16 +12470,16 @@ export const DICIONARIO: Traducoes = {
   Verde: { es: "Verde" },
   // Ocultar um contato do Inbox (migration 0372): components/inbox/OcultarDoInbox.tsx,
   // a aba "Ocultos", o lote e as rotas app/api/v1/{contacts,conversations}/[id]/ocultar.
-  "Ocultar do Inbox": { es: "Ocultar del Inbox" },
-  "Oculto do Inbox": { es: "Oculto del Inbox" },
+  "Ocultar das Conversas": { es: "Ocultar de Conversaciones" },
+  "Oculto das Conversas": { es: "Oculto de Conversaciones" },
   Ocultos: { es: "Ocultos" },
-  "Mostrar no Inbox": { es: "Mostrar en el Inbox" },
-  "Contato ocultado do Inbox": { es: "Contacto ocultado del Inbox" },
-  "O contato voltou ao Inbox": { es: "El contacto volvió al Inbox" },
-  "ocultadas do Inbox": { es: "ocultadas del Inbox" },
+  "Mostrar nas Conversas": { es: "Mostrar en Conversaciones" },
+  "Contato ocultado das Conversas": { es: "Contacto ocultado de Conversaciones" },
+  "O contato voltou às Conversas": { es: "El contacto volvió a Conversaciones" },
+  ocultadas: { es: "ocultadas" },
   "Nenhum contato oculto": { es: "Ningún contacto oculto" },
-  "Quem a equipe tirar do Inbox aparece aqui. As mensagens dessas pessoas continuam guardadas, e um gerente pode trazê-las de volta.": {
-    es: "Quien el equipo saque del Inbox aparece aquí. Los mensajes de esas personas siguen guardados, y un gerente puede traerlas de vuelta.",
+  "Quem a equipe tirar das Conversas aparece aqui. As mensagens dessas pessoas continuam guardadas, e um gerente pode trazê-las de volta.": {
+    es: "Quien el equipo saque de Conversaciones aparece aquí. Los mensajes de esas personas siguen guardados, y un gerente puede traerlas de vuelta.",
   },
   "As conversas desta pessoa saem da lista de Conversas, das contagens e do Início. O automático não responde, nenhuma mensagem automática sai e ela não vira negócio novo no funil.": {
     es: "Las conversaciones de esta persona salen de la lista de Conversaciones, de los conteos y del Inicio. El automático no responde, no sale ningún mensaje automático y no se convierte en un negocio nuevo en el embudo.",
@@ -12485,18 +12487,18 @@ export const DICIONARIO: Traducoes = {
   "Nada é apagado: as mensagens continuam guardadas. Um gestor pode trazê-la de volta em Mais › Ocultos.": {
     es: "No se borra nada: los mensajes siguen guardados. Un gestor puede traerla de vuelta en Más › Ocultos.",
   },
-  "Ocultar do Inbox o contato da conversa selecionada?": {
-    es: "¿Ocultar del Inbox el contacto de la conversación seleccionada?",
+  "Ocultar das Conversas o contato da conversa selecionada?": {
+    es: "¿Ocultar de Conversaciones el contacto de la conversación seleccionada?",
   },
-  "Ocultar do Inbox os contatos de": { es: "¿Ocultar del Inbox los contactos de" },
+  "Ocultar das Conversas os contatos de": { es: "¿Ocultar de Conversaciones los contactos de" },
   "As conversas dessas pessoas saem da lista de Conversas, das contagens e do Início. O automático não responde e nenhuma mensagem automática sai. Nada é apagado: as mensagens continuam guardadas, e um gestor pode trazê-las de volta em Mais › Ocultos.": {
     es: "Las conversaciones de esas personas salen de la lista de Conversaciones, de los conteos y del Inicio. El automático no responde y no sale ningún mensaje automático. No se borra nada: los mensajes siguen guardados, y un gestor puede traerlas de vuelta en Más › Ocultos.",
   },
   "Conversa inválida.": { es: "Conversación inválida." },
-  "Não foi possível mudar o contato no Inbox.": { es: "No fue posible cambiar el contacto en el Inbox." },
+  "Não foi possível mudar o contato nas Conversas.": { es: "No fue posible cambiar el contacto en Conversaciones." },
   "Conversa de grupo não tem contato para ocultar.": { es: "Una conversación de grupo no tiene contacto para ocultar." },
-  "Contato oculto do Inbox: mensagem automática não sai para ele.": {
-    es: "Contacto oculto del Inbox: no se le envían mensajes automáticos.",
+  "Contato oculto das Conversas: mensagem automática não sai para ele.": {
+    es: "Contacto oculto de Conversaciones: no se le envían mensajes automáticos.",
   },
   // Contato "sempre atendimento humano" (migration 0366).
   "Sempre atendimento humano": { es: "Siempre atención humana" },

@@ -561,7 +561,7 @@ export async function sendMessageHandler(
       "forbidden",
       undefined,
       ctx.requestId,
-      traduzir("Contato oculto do Inbox: mensagem automática não sai para ele.", ctx.idioma ?? "pt-BR"),
+      traduzir("Contato oculto das Conversas: mensagem automática não sai para ele.", ctx.idioma ?? "pt-BR"),
     );
   }
 

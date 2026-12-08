@@ -685,7 +685,7 @@ export const TEXTO_DO_BLOQUEIO: Record<MotivoDoBloqueio, string> = {
   caso_aguardando_equipe: 'Envio adiado: a equipe ainda vai responder um caso aberto nesta conversa.',
   opt_out: 'Sequência encerrada: o contato pediu para não receber mensagens.',
   contato_anonimizado: 'Sequência encerrada: o contato foi anonimizado.',
-  contato_oculto: 'Sequência encerrada: o contato foi ocultado do Inbox pela equipe.',
+  contato_oculto: 'Sequência encerrada: o contato foi ocultado das Conversas pela equipe.',
   atendimento_humano: 'Sequência encerrada: uma pessoa da equipe está atendendo esta conversa.',
   conversa_nao_liberada:
     'Sequência encerrada: este número não está liberado para mensagens automáticas a este contato (modo de teste ou sem autorização).',

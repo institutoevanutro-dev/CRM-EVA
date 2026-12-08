@@ -469,7 +469,7 @@ export function TriggerConfigControl({ flowId, triggerConfig, handoffPolicy }: P
                   />
                 </div>
                 <p className="text-xs text-muted-foreground">
-                  {t("Conta a mensagem que uma pessoa da equipe escreveu pelo Inbox ou pelo celular. Mensagem da IA, de outro fluxo, lembrete, campanha e resposta automática não contam.")}
+                  {t("Conta a mensagem que uma pessoa da equipe escreveu pela tela de Conversas ou pelo celular. Mensagem da IA, de outro fluxo, lembrete, campanha e resposta automática não contam.")}
                 </p>
                 {/* Com pausar/cancelar, a mesma fala da equipe que inscreve o
                     contato barra o primeiro envio (`humano_respondeu` em

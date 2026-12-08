@@ -51,7 +51,7 @@ interface Props {
   onArquivar: () => void;
   onMarcarComoLida: () => void;
   onPausarIa: () => void;
-  /** Ocultar do Inbox os contatos das conversas marcadas (migration 0372). */
+  /** Ocultar das Conversas os contatos das conversas marcadas (migration 0372). */
   onOcultar: () => void;
   /** Abre o diálogo de destino e devolve `(to_user_id, reason)`. */
   onTransferir: (toUserId: string, reason?: string) => void;
@@ -159,7 +159,7 @@ export function BarraDeAcoesEmLote({
           </DropdownMenuItem>
           <DropdownMenuItem onSelect={() => setOcultarAberto(true)} data-testid="lote-ocultar">
             <EyeSlash size={14} className="mr-2" aria-hidden />
-            {t("Ocultar do Inbox")}
+            {t("Ocultar das Conversas")}
           </DropdownMenuItem>
           <DropdownMenuSeparator />
           <DropdownMenuItem
@@ -208,8 +208,8 @@ export function BarraDeAcoesEmLote({
           <AlertDialogHeader>
             <AlertDialogTitle>
               {quantidade === 1
-                ? t("Ocultar do Inbox o contato da conversa selecionada?")
-                : `${t("Ocultar do Inbox os contatos de")} ${quantidade} ${t("conversas selecionadas")}?`}
+                ? t("Ocultar das Conversas o contato da conversa selecionada?")
+                : `${t("Ocultar das Conversas os contatos de")} ${quantidade} ${t("conversas selecionadas")}?`}
             </AlertDialogTitle>
             <AlertDialogDescription>
               {t(
@@ -226,7 +226,7 @@ export function BarraDeAcoesEmLote({
                 setOcultarAberto(false);
               }}
             >
-              {t("Ocultar do Inbox")}
+              {t("Ocultar das Conversas")}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

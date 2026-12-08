@@ -551,7 +551,7 @@ export function frasesDoImpacto(
   );
 
   const frases: string[] = [];
-  if (noInbox) frases.push(`${t("Continua no inbox:")} ${noInbox}.`);
+  if (noInbox) frases.push(`${t("Continua em Conversas:")} ${noInbox}.`);
   if (semNumero)
     frases.push(`${t("Fica salvo, mas sem número — para de atender:")} ${semNumero}.`);
   // Sobra o caso em que só há registro interno (auditoria de envio): nada a
@@ -615,7 +615,7 @@ function ExcluirCanalDialog({
         !res.data.archived
           ? t("Canal excluído.")
           : conversas > 0
-            ? `${t("Canal removido.")} ${contar(conversas, "conversa continua", "conversas continuam", t)} ${t("no inbox.")}`
+            ? `${t("Canal removido.")} ${contar(conversas, "conversa continua", "conversas continuam", t)} ${t("na tela de Conversas.")}`
             : t("Canal removido. O que estava ligado a ele continua guardado."),
       );
       onDeleted();

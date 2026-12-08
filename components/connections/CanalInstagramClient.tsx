@@ -221,7 +221,7 @@ export function CanalInstagramClient() {
                 {t("Instagram")}
               </h3>
               <p className="text-xs text-muted-foreground">
-                {t("As mensagens do Direct das contas conectadas entram no Inbox e viram lead no funil.")}
+                {t("As mensagens do Direct das contas conectadas entram em Conversas e viram lead no funil.")}
               </p>
             </div>
             {contas.length > 0 ? (

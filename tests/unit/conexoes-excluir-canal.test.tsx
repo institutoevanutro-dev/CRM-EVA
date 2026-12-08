@@ -209,7 +209,7 @@ describe("diálogo de exclusão diz a verdade antes do clique", () => {
     await waitFor(() =>
       expect(getMock).toHaveBeenCalledWith("/api/v1/channel-sessions/canal-1?impact=1"),
     );
-    expect(await screen.findByText("Continua no inbox: 12 conversas e 340 mensagens.")).toBeInTheDocument();
+    expect(await screen.findByText("Continua em Conversas: 12 conversas e 340 mensagens.")).toBeInTheDocument();
     expect(
       screen.getByText("Fica salvo, mas sem número — para de atender: 1 roteador de IA."),
     ).toBeInTheDocument();
@@ -255,7 +255,7 @@ describe("diálogo de exclusão diz a verdade antes do clique", () => {
     );
     await waitFor(() =>
       expect(toastSuccess).toHaveBeenCalledWith(
-        "Canal removido. 12 conversas continuam no inbox.",
+        "Canal removido. 12 conversas continuam na tela de Conversas.",
       ),
     );
   });
@@ -287,7 +287,7 @@ describe("frasesDoImpacto", () => {
     // exatamente o que quase aconteceu, porque as quatro fixtures deste arquivo
     // nasceram com 0 só para o typecheck parar de reclamar.
     //
-    // A frase é "Continua no inbox", e não "para de atender", de propósito: o
+    // A frase é "Continua em Conversas", e não "para de atender", de propósito: o
     // registro da ligação é histórico COM O CLIENTE, do mesmo tipo da conversa,
     // e sobrevive ao arquivamento do número. Era isso que sumia por cascade.
     const frases = frasesDoImpacto({
@@ -295,7 +295,7 @@ describe("frasesDoImpacto", () => {
       history: { conversations: 0, messages: 0, agent_versions: 0, voice_calls: 3 },
       configuration: { ai_routers: 0, channel_knobs: 0, before_send_traces: 0 },
     });
-    expect(frases).toEqual(["Continua no inbox: 3 chamadas de voz."]);
+    expect(frases).toEqual(["Continua em Conversas: 3 chamadas de voz."]);
   });
 
   it("uma chamada só: a frase vai no singular", () => {
@@ -304,7 +304,7 @@ describe("frasesDoImpacto", () => {
       history: { conversations: 0, messages: 0, agent_versions: 0, voice_calls: 1 },
       configuration: { ai_routers: 0, channel_knobs: 0, before_send_traces: 0 },
     });
-    expect(frases).toEqual(["Continua no inbox: 1 chamada de voz."]);
+    expect(frases).toEqual(["Continua em Conversas: 1 chamada de voz."]);
   });
 
   it("só auditoria pendurada: explica o arquivamento em vez de prometer que não há nada", () => {
