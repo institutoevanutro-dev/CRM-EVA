@@ -1944,6 +1944,14 @@ export interface AgentTurnInput {
    * reexecução da passagem de assunto preenchem.
    */
   corteDaAnotacao?: CorteDaAnotacao | null;
+  /**
+   * Turno adiado (`TurnoAdiadoPelaJanelaError`): o turno NÃO re-agenda o job, só
+   * lança o erro com o instante, e quem chamou re-agenda com o job ainda preso.
+   * O passo de IA do fluxo precisa disso: `rescheduleJob` move o mesmo job e
+   * solta a trava, e o fechamento do passo (`action_deferred`) já não acha o job
+   * vigente (StaleServiceBoundaryError).
+   */
+  reagendaQuemChama?: true;
   /** monta a abertura APÓS o ritual de leitura (inbound vs. bloco temporal do follow-up). */
   buildOpening: (ritual: {
     previous: LeadCheckpointRow | null;
@@ -2559,11 +2567,13 @@ async function executarTurnoDoAgente(
   }
   if (adiarPelaPausaGeral) {
     const volta = new Date(clock().getTime() + RECHECAGEM_DA_PAUSA_MS);
-    await rescheduleJob(pool, liveJob().id, ctx.workerId, {
-      acquiredAt: claimOfJob(liveJob())?.acquired_at,
-      delayMs: RECHECAGEM_DA_PAUSA_MS,
-      reason: 'IA pausada na organização — resposta do caso adiada até religar',
-    });
+    if (!input.reagendaQuemChama) {
+      await rescheduleJob(pool, liveJob().id, ctx.workerId, {
+        acquiredAt: claimOfJob(liveJob())?.acquired_at,
+        delayMs: RECHECAGEM_DA_PAUSA_MS,
+        reason: 'IA pausada na organização — resposta do caso adiada até religar',
+      });
+    }
     runLog.info('turno adiado — IA pausada na organização', { kind: liveJob().kind, proxima: volta.toISOString() });
     // O mesmo erro "já resolvido" do adiamento pela janela: os irmãos seguem pending.
     throw new TurnoAdiadoPelaJanelaError(volta);
@@ -2602,18 +2612,20 @@ async function executarTurnoDoAgente(
       : `${knobs.windowStartHour}h-${knobs.windowEndHour}h`;
     if (!janelaDeEnvioAberta(agora, knobs, resposta)) {
       const abertura = proximaAberturaDaJanela(agora, knobs, resposta);
-      await rescheduleJob(pool, liveJob().id, ctx.workerId, {
-        acquiredAt: claimOfJob(liveJob())?.acquired_at,
-        delayMs: Math.max(abertura.getTime() - agora.getTime(), 1_000),
-        reason: 'fora da janela anti-ban de envio — turno adiado para a abertura',
-        // O rastro que torna o adiamento alcançável (porte do original #3419):
-        // abrir a janela acorda este job, e a mensagem nova não pega carona nele.
-        payloadPatch: adiadoPorJanela({
-          tipo: resposta ? 'resposta' : 'disparo',
-          abertura: abertura.toISOString(),
-          janela: janelaDoTurno,
-        }),
-      });
+      if (!input.reagendaQuemChama) {
+        await rescheduleJob(pool, liveJob().id, ctx.workerId, {
+          acquiredAt: claimOfJob(liveJob())?.acquired_at,
+          delayMs: Math.max(abertura.getTime() - agora.getTime(), 1_000),
+          reason: 'fora da janela anti-ban de envio — turno adiado para a abertura',
+          // O rastro que torna o adiamento alcançável (porte do original #3419):
+          // abrir a janela acorda este job, e a mensagem nova não pega carona nele.
+          payloadPatch: adiadoPorJanela({
+            tipo: resposta ? 'resposta' : 'disparo',
+            abertura: abertura.toISOString(),
+            janela: janelaDoTurno,
+          }),
+        });
+      }
       runLog.info('turno adiado — fora da janela anti-ban de envio', {
         janela: janelaDoTurno,
         tipo: resposta ? 'resposta' : 'retomada',
@@ -2627,7 +2639,7 @@ async function executarTurnoDoAgente(
       // enquanto durar o silêncio; ver o cabeçalho de `aviso-de-janela.ts`.
       //
       // Fire-and-forget: telemetria nunca derruba um turno que já decidiu o que
-      // fazer com a mensagem do cliente — e o job JÁ foi reagendado acima.
+      // fazer com a mensagem do cliente — e o adiamento JÁ foi decidido acima.
       try {
         const criados = await avisarJanelaFechada(pool, {
           tenantId,
