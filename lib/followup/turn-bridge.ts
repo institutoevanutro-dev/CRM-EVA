@@ -40,8 +40,8 @@ export interface TurnBridgeAdminClient extends AdminClient {
 export type TurnResult =
   /** `via`: saiu pelo modelo de reserva do passo `ai_message` (a IA não conseguiu enviar). */
   /** `variante`: qual redação do passo `text` saiu (0 = `body`) — fica no evento para um A/B depois. */
-  /** `porteiro`: primeiro envio de silêncio que saiu sem a leitura da conversa (`followup-porteiro.ts`). */
-  | { kind: "sent"; via?: "modelo_de_reserva"; variante?: number; porteiro?: "sem_leitura" }
+  /** `porteiro`: primeiro envio de silêncio que saiu sem a leitura da conversa, ou depois de a promessa esperar o teto (`followup-porteiro.ts`). */
+  | { kind: "sent"; via?: "modelo_de_reserva"; variante?: number; porteiro?: "sem_leitura" | "teto_da_espera" }
   /** Encerra a inscrição. `outcome` (ex.: humano ativo → `handoff`) vai à coluna quando presente. */
   /** `midiaRecusada`: a mídia do passo não pôde sair (revogada, sem arquivo…) — a sequência para e abre aviso na Central. */
   /** `modeloRecusado`: fora das 24h, o modelo aprovado do passo não pôde sair (não aprovado, campo sem valor…) — idem. */

@@ -308,6 +308,28 @@ export function rechecksOciososDaAcao(events: EnrollmentEventRef[], nodeId: stri
 }
 
 /**
+ * O instante para o qual o turno desta estadia ESTACIONOU (`action_deferred`:
+ * janela fechada ou a espera do porteiro), se ele ainda não chegou.
+ *
+ * Quem acorda a ação antes disso (a resposta do contato em `acordarPorInbound`,
+ * com `cancel_on_reply` desligado) não pode virar recheck: cada um conta para o
+ * dead-man e sobe o passo, e a espera do porteiro dura dias. O motor devolve o
+ * enrollment a este instante sem evento. Um turno novo depois do adiamento
+ * (`turn_enqueued`, `turn_discarded`) torna o adiamento velho: `null`.
+ */
+export function adiamentoVigenteDaAcao(events: EnrollmentEventRef[], nodeId: string, agora: Date): string | null {
+  for (let i = events.length - 1; i >= 0; i--) {
+    const evento = events[i]!;
+    if (evento.node_id !== nodeId) return null;
+    if (evento.event_type === "turn_enqueued" || evento.event_type === EVENTO_TURNO_DESCARTADO) return null;
+    if (evento.event_type !== EVENTO_ACAO_ADIADA) continue;
+    const volta = evento.payload?.next_eval_at ?? evento.payload?.until;
+    return typeof volta === "string" && Date.parse(volta) > agora.getTime() ? volta : null;
+  }
+  return null;
+}
+
+/**
  * O turno de envio desta estadia foi DESCARTADO pelo worker porque a inscrição
  * estava pausada quando ele rodou (`followup-turn.ts`). Não é defeito do
  * worker: não conta para o dead-man (`rechecksOciososDaAcao`), e o motor

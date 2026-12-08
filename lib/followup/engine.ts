@@ -35,6 +35,7 @@ import { COLUNA_DA_ANCORA, flowGraphSchema, type AppointmentAnchor, type FlowGra
 import {
   ACTION_RECHECK_MS,
   BACKOFF_MS,
+  adiamentoVigenteDaAcao,
   EVENTO_TETO_DE_PRIMEIRO_CONTATO,
   ehConfirmacao,
   latestRepeatIndex,
@@ -869,6 +870,18 @@ async function processEnrollment(
       const prazo = Date.parse(piso) + node.config.grace_timeout_ms;
       if (Number.isFinite(prazo)) prazoDaEspera = new Date(prazo);
       if (lastInboundBody.trim() || respondeuSemTexto) wokeEarly = true;
+    }
+  }
+
+  // O turno estacionou num instante conhecido e algo acordou a ação antes dele
+  // (a resposta do contato, com `cancel_on_reply` desligado). Volta para esse
+  // instante sem evento e sem passo: rechecar gastaria o dead-man num turno
+  // vivo e agendado. Ver `adiamentoVigenteDaAcao`.
+  if (node.type === "action" && actionEnqueued && !actionCompleted) {
+    const adiadoAte = adiamentoVigenteDaAcao(events, node.id, clock());
+    if (adiadoAte) {
+      await db.updateEnrollment(enrollment.id, enrollment.organization_id, { next_eval_at: adiadoAte, claimed_until: null });
+      return;
     }
   }
 

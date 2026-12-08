@@ -142,6 +142,12 @@ describe("descreveEvento", () => {
     );
   });
 
+  it("primeiro envio que saiu porque a promessa já esperou o limite (porteiro) é dito no detalhe, nos dois idiomas", () => {
+    const teto = evento({ event_type: "action_sent", payload: { porteiro: "teto_da_espera" } });
+    expect(descreveEvento(teto, nos, "pt-BR").detalhe).toBe("a promessa já tinha esperado o limite, e a mensagem saiu");
+    expect(descreveEvento(teto, nos, "es").detalhe).toBe("la promesa ya había esperado el límite, y el mensaje salió");
+  });
+
   it("a espera do porteiro (promessa no prazo) diz quando relê e por quê, nos dois idiomas", () => {
     const espera = evento({
       event_type: "action_deferred",

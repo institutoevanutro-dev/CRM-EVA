@@ -491,6 +491,9 @@ export function descreveEvento(
         // O porteiro do follow-up de silêncio não conseguiu ler a conversa
         // (`followup-porteiro.ts`) e o primeiro envio saiu como saía antes dele.
         texto(p.porteiro) === "sem_leitura" ? "sem ler a conversa antes: a leitura falhou e a mensagem saiu mesmo assim" : null,
+        // A leitura viu uma promessa, mas ela já tinha esperado o teto (30 dias
+        // ou o número máximo de esperas).
+        texto(p.porteiro) === "teto_da_espera" ? "a promessa já tinha esperado o limite, e a mensagem saiu" : null,
       ].filter((m): m is string => m !== null);
       return {
         titulo: "Mensagem enviada",

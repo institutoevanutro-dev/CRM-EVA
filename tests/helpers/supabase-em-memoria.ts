@@ -165,8 +165,14 @@ export function supabaseEmMemoria(
       not: (c: string, _op: "is", _v: null) => (filtros.push((l) => l[c] !== null && l[c] !== undefined), q),
       gte: (c: string, v: unknown) => (filtros.push((l) => String(l[c]) >= String(v)), q),
       lt: (c: string, v: unknown) => (filtros.push((l) => String(l[c]) < String(v)), q),
-      // Só `is(coluna, null)` — "o carimbo não existe".
-      is: (c: string, _v: null) => (filtros.push((l) => l[c] === null || l[c] === undefined), q),
+      // Só `is(coluna, null)` — "o carimbo não existe". `coluna->>chave` lê a
+      // chave do jsonb, como o PostgREST.
+      is: (c: string, _v: null) => {
+        const [coluna, chave] = c.split("->>");
+        const valor = (l: Linha) => (chave === undefined ? l[coluna!] : (l[coluna!] as Linha | null | undefined)?.[chave]);
+        filtros.push((l) => valor(l) === null || valor(l) === undefined);
+        return q;
+      },
       // Só a ordem descendente reordena: as rotas LGPD contam com a ordem de
       // inserção nas consultas ascendentes, e ela continua igual.
       order: (c: string, o?: { ascending?: boolean }) => ((descPor = o?.ascending === false ? c : descPor), q),

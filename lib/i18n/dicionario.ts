@@ -8805,6 +8805,7 @@ export const DICIONARIO: Traducoes = {
   "viram o número da volta.": { es: "se vuelven el número de la vuelta." },
   "pelo modelo de reserva: a IA não escreveu a mensagem": { es: "por la plantilla de respaldo: la IA no escribió el mensaje" },
   "sem ler a conversa antes: a leitura falhou e a mensagem saiu mesmo assim": { es: "sin leer la conversación antes: la lectura falló y el mensaje salió igual" },
+  "a promessa já tinha esperado o limite, e a mensagem saiu": { es: "la promesa ya había esperado el límite, y el mensaje salió" },
   "Sequência encerrada: uma pessoa da equipe está atendendo esta conversa.": { es: "Secuencia finalizada: una persona del equipo está atendiendo esta conversación." },
   "A IA não enviou a mensagem e o modelo de reserva também foi recusado pelas regras do atendimento.": { es: "La IA no envió el mensaje y la plantilla de respaldo también fue rechazada por las reglas de atención." },
   "Variáveis do contato:": { es: "Variables del contacto:" },
