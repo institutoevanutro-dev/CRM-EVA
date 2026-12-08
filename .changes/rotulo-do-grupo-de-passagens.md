@@ -16,4 +16,6 @@ Três descrições da Central de avisos também diziam que tudo ali vinha do ass
 
 O aviso sem tipo próprio aparecia como "Aviso do assistente", mesmo quando não vinha dele (um aviso da agenda, por exemplo). Passa a ser "Aviso do sistema".
 
+Em Análise › Desempenho, no bloco "Custo do atendimento", o número "Passagens para atendente" trazia a nota "Confiança perdida na automação.". O número conta as passagens registradas no negócio do cliente, por qualquer motivo, também as feitas pela própria equipe e as que acontecem quando o limite de gasto com IA é atingido (a de contato sem negócio não entra), e a nota passa a dizer isso. O número não muda.
+
 O título e o motivo de cada aviso continuam como eram. Para quem usa o sistema em espanhol, a frase que diz o tipo de três avisos (presença a confirmar, recuperação que precisa de decisão e comentário do Instagram parado) aparecia em português e ganhou tradução. Vem na atualização, sem precisar fazer nada.

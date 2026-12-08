@@ -8623,7 +8623,9 @@ export const DICIONARIO: Traducoes = {
   // interface em espanhol — achado pela spec e2e, não pelo guarda estático:
   // `{par.titulo}` é uma expressão, e o guarda só enxerga literal.
   "O pior sinal: a pessoa pediu para sair.": { es: "La peor señal: la persona pidió darse de baja." },
-  "Confiança perdida na automação.": { es: "Confianza perdida en la automatización." },
+  "Passagens registradas no negócio do cliente, por qualquer motivo: pedido do cliente, limite de gasto com IA, robô do outro lado ou passagem feita pela equipe. A de contato sem negócio não entra.": {
+    es: "Pases registrados en el negocio del cliente, por cualquier motivo: pedido del cliente, límite de gasto con IA, robot del otro lado o pase hecho por el equipo. El de un contacto sin negocio no entra.",
+  },
   "Freios do assistente (IA)": { es: "Frenos del asistente (IA)" },
   "Conversão": { es: "Conversión" },
   "Custo humano": { es: "Costo humano" },
