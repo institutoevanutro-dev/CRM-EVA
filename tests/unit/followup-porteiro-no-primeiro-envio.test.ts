@@ -17,7 +17,9 @@
  *    que não melhora tentando) o passo sai como antes, marcado `sem_leitura`;
  *  - o fluxo diz para quem é (`params.publico`) e a conversa mostra que o
  *    contato não é desse público → nada sai, e ele recebe a etiqueta
- *    configurada para um fluxo dela o pegar.
+ *    configurada para um fluxo dela o pegar. A marca vale mesmo sem `enviar`
+ *    na resposta (lê-la como ilegível levaria à falha aberta, que envia), e o
+ *    motivo avisa quando nenhum outro fluxo de silêncio ativo usa a etiqueta.
  *
  * Toda conversa daqui é inventada.
  */
@@ -106,6 +108,8 @@ function fakePool(
     publico?: string;
     etiqueta?: string;
     etiquetaFalha?: boolean;
+    /** `trigger_config` dos OUTROS fluxos ativos; ausente = um fluxo de silêncio com a etiqueta. */
+    outrosFluxos?: unknown[];
   } = {},
 ) {
   const query = vi.fn(async (sql: string, _params?: unknown[]): Promise<{ rows: Array<Record<string, unknown>>; rowCount?: number }> => {
@@ -120,6 +124,10 @@ function fakePool(
     if (sql.includes('fn_contato_adicionar_etiquetas')) {
       if (e.etiquetaFalha) throw new Error('banco indisponível');
       return { rows: [{ resultado: { tags: ['retomada', e.etiqueta], adicionadas: [e.etiqueta] }, evento: 'evento-1' }] };
+    }
+    if (sql.includes('p.id is distinct from')) {
+      const outros = e.outrosFluxos ?? [{ kind: 'silence', params: { threshold_minutes: 240, segments: [e.etiqueta] } }];
+      return { rows: outros.map((trigger_config) => ({ trigger_config })) };
     }
     if (sql.includes('d.fechada_em::text')) return { rows: [{ ...boundary, status: 'open', demanda_fechada_em: null }] };
     if (/from send_ledger l/.test(sql)) return { rows: [{ status: 'accepted', error_code: null }] };
@@ -484,6 +492,43 @@ describe('worker: o público do fluxo (opcional, configurado pelo dono)', () => 
     expect(promptDoPorteiro()).not.toContain('fora_do_publico');
   });
 
+  it('fora do público sem `enviar` na resposta → recusa mesmo assim, nem na última tentativa sai', async () => {
+    veredito({ fora_do_publico: true, motivo: 'é para uma criança' });
+    const d = deps();
+    const pool = fakePool({ publico: PUBLICO, etiqueta: 'infantil' });
+    await criarHandler(d.deps)(job({ fixed_body: 'Oi' }, { attempts: 3, max_attempts: 3 }), pool, ctx);
+    expect(d.send).not.toHaveBeenCalled();
+    expect(resultado(d.complete)).toEqual({ kind: 'skipped', reason: textoForaDoPublico('é para uma criança', 'infantil') });
+  });
+
+  it('nenhum outro fluxo de silêncio ativo usa a etiqueta → o motivo avisa que ela não leva a lugar nenhum', async () => {
+    veredito({ enviar: false, fora_do_publico: true, motivo: 'é para uma criança' });
+    const d = deps();
+    const pool = fakePool({
+      publico: PUBLICO,
+      etiqueta: 'infantil',
+      outrosFluxos: [{ kind: 'silence', params: { threshold_minutes: 240, segments: ['vip'] } }, { kind: 'manual' }],
+    });
+    await criarHandler(d.deps)(job({ fixed_body: 'Oi' }), pool, ctx);
+    expect(d.send).not.toHaveBeenCalled();
+    expect(resultado(d.complete)).toEqual({ kind: 'skipped', reason: textoForaDoPublico('é para uma criança', 'infantil', true) });
+    // A pergunta é da organização da inscrição, e deixa de fora o próprio fluxo.
+    const calls = (pool as unknown as { query: ReturnType<typeof vi.fn> }).query.mock.calls as Array<[string, unknown[]]>;
+    expect(calls.find(([sql]) => sql.includes('p.id is distinct from'))).toEqual([expect.stringContaining('p.organization_id = $1'), [ORG, ENR]]);
+  });
+
+  it('segmento do outro fluxo gravado em maiúscula casa com a etiqueta (a régua da varredura)', async () => {
+    veredito({ enviar: false, fora_do_publico: true, motivo: 'é para uma criança' });
+    const d = deps();
+    const pool = fakePool({
+      publico: PUBLICO,
+      etiqueta: 'infantil',
+      outrosFluxos: [{ kind: 'silence', params: { threshold_minutes: 240, segments: [' Infantil '] } }],
+    });
+    await criarHandler(d.deps)(job({ fixed_body: 'Oi' }), pool, ctx);
+    expect(resultado(d.complete)).toEqual({ kind: 'skipped', reason: textoForaDoPublico('é para uma criança', 'infantil') });
+  });
+
   it('falhar ao pôr a etiqueta NÃO abre: lança como erro de banco, e nada sai nem na última tentativa', async () => {
     veredito({ enviar: false, fora_do_publico: true, motivo: 'é para uma criança' });
     const d = deps();
@@ -504,15 +549,23 @@ describe('peças puras do porteiro', () => {
     expect(parseVereditoDoPorteiro('Claro! ```json\n{"enviar": true}\n```')).toEqual({
       enviar: true, esperarHoras: null, foraDoPublico: false, motivo: 'o agente não explicou',
     });
-    // Só `true` de verdade marca fora do público.
-    expect(parseVereditoDoPorteiro('{"enviar": false, "fora_do_publico": true, "motivo": "é para uma criança"}')).toEqual({
-      enviar: false, esperarHoras: null, foraDoPublico: true, motivo: 'é para uma criança',
-    });
-    expect(parseVereditoDoPorteiro('{"enviar": true, "fora_do_publico": "true"}')!.foraDoPublico).toBe(false);
     expect(parseVereditoDoPorteiro('{"enviar": "false"}')).toBeNull();
     expect(parseVereditoDoPorteiro('{"motivo": "sem decisão"}')).toBeNull();
     expect(parseVereditoDoPorteiro('não sei')).toBeNull();
     expect(parseVereditoDoPorteiro(JSON.stringify({ enviar: false, motivo: 'x'.repeat(500) }))!.motivo).toHaveLength(200);
+  });
+
+  it('com público, "fora_do_publico": true vale sozinho, mesmo sem enviar; sem público, não vale', () => {
+    const fora = { enviar: false, esperarHoras: null, foraDoPublico: true, motivo: 'é para uma criança' };
+    expect(parseVereditoDoPorteiro('{"enviar": false, "fora_do_publico": true, "motivo": "é para uma criança"}', true)).toEqual(fora);
+    expect(parseVereditoDoPorteiro('{"fora_do_publico": true, "motivo": "é para uma criança"}', true)).toEqual(fora);
+    // Vence a promessa e o `enviar` contraditório.
+    expect(parseVereditoDoPorteiro('{"enviar": true, "esperar_horas": 5, "fora_do_publico": true, "motivo": "é para uma criança"}', true)).toEqual(fora);
+    // Só `true` de verdade marca fora do público.
+    expect(parseVereditoDoPorteiro('{"enviar": true, "fora_do_publico": "true"}', true)!.foraDoPublico).toBe(false);
+    // Sem público configurado, a marca não tem a que se referir.
+    expect(parseVereditoDoPorteiro('{"enviar": true, "fora_do_publico": true}')).toMatchObject({ enviar: true, foraDoPublico: false });
+    expect(parseVereditoDoPorteiro('{"fora_do_publico": true}')).toBeNull();
   });
 
   it('a espera só vale com enviar: false, e vem para o intervalo aceito (1 h a 7 dias)', () => {
@@ -568,6 +621,9 @@ describe('peças puras do porteiro', () => {
   it('o motivo da recusa por público diz a etiqueta quando houve', () => {
     expect(textoForaDoPublico('é para uma criança', 'infantil')).toBe(
       'O agente leu a conversa e não enviou: o contato está fora do público deste fluxo (é para uma criança); recebeu a etiqueta "infantil".',
+    );
+    expect(textoForaDoPublico('é para uma criança', 'infantil', true)).toBe(
+      'O agente leu a conversa e não enviou: o contato está fora do público deste fluxo (é para uma criança); recebeu a etiqueta "infantil", mas nenhum outro fluxo de silêncio ativo usa essa etiqueta nos segmentos.',
     );
     expect(textoForaDoPublico('é para uma criança', null)).toBe(
       'O agente leu a conversa e não enviou: o contato está fora do público deste fluxo (é para uma criança).',

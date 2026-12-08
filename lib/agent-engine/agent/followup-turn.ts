@@ -86,6 +86,7 @@ import {
   MOTIVO_DA_ESPERA_DO_PORTEIRO,
   PORTEIRO_HISTORICO_MINIMO,
   PORTEIRO_TOKENS_MINIMOS,
+  algumFluxoUsaAEtiqueta,
   etiquetarForaDoPublico,
   lerAConversaAntesDoEnvio,
   porteiroDaInscricao,
@@ -1158,17 +1159,23 @@ async function porteiroDoPrimeiroEnvio(
   if (veredito.foraDoPublico) {
     // Fora do try: falhar aqui é erro de banco depois de uma leitura que deu
     // "fora do público"; sair o passo seria o defeito. A fila tenta de novo.
-    const etiquetado =
-      fluxo.etiquetaForaDoPublico !== null &&
-      (await etiquetarForaDoPublico(pool, {
+    const etiqueta = fluxo.etiquetaForaDoPublico;
+    let etiquetado = false;
+    let semFluxo = false;
+    if (etiqueta !== null) {
+      etiquetado = await etiquetarForaDoPublico(pool, {
         organizationId: target.tenantId,
         contactId: target.leadId,
         enrollmentId,
-        etiqueta: fluxo.etiquetaForaDoPublico,
+        etiqueta,
         boundary: parseServiceBoundary(job.payload.service_boundary),
-      }));
+      });
+      // A passagem para outro fluxo é configuração do dono: sem nenhum fluxo
+      // ativo com a etiqueta, o motivo diz que ela não leva a lugar nenhum.
+      semFluxo = etiquetado && !(await algumFluxoUsaAEtiqueta(pool, { organizationId: target.tenantId, enrollmentId, etiqueta }));
+    }
     log.info('primeiro envio do follow-up de silêncio barrado: contato fora do público do fluxo');
-    return { kind: 'recusa', reason: textoForaDoPublico(veredito.motivo, etiquetado ? fluxo.etiquetaForaDoPublico : null) };
+    return { kind: 'recusa', reason: textoForaDoPublico(veredito.motivo, etiquetado ? etiqueta : null, semFluxo) };
   }
   if (veredito.enviar) return { kind: 'envia' };
   if (veredito.esperarHoras !== null) {

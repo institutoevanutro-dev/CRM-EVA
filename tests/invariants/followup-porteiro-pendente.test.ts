@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto";
 import { afterAll, describe, expect, it } from "vitest";
 import pg from "pg";
 
-import { etiquetarForaDoPublico, porteiroDaInscricao, porteiroPendente } from "@/lib/agent-engine/agent/followup-porteiro";
+import { algumFluxoUsaAEtiqueta, etiquetarForaDoPublico, porteiroDaInscricao, porteiroPendente } from "@/lib/agent-engine/agent/followup-porteiro";
 import { criarOrigemDeFollowup } from "./followup-service-origin";
 
 /**
@@ -23,7 +23,10 @@ import { criarOrigemDeFollowup } from "./followup-service-origin";
  *  - o público do fluxo sai do `trigger_config` como o dono gravou;
  *  - a etiqueta de quem está fora do público entra pela junção atômica, com UM
  *    `contact.tag_added` (a retentativa não duplica), e não alcança contato de
- *    outra organização.
+ *    outra organização;
+ *  - "algum outro fluxo usa a etiqueta?" segue a régua da varredura: só fluxo
+ *    de silêncio ativo, com gatilho válido, da mesma organização, que não seja
+ *    o da inscrição, com o segmento normalizado como etiqueta.
  */
 
 const container = process.env.TEST_DB_CONTAINER;
@@ -39,6 +42,17 @@ afterAll(async () => {
 });
 
 const SILENCIO = { kind: "silence", params: { threshold_minutes: 180 } };
+
+async function outroFluxo(org: string, trigger: unknown, status = "active") {
+  const versao = (await pool.query<{ id: string }>(
+    `insert into followup_flow_versions (organization_id, graph) values ($1, $2) returning id`,
+    [org, JSON.stringify({ nodes: [], edges: [] })],
+  )).rows[0]!.id;
+  await pool.query(
+    `insert into followup_flow_pointers (organization_id, name, status, active_version_id, trigger_config) values ($1, $2, $3, $4, $5)`,
+    [org, `Outro ${randomUUID()}`, status, versao, JSON.stringify(trigger)],
+  );
+}
 
 async function cenario(trigger: unknown) {
   const nome = `porteiro-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
@@ -172,5 +186,24 @@ describe("o público do fluxo — contra o baseline", () => {
     const tags = (await pool.query<{ tags: string[] | null }>(`select tags from contacts where id = $1`, [a.contato])).rows[0]!.tags;
     expect(tags ?? []).toEqual([]);
     expect(await eventos(b.org, a.contato)).toHaveLength(0);
+  });
+
+  it("algum OUTRO fluxo de silêncio ativo usa a etiqueta? a régua da varredura", async () => {
+    const c = await cenario({ ...COM_PUBLICO, params: { ...COM_PUBLICO.params, segments: ["infantil"] } });
+    const input = { organizationId: c.org, enrollmentId: c.inscricao, etiqueta: "infantil" };
+    const comAEtiqueta = (segments: string[], extra: Record<string, unknown> = {}) => ({
+      kind: "silence",
+      params: { threshold_minutes: 240, segments, ...extra },
+    });
+    // Não contam: o próprio fluxo (acima), fluxo desligado, gatilho que a
+    // varredura recusa e fluxo de outra organização.
+    await outroFluxo(c.org, comAEtiqueta(["infantil"]), "disabled");
+    await outroFluxo(c.org, comAEtiqueta(["infantil"], { campo_que_nao_existe: true }));
+    const outra = await cenario(SILENCIO);
+    await outroFluxo(outra.org, comAEtiqueta(["infantil"]));
+    expect(await algumFluxoUsaAEtiqueta(pool, input)).toBe(false);
+    // Conta, com o segmento gravado em maiúscula, como a varredura passou a ler.
+    await outroFluxo(c.org, comAEtiqueta([" Infantil "]));
+    expect(await algumFluxoUsaAEtiqueta(pool, input)).toBe(true);
   });
 });

@@ -63,12 +63,16 @@
  * O dono pode dizer, no gatilho de silêncio, para quem o fluxo é
  * (`params.publico`) e que etiqueta recebe quem está fora dele
  * (`params.etiqueta_fora_do_publico`). A MESMA leitura julga o público: fora
- * dele, nada sai (fora do público vence a promessa e o `enviar`), o contato
- * recebe a etiqueta e a inscrição encerra com o motivo. Um fluxo de silêncio
- * com essa etiqueta nos segmentos o pega no próximo sweep (o episódio é por
- * ponteiro). Falha ao pôr a etiqueta NÃO é falha de leitura: a leitura já disse
- * "fora do público", e sair o passo seria o defeito que o campo existe para
- * evitar. Ela lança como qualquer erro de banco do turno, e a fila tenta de novo.
+ * dele, nada sai (fora do público vence a promessa e o `enviar`, e vale mesmo
+ * sem `enviar` na resposta), o contato recebe a etiqueta e a inscrição encerra
+ * com o motivo. Um fluxo de silêncio ativo com essa etiqueta nos segmentos o
+ * pega numa varredura seguinte, se o silêncio dele ainda couber no tempo desse
+ * fluxo (até `FOLLOWUP_SILENCIO_ATRASO_MAXIMO_HORAS` além do limiar dele, sem
+ * retroativo). Quando nenhum outro fluxo de silêncio ativo usa a etiqueta, o
+ * motivo diz isso: a passagem é configuração do dono, e a falha dela aparece.
+ * Falha ao pôr a etiqueta NÃO é falha de leitura: a leitura já disse "fora do
+ * público", e sair o passo seria o defeito que o campo existe para evitar. Ela
+ * lança como qualquer erro de banco do turno, e a fila tenta de novo.
  */
 import type pg from 'pg';
 
@@ -80,6 +84,7 @@ import type { Queryable } from '../queue/queue';
 import { extrairObjetoJsonDoTexto } from '@/lib/agent-engine/texto/extrair-json-do-texto';
 import type { ServiceBoundary } from '@/lib/atendimento/fronteira';
 import { normalizarTag } from '@/lib/contacts/tag-normalizada';
+import { triggerConfigSchema } from '@/lib/followup/api-schemas';
 import { renderAgora } from '@/lib/tempo/agora';
 
 /**
@@ -241,16 +246,21 @@ const MOTIVO_MAX = 200;
  * e o turno tenta de novo (nunca adivinha um veredito). `esperar_horas` só vale
  * com `enviar: false`: ausente, nulo ou zero é "algo fechado"; número positivo é
  * a espera, trazida para o intervalo aceito; qualquer outra coisa é ilegível,
- * como o `enviar` em texto. O motivo é acessório: ausente, o veredito vale com
- * uma frase genérica.
+ * como o `enviar` em texto. Com público configurado (`comPublico`),
+ * `"fora_do_publico": true` vale sozinho, mesmo sem `enviar`: é a resposta que
+ * importa, e lê-la como ilegível levaria à falha aberta, que envia. Sem
+ * público, a marca não tem a que se referir e é ignorada. O motivo é
+ * acessório: ausente, o veredito vale com uma frase genérica.
  */
-export function parseVereditoDoPorteiro(text: string): VereditoDoPorteiro | null {
+export function parseVereditoDoPorteiro(text: string, comPublico = false): VereditoDoPorteiro | null {
   const obj = extrairObjetoJsonDoTexto(text);
-  if (obj === null || typeof obj.enviar !== 'boolean') return null;
+  if (obj === null) return null;
+  const motivo = (typeof obj.motivo === 'string' ? obj.motivo.trim().slice(0, MOTIVO_MAX) : '') || 'o agente não explicou';
+  if (comPublico && obj.fora_do_publico === true) return { enviar: false, esperarHoras: null, foraDoPublico: true, motivo };
+  if (typeof obj.enviar !== 'boolean') return null;
   const esperarHoras = obj.enviar ? null : horasDeEspera(obj.esperar_horas);
   if (esperarHoras === undefined) return null;
-  const motivo = typeof obj.motivo === 'string' ? obj.motivo.trim().slice(0, MOTIVO_MAX) : '';
-  return { enviar: obj.enviar, esperarHoras, foraDoPublico: obj.fora_do_publico === true, motivo: motivo || 'o agente não explicou' };
+  return { enviar: obj.enviar, esperarHoras, foraDoPublico: false, motivo };
 }
 
 /** `null` = sem espera; `undefined` = ilegível; número = horas no intervalo aceito. */
@@ -265,10 +275,49 @@ export function textoDaRecusaDoPorteiro(motivo: string): string {
   return `O agente leu a conversa e não enviou: ${motivo}`;
 }
 
-/** A recusa por público: o motivo do agente e, quando houve, a etiqueta que o contato recebeu. */
-export function textoForaDoPublico(motivo: string, etiqueta: string | null): string {
+/**
+ * A recusa por público: o motivo do agente e, quando houve, a etiqueta que o
+ * contato recebeu. `semFluxo`: nenhum outro fluxo de silêncio ativo usa a
+ * etiqueta, e a equipe precisa saber que ela não leva o contato a lugar nenhum.
+ */
+export function textoForaDoPublico(motivo: string, etiqueta: string | null, semFluxo = false): string {
   const base = textoDaRecusaDoPorteiro(`o contato está fora do público deste fluxo (${motivo})`);
-  return etiqueta ? `${base}; recebeu a etiqueta "${etiqueta}".` : `${base}.`;
+  if (!etiqueta) return `${base}.`;
+  return semFluxo
+    ? `${base}; recebeu a etiqueta "${etiqueta}", mas nenhum outro fluxo de silêncio ativo usa essa etiqueta nos segmentos.`
+    : `${base}; recebeu a etiqueta "${etiqueta}".`;
+}
+
+/**
+ * Algum OUTRO fluxo de silêncio ativo da organização tem esta etiqueta nos
+ * segmentos? Lido com a MESMA régua da varredura (`loadActiveSilencePointers`):
+ * ponteiro ativo com versão, gatilho que passa no `triggerConfigSchema`, cada
+ * segmento pela `normalizarTag`. Não garante a passagem (o silêncio ainda tem de
+ * caber no tempo do outro fluxo), mas o "não" é certo: sem nenhum, a etiqueta
+ * não leva o contato a lugar nenhum.
+ */
+export async function algumFluxoUsaAEtiqueta(
+  db: Queryable,
+  input: { organizationId: string; enrollmentId: string; etiqueta: string },
+): Promise<boolean> {
+  const { rows } = await db.query<{ trigger_config: unknown }>(
+    `select p.trigger_config
+       from followup_flow_pointers p
+      where p.organization_id = $1
+        and p.status = 'active'
+        and p.active_version_id is not null
+        and p.id is distinct from (select e.pointer_id from followup_enrollments e
+                                    where e.organization_id = $1 and e.id = $2)`,
+    [input.organizationId, input.enrollmentId],
+  );
+  return rows.some((r) => {
+    const gatilho = triggerConfigSchema.safeParse(r.trigger_config);
+    return (
+      gatilho.success &&
+      gatilho.data.kind === 'silence' &&
+      (gatilho.data.params.segments ?? []).some((s) => normalizarTag(s) === input.etiqueta)
+    );
+  });
 }
 
 /**
@@ -329,10 +378,9 @@ export async function lerAConversaAntesDoEnvio(
     },
     { registry: deps.registry, log: deps.log },
   );
-  const veredito = parseVereditoDoPorteiro(call.result.text);
+  const veredito = parseVereditoDoPorteiro(call.result.text, publico !== null);
   if (veredito === null) {
     throw new Error('porteiro do follow-up: saída do modelo sem veredito reconhecível — turno re-tentado pela fila');
   }
-  // Sem público configurado, a marca não tem a que se referir.
-  return publico ? veredito : { ...veredito, foraDoPublico: false };
+  return veredito;
 }

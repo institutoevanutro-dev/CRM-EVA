@@ -2492,8 +2492,8 @@ export const DICIONARIO: Traducoes = {
   },
   "Etiqueta para quem está fora do público (opcional)": { es: "Etiqueta para quien está fuera del público (opcional)" },
   "ex.: outro-fluxo": { es: "ej.: otro-flujo" },
-  "O contato recebe esta etiqueta, e um fluxo de silêncio com ela nos segmentos passa a cuidar dele.": {
-    es: "El contacto recibe esta etiqueta, y un flujo de silencio con ella en los segmentos pasa a encargarse de él.",
+  "O contato recebe esta etiqueta. Um fluxo de silêncio ativo com ela nos segmentos o pega quando o silêncio do contato está entre o tempo desse fluxo e 24 horas a mais, e só se o contato calou depois de esse fluxo entrar no ar. Dê a ele um tempo igual ou maior que o deste. Se nenhum fluxo ativo usar a etiqueta, o motivo na fila avisa.": {
+    es: "El contacto recibe esta etiqueta. Un flujo de silencio activo con ella en los segmentos lo toma cuando el silencio del contacto está entre el tiempo de ese flujo y 24 horas más, y solo si el contacto se calló después de que ese flujo entró en funcionamiento. Dale un tiempo igual o mayor que el de este. Si ningún flujo activo usa la etiqueta, el motivo en la cola lo avisa.",
   },
   "Número inteiro de horas, de 1 a": { es: "Número entero de horas, de 1 a" },
   "Cancelar se o lead responder": { es: "Cancelar si el lead responde" },
