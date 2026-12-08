@@ -35,6 +35,7 @@ import { COLUNA_DA_ANCORA, flowGraphSchema, type AppointmentAnchor, type FlowGra
 import {
   ACTION_RECHECK_MS,
   BACKOFF_MS,
+  adiamentoVigenteDaAcao,
   EVENTO_TETO_DE_PRIMEIRO_CONTATO,
   ehConfirmacao,
   latestRepeatIndex,
@@ -64,8 +65,7 @@ import {
   type AvisoRecuperacaoEsgotada,
 } from "./no-show-recuperacao-esgotada";
 import { interpolarDestino, persistirRespostaFollowupSupabase } from "./persistir-resposta";
-import { folgaDepoisDoRetorno, quandoDoRetornoQueSegura, reavaliarDepoisDoRetorno } from "./retorno-segura-o-fluxo";
-import { triggerConfigSchema } from "./api-schemas";
+import { folgaDepoisDoRetorno, gatilhoDoSilencio, quandoDoRetornoQueSegura, reavaliarDepoisDoRetorno } from "./retorno-segura-o-fluxo";
 import { TETO_DE_PASSOS_DO_MOTOR } from "./custo-no-motor";
 
 // O número mora em `custo-no-motor.ts` porque a publicação também precisa dele:
@@ -718,8 +718,10 @@ async function processEnrollment(
 
   // O RETORNO FALA PRIMEIRO (porte de b94446a5c + #2929). Com um retorno
   // agendado, ou que acabou de sair, o fluxo de silêncio não insiste por cima:
-  // fica segurado até um dia depois dele. Resposta do cliente passa: quem reage
-  // ao que ele disse não é insistência.
+  // fica segurado até a folga depois dele (`folgaDepoisDoRetorno`). Resposta do
+  // cliente passa: quem reage ao que ele disse não é insistência. O passo que já
+  // estava adiado volta pelo cron sem passar por aqui: quem o segura é o turno
+  // (`retornoQueSeguraOPasso` em `runFlowDrivenTurn`).
   if (inboundBodyOverride === undefined) {
     const seguraAte = await db.retornoQueSeguraOFluxo?.(enrollment);
     if (seguraAte) {
@@ -869,6 +871,18 @@ async function processEnrollment(
       const prazo = Date.parse(piso) + node.config.grace_timeout_ms;
       if (Number.isFinite(prazo)) prazoDaEspera = new Date(prazo);
       if (lastInboundBody.trim() || respondeuSemTexto) wokeEarly = true;
+    }
+  }
+
+  // O turno estacionou num instante conhecido e algo acordou a ação antes dele
+  // (a resposta do contato, com `cancel_on_reply` desligado). Volta para esse
+  // instante sem evento e sem passo: rechecar gastaria o dead-man num turno
+  // vivo e agendado. Ver `adiamentoVigenteDaAcao`.
+  if (node.type === "action" && actionEnqueued && !actionCompleted) {
+    const adiadoAte = adiamentoVigenteDaAcao(events, node.id, clock());
+    if (adiadoAte) {
+      await db.updateEnrollment(enrollment.id, enrollment.organization_id, { next_eval_at: adiadoAte, claimed_until: null });
+      return;
     }
   }
 
@@ -1025,9 +1039,8 @@ export function createSupabaseAdminClient(admin: SupabaseClient): AdminClient {
         .eq("id", enrollment.pointer_id)
         .maybeSingle();
       if (error) throw new Error(`pointer_query_failed: ${error.message}`);
-      const gatilho = triggerConfigSchema.safeParse((data as { trigger_config?: unknown } | null)?.trigger_config);
-      if (!gatilho.success || gatilho.data.kind !== "silence") return null;
-      const minutos = gatilho.data.params.threshold_minutes;
+      const minutos = gatilhoDoSilencio((data as { trigger_config?: unknown } | null)?.trigger_config);
+      if (minutos === null) return null;
       const quando = await quandoDoRetornoQueSegura(
         admin,
         enrollment.organization_id,

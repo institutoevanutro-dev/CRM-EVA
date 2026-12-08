@@ -1084,6 +1084,16 @@ test.describe("followup flow builder — controle de gatilho na PublishBar (Task
       const thresholdInput = panel.getByLabel("Minutos de silêncio");
       await thresholdInput.fill("45");
 
+      // O público do fluxo (opcional): sem ele, a etiqueta de quem está fora
+      // nem abre. A etiqueta grava como o contato a guarda (minúscula, sem as
+      // pontas): é com ela que os segmentos do outro fluxo casam.
+      const publicoInput = panel.getByLabel("Público deste fluxo (opcional)");
+      const etiquetaInput = panel.getByLabel("Etiqueta para quem está fora do público (opcional)");
+      await expect(etiquetaInput).toBeDisabled();
+      await publicoInput.fill("adultos que procuram tratamento de pele");
+      await expect(etiquetaInput).toBeEnabled();
+      await etiquetaInput.fill("  Infantil ");
+
       const saveButton = panel.getByTestId("trigger-config-save");
       await expect(saveButton).toBeEnabled();
       await page.screenshot({
@@ -1104,15 +1114,25 @@ test.describe("followup flow builder — controle de gatilho na PublishBar (Task
       await expect(page.getByTestId("trigger-config-button")).toHaveText(
         "Gatilho: Silêncio (45 min)",
       );
+      await page.getByTestId("trigger-config-button").click();
+      await expect(publicoInput).toHaveValue("adultos que procuram tratamento de pele");
+      await expect(etiquetaInput).toHaveValue("infantil");
 
       // Prova via API (não só UI): GET devolve o trigger_config exato que foi salvo.
       const getRes = await page.request.get(`/api/v1/ai/followup-flows/${flow.id}`);
       expect(getRes.status()).toBe(200);
       const { data: persisted } = (await getRes.json()) as {
-        data: { trigger_config: { kind: string; params?: { threshold_minutes?: number } } };
+        data: {
+          trigger_config: {
+            kind: string;
+            params?: { threshold_minutes?: number; publico?: string; etiqueta_fora_do_publico?: string };
+          };
+        };
       };
       expect(persisted.trigger_config.kind).toBe("silence");
       expect(persisted.trigger_config.params?.threshold_minutes).toBe(45);
+      expect(persisted.trigger_config.params?.publico).toBe("adultos que procuram tratamento de pele");
+      expect(persisted.trigger_config.params?.etiqueta_fora_do_publico).toBe("infantil");
     } finally {
       // O fluxo nunca foi publicado (fica em 'draft') — nenhum enrollment
       // possível daqui. Desativa mesmo assim (doutrina da task: qualquer

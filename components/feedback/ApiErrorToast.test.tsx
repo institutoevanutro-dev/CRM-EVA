@@ -113,6 +113,13 @@ describe("ApiErrorToast", () => {
     expect(toast.warning).toHaveBeenCalledTimes(1);
   });
 
+  it("«só depois da equipe» com pausar/cancelar é AVISO com o texto da rota", () => {
+    const texto = "Não dá para combinar «Só quando a última mensagem foi de alguém da equipe» com pausar ou cancelar quando a equipe assume.";
+    showApiError(new ApiError(422, "trigger_handoff_conflict", undefined, "req-735", texto));
+    expect(toast.error).not.toHaveBeenCalled();
+    expect(toast.warning).toHaveBeenCalledWith(texto, comDetalhes("req-735"));
+  });
+
   it("falls back to toast.error for unknown ApiError code", () => {
     const err = new ApiError(418, "unknown_teapot_code", undefined, "req-2", "I'm a teapot");
     showApiError(err);

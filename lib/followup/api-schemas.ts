@@ -7,6 +7,10 @@
 import { z } from "zod";
 import { flowGraphSchema } from "./graph-schema";
 import { janelaDoFluxoSchema } from "./janela-do-fluxo";
+import { TAMANHO_MAXIMO_DA_TAG } from "@/lib/contacts/tag-normalizada";
+
+/** Teto do texto do público do fluxo: vai inteiro na leitura do porteiro. */
+export const PUBLICO_MAX = 300;
 
 /** Vocabulário da coluna `surface` (0167). A UI não recorta mais por ela. */
 export const FOLLOWUP_FLOW_SURFACES = ["followup", "crm_automation"] as const;
@@ -54,6 +58,18 @@ export const triggerConfigSchema = z.discriminatedUnion("kind", [
       // Teto de recomeço: inscrição deste fluxo que mandou algo nas últimas N
       // horas barra a próxima (silence-sweep.ts). Ausente = sem teto. Máx. 30 dias.
       reentrada_minima_horas: z.number().int().positive().max(720).optional(),
+      // Para quem é o fluxo, em palavras do dono. O porteiro do primeiro envio
+      // (`followup-porteiro.ts`) lê a conversa e não envia a quem está fora.
+      publico: z.string().trim().min(1).max(PUBLICO_MAX).optional(),
+      // A etiqueta que o contato fora do público recebe. Outro fluxo de silêncio
+      // com ela nos segmentos só o pega nas condições da varredura (ver "O
+      // PÚBLICO DO FLUXO" em `followup-porteiro.ts`); se nenhum fluxo armado a
+      // usa, o motivo da recusa avisa. Só vale com `publico`.
+      etiqueta_fora_do_publico: z.string().trim().min(1).max(TAMANHO_MAXIMO_DA_TAG).optional(),
+      // Só inscreve quem a equipe atendeu por último: a nossa última mensagem
+      // depois da última do contato foi escrita por uma pessoa
+      // (silencio-depois-da-equipe.ts). Ausente = todo silencioso, como antes.
+      so_depois_da_equipe: z.boolean().optional(),
     }),
     ...CANCEL_ON_REPLY,
   }),
@@ -83,6 +99,18 @@ export const patchFollowupFlowSchema = z.strictObject({
   // Horário de envio próprio do fluxo (0444). `null` volta a seguir o da organização.
   send_window: janelaDoFluxoSchema.nullable().optional(),
 });
+
+/**
+ * «Só depois da equipe» com pausar ou cancelar quando a equipe assume nunca
+ * envia: a fala da equipe que inscreve o contato é a mesma que
+ * `humano_respondeu` (bloqueios-obrigatorios.ts) usa para encerrar a inscrição
+ * no primeiro envio. O PATCH recusa o estado final com essa combinação; a tela
+ * avisa antes.
+ */
+export function soDepoisDaEquipeSemSeguir(triggerConfig: unknown, handoffPolicy: unknown): boolean {
+  const cfg = triggerConfig as { kind?: unknown; params?: { so_depois_da_equipe?: unknown } } | null | undefined;
+  return cfg?.kind === "silence" && cfg.params?.so_depois_da_equipe === true && handoffPolicy !== "allow";
+}
 
 export const rollbackFollowupFlowSchema = z.strictObject({
   version_id: z.string().uuid(),

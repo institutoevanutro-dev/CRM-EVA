@@ -279,6 +279,21 @@ describe("loadActiveSilencePointers — lê a vigência", () => {
     const pointers = await createSupabaseSilenceSweepDb(admin).loadActiveSilencePointers();
     expect(pointers[0]!.reentrada_minima_horas).toBe(72);
   });
+
+  it("lê os segmentos como etiqueta: \"Retorno\" casa com a etiqueta \"retorno\", e a lista não encolhe", async () => {
+    const linha = {
+      id: "p-1",
+      organization_id: "org",
+      active_version_id: "v-1",
+      trigger_config: { kind: "silence", params: { threshold_minutes: 30, segments: ["Retorno", " VIP ", "  "] } },
+      active_since: "2026-10-06T12:00:00+00:00",
+    };
+    const { admin } = supabaseRoteirizado([[linha]]);
+    const pointers = await createSupabaseSilenceSweepDb(admin).loadActiveSilencePointers();
+    // O segmento só de espaços vira "" (não casa com etiqueta nenhuma) e FICA:
+    // descartá-lo faria uma lista só de espaços virar "todos os contatos".
+    expect(pointers[0]!.segments).toEqual(["retorno", "vip", ""]);
+  });
 });
 
 describe("loadContatosComInscricaoRecenteQueEnviou — a consulta de produção", () => {

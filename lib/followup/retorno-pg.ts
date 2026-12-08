@@ -14,7 +14,7 @@ import { currentExecutionBoundary, guardServiceEffect } from "@/lib/atendimento/
  */
 import type pg from "pg";
 
-import { situacaoDoRetorno, type RetornoAgendado, type RetornoDb } from "./retorno";
+import { SQL_SO_RETORNO, situacaoDoRetorno, type RetornoAgendado, type RetornoDb } from "./retorno";
 
 const COLUNAS =
   "id, contact_id, next_run_at, enabled, payload, cancelled_at, cancel_reason";
@@ -66,6 +66,7 @@ export function criaRetornoDbPg(db: pg.Pool): RetornoDb {
            from cron_jobs
           where organization_id = $1 and contact_id = $2
             and kind = 'at' and job_kind = 'followup_turn' and enabled = true
+            and ${SQL_SO_RETORNO}
           order by next_run_at asc
           limit 1`,
         [orgId, contactId],
@@ -93,7 +94,7 @@ export function criaRetornoDbPg(db: pg.Pool): RetornoDb {
       const { rows } = await db.query<LinhaDeCron>(
         `select ${COLUNAS} from cron_jobs
           where organization_id = $1 and id = $2
-            and kind = 'at' and job_kind = 'followup_turn'`,
+            and kind = 'at' and job_kind = 'followup_turn' and ${SQL_SO_RETORNO}`,
         [orgId, retornoId],
       );
       const row = rows[0];
@@ -105,7 +106,8 @@ export function criaRetornoDbPg(db: pg.Pool): RetornoDb {
         `update cron_jobs
             set enabled = false, cancelled_at = $3, cancel_reason = $4, updated_at = now()
           where organization_id = $1 and id = $2
-            and kind = 'at' and job_kind = 'followup_turn' and enabled = true`,
+            and kind = 'at' and job_kind = 'followup_turn' and enabled = true
+            and ${SQL_SO_RETORNO}`,
         [orgId, retornoId, quando, motivo.slice(0, 200)],
       );
       return (rowCount ?? 0) > 0;
@@ -115,7 +117,7 @@ export function criaRetornoDbPg(db: pg.Pool): RetornoDb {
       const { rows } = await db.query<LinhaDeCron>(
         `select ${COLUNAS} from cron_jobs
           where organization_id = $1 and contact_id = $2
-            and kind = 'at' and job_kind = 'followup_turn'
+            and kind = 'at' and job_kind = 'followup_turn' and ${SQL_SO_RETORNO}
           order by next_run_at desc
           limit $3`,
         [orgId, contactId, limite],

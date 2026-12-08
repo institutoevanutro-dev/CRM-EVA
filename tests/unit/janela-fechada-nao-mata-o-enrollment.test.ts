@@ -54,6 +54,7 @@ import {
   type EnrollmentRow,
 } from "@/lib/followup/node-handlers";
 import { completeTurnForEnrollment, type TurnBridgeAdminClient } from "@/lib/followup/turn-bridge";
+import { applyReactivityEvent, type ReactivityAdminClient } from "@/lib/followup/reactivity";
 
 // ---------------------------------------------------------------------------
 // Bloco 1 — o turno REPORTA o adiamento (a origem do silêncio)
@@ -258,9 +259,11 @@ describe("o turno de envio devolve o ADIAMENTO ao enrollment", () => {
 
   it("⭐ passo escrito pela IA: a janela do CANAL fechada no turno do agente também avisa o enrollment", async () => {
     // O caminho principal do follow-up: passo sem texto fixo, só orientação. É o
-    // `runAgentTurn` que encontra a janela anti-ban do número fechada, re-agenda
-    // o job e encerra com o erro de job resolvido. Sem reconhecer ESSE erro, o
-    // turno nunca fechava e o dead-man matava a inscrição antes da abertura.
+    // `runAgentTurn` que encontra a janela anti-ban do número fechada. Com
+    // `reagendaQuemChama` ele só lança o erro com a abertura; o passo re-agenda a
+    // volta com o job ainda preso e fecha como adiado. Se o turno movesse o mesmo
+    // job, a trava sairia junto e o fechamento falharia contra o banco
+    // (`tests/invariants/followup-ia-janela-do-canal.test.ts`).
     const { TurnoAdiadoPelaJanelaError } = await import("@/lib/agent-engine/agent/inbound-turn");
     runAgentTurn.mockImplementationOnce(async () => {
       throw new TurnoAdiadoPelaJanelaError(SEGUNDA_09H);
@@ -273,17 +276,46 @@ describe("o turno de envio devolve o ADIAMENTO ao enrollment", () => {
       prompt_hint: "retome",
     };
 
-    // O job já foi re-agendado pelo turno: o erro segue para o worker, que
-    // no-opa como antes. O que muda é o enrollment saber da espera.
-    await expect(criarHandler(deps)(job(payload), fakePool(), { workerId: "w1" })).rejects.toBeInstanceOf(
-      TurnoAdiadoPelaJanelaError,
-    );
+    await criarHandler(deps)(job(payload), fakePool(), { workerId: "w1" });
 
+    expect((runAgentTurn.mock.calls[0] as unknown[])[4]).toMatchObject({ reagendaQuemChama: true });
+    expect(scheduleCronJob, "a volta do passo não foi re-agendada").toHaveBeenCalledTimes(1);
+    const volta = (scheduleCronJob.mock.calls[0] as unknown[])[2] as {
+      spec: { kind: string; at: Date };
+      payload: Record<string, unknown>;
+    };
+    expect(volta.spec.at.toISOString()).toBe(SEGUNDA_09H.toISOString());
+    expect(volta.payload.reschedule_of).toBe("job-1");
     expect(completeFollowupTurn, "o adiamento do turno da IA não voltou para o enrollment").toHaveBeenCalledTimes(1);
     const entrada = (completeFollowupTurn.mock.calls[0] as unknown[])[1] as {
       result: { kind: string; until?: Date };
     };
     expect(entrada.result.kind).toBe("deferred");
+    expect(entrada.result.until?.toISOString()).toBe(SEGUNDA_09H.toISOString());
+  });
+
+  it("o teto de envios do número no turno da IA fecha o passo como adiado com o motivo do turno", async () => {
+    // Mesmo contrato da janela do canal: o teto (aquecimento ou diário) barrou
+    // tudo, o turno só lança o erro, e o motivo chega ao `action_deferred`.
+    const { TurnoAdiadoPelaJanelaError } = await import("@/lib/agent-engine/agent/inbound-turn");
+    runAgentTurn.mockImplementationOnce(async () => {
+      throw new TurnoAdiadoPelaJanelaError(SEGUNDA_09H, "daily_cap");
+    });
+    const { deps, completeFollowupTurn } = depsComCallback();
+    const payload = {
+      followup_enrollment_id: PAYLOAD_DE_FLUXO.followup_enrollment_id,
+      node_id: "a1",
+      purpose: "send_message",
+      prompt_hint: "retome",
+    };
+
+    await criarHandler(deps)(job(payload), fakePool(), { workerId: "w1" });
+
+    expect(scheduleCronJob, "a volta do passo não foi re-agendada").toHaveBeenCalledTimes(1);
+    const entrada = (completeFollowupTurn.mock.calls[0] as unknown[])[1] as {
+      result: { kind: string; until?: Date; reason?: string };
+    };
+    expect(entrada.result).toMatchObject({ kind: "deferred", reason: "daily_cap" });
     expect(entrada.result.until?.toISOString()).toBe(SEGUNDA_09H.toISOString());
   });
 
@@ -458,6 +490,25 @@ describe("a ponte ESTACIONA o enrollment em vez de deixá-lo rechecando", () => 
     expect(l.enrollment.steps_taken).toBe(4);
   });
 
+  it("o adiamento do porteiro (promessa no prazo) leva a frase dele ao evento; o da janela não leva", async () => {
+    const porteiro = loja({ current_node_id: "a1", steps_taken: 0 });
+    await completeTurnForEnrollment(
+      porteiro.db,
+      ORG,
+      "enr-1",
+      "a1",
+      { kind: "deferred", until: SEGUNDA_09H, reason: "porteiro_espera", motivo: "o contato ficou de pagar amanhã" },
+      () => SEXTA_18H,
+      "job-1",
+    );
+    expect(porteiro.events[0]!.payload).toMatchObject({ reason: "porteiro_espera", motivo: "o contato ficou de pagar amanhã" });
+    expect(porteiro.enrollment.status).toBe("active");
+
+    const janela = loja({ current_node_id: "a1", steps_taken: 0 });
+    await completeTurnForEnrollment(janela.db, ORG, "enr-1", "a1", { kind: "deferred", until: SEGUNDA_09H, reason: "outside_window" }, () => SEXTA_18H, "job-1");
+    expect(janela.events[0]!.payload).not.toHaveProperty("motivo");
+  });
+
   it("o MESMO job adiando duas vezes é um adiamento só (retry pós-crash)", async () => {
     const l = loja({ current_node_id: "a1", steps_taken: 4 });
     const adiar = () =>
@@ -560,6 +611,90 @@ describe("o dead-man da ação mede ociosidade, não espera", () => {
 
     expect(l.enrollment.status).toBe("active");
     expect(l.avisos).toHaveLength(0);
+  });
+
+  it("⭐ a resposta do contato durante a espera do porteiro não gasta o dead-man", async () => {
+    // A espera do porteiro dura dias e acontece quando a conversa anda (uma
+    // promessa no prazo). Com `cancel_on_reply` desligado, cada mensagem do
+    // contato acorda a ação (`acordarPorInbound`). Antes o motor rechecava, e
+    // cada recheck contava para o dead-man: na 8ª mensagem (ou ~11 h depois da
+    // 1ª) a inscrição morria com `action_turn_never_completed`, aviso falso na
+    // Central, e o job da releitura achava a inscrição morta.
+    const l = loja();
+    await l.tick();
+    const QUATRO_DIAS = new Date(SEXTA_18H.getTime() + 4 * 24 * 3_600_000);
+    await completeTurnForEnrollment(
+      l.db,
+      ORG,
+      "enr-1",
+      "a1",
+      { kind: "deferred", until: QUATRO_DIAS, reason: "porteiro_espera", motivo: "o contato ficou de pagar" },
+      l.relogio,
+      "job-1",
+    );
+    const passos = l.enrollment.steps_taken;
+
+    const reacao: ReactivityAdminClient = {
+      loadConversationContactId: async () => LEAD,
+      loadContactBlocked: async () => false,
+      loadLiveEnrollmentsForContact: async () => [
+        {
+          id: l.enrollment.id,
+          status: l.enrollment.status,
+          current_node_id: l.enrollment.current_node_id,
+          steps_taken: l.enrollment.steps_taken,
+          pointer_id: l.enrollment.pointer_id,
+          handoff_policy: "allow",
+          trigger_config: { kind: "silence", params: { threshold_minutes: 240 } },
+          updated_at: l.enrollment.updated_at,
+        },
+      ],
+      insertEnrollmentEvent: (evento) => l.db.insertEnrollmentEvent(evento),
+      updateEnrollment: (id, org, patch) => l.db.updateEnrollment(id, org, patch),
+      agoraNoBanco: async () => l.relogio().toISOString(),
+    };
+    const mensagemDoContato = async (n: number) => {
+      const agora = l.relogio().toISOString();
+      await applyReactivityEvent(reacao, l.relogio, {
+        id: `ev-${n}`,
+        organization_id: ORG,
+        event_type: "message.received",
+        entity_kind: "message",
+        entity_id: null,
+        payload: { contact_id: LEAD, sent_at: agora },
+        metadata: {},
+        consumed_by: [],
+        attempts: 0,
+        created_at: agora,
+      });
+      const resumo = await l.tick();
+      expect(resumo.dead, `inscrição morta na ${n}ª mensagem do contato`).toBe(0);
+    };
+
+    // Uma mensagem no 1º dia e mais 7 seguidas.
+    l.avancaPara(new Date(SEXTA_18H.getTime() + 24 * 3_600_000));
+    for (let n = 1; n <= 8; n++) {
+      await mensagemDoContato(n);
+      l.avancaPara(new Date(l.relogio().getTime() + 60_000));
+    }
+    expect(l.enrollment.next_eval_at, "a mensagem tirou a inscrição da hora da releitura").toBe(QUATRO_DIAS.toISOString());
+
+    for (let i = 0; i < 400 && l.relogio().getTime() < QUATRO_DIAS.getTime(); i++) {
+      const resumo = await l.tick();
+      expect(resumo.dead, `inscrição morta ${i} ticks depois das mensagens`).toBe(0);
+      const proximo = l.enrollment.next_eval_at;
+      const salto = proximo !== null ? Math.max(Date.parse(proximo), l.relogio().getTime() + 60_000) : l.relogio().getTime() + 60_000;
+      l.avancaPara(new Date(Math.min(salto, QUATRO_DIAS.getTime())));
+    }
+
+    expect(l.enrollment.status).toBe("active");
+    expect(l.enrollment.steps_taken, "a espera virou passo").toBe(passos);
+    expect(l.events.filter((e) => e.event_type === "action_recheck")).toHaveLength(0);
+    expect(l.avisos).toHaveLength(0);
+
+    // No 4º dia o job da releitura acha a inscrição viva, e o envio fecha o passo.
+    await completeTurnForEnrollment(l.db, ORG, "enr-1", "a1", { kind: "sent" }, l.relogio, "job-1");
+    expect(l.enrollment.current_node_id).toBe("e1");
   });
 
   it("controle: sem adiamento nenhum, o dead-man continua matando o turno que nunca fecha", async () => {

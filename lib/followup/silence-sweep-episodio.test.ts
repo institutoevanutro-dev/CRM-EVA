@@ -280,3 +280,36 @@ describe("schema do gatilho: reentrada_minima_horas", () => {
     }
   });
 });
+
+describe("schema do gatilho: público e etiqueta de quem está fora dele", () => {
+  const base = { kind: "silence", params: { threshold_minutes: 60 } } as const;
+  const com = (extra: Record<string, unknown>) => ({ ...base, params: { ...base.params, ...extra } });
+
+  it("opcionais; com eles o gatilho continua válido (o sweep e o motor leem por este schema estrito)", () => {
+    const cfg = com({ publico: "adultos que procuram tratamento de pele", etiqueta_fora_do_publico: "infantil" });
+    expect(triggerConfigSchema.safeParse(cfg).success).toBe(true);
+  });
+
+  it("recusa vazio e o que passa do teto (300 no público, 40 na etiqueta, o teto da etiqueta de contato)", () => {
+    expect(triggerConfigSchema.safeParse(com({ publico: "x".repeat(300), etiqueta_fora_do_publico: "x".repeat(40) })).success).toBe(true);
+    for (const ruim of [{ publico: "   " }, { publico: "x".repeat(301) }, { etiqueta_fora_do_publico: "" }, { etiqueta_fora_do_publico: "x".repeat(41) }]) {
+      expect(triggerConfigSchema.safeParse(com(ruim)).success, JSON.stringify(ruim).slice(0, 40)).toBe(false);
+    }
+  });
+});
+
+describe("schema do gatilho: so_depois_da_equipe", () => {
+  const base = { kind: "silence", params: { threshold_minutes: 2880, segments: ["retomar"] } } as const;
+  const com = (v: unknown) => ({ ...base, params: { ...base.params, so_depois_da_equipe: v } });
+
+  it("opcional e booleano: ligado, desligado e ausente valem (o sweep e o motor leem por este schema estrito)", () => {
+    for (const valor of [true, false]) expect(triggerConfigSchema.safeParse(com(valor)).success, String(valor)).toBe(true);
+    expect(triggerConfigSchema.safeParse(base).success).toBe(true);
+  });
+
+  it("recusa o que não é booleano", () => {
+    for (const ruim of ["true", 1, null, "sim"]) {
+      expect(triggerConfigSchema.safeParse(com(ruim)).success, String(ruim)).toBe(false);
+    }
+  });
+});

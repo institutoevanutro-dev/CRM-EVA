@@ -26,7 +26,27 @@ vi.mock("@/lib/logger", () => ({ logger: { info: vi.fn(), warn: vi.fn(), error: 
 // A decisão de envio é a MESMA do worker (`conferirAntesDoEnvio`); aqui ela é
 // controlada, e os textos/desfechos são os reais.
 const conferir = vi.fn();
-vi.mock("@/lib/agent-engine/db/request-pool", () => ({ getRequestPool: () => ({}) }));
+/** A resposta do banco a `porteiroPendente` (primeiro envio de um follow-up de silêncio). */
+let porteiroPendente = false;
+/** O `next_run_at` do retorno do agente que segura o contato (`retornoQueSeguraOPasso`); `null` = nenhum. */
+let retornoQueSegura: string | null = null;
+const consultas: Array<{ sql: string; params: unknown[] }> = [];
+vi.mock("@/lib/agent-engine/db/request-pool", () => ({
+  getRequestPool: () => ({
+    query: async (sql: string, params: unknown[]) => {
+      consultas.push({ sql, params });
+      if (sql.includes("envio_comecado")) {
+        return {
+          rows: retornoQueSegura === null
+            ? []
+            : [{ trigger_config: { kind: "silence", params: { threshold_minutes: 60 } }, contact_id: "contact-1", envio_comecado: false }],
+        };
+      }
+      if (sql.includes("max(next_run_at)")) return { rows: [{ quando: retornoQueSegura }] };
+      return { rows: sql.includes("porteiro_pendente") ? [{ porteiro_pendente: porteiroPendente }] : [] };
+    },
+  }),
+}));
 vi.mock("@/lib/followup/bloqueios-obrigatorios", async (importOriginal) => ({
   ...(await importOriginal<typeof Bloqueios>()),
   conferirAntesDoEnvio: (...a: unknown[]) => conferir(...a),
@@ -124,6 +144,9 @@ beforeEach(() => {
   JOB.payload.fixed_body = "Oi, tudo bem?";
   conferir.mockResolvedValue({ envia: true });
   adiarAteAJanelaAbrir.mockResolvedValue(null);
+  porteiroPendente = false;
+  retornoQueSegura = null;
+  consultas.length = 0;
 });
 
 describe("enviarTextoFixoPendente · liberação do número (gate do canal)", () => {
@@ -412,4 +435,20 @@ it("passo com modelo para fora das 24h fica com o worker: o atalho não reivindi
   } finally {
     delete payload.modelo_fora_da_janela;
   }
+});
+
+it("primeiro envio de um follow-up de silêncio fica com o worker: só ele lê a conversa antes (o porteiro)", async () => {
+  porteiroPendente = true;
+  expect(await enviarTextoFixoPendente(admin())).toBe(0);
+  expect(sendMessageHandler).not.toHaveBeenCalled();
+  expect(statusUpdates).toEqual([]);
+  expect(consultas.find((c) => c.sql.includes("porteiro_pendente"))?.params).toEqual(["org-1", "enr-1", "job-1"]);
+});
+
+it("passo que um retorno do agente segura fica com o worker: só ele re-agenda a volta e fecha como adiado", async () => {
+  retornoQueSegura = "2026-12-10T08:00:00.000Z";
+  expect(await enviarTextoFixoPendente(admin())).toBe(0);
+  expect(sendMessageHandler).not.toHaveBeenCalled();
+  expect(statusUpdates).toEqual([]);
+  expect(consultas.find((c) => c.sql.includes("envio_comecado"))?.params).toEqual(["org-1", "enr-1", "job-1"]);
 });

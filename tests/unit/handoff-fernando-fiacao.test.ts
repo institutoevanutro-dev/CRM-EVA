@@ -58,7 +58,11 @@ describe("fiação — lead urgente represado pelo cap de warm-up gera alerta cr
   it("o bloco de reagendamento por cap checa detectUrgencySignal e abre agent_inbox_items kind='handoff'", () => {
     const i = FONTE_INBOUND.indexOf("pacingCapVeto !== null && outcomes.length === 0");
     expect(i).toBeGreaterThan(-1);
-    const janela = FONTE_INBOUND.slice(i, i + 2000);
+    // O bloco termina no adiamento: o alerta tem de sair ANTES dele. Era uma janela
+    // de 2000 caracteres, que o bloco passou quando ganhou o `reagendaQuemChama`.
+    const j = FONTE_INBOUND.indexOf("throw new TurnoAdiadoPelaJanelaError(veto.nextAllowedAt, veto.code)", i);
+    expect(j).toBeGreaterThan(i);
+    const janela = FONTE_INBOUND.slice(i, j);
     // A fonte do sinal mudou de "a última inbound do histórico" para "todo inbound
     // ainda não respondido", porque o drain COALESCE rajada: um relato de risco
     // que chega na 2ª mensagem entra de carona no job da 1ª e, lido só pela

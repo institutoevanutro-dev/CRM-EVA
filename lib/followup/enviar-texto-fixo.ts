@@ -24,6 +24,7 @@ import {
   conferirAntesDoEnvio,
 } from "@/lib/followup/bloqueios-obrigatorios";
 import { getRequestPool } from "@/lib/agent-engine/db/request-pool";
+import { porteiroPendente } from "@/lib/agent-engine/agent/followup-porteiro";
 import { adiarAteAJanelaAbrir } from "@/lib/automation/janela-do-canal";
 import { espacarEnvio } from "@/lib/automation/throttle";
 import { interpolateTemplate, variaveisDesconhecidas } from "@/lib/inbox/template-vars";
@@ -31,6 +32,7 @@ import { trocarSaudacao, usaSaudacao } from "@/lib/campanhas/renderizador";
 import { normalizarIdioma } from "@/lib/i18n/idiomas";
 import { fusoUtilizavel } from "@/lib/tempo/fusos";
 import { MARCA_DO_TEXTO_FIXO_DO_FLUXO } from "@/lib/followup/resposta-a-automacao";
+import { retornoQueSeguraOPasso } from "@/lib/followup/retorno-segura-o-fluxo";
 
 function ponteSupabase(admin: SupabaseClient): TurnBridgeAdminClient {
   const base = createSupabaseAdminClient(admin);
@@ -106,6 +108,13 @@ export async function enviarTextoFixoPendente(
     // texto sairia livre e a plataforma recusaria a entrega depois.
     if (payload.modelo_fora_da_janela) continue;
     if (somenteContactIds && !somenteContactIds.includes(contactId)) continue;
+    // O primeiro envio de um follow-up de silêncio também fica com o worker: só
+    // ele lê a conversa antes (o porteiro, `followup-porteiro.ts`).
+    if (await porteiroPendente(getRequestPool(), { organizationId: job.organization_id as string, enrollmentId, jobId: job.id as string })) continue;
+    // O passo que um retorno do agente segura também: a volta do passo adiado
+    // chega aqui pelo cron, sem o `held_by_return` do motor, e só o worker sabe
+    // re-agendá-la e fechar o passo como adiado (`retorno-segura-o-fluxo.ts`).
+    if ((await retornoQueSeguraOPasso(getRequestPool(), { organizationId: job.organization_id as string, enrollmentId, jobId: job.id as string }, new Date())) !== null) continue;
 
     const { data: claimed, error: claimErr } = await admin
       .from("job_queue")

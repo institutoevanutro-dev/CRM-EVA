@@ -16,6 +16,14 @@
  * DECISÃO é única; o que varia por runtime é só o acesso ao banco, atrás da
  * porta `RetornoDb`.
  *
+ * ⚠️ O PASSO DE FLUXO RE-AGENDADO NÃO É RETORNO. Quando a janela do canal está
+ * fechada ou o porteiro manda esperar, o motor re-agenda o passo do fluxo como
+ * outra linha `kind='at'` + `job_kind='followup_turn'`, com
+ * `payload.followup_enrollment_id`. Quem lê retorno sem `SQL_SO_RETORNO` (ou
+ * `.is(PASSO_DE_FLUXO_NO_PAYLOAD, null)`) vê essa linha como promessa: o agente
+ * ouvia "já existe retorno" e não agendava o seu, e cancelar a "promessa"
+ * desligava o passo sem fechar o turno, e o dead-man matava a inscrição.
+ *
  * O que NÃO mora aqui: a emissão de `crm_lead_activities`. Os dois runtimes
  * escrevem a timeline por caminhos diferentes (`emitLeadActivity` com o client do
  * Supabase, `emitAgentActivityForContact` com `pg.Pool`), e a regra da LINHA já é
@@ -25,6 +33,11 @@
 import { computeInitialRunAt } from "@/lib/agent-engine/cron/schedule";
 
 import type { JanelaDeRetorno } from "./janela";
+
+/** Para o PostgREST: `.is(PASSO_DE_FLUXO_NO_PAYLOAD, null)` deixa só retornos (ver o cabeçalho). */
+export const PASSO_DE_FLUXO_NO_PAYLOAD = "payload->>followup_enrollment_id";
+/** O mesmo filtro em SQL, para quem lê por `pg`. */
+export const SQL_SO_RETORNO = "payload->>'followup_enrollment_id' is null";
 
 /**
  * As três situações de um retorno — e por que `cancelado` precisou de coluna.

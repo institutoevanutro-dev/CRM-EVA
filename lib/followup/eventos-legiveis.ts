@@ -455,6 +455,38 @@ export function descreveEvento(
           ...motor,
         };
       }
+      if (p.reason === "porteiro_espera") {
+        // O porteiro do follow-up de silêncio viu uma promessa no prazo
+        // (`followup-porteiro.ts`): esperar NÃO é encerrar, ele lê a conversa
+        // de novo na hora combinada. O motivo é a frase do agente.
+        const volta = ate ? traduzir("lê a conversa de novo em {ate}", idioma as Idioma).replace("{ate}", ate) : null;
+        return {
+          titulo: "Esperou: o agente leu a conversa e viu uma promessa no prazo",
+          detalhe: [volta, texto(p.motivo)].filter((parte) => parte).join("; ") || null,
+          ...motor,
+        };
+      }
+      if (p.reason === "warmup_cap" || p.reason === "daily_cap") {
+        // O teto de envios do número (aquecimento ou diário) barrou o passo de
+        // IA: volta quando o teto abrir, sem gastar o passo.
+        return {
+          titulo: "Segurou o envio: o número atingiu o limite de mensagens de hoje",
+          detalhe: ate ? traduzir("tenta de novo em {ate}", idioma as Idioma).replace("{ate}", ate) : null,
+          ...motor,
+        };
+      }
+      if (p.reason === "retorno") {
+        // `MOTIVO_DO_ADIAMENTO_PELO_RETORNO` (`retorno-segura-o-fluxo.ts`, só
+        // servidor): a volta do passo achou um retorno agendado pelo agente. É o
+        // `held_by_return` do motor, dito do mesmo jeito.
+        return {
+          titulo: "Segurou o fluxo por causa de um retorno agendado",
+          detalhe: ate
+            ? traduzir("volta a andar em {ate}, depois do retorno", idioma as Idioma).replace("{ate}", ate)
+            : null,
+          ...motor,
+        };
+      }
       if (p.reason === "caso_aguardando_equipe") {
         return {
           titulo: "Adiado: a equipe ainda vai responder um caso aberto",
@@ -472,12 +504,24 @@ export function descreveEvento(
         ...motor,
       };
     }
-    case "action_sent":
+    case "action_sent": {
+      // Traduzidas AQUI: as duas marcas podem vir juntas, e a frase montada não
+      // bate numa chave do dicionário.
+      const marcas = [
+        texto(p.via) === "modelo_de_reserva" ? "pelo modelo de reserva: a IA não escreveu a mensagem" : null,
+        // O porteiro do follow-up de silêncio não conseguiu ler a conversa
+        // (`followup-porteiro.ts`) e o primeiro envio saiu como saía antes dele.
+        texto(p.porteiro) === "sem_leitura" ? "sem ler a conversa antes: a leitura falhou e a mensagem saiu mesmo assim" : null,
+        // A leitura viu uma promessa, mas ela já tinha esperado o teto (30 dias
+        // ou o número máximo de esperas).
+        texto(p.porteiro) === "teto_da_espera" ? "a promessa já tinha esperado o limite, e a mensagem saiu" : null,
+      ].filter((m): m is string => m !== null);
       return {
         titulo: "Mensagem enviada",
-        detalhe: texto(p.via) === "modelo_de_reserva" ? "pelo modelo de reserva: a IA não escreveu a mensagem" : null,
+        detalhe: marcas.length > 0 ? marcas.map((m) => traduzir(m, idioma as Idioma)).join("; ") : null,
         ...motor,
       };
+    }
     case "action_skipped_overdue": {
       // Pular NÃO é falhar: a espera ancorada na consulta venceu há mais de um
       // dia (ex.: presença marcada semanas depois), e a mensagem falaria de um

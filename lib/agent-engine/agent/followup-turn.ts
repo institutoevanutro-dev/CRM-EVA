@@ -47,6 +47,7 @@ import { AgendaPuladoError, MOTIVO_DO_PULO, decidirNoEnvio } from '@/lib/agenda/
 import { escolhaDoFluxoPg } from '@/lib/agenda/escolha-no-envio-leitura';
 import { protecaoAgendaPg } from '@/lib/agenda/protecao-followup';
 import { aplicarPessoaNoComandoAoTurno } from '@/lib/followup/pessoa-no-comando-no-turno';
+import { MOTIVO_DO_ADIAMENTO_PELO_RETORNO, retornoQueSeguraOPasso } from '@/lib/followup/retorno-segura-o-fluxo';
 import { MARCA_DO_TEXTO_FIXO_DO_FLUXO } from '@/lib/followup/resposta-a-automacao';
 import {
   MOTIVO_TEXTO_VAZIO_SEM_VALOR,
@@ -82,6 +83,20 @@ import {
   type EsperaParaPlanejar,
   type PropostaDeEsperaBruta,
 } from './followup-flow-classify';
+import {
+  MOTIVO_DA_ESPERA_DO_PORTEIRO,
+  PORTEIRO_HISTORICO_MINIMO,
+  PORTEIRO_TOKENS_MINIMOS,
+  algumFluxoUsaAEtiqueta,
+  etiquetarForaDoPublico,
+  lerAConversaAntesDoEnvio,
+  porteiroDaInscricao,
+  quandoLerDeNovo,
+  textoDaRecusaDoPorteiro,
+  textoForaDoPublico,
+  type VereditoDoPorteiro,
+} from './followup-porteiro';
+import { provedorSemSaldo } from '../edge/llm/aviso-do-provedor';
 
 const DAY_MS = 86_400_000;
 const HOUR_MS = 3_600_000;
@@ -160,7 +175,8 @@ export const followupTurnPayloadSchema = z
  *  (agent-engine não importa followup/* — regra dura de dependência numa direção só). */
 export type FollowupFlowTurnResult =
   /** `via`: o passo saiu pelo modelo de reserva porque a IA não conseguiu enviar. */
-  | { kind: 'sent'; via?: 'modelo_de_reserva'; variante?: number }
+  /** `porteiro`: primeiro envio de silêncio que saiu sem a leitura da conversa (a leitura falhou de vez) ou depois de a promessa esperar o teto. */
+  | { kind: 'sent'; via?: 'modelo_de_reserva'; variante?: number; porteiro?: 'sem_leitura' | 'teto_da_espera' }
   /** `midiaRecusada`: a mídia do passo não pôde sair; a sequência para e a ponte abre o aviso na Central. */
   /** `modeloRecusado`: fora das 24h, o modelo aprovado do passo não pôde sair — idem. */
   | { kind: 'skipped'; reason: string; outcome?: 'converted' | 'replied' | 'exhausted' | 'opted_out' | 'handoff'; midiaRecusada?: true; modeloRecusado?: true }
@@ -168,8 +184,8 @@ export type FollowupFlowTurnResult =
   | { kind: 'classified'; class: string }
   /** Classificar sem resposta ao envio do fluxo: nada a concluir, só o rastro da espera. */
   | { kind: 'awaiting_reply' }
-  /** O envio ficou estacionado até `until` (janela fechada) — nem saiu, nem foi recusado. */
-  | { kind: 'deferred'; until: Date; reason: string }
+  /** O envio ficou estacionado até `until` (janela fechada) — nem saiu, nem foi recusado. `motivo`: a frase do porteiro que adiou. */
+  | { kind: 'deferred'; until: Date; reason: string; motivo?: string }
   | { kind: 'planned'; propostas: PropostaDeEsperaBruta[]; modelo: string };
 
 /**
@@ -832,6 +848,57 @@ async function runFlowDrivenTurn(
       }
     }
 
+    // O RETORNO FALA PRIMEIRO TAMBÉM AQUI (`retorno-segura-o-fluxo.ts`). O passo
+    // adiado (espera do porteiro, janela fechada) volta pelo cron direto a este
+    // turno, sem passar pelo `held_by_return` do motor: sem isto, o retorno que o
+    // agente agendou durante a espera e o passo saíam os dois. Antes do porteiro,
+    // que é leitura paga. Mesmo adiamento da janela: a volta é re-agendada com o
+    // job preso e o passo fecha como adiado.
+    const seguraAte = await retornoQueSeguraOPasso(pool, { organizationId: target.tenantId, enrollmentId, jobId: job.id }, clock());
+    if (seguraAte !== null) {
+      const ate = new Date(seguraAte);
+      runLog.info('passo do fluxo segurado por um retorno agendado', { ate: seguraAte });
+      await rescheduleReentry(pool, { tenantId: target.tenantId, leadId: target.leadId, jobId: job.id, at: ate, payload: job.payload });
+      await complete(pool, {
+        jobId: job.id,
+        jobClaim: claimOfJob(job),
+        organizationId: target.tenantId,
+        enrollmentId,
+        nodeId,
+        result: { kind: 'deferred', until: ate, reason: MOTIVO_DO_ADIAMENTO_PELO_RETORNO },
+      });
+      return;
+    }
+
+    // O PORTEIRO: o primeiro envio de um follow-up de silêncio lê a conversa
+    // antes de sair (`followup-porteiro.ts`). Recusa encerra a inscrição com o
+    // motivo; leitura que falhou de vez deixa o passo sair, marcado no evento.
+    const porteiro = await porteiroDoPrimeiroEnvio(deps, job, pool, clock, target, enrollmentId, runLog);
+    if (porteiro.kind === 'recusa') {
+      await complete(pool, { jobId: job.id, jobClaim: claimOfJob(job), organizationId: target.tenantId, enrollmentId, nodeId, result: { kind: 'skipped', reason: porteiro.reason } });
+      return;
+    }
+    if (porteiro.kind === 'espera') {
+      // Promessa no prazo: o MESMO adiamento da janela de horário. O job volta
+      // na hora combinada e o porteiro lê a conversa de novo (ainda é o primeiro envio).
+      await rescheduleReentry(pool, { tenantId: target.tenantId, leadId: target.leadId, jobId: job.id, at: porteiro.ate, payload: job.payload });
+      await complete(pool, {
+        jobId: job.id,
+        jobClaim: claimOfJob(job),
+        organizationId: target.tenantId,
+        enrollmentId,
+        nodeId,
+        result: { kind: 'deferred', until: porteiro.ate, reason: MOTIVO_DA_ESPERA_DO_PORTEIRO, motivo: porteiro.motivo },
+      });
+      return;
+    }
+    const marcaDoPorteiro =
+      porteiro.kind === 'sem_leitura'
+        ? ({ porteiro: 'sem_leitura' } as const)
+        : porteiro.kind === 'teto'
+          ? ({ porteiro: 'teto_da_espera' } as const)
+          : {};
+
     // FORA DAS 24h NUM NÚMERO QUE SÓ ACEITA MODELO, o passo fixo com modelo
     // configurado sai pelo modelo (com a foto do passo no cabeçalho). Dentro da
     // janela, ou sem modelo no passo, nada muda: sai o texto/mídia de sempre e a
@@ -883,7 +950,7 @@ async function runFlowDrivenTurn(
       if (typeof sent === 'object') {
         await complete(pool, { jobId: job.id, jobClaim: claimOfJob(job), organizationId: target.tenantId, enrollmentId, nodeId, result: sent });
       } else if (sent === 'sent') {
-        await complete(pool, { jobId:job.id,jobClaim:claimOfJob(job), organizationId: target.tenantId, enrollmentId, nodeId, result: { kind: 'sent', ...(input.variante !== undefined ? { variante: input.variante } : {}) } });
+        await complete(pool, { jobId:job.id,jobClaim:claimOfJob(job), organizationId: target.tenantId, enrollmentId, nodeId, result: { kind: 'sent', ...marcaDoPorteiro, ...(input.variante !== undefined ? { variante: input.variante } : {}) } });
       } else if (sent === 'pulado') {
         await complete(pool, { jobId: job.id, jobClaim: claimOfJob(job), organizationId: target.tenantId, enrollmentId, nodeId, result: { kind: 'pulado', reason: TEXTO_DO_BLOQUEIO.fora_das_24h_do_instagram } });
       } else if (sent === 'repetido' && input.tentativaRepetida < MAX_ADIAMENTOS_POR_REPETICAO) {
@@ -915,7 +982,7 @@ async function runFlowDrivenTurn(
     }
     const reserva = input.fallbackTemplateId;
     const fechar = (result: FollowupFlowTurnResult) =>
-      complete(pool, { jobId: job.id, jobClaim: claimOfJob(job), organizationId: target.tenantId, enrollmentId, nodeId, result });
+      complete(pool, { jobId: job.id, jobClaim: claimOfJob(job), organizationId: target.tenantId, enrollmentId, nodeId, result: result.kind === 'sent' ? { ...result, ...marcaDoPorteiro } : result });
     // Retry depois de queda: a reserva já saiu numa tentativa anterior. Não
     // chama a IA de novo — seria a 2ª mensagem do mesmo passo.
     if (
@@ -937,6 +1004,7 @@ async function runFlowDrivenTurn(
       await runAgentTurn(deps, job, pool, ctx, {
         channelSessionId: target.channelSessionId,
         conversationId: target.conversationId,
+        reagendaQuemChama: true,
         buildOpening: ({ previous, leadState, context, notesIndexBlock, projeta }) => {
           const temporalBlock = buildTemporalBlock({ now: clock(), lastInbound: lastInboundOf(context) });
           const opening = buildFollowupOpeningMessage(temporalBlock, previous, leadState, context, notesIndexBlock, projeta);
@@ -946,12 +1014,16 @@ async function runFlowDrivenTurn(
       });
       result = await resultadoDoEnvioDoFollowup(pool, job.organization_id, job.id);
     } catch (err) {
-      // A janela anti-ban do canal fechou no turno da IA: o job já foi
-      // re-agendado para a abertura. O enrollment precisa saber, senão o
-      // dead-man lê a espera como worker morto. O erro segue para o worker.
+      // O turno da IA não pôde falar agora (janela anti-ban do canal, IA
+      // pausada, teto de envios do número). Com `reagendaQuemChama` o job
+      // continua preso: a volta é re-agendada aqui e o passo fecha como adiado
+      // (`action_deferred`, com o motivo do turno), como no porteiro e na janela
+      // de horário. Se o turno re-agendasse o mesmo job, a trava sairia junto e
+      // o fechamento falharia, e o dead-man leria a espera como worker morto.
       if (err instanceof TurnoAdiadoPelaJanelaError) {
-        await fechar({ kind: 'deferred', until: err.abertura, reason: 'fora_da_janela' });
-        throw err;
+        await rescheduleReentry(pool, { tenantId: target.tenantId, leadId: target.leadId, jobId: job.id, at: err.abertura, payload: job.payload });
+        await fechar({ kind: 'deferred', until: err.abertura, reason: err.motivo });
+        return;
       }
       // Erro na ÚLTIMA tentativa, sem nada da IA aceito nem esperando o canal:
       // a reserva sai. Se ela também não sair, o erro original segue para o
@@ -1059,6 +1131,111 @@ async function runFlowDrivenTurn(
     nodeId,
     result: { kind: 'planned', propostas: plano.propostas, modelo: plano.modelo },
   });
+}
+
+/**
+ * O porteiro do primeiro envio de um follow-up de silêncio (`followup-porteiro.ts`).
+ * `envia`: não se aplica, ou a leitura liberou.
+ * `teto`: a leitura viu uma promessa, mas ela já esperou o teto (30 dias ou
+ * `ESPERAS_MAXIMAS`); o passo sai, marcado `teto_da_espera`.
+ * `recusa`: a leitura viu algo fechado (horário marcado, pagamento feito), ou
+ * que o contato está fora do público do fluxo (e aí ele recebe a etiqueta
+ * configurada). `espera`: promessa no prazo; o turno adia e o porteiro lê de
+ * novo em `ate`. `sem_leitura`: a leitura falhou de vez e o passo sai como
+ * antes (falha aberta). Enquanto há tentativa e o erro pode passar, lança: a
+ * fila tenta de novo e nada saiu.
+ */
+async function porteiroDoPrimeiroEnvio(
+  deps: FollowupTurnDeps,
+  job: JobRow,
+  pool: pg.Pool,
+  clock: () => Date,
+  target: ReentrySendTarget,
+  enrollmentId: string,
+  log: Logger,
+): Promise<
+  { kind: 'envia' } | { kind: 'teto' } | { kind: 'sem_leitura' } | { kind: 'recusa'; reason: string } | { kind: 'espera'; ate: Date; motivo: string }
+> {
+  const fluxo = await porteiroDaInscricao(pool, { organizationId: target.tenantId, enrollmentId, jobId: job.id });
+  if (fluxo === null) return { kind: 'envia' };
+  let veredito: VereditoDoPorteiro;
+  try {
+    const fuso = await fusoDaOrganizacao(pool, target.tenantId, log);
+    const lido = await getLeadContext(
+      pool,
+      deps.crmCfg,
+      { tenantId: target.tenantId, leadId: target.leadId, conversationId: target.conversationId, fuso },
+      {
+        historyLimit: Math.max(deps.knobs.historyLimit || 0, PORTEIRO_HISTORICO_MINIMO),
+        maxTokens: Math.max(deps.knobs.maxContextTokens || 0, PORTEIRO_TOKENS_MINIMOS),
+      },
+    );
+    if (!lido.ok) throw new Error(`porteiro do follow-up sem a conversa (${lido.error.code})`);
+    veredito = await lerAConversaAntesDoEnvio(
+      pool,
+      deps.llmCfg,
+      { tenantId: target.tenantId, leadId: target.leadId, jobId: job.id },
+      {
+        context: lido.context,
+        fuso,
+        publico: fluxo.publico,
+        ...(deps.knobs.followupAi?.model !== undefined ? { model: deps.knobs.followupAi.model } : {}),
+      },
+      { ...(deps.registry !== undefined ? { registry: deps.registry } : {}), log, clock },
+    );
+  } catch (err) {
+    // Não melhoram tentando: orçamento de IA esgotado (`terminal`) e provedor
+    // sem crédito. Sem o segundo, a fila seguraria o job até 6 h esperando a
+    // recarga (`espera-de-saldo.ts`), e o passo fixo, que nunca dependeu de IA, junto.
+    const terminal =
+      (typeof err === 'object' && err !== null && (err as { terminal?: unknown }).terminal === true) || provedorSemSaldo(err) !== null;
+    if (!terminal && job.attempts < job.max_attempts) throw err;
+    log.warn('porteiro do follow-up sem leitura: o passo sai como antes', { erro: err instanceof Error ? err.message : String(err) });
+    return { kind: 'sem_leitura' };
+  }
+  if (veredito.foraDoPublico) {
+    // Fora do try: falhar aqui é erro de banco depois de uma leitura que deu
+    // "fora do público"; sair o passo seria o defeito. A fila tenta de novo.
+    const etiqueta = fluxo.etiquetaForaDoPublico;
+    let etiquetado = false;
+    let semFluxo = false;
+    if (etiqueta !== null) {
+      etiquetado = await etiquetarForaDoPublico(pool, {
+        organizationId: target.tenantId,
+        contactId: target.leadId,
+        enrollmentId,
+        etiqueta,
+        boundary: parseServiceBoundary(job.payload.service_boundary),
+      });
+      // A passagem para outro fluxo é configuração do dono: sem nenhum fluxo
+      // que a varredura arme com a etiqueta, o motivo diz que ela não leva a
+      // lugar nenhum. Só o aviso depende desta consulta: se ela falha, a recusa
+      // segue sem ele (relançar faria a fila pagar outra leitura por um aviso).
+      if (etiquetado) {
+        try {
+          semFluxo = !(await algumFluxoUsaAEtiqueta(pool, { organizationId: target.tenantId, enrollmentId, etiqueta }));
+        } catch (err) {
+          log.warn('porteiro do follow-up: não deu para conferir se outro fluxo usa a etiqueta; a recusa segue sem o aviso', {
+            erro: err instanceof Error ? err.message : String(err),
+          });
+        }
+      }
+    }
+    log.info('primeiro envio do follow-up de silêncio barrado: contato fora do público do fluxo');
+    return { kind: 'recusa', reason: textoForaDoPublico(veredito.motivo, etiquetado ? etiqueta : null, semFluxo) };
+  }
+  if (veredito.enviar) return { kind: 'envia' };
+  if (veredito.esperarHoras !== null) {
+    const ate = quandoLerDeNovo(veredito.esperarHoras, fluxo.inscritaEm, clock(), fluxo.esperas);
+    if (ate === null) {
+      log.info('porteiro do follow-up: a promessa já esperou o teto, o primeiro envio sai', { esperas: fluxo.esperas });
+      return { kind: 'teto' };
+    }
+    log.info('primeiro envio do follow-up de silêncio adiado pelo porteiro: promessa no prazo', { ate: ate.toISOString() });
+    return { kind: 'espera', ate, motivo: veredito.motivo };
+  }
+  log.info('primeiro envio do follow-up de silêncio barrado pelo porteiro');
+  return { kind: 'recusa', reason: textoDaRecusaDoPorteiro(veredito.motivo) };
 }
 
 /**
