@@ -56,7 +56,8 @@
  * envio (o mesmo adiamento da janela de horário) e lê a conversa de novo no
  * momento combinado, ou 24 h depois da promessa sem data; vencida, é silêncio
  * comum e a mensagem sai. Cada espera vai de 1 h a 7 dias, e o porteiro não
- * espera além de 30 dias desde a inscrição: passado isso, a mensagem sai.
+ * espera além de 30 dias desde a inscrição nem mais de 5 vezes (cada espera é
+ * uma leitura paga): passado isso, a mensagem sai, marcada `teto_da_espera`.
  */
 import type pg from 'pg';
 
@@ -88,6 +89,8 @@ export async function porteiroPendente(
 export interface InscricaoDoPorteiro {
   /** `started_at`: conta o teto das esperas por promessa. */
   inscritaEm: Date | null;
+  /** Quantas vezes o porteiro já adiou o envio nesta inscrição. */
+  esperas: number;
 }
 
 /** `porteiroPendente` com o que o turno precisa: `null` quando o porteiro não lê. */
@@ -95,7 +98,7 @@ export async function porteiroDaInscricao(
   db: Queryable,
   input: { organizationId: string; enrollmentId: string; jobId: string },
 ): Promise<InscricaoDoPorteiro | null> {
-  const { rows } = await db.query<{ porteiro_pendente: boolean | null; inscrita_em?: string | Date | null }>(
+  const { rows } = await db.query<{ porteiro_pendente: boolean | null; inscrita_em?: string | Date | null; esperas?: number | string | null }>(
     `select p.trigger_config->>'kind' = 'silence'
             and not exists (select 1 from followup_enrollment_events ev
                              where ev.organization_id = e.organization_id
@@ -104,7 +107,12 @@ export async function porteiroDaInscricao(
             and not exists (select 1 from send_ledger l
                              where l.organization_id = e.organization_id
                                and l.job_id = $3) as porteiro_pendente,
-            e.started_at as inscrita_em
+            e.started_at as inscrita_em,
+            (select count(*) from followup_enrollment_events ev
+              where ev.organization_id = e.organization_id
+                and ev.enrollment_id = e.id
+                and ev.event_type = 'action_deferred'
+                and ev.payload->>'reason' = '${MOTIVO_DA_ESPERA_DO_PORTEIRO}')::int as esperas
        from followup_enrollments e
        join followup_flow_pointers p on p.id = e.pointer_id and p.organization_id = e.organization_id
       where e.organization_id = $1 and e.id = $2`,
@@ -112,7 +120,7 @@ export async function porteiroDaInscricao(
   );
   const linha = rows[0];
   if (linha?.porteiro_pendente !== true) return null;
-  return { inscritaEm: linha.inscrita_em ? new Date(linha.inscrita_em) : null };
+  return { inscritaEm: linha.inscrita_em ? new Date(linha.inscrita_em) : null, esperas: Number(linha.esperas ?? 0) };
 }
 
 /**
@@ -128,14 +136,17 @@ export const ESPERA_MINIMA_HORAS = 1;
 export const ESPERA_MAXIMA_HORAS = 7 * 24;
 /** Teto de todas as esperas, contado da inscrição: depois dele, a mensagem sai. */
 export const ESPERA_TOTAL_MAXIMA_DIAS = 30;
+/** Teto de esperas por inscrição: cada uma é uma leitura paga, e 30 dias de esperas de 1 h davam ~720. */
+export const ESPERAS_MAXIMAS = 5;
 /** O `reason` do adiamento (`action_deferred`) quando quem adia é o porteiro. */
 export const MOTIVO_DA_ESPERA_DO_PORTEIRO = 'porteiro_espera';
 
 /**
  * Quando ler de novo: daqui a `esperarHoras`, sem passar do teto contado da
- * inscrição. `null` = o teto já venceu, e a mensagem sai.
+ * inscrição. `null` = um dos tetos venceu (30 dias ou `ESPERAS_MAXIMAS`), e a mensagem sai.
  */
-export function quandoLerDeNovo(esperarHoras: number, inscritaEm: Date | null, agora: Date): Date | null {
+export function quandoLerDeNovo(esperarHoras: number, inscritaEm: Date | null, agora: Date, esperas = 0): Date | null {
+  if (esperas >= ESPERAS_MAXIMAS) return null;
   const teto = (inscritaEm ?? agora).getTime() + ESPERA_TOTAL_MAXIMA_DIAS * 24 * 3_600_000;
   if (teto <= agora.getTime()) return null;
   return new Date(Math.min(agora.getTime() + esperarHoras * 3_600_000, teto));

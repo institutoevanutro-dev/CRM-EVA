@@ -78,7 +78,24 @@ describe("porteiroPendente — contra o baseline", () => {
   it("devolve o started_at da inscrição: é dele que conta o teto das esperas por promessa", async () => {
     const c = await cenario(SILENCIO);
     await pool.query(`update followup_enrollments set started_at = '2026-11-20T12:00:00Z' where organization_id = $1 and id = $2`, [c.org, c.inscricao]);
-    expect(await porteiroDaInscricao(pool, c.ids)).toEqual({ inscritaEm: new Date("2026-11-20T12:00:00Z") });
+    expect(await porteiroDaInscricao(pool, c.ids)).toEqual({ inscritaEm: new Date("2026-11-20T12:00:00Z"), esperas: 0 });
+  });
+
+  it("conta só as esperas do porteiro: o adiamento da janela de horário não gasta o teto de esperas", async () => {
+    const c = await cenario(SILENCIO);
+    const adiamento = (chave: string, reason: string) =>
+      pool.query(
+        `insert into followup_enrollment_events (organization_id, enrollment_id, node_id, event_type, payload, idempotency_key)
+         values ($1, $2, 'primeiro', 'action_deferred', $3, $4)`,
+        [c.org, c.inscricao, { reason, until: "2026-12-10T12:00:00Z" }, chave],
+      );
+    await adiamento("primeiro:0:adiado:job-a", "porteiro_espera");
+    await adiamento("primeiro:0:adiado:job-b", "porteiro_espera");
+    await adiamento("primeiro:0:adiado:job-c", "outside_window");
+    expect((await porteiroDaInscricao(pool, c.ids))?.esperas).toBe(2);
+    // As esperas de outra inscrição não contam.
+    const outra = await cenario(SILENCIO);
+    expect((await porteiroDaInscricao(pool, outra.ids))?.esperas).toBe(0);
   });
 
   it("depois do primeiro action_sent da inscrição, não lê mais", async () => {
