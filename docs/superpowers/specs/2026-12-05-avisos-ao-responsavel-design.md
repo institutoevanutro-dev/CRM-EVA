@@ -110,6 +110,16 @@ continua decidido pelo número da conversa (inclusive a restrição de quem enxe
 número de texto livre caído, o aviso espera e tenta de novo; se não tem nenhum, `canal_sem_suporte`, e Casos diz "não
 avisado: este canal não envia avisos".
 
+O texto do aviso (o título do caso, o primeiro nome do paciente e o link, conforme o tipo) fica também no histórico do
+número que envia: no celular e no WhatsApp Web desse número, que em geral são os da recepção. Quando o aviso sai pelo
+próprio número da conversa, quem tem esse aparelho já via a conversa do paciente. No caminho de reserva, o texto de uma
+conversa do oficial passa a ficar no aparelho do número por QR. A restrição de quem enxerga cada número decide quem
+RECEBE, não o aparelho que envia.
+
+Como todo aviso, o do caminho de reserva sai como resposta (`resposta: true`): respeita a janela de resposta, o
+intervalo e a trava do número por QR, mas fica fora do teto de aquecimento e do teto diário dele, e não entra na conta
+desses tetos. Os destinatários são da equipe, e o intervalo e a trava continuam valendo.
+
 ### 6. Mensagem que chega do número de alguém da equipe
 
 Ao receber o WhatsApp, o Erick pode responder "ok". Essa mensagem chega ao número da clínica e **não pode** virar

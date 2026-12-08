@@ -47,7 +47,10 @@ describe("ehNumeroDeAvisoDaEquipe", () => {
     expect(b.filtros).toContainEqual(["is", "revoked_at", null]);
   });
 
-  it("a lista é da organização, não do número que recebe: o 'ok' chega ao número de texto livre que mandou o aviso da conversa no oficial", async () => {
+  // O aviso da conversa no oficial sai por outro número da clínica, e o "ok" do
+  // responsável chega a esse número. A consulta não pode ganhar filtro de número.
+  // O descarte do "ok" na ingestão é de `ingest-numero-da-equipe.test.ts`.
+  it("a consulta filtra só organização, papel, revogação e número salvo: nenhum filtro de número da clínica", async () => {
     const b = banco({ data: [{ whatsapp_avisos: "5527990002201", role: "agent" }], error: null });
     expect(await ehNumeroDeAvisoDaEquipe(b.cliente, "org-1", "+5527990002201")).toBe(true);
     expect(b.filtros.map(([op, coluna]) => `${op}:${coluna}`).sort()).toEqual([

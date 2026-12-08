@@ -110,7 +110,8 @@ export interface DepsDoAviso {
     tarefaFechada(org: string, tarefa: TarefaGravada, status: "done" | "cancelled"): Promise<void>;
     avisoEntregue(
       org: string,
-      aviso: { id: string; origem: OrigemDoAviso; responsavel_user_id: string | null },
+      /** `channel_session_id`: o número que ENVIOU, que pode não ser o da conversa. */
+      aviso: { id: string; origem: OrigemDoAviso; responsavel_user_id: string | null; channel_session_id: string },
     ): Promise<void>;
   };
 }
@@ -437,6 +438,7 @@ export async function entregar(
     id: aviso.id,
     origem: aviso.origem,
     responsavel_user_id: aviso.responsavel_user_id,
+    channel_session_id: canal.id,
   });
   return "enviado";
 }

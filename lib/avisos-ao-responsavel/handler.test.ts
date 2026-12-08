@@ -243,6 +243,22 @@ describe("registroDeProducao — a tarefa do sistema audita sem ator", () => {
     );
   });
 
+  it("aviso entregue: a auditoria diz por qual número da clínica saiu", async () => {
+    await registroDeProducao().avisoEntregue(ORG, {
+      id: ID,
+      origem: "caso",
+      responsavel_user_id: null,
+      channel_session_id: REF,
+    });
+    expect(audit).toHaveBeenCalledWith(
+      expect.objectContaining({
+        action: "ai.aviso_ao_responsavel_entregue",
+        resourceId: ID,
+        metadata: { origem: "caso", responsavel_user_id: null, channel_session_id: REF },
+      }),
+    );
+  });
+
   it("tarefa cancelada audita, mas não vira 'tarefa concluída' na linha do tempo", async () => {
     await registroDeProducao().tarefaFechada(ORG, tarefa, "cancelled");
     expect(audit).toHaveBeenCalledWith(expect.objectContaining({ action: "crm_task.updated" }));

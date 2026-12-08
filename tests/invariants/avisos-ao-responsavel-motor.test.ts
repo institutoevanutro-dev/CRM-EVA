@@ -71,6 +71,8 @@ function deps(
   const registros: string[] = [];
   /** O número cuja trava (e ritmo) o envio tomou. */
   const travas: string[] = [];
+  /** O número que `avisoEntregue` registrou como o que enviou. */
+  const entreguePor: string[] = [];
   const d: DepsDoAviso = {
     db: pool,
     agora: () => opcoes.agora ?? new Date(),
@@ -99,10 +101,11 @@ function deps(
       },
       avisoEntregue: async (_org, a) => {
         registros.push(`entregue:${a.origem}`);
+        entreguePor.push(a.channel_session_id);
       },
     },
   };
-  return { d, envios, registros, travas };
+  return { d, envios, registros, travas, entreguePor };
 }
 
 async function conversa(
@@ -792,7 +795,7 @@ describe("avisos ao responsável — motor", () => {
     it("conversa num número de texto livre: pelo PRÓPRIO número, mesmo não sendo o primeiro da clínica", async () => {
       const { conversa: cv } = await conversa(CANAL_RESTRITO);
       const id = await caso(cv);
-      const { d, envios, travas } = deps();
+      const { d, envios, travas, entreguePor } = deps();
 
       expect(await processarCasoAberto(d, ORG, id)).toBe("registrado");
 
@@ -800,13 +803,14 @@ describe("avisos ao responsável — motor", () => {
         { provider: "waha", sessionRef: `motor-${CANAL_RESTRITO.slice(0, 8)}` },
       ]);
       expect(travas).toEqual([CANAL_RESTRITO]);
+      expect(entreguePor).toEqual([CANAL_RESTRITO]);
     });
 
     it("conversa no número oficial (só modelo): pelo primeiro número de texto livre da clínica, com a trava dele; quem recebe segue o número da conversa", async () => {
       // O número oficial só deixa o PADRAO ver: o caso clínico (do ERICK) vai a ele.
       const { conversa: cv } = await conversa(OFICIAL);
       const id = await caso(cv);
-      const { d, envios, travas } = deps();
+      const { d, envios, travas, entreguePor } = deps();
 
       expect(await processarCasoAberto(d, ORG, id)).toBe("registrado");
 
@@ -816,6 +820,8 @@ describe("avisos ao responsável — motor", () => {
         canal: { provider: "waha", sessionRef: `motor-${CANAL.slice(0, 8)}` },
       });
       expect(travas).toEqual([CANAL]);
+      // A auditoria diz que saiu pelo número de texto livre, não pelo oficial.
+      expect(entreguePor).toEqual([CANAL]);
       expect((await avisoDa(id))[0]).toMatchObject({ status: "enviado", responsavel_user_id: PADRAO });
     });
 
@@ -840,12 +846,13 @@ describe("avisos ao responsável — motor", () => {
         { status: "WORKING", arquivado: false },
       );
       const id = await caso((await conversa(c.oficial, undefined, c.org)).conversa, "clinico", c.org);
-      const { d, envios, travas } = deps();
+      const { d, envios, travas, entreguePor } = deps();
 
       expect(await processarCasoAberto(d, c.org, id)).toBe("registrado");
 
       expect(envios.map((e) => e.canal.sessionRef)).toEqual([`motor-${c.livres[1]!.slice(0, 8)}`]);
       expect(travas).toEqual([c.livres[1]]);
+      expect(entreguePor).toEqual([c.livres[1]]);
       expect((await avisoDa(id, c.org))[0]).toMatchObject({ status: "enviado" });
     });
 
