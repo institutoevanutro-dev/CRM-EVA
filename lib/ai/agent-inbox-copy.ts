@@ -30,7 +30,10 @@ export const KIND_LABEL = {
   job_dead: "Uma tarefa do assistente falhou e parou de tentar",
   event_dead: "Um evento recebido não pôde ser processado",
   budget_exceeded: "O orçamento de IA foi atingido",
-  handoff: "O assistente passou um atendimento para um humano",
+  // Não diz quem passou nem quem pediu: o tipo junta a passagem do assistente, a
+  // de alguém da equipe e avisos em que ninguém passou nada (mensagem atrasada,
+  // urgência represada). É o singular do assunto (`ROTULO_DO_ASSUNTO.handoff`).
+  handoff: "Conversa que precisa de uma pessoa",
   promotion_review: "Proposta de melhoria do assistente aguardando sua revisão",
   judge_unaligned: "O avaliador de qualidade precisa de recalibragem",
   followup_dead: "Um fluxo de follow-up precisa de atenção",
@@ -90,7 +93,7 @@ export const KIND_LABEL = {
   // Diz o que a EQUIPE não viu, não o código da Meta: do lado de lá há uma
   // pessoa que escreveu e espera resposta sobre algo que ninguém aqui leu.
   mensagem_indisponivel: "Uma mensagem de cliente não chegou ao CRM",
-  other: "Aviso do assistente",
+  other: "Aviso do sistema",
 } as const satisfies Record<InboxKind, string>;
 
 export const SEVERITY_LABEL: Record<AgentInboxSeverity, string> = {
@@ -106,7 +109,7 @@ export const SEVERITY_LABEL: Record<AgentInboxSeverity, string> = {
  * cobrir esquecimento, que agora o compilador pega acima.
  */
 export function kindLabel(kind: string, t: (texto: string) => string = (texto) => texto): string {
-  return t((KIND_LABEL as Record<string, string>)[kind] ?? "Aviso do assistente");
+  return t((KIND_LABEL as Record<string, string>)[kind] ?? "Aviso do sistema");
 }
 
 /**

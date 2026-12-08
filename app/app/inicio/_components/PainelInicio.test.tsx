@@ -10,7 +10,7 @@ vi.mock("@/lib/api/client", () => ({ apiClient: { get: vi.fn() } }));
 
 const bloco = (total: number, id = "a1") => ({ ok: true, total, itens: total ? [{ id, titulo: "Consulta", detalhe: "10:00", href: `/app/agenda?compromisso=${id}` }] : [] });
 const MEU_DIA = {
-  avisos: { ok: true, total: 1, grupos: [{ kind: "handoff", rotulo: "Paciente pediu para falar com uma pessoa", total: 1 }], outros: 0 },
+  avisos: { ok: true, total: 1, grupos: [{ kind: "handoff", rotulo: "Conversas que precisam de uma pessoa", total: 1 }], outros: 0 },
   esperando: { ok: true, total: 2, comVoce: 1, semResponsavel: 1, veSemResponsavel: true, antigas: 0, itens: [] },
   agenda: { ...bloco(1), daClinica: true },
   tarefas: bloco(0),

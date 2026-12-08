@@ -38,7 +38,13 @@ describe("ResponsaveisPorAssunto", () => {
     );
     expect(screen.getAllByText("sem WhatsApp: não recebe aviso no celular")).toHaveLength(1);
 
-    await user.click(screen.getByRole("combobox", { name: "Pedido de atendente e o que não tiver dono" }));
+    // O padrão recebe a conversa que a IA passa para uma pessoa (`processarHandoff`:
+    // aviso `handoff` com a referência no contato e não aberto pela equipe). Só um
+    // dos motivos é pedido do cliente, por isso não "Pedido de atendente"; e a
+    // mensagem atrasada e a urgência represada ficam só na Central, por isso
+    // também não o rótulo largo da Central ("Conversa que precisa de uma pessoa").
+    expect(screen.queryByRole("combobox", { name: /Pedido de atendente|precisa de uma pessoa/ })).toBeNull();
+    await user.click(screen.getByRole("combobox", { name: "Conversa que a IA passa para uma pessoa e o que não tiver dono" }));
     await user.click(await screen.findByRole("option", { name: "Ana Teste" }));
     await user.click(screen.getByRole("button", { name: "Salvar" }));
 
@@ -64,7 +70,7 @@ describe("ResponsaveisPorAssunto", () => {
   // O cartão passa os rótulos por t() com chave DINÂMICA, que o guarda de i18n
   // (varredura do AST) não enxerga: assunto novo sem espanhol reprova aqui.
   it("todo rótulo de assunto tem espanhol", () => {
-    for (const rotulo of [...Object.values(TIPOS_DE_CASO), "Pedido de atendente e o que não tiver dono"]) {
+    for (const rotulo of [...Object.values(TIPOS_DE_CASO), "Conversa que a IA passa para uma pessoa e o que não tiver dono"]) {
       expect(DICIONARIO[rotulo]?.es, rotulo).toBeTruthy();
     }
   });

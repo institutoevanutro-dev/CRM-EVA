@@ -3,7 +3,7 @@
  *
  * O wizard terminava com um botão que entregava o dono numa caixa de conversas
  * vazia. Ele tinha acabado de montar um funcionário e não fazia ideia de que
- * existe um lugar onde a IA pede ajuda, outro que mostra quem esfriou, outro
+ * existe um lugar onde chega o que precisa de uma pessoa, outro que mostra quem esfriou, outro
  * onde ela propõe as próprias melhorias. Descobrir isso ficava por conta da
  * curiosidade — e a maioria não volta para explorar menu.
  *
@@ -81,12 +81,16 @@ const CURADORIA: {
   },
   {
     href: "/app/ai/inbox",
-    comoChamar: "Quando ele pede ajuda",
-    porQue: "Quando ele trava em algo que só uma pessoa resolve, o pedido aparece aqui.",
+    // A Central não é só o que o agente pede: o exemplo dele abre os passos, e o
+    // último diz o que mais chega (os tipos de `KIND_LABEL`).
+    comoChamar: "Quando algo precisa de você",
+    porQue:
+      "O que precisa da atenção da equipe aparece aqui: uma conversa que precisa de uma pessoa, uma conexão que caiu, uma tarefa que falhou.",
     comoFunciona: [
       "Ele encontra algo que não pode decidir sozinho — um desconto, uma exceção, um caso estranho",
-      "Em vez de inventar, ele para e abre um pedido aqui",
-      "Você decide, e ele volta a andar com a sua resposta",
+      "Em vez de inventar, ele para e abre um aviso aqui",
+      "Você assume a conversa, e ele fica de fora até ela ser devolvida ao automático",
+      "Também chegam aqui outros avisos: a conexão que caiu, a tarefa que falhou, a conversa que alguém da equipe passou",
     ],
   },
   {

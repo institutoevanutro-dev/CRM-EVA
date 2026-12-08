@@ -20,11 +20,26 @@ describe("agent-inbox-copy — rótulos leigos dos avisos do runtime", () => {
   it("traduz kinds conhecidos do schema (agent_inbox_items.kind)", () => {
     expect(kindLabel("qr_rescan")).toContain("QR");
     expect(kindLabel("budget_exceeded")).toContain("orçamento");
-    expect(kindLabel("handoff")).toContain("humano");
+    expect(kindLabel("handoff")).toContain("pessoa");
+  });
+
+  it("o tipo das conversas que precisam de uma pessoa não afirma quem passou nem quem pediu", () => {
+    // `kind = 'handoff'` junta a passagem feita pelo assistente, a feita por alguém da
+    // equipe (`TITULO_DO_PEDIDO_DA_EQUIPE`) e dois avisos em que ninguém passou nada
+    // (mensagem que chegou atrasada, urgência represada pelo limite de envio). "O
+    // assistente passou um atendimento para um humano" era falso nos três últimos,
+    // na linha de cada aviso da aba Resolvidos.
+    expect(kindLabel("handoff")).not.toMatch(/assistente|\bIA\b|passou|cliente|paciente|pediu|solicitou|quer falar/i);
+    expect(kindLabel("handoff")).toBe("Conversa que precisa de uma pessoa");
+    // O espanhol também: a cerca geral (abaixo) só cobra que a tradução exista.
+    expect(DICIONARIO[KIND_LABEL.handoff]?.es).not.toMatch(/asistente|\bIA\b|pasó|cliente|paciente|pidió|solicitó|quiere hablar/i);
   });
 
   it("kind desconhecido cai no rótulo genérico sem quebrar", () => {
-    expect(kindLabel("kind_novo_do_engine")).toBe("Aviso do assistente");
+    // "Aviso do sistema", e não "do assistente": o genérico também vale para o
+    // tipo `other`, que a sincronia da agenda e outros emissores gravam.
+    expect(kindLabel("kind_novo_do_engine")).toBe("Aviso do sistema");
+    expect(kindLabel("other")).toBe("Aviso do sistema");
   });
 
   /**
@@ -53,11 +68,18 @@ describe("agent-inbox-copy — rótulos leigos dos avisos do runtime", () => {
     }
   });
 
+  it("todo rótulo de tipo tem espanhol: a tela o traduz por t(variável), que o guarda de i18n não enxerga", () => {
+    // `kindLabel(kind, t)` passa a frase ao tradutor por variável, então
+    // `tests/unit/i18n-espanhol-cobre-a-tela` não a alcança: sem esta cerca, um
+    // rótulo novo sem entrada no dicionário sai em português para quem escolheu espanhol.
+    for (const frase of Object.values(KIND_LABEL)) expect(DICIONARIO[frase]?.es, frase).toBeTruthy();
+  });
+
   it("o item ambíguo se anuncia pelo que pede, não pelo genérico", () => {
     // Regressão direta: este kind nasceu na 0073 e chegou à tela caindo no
-    // "Aviso do assistente" — genérico num item cuja razão de existir é pedir
+    // "Aviso do sistema" — genérico num item cuja razão de existir é pedir
     // uma escolha. O teste falha se alguém remover o rótulo.
-    expect(kindLabel("next_action_ambiguous")).not.toBe("Aviso do assistente");
+    expect(kindLabel("next_action_ambiguous")).not.toBe("Aviso do sistema");
     expect(kindLabel("next_action_ambiguous")).toContain("escolha");
   });
 

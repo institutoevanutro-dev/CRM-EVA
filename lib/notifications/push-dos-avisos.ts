@@ -3,8 +3,10 @@
  *
  * O som da Central (`sons-da-org.ts`) só toca com o CRM aberto na tela. Quem
  * atende pelo WhatsApp passa o dia com o CRM fechado no bolso, e os avisos que
- * pedem uma pessoa esperavam sem ninguém saber. Vai ao celular o momento em que
- * a IA passou a conversa para uma pessoa (aviso `handoff`) e o momento em que a
+ * pedem uma pessoa esperavam sem ninguém saber. Vai ao celular a conversa que
+ * precisa de uma pessoa (aviso `handoff`: a passagem da IA, a de alguém da equipe
+ * e avisos em que ninguém passou nada, como a mensagem que chegou atrasada; por
+ * isso o título é o rótulo do tipo, e não "a IA passou") e o momento em que a
  * IA ficou sem crédito ou com a chave recusada no provedor, e a caixa "Avisar a
  * equipe" de um fluxo de follow-up (`followup_notify_team`). E os avisos do vigia
  * de conexão surda, por regra própria logo abaixo (esses sem som).
@@ -25,6 +27,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { ehAvisoDoProvedor } from "@/lib/agent-engine/edge/llm/aviso-do-provedor";
+import { KIND_LABEL } from "@/lib/ai/agent-inbox-copy";
 import { REFERENCIAS_DE_AVISO } from "@/lib/ai/inbox-destino";
 import { ehAvisoDeAtraso } from "@/lib/channels/vigia-de-atraso";
 import { ehAvisoDoVigiaDeSurdez } from "@/lib/channels/vigia-de-surdez";
@@ -117,7 +120,7 @@ export async function pushDoAvisoDaCentral(
     };
   }
   return {
-    title: traduzir("A IA passou uma conversa para a equipe", idioma),
+    title: traduzir(KIND_LABEL.handoff, idioma),
     body: traduzir("Abra a conversa para responder o cliente.", idioma),
     tag: `aviso:${item.id}`,
     href: destinoDaPassagem(item),

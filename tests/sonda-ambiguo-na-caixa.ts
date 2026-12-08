@@ -5,7 +5,7 @@
  * banco (o item nasce, deduplicado) e nunca foi OLHADO na tela. Ao conferir os
  * rótulos achei o defeito: `KIND_LABEL` era `Record<string, string>` — um tipo
  * que aceita qualquer chave e **não exige nenhuma** —, então o kind novo caía
- * no genérico "Aviso do assistente". Um item cuja razão de existir é pedir uma
+ * no genérico "Aviso do sistema". Um item cuja razão de existir é pedir uma
  * escolha chegava ao usuário sem dizer de quê. Falha macia: a tela parece certa.
  *
  * Esta sonda fecha a corrente inteira com o código de produção:
@@ -132,7 +132,7 @@ async function main(): Promise<void> {
     await page.goto(`${BASE}/app/ai/inbox`, { waitUntil: "networkidle" });
 
     // A asserção é ESCOPADA à linha deste item, e a primeira versão não era:
-    // perguntei se "Aviso do assistente" aparecia em qualquer lugar da página e
+    // perguntei se "Aviso do sistema" aparecia em qualquer lugar da página e
     // reprovei o produto por um acerto dele — o kind `other` renderiza esse
     // genérico porque é literalmente o que ele significa, e havia dois abertos.
     // Propriedade local se mede no elemento local.
@@ -151,7 +151,7 @@ async function main(): Promise<void> {
     // emitir veredito sobre matéria-prima contaminada.
     const nasceu = antes.size === 0 && novos.length === 1 && naTela === 1;
     const rotulado = /Próxima ação sem negócio definido/.test(texto);
-    const semGenerico = !/Aviso do assistente/.test(texto);
+    const semGenerico = !/Aviso do sistema/.test(texto);
     const pedeEscolha = /Escolha a qual negócio ela pertence/.test(texto);
 
     console.info(

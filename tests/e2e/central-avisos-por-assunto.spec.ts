@@ -32,7 +32,7 @@ const TAREFAS = 104;
 const PEDIDOS = 26;
 const TITULO_DO_PEDIDO = (n: number) => `Marina Teste ${n} pediu para falar com uma pessoa`;
 const TITULO_ATRASADO = "Chegou depois da leitura da tela";
-const ASSUNTO_DOS_PEDIDOS = "Paciente pediu para falar com uma pessoa";
+const ASSUNTO_DOS_PEDIDOS = "Conversas que precisam de uma pessoa";
 const ASSUNTO_DAS_TAREFAS = "Uma tarefa do assistente falhou e parou de tentar";
 
 let usuario = { id: "", email: "" };

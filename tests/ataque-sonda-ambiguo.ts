@@ -120,7 +120,7 @@ async function main(): Promise<void> {
 
     const nasceu = itens.length === 1 && naTela === 1;
     const rotulado = /Próxima ação sem negócio definido/.test(texto);
-    const semGenerico = !/Aviso do assistente/.test(texto);
+    const semGenerico = !/Aviso do sistema/.test(texto);
     const pedeEscolha = /Escolha a qual negócio ela pertence/.test(texto);
 
     console.info("\n=== AS QUATRO ASSERÇÕES DA SONDA, CONTRA UM AVISO PLANTADO ===");
