@@ -1,6 +1,7 @@
 import { protecaoAgendaSupabase } from "@/lib/agenda/protecao-followup";
 import { contatoEstaOculto } from "@/lib/inbox/contato-oculto";
 import { lerTagsInternas } from "@/lib/contacts/tags-internas";
+import { normalizarTag } from "@/lib/contacts/tag-normalizada";
 import { assertServiceBoundarySupabase } from "@/lib/atendimento/origem";
 import { StaleServiceBoundaryError, parseServiceBoundary, assertCurrentServiceBoundary, type ServiceBoundary } from "@/lib/atendimento/fronteira";
 /**
@@ -109,7 +110,12 @@ import { StaleServiceBoundaryError, parseServiceBoundary, assertCurrentServiceBo
  * `segments`: única primitiva de segmentação já modelada no schema é
  * `contacts.tags` (GIN index `idx_contacts_tags_gin` já existe) — interpretado
  * como overlap entre `trigger_config.params.segments` e `contacts.tags`.
- * `segments` vazio/ausente = todos os contatos silenciosos da org.
+ * `segments` vazio/ausente = todos os contatos silenciosos da org. A etiqueta do
+ * contato é gravada normalizada (migration 0324) e o segmento não era: um
+ * segmento "VIP" nunca casava com a etiqueta "vip". O segmento é lido pela MESMA
+ * `normalizarTag`, item a item, para valer também o que já está gravado; sem
+ * descartar o que vira vazio, que encurtaria a lista e, no limite, faria uma
+ * lista só de espaços virar "todos".
  */
 import type { SupabaseClient } from "@supabase/supabase-js";
 
@@ -699,7 +705,7 @@ export function createSupabaseSilenceSweepDb(admin: SupabaseClient): SilenceSwee
           organization_id: row.organization_id,
           active_version_id: row.active_version_id,
           threshold_minutes: parsed.data.params.threshold_minutes,
-          segments: parsed.data.params.segments ?? [],
+          segments: (parsed.data.params.segments ?? []).map(normalizarTag),
           active_since: row.active_since,
           ...(row.versao?.created_at ? { version_since: row.versao.created_at } : {}),
           ...(parsed.data.params.reentrada_minima_horas !== undefined

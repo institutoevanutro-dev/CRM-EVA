@@ -1,7 +1,7 @@
 import { setAlertsEnabled } from "./permission";
 
 export const NOTIFY_UI_CATEGORIES = [
-  // A IA passou a conversa para a equipe (aviso `handoff` da Central). Primeira
+  // Conversa que precisa de uma pessoa (aviso `handoff` da Central). Primeira
   // de propósito: é por ela que o celular pede permissão sem ligar o push de
   // cada mensagem. O servidor manda esse aviso a toda inscrição; o botão decide
   // se este navegador se inscreve.

@@ -63,7 +63,7 @@ const aviso: AgentInboxItem = {
 const resolverTodos = vi.fn();
 
 /** O assunto como a rota o manda: a frase é NOSSA (vai pelo tradutor), e os avisos dele vêm dentro. */
-const ASSUNTO = "Paciente pediu para falar com uma pessoa";
+const ASSUNTO = "Conversas que precisam de uma pessoa";
 
 function lista(itens: AgentInboxItem[] = [aviso], extra: Record<string, unknown> = {}) {
   const groups = itens.length

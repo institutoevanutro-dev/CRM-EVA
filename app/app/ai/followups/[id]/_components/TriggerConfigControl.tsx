@@ -521,10 +521,11 @@ export function TriggerConfigControl({ flowId, triggerConfig, handoffPolicy }: P
                   disabled={!form.publico.trim()}
                   placeholder={t("ex.: outro-fluxo")}
                   value={form.etiquetaForaDoPublico}
-                  onChange={(e) => setForm((f) => ({ ...f, etiquetaForaDoPublico: e.target.value }))}
+                  // Uma etiqueta só: o campo de segmentos do outro fluxo separa por vírgula.
+                  onChange={(e) => setForm((f) => ({ ...f, etiquetaForaDoPublico: e.target.value.replace(/,/g, "") }))}
                 />
                 <p className="text-xs text-muted-foreground">
-                  {t("O contato recebe esta etiqueta, e um fluxo de silêncio com ela nos segmentos passa a cuidar dele.")}
+                  {t("O contato recebe esta etiqueta. Um fluxo de silêncio ativo com ela nos segmentos o pega quando o silêncio do contato está entre o tempo desse fluxo e 24 horas a mais, e só se o contato calou depois de esse fluxo entrar no ar. Dê a ele um tempo igual ou maior que o deste. Se nenhum fluxo ativo usar a etiqueta, o motivo na fila avisa.")}
                 </p>
               </div>
             </>

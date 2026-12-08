@@ -3,8 +3,8 @@
  *
  * O momento que pede a atenção de quem opera tem seu som:
  *
- *   - `pessoa` — a IA precisa de alguém: passou a conversa para uma pessoa
- *                 (`handoff`). É a chave gravada em `settings.sons_de_aviso` —
+ *   - `pessoa` — a conversa precisa de alguém (`handoff`: a passagem da IA, a
+ *                 de alguém da equipe e avisos em que ninguém passou nada). É a chave gravada em `settings.sons_de_aviso` —
  *                 renomeá-la apagaria o som de quem já escolheu um.
  *
  * Porte do original (DeskcommCRM #1814): lá há também `venda`, o som da etapa

@@ -137,7 +137,7 @@ describe("GET /api/v1/ai/inbox — os assuntos", () => {
     expect(data.open_count).toBe(4);
     expect(data.groups).toEqual([
       { kind: "job_dead", label: "Uma tarefa do assistente falhou e parou de tentar", total: 1, severity: "critical", oldest_at: "2026-12-04T10:00:00Z", newest_at: "2026-12-04T10:00:00Z" },
-      { kind: "handoff", label: "Paciente pediu para falar com uma pessoa", total: 3, severity: "warn", oldest_at: "2026-12-01T10:00:00Z", newest_at: "2026-12-06T10:00:00Z" },
+      { kind: "handoff", label: "Conversas que precisam de uma pessoa", total: 3, severity: "warn", oldest_at: "2026-12-01T10:00:00Z", newest_at: "2026-12-06T10:00:00Z" },
     ]);
   });
 

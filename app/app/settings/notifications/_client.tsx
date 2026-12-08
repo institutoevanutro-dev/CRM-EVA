@@ -19,7 +19,9 @@ import {
 import { syncPushSubscription } from "@/lib/notifications/push_client";
 
 const LABELS: Record<NotifyCategory, string> = {
-  handoff: "Conversa passada pela IA",
+  // O nome do aviso que chega ao celular (`KIND_LABEL.handoff`): o tipo junta a
+  // passagem da IA, a de alguém da equipe e avisos em que ninguém passou nada.
+  handoff: "Conversa que precisa de uma pessoa",
   message: "Nova mensagem",
   lead_assigned: "Lead atribuído a você",
   lead_won: "Lead ganho",
@@ -43,7 +45,7 @@ export function NotificationPrefsClient() {
     }
     gravarCanal(category, channel, on);
     // O servidor precisa saber: é ele quem manda (ou não) o push de mensagem.
-    // A linha da IA inscreve o aparelho, com "Nova mensagem" do jeito que está.
+    // A linha da conversa que precisa de uma pessoa inscreve o aparelho, com "Nova mensagem" do jeito que está.
     if ((category === "message" || category === "handoff") && channel === "push") {
       void syncPushSubscription();
     }
@@ -87,7 +89,7 @@ export function NotificationPrefsClient() {
                 </td>
                 <td className="px-4 py-3 text-center">
                   {cat === "handoff" ? (
-                    // A conversa passada pela IA já aparece na Central: um interruptor aqui não faria nada.
+                    // Esse aviso já aparece na Central: um interruptor aqui não faria nada.
                     <span className="text-xs text-muted-foreground">{t("Na Central de avisos")}</span>
                   ) : (
                     <Switch

@@ -52,9 +52,9 @@
     { "id": "inscricoes-fila", "from": "inscricoes", "to": "fila", "label": "a pessoa vê a sequência uma vez por silêncio; a cancelada mostra o motivo" },
     { "id": "inscricoes-porteiro", "from": "inscricoes", "to": "porteiro", "label": "nenhum action_sent na inscrição de silêncio: primeiro envio, a leitura é devida" },
     { "id": "porteiro-le-conversas", "from": "porteiro", "to": "conversas", "label": "lê a conversa de agora, inclusive a fala da equipe pelo celular" },
-    { "id": "porteiro-encerra", "from": "porteiro", "to": "inscricoes", "label": "marcou horário, está pagando ou combinou o próximo passo: encerra com o motivo (turn_skipped + cancel_reason); leitura falhou de vez = sai como antes, marcado sem_leitura" },
-    { "id": "porteiro-le-ponteiro", "from": "porteiro", "to": "ponteiros", "label": "lê o público do fluxo e a etiqueta de quem está fora dele (trigger_config.params), opcionais" },
-    { "id": "porteiro-etiqueta", "from": "porteiro", "to": "contatos", "label": "fora do público: põe a etiqueta configurada, numa instrução com o contact.tag_added; nada sai" },
-    { "id": "varredura-le-contatos", "from": "varredura", "to": "contatos", "label": "segments casam com contacts.tags: o fluxo da etiqueta pega o contato no sweep seguinte (episódio por ponteiro)" }
+    { "id": "porteiro-encerra", "from": "porteiro", "to": "inscricoes", "label": "algo fechado (horário marcado, pagamento feito ou comprovante): encerra com o motivo (turn_skipped + cancel_reason); promessa no prazo: adia o envio (action_deferred + job reagendado) e lê de novo na hora combinada, até 30 dias desde a inscrição; leitura falhou de vez = sai como antes, marcado sem_leitura" },
+    { "id": "porteiro-le-ponteiro", "from": "porteiro", "to": "ponteiros", "label": "lê o público do fluxo e a etiqueta de quem está fora dele (trigger_config.params), opcionais; fora do público, confere se outro fluxo de silêncio ativo tem a etiqueta nos segmentos" },
+    { "id": "porteiro-etiqueta", "from": "porteiro", "to": "contatos", "label": "fora do público (vence a promessa): põe a etiqueta configurada, numa instrução com o contact.tag_added; nada sai; sem outro fluxo ativo com a etiqueta, o motivo da recusa diz isso" },
+    { "id": "varredura-le-contatos", "from": "varredura", "to": "contatos", "label": "segments, normalizados como etiqueta (minúsculas, sem espaço nas pontas), casam com contacts.tags: o fluxo da etiqueta pega o contato numa varredura seguinte se o silêncio dele ainda couber na janela desse fluxo (do limiar até FOLLOWUP_SILENCIO_ATRASO_MAXIMO_HORAS além, padrão 24 h, e nada calado antes de o fluxo valer); episódio por ponteiro" }
   ]
 }

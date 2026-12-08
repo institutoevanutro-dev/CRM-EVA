@@ -83,13 +83,19 @@ import {
   type PropostaDeEsperaBruta,
 } from './followup-flow-classify';
 import {
+  MOTIVO_DA_ESPERA_DO_PORTEIRO,
+  PORTEIRO_HISTORICO_MINIMO,
+  PORTEIRO_TOKENS_MINIMOS,
+  algumFluxoUsaAEtiqueta,
   etiquetarForaDoPublico,
   lerAConversaAntesDoEnvio,
   porteiroDaInscricao,
+  quandoLerDeNovo,
   textoDaRecusaDoPorteiro,
   textoForaDoPublico,
   type VereditoDoPorteiro,
 } from './followup-porteiro';
+import { provedorSemSaldo } from '../edge/llm/aviso-do-provedor';
 
 const DAY_MS = 86_400_000;
 const HOUR_MS = 3_600_000;
@@ -177,8 +183,8 @@ export type FollowupFlowTurnResult =
   | { kind: 'classified'; class: string }
   /** Classificar sem resposta ao envio do fluxo: nada a concluir, só o rastro da espera. */
   | { kind: 'awaiting_reply' }
-  /** O envio ficou estacionado até `until` (janela fechada) — nem saiu, nem foi recusado. */
-  | { kind: 'deferred'; until: Date; reason: string }
+  /** O envio ficou estacionado até `until` (janela fechada) — nem saiu, nem foi recusado. `motivo`: a frase do porteiro que adiou. */
+  | { kind: 'deferred'; until: Date; reason: string; motivo?: string }
   | { kind: 'planned'; propostas: PropostaDeEsperaBruta[]; modelo: string };
 
 /**
@@ -849,6 +855,20 @@ async function runFlowDrivenTurn(
       await complete(pool, { jobId: job.id, jobClaim: claimOfJob(job), organizationId: target.tenantId, enrollmentId, nodeId, result: { kind: 'skipped', reason: porteiro.reason } });
       return;
     }
+    if (porteiro.kind === 'espera') {
+      // Promessa no prazo: o MESMO adiamento da janela de horário. O job volta
+      // na hora combinada e o porteiro lê a conversa de novo (ainda é o primeiro envio).
+      await rescheduleReentry(pool, { tenantId: target.tenantId, leadId: target.leadId, jobId: job.id, at: porteiro.ate, payload: job.payload });
+      await complete(pool, {
+        jobId: job.id,
+        jobClaim: claimOfJob(job),
+        organizationId: target.tenantId,
+        enrollmentId,
+        nodeId,
+        result: { kind: 'deferred', until: porteiro.ate, reason: MOTIVO_DA_ESPERA_DO_PORTEIRO, motivo: porteiro.motivo },
+      });
+      return;
+    }
     const semLeitura = porteiro.kind === 'sem_leitura' ? ({ porteiro: 'sem_leitura' } as const) : {};
 
     // FORA DAS 24h NUM NÚMERO QUE SÓ ACEITA MODELO, o passo fixo com modelo
@@ -1082,11 +1102,13 @@ async function runFlowDrivenTurn(
 
 /**
  * O porteiro do primeiro envio de um follow-up de silêncio (`followup-porteiro.ts`).
- * `envia`: não se aplica, ou a leitura liberou. `recusa`: a leitura viu que a
- * mensagem não faz sentido, ou que o contato está fora do público do fluxo (e aí
- * ele recebe a etiqueta configurada). `sem_leitura`: a leitura falhou de vez e o
- * passo sai como antes (falha aberta). Enquanto há tentativa e o erro pode
- * passar, lança: a fila tenta de novo e nada saiu.
+ * `envia`: não se aplica, a leitura liberou, ou a promessa já esperou o teto.
+ * `recusa`: a leitura viu algo fechado (horário marcado, pagamento feito), ou
+ * que o contato está fora do público do fluxo (e aí ele recebe a etiqueta
+ * configurada). `espera`: promessa no prazo; o turno adia e o porteiro lê de
+ * novo em `ate`. `sem_leitura`: a leitura falhou de vez e o passo sai como
+ * antes (falha aberta). Enquanto há tentativa e o erro pode passar, lança: a
+ * fila tenta de novo e nada saiu.
  */
 async function porteiroDoPrimeiroEnvio(
   deps: FollowupTurnDeps,
@@ -1096,7 +1118,7 @@ async function porteiroDoPrimeiroEnvio(
   target: ReentrySendTarget,
   enrollmentId: string,
   log: Logger,
-): Promise<{ kind: 'envia' } | { kind: 'sem_leitura' } | { kind: 'recusa'; reason: string }> {
+): Promise<{ kind: 'envia' } | { kind: 'sem_leitura' } | { kind: 'recusa'; reason: string } | { kind: 'espera'; ate: Date; motivo: string }> {
   const fluxo = await porteiroDaInscricao(pool, { organizationId: target.tenantId, enrollmentId, jobId: job.id });
   if (fluxo === null) return { kind: 'envia' };
   let veredito: VereditoDoPorteiro;
@@ -1106,7 +1128,10 @@ async function porteiroDoPrimeiroEnvio(
       pool,
       deps.crmCfg,
       { tenantId: target.tenantId, leadId: target.leadId, conversationId: target.conversationId, fuso },
-      { historyLimit: deps.knobs.historyLimit, maxTokens: deps.knobs.maxContextTokens },
+      {
+        historyLimit: Math.max(deps.knobs.historyLimit || 0, PORTEIRO_HISTORICO_MINIMO),
+        maxTokens: Math.max(deps.knobs.maxContextTokens || 0, PORTEIRO_TOKENS_MINIMOS),
+      },
     );
     if (!lido.ok) throw new Error(`porteiro do follow-up sem a conversa (${lido.error.code})`);
     veredito = await lerAConversaAntesDoEnvio(
@@ -1122,7 +1147,11 @@ async function porteiroDoPrimeiroEnvio(
       { ...(deps.registry !== undefined ? { registry: deps.registry } : {}), log, clock },
     );
   } catch (err) {
-    const terminal = typeof err === 'object' && err !== null && (err as { terminal?: unknown }).terminal === true;
+    // Não melhoram tentando: orçamento de IA esgotado (`terminal`) e provedor
+    // sem crédito. Sem o segundo, a fila seguraria o job até 6 h esperando a
+    // recarga (`espera-de-saldo.ts`), e o passo fixo, que nunca dependeu de IA, junto.
+    const terminal =
+      (typeof err === 'object' && err !== null && (err as { terminal?: unknown }).terminal === true) || provedorSemSaldo(err) !== null;
     if (!terminal && job.attempts < job.max_attempts) throw err;
     log.warn('porteiro do follow-up sem leitura: o passo sai como antes', { erro: err instanceof Error ? err.message : String(err) });
     return { kind: 'sem_leitura' };
@@ -1130,19 +1159,34 @@ async function porteiroDoPrimeiroEnvio(
   if (veredito.foraDoPublico) {
     // Fora do try: falhar aqui é erro de banco depois de uma leitura que deu
     // "fora do público"; sair o passo seria o defeito. A fila tenta de novo.
-    const etiquetado =
-      fluxo.etiquetaForaDoPublico !== null &&
-      (await etiquetarForaDoPublico(pool, {
+    const etiqueta = fluxo.etiquetaForaDoPublico;
+    let etiquetado = false;
+    let semFluxo = false;
+    if (etiqueta !== null) {
+      etiquetado = await etiquetarForaDoPublico(pool, {
         organizationId: target.tenantId,
         contactId: target.leadId,
         enrollmentId,
-        etiqueta: fluxo.etiquetaForaDoPublico,
+        etiqueta,
         boundary: parseServiceBoundary(job.payload.service_boundary),
-      }));
+      });
+      // A passagem para outro fluxo é configuração do dono: sem nenhum fluxo
+      // ativo com a etiqueta, o motivo diz que ela não leva a lugar nenhum.
+      semFluxo = etiquetado && !(await algumFluxoUsaAEtiqueta(pool, { organizationId: target.tenantId, enrollmentId, etiqueta }));
+    }
     log.info('primeiro envio do follow-up de silêncio barrado: contato fora do público do fluxo');
-    return { kind: 'recusa', reason: textoForaDoPublico(veredito.motivo, etiquetado ? fluxo.etiquetaForaDoPublico : null) };
+    return { kind: 'recusa', reason: textoForaDoPublico(veredito.motivo, etiquetado ? etiqueta : null, semFluxo) };
   }
   if (veredito.enviar) return { kind: 'envia' };
+  if (veredito.esperarHoras !== null) {
+    const ate = quandoLerDeNovo(veredito.esperarHoras, fluxo.inscritaEm, clock());
+    if (ate === null) {
+      log.info('porteiro do follow-up: a promessa já esperou o teto, o primeiro envio sai');
+      return { kind: 'envia' };
+    }
+    log.info('primeiro envio do follow-up de silêncio adiado pelo porteiro: promessa no prazo', { ate: ate.toISOString() });
+    return { kind: 'espera', ate, motivo: veredito.motivo };
+  }
   log.info('primeiro envio do follow-up de silêncio barrado pelo porteiro');
   return { kind: 'recusa', reason: textoDaRecusaDoPorteiro(veredito.motivo) };
 }

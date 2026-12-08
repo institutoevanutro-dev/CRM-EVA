@@ -4471,7 +4471,7 @@ END IF; END $baseline_guard$;
 DO $baseline_guard$ BEGIN
 IF NOT EXISTS (SELECT 1 FROM pg_policy
                 WHERE polname = 'audit_log_select' AND polrelid = '"public"."api_audit_log"'::regclass) THEN
-CREATE POLICY "audit_log_select" ON "public"."api_audit_log" FOR SELECT USING (("public"."fn_is_platform_admin"() OR (("organization_id" IN ( SELECT "public"."fn_user_org_ids"() AS "fn_user_org_ids")) AND "public"."fn_role_at_least"("organization_id", 'admin'::"text"))));
+CREATE POLICY "audit_log_select" ON "public"."api_audit_log" FOR SELECT USING (("public"."fn_is_platform_admin"() OR (("organization_id" IN ( SELECT "public"."fn_user_org_ids"() AS "fn_user_org_ids")) AND "public"."fn_role_at_least"("organization_id", 'manager'::"text"))));
 END IF; END $baseline_guard$;
 
 
@@ -5431,7 +5431,26 @@ with ranked as (
 update public.contacts c set is_merged_into = r.canonical_id, merged_at = now()
 from ranked r where c.id = r.id and r.id <> r.canonical_id;
 
-update public.conversations       t set contact_id = c.is_merged_into from public.contacts c where t.contact_id = c.id and c.is_merged_into is not null;
+-- A conversa 1:1 que colidiria com a do principal no mesmo canal FICA na lápide
+-- — a mesma decisão de `fn_mesclar_contatos` (passo 5, `nao_repontado`). Sem a
+-- guarda, depois de uma fusão com colisão o `update` inteiro falhava a cada
+-- re-aplicação do baseline (ERROR no update.sh) e nem as conversas que cabiam
+-- eram repontadas.
+-- A guarda SÓ vale com `uniq_conversations_1to1_per_contact_session` de pé.
+-- Num clone de antes da 0027 o índice ainda não existe (nasce no passo C, logo
+-- abaixo), e ali quem cria a colisão é o próprio B1: o certo é repontar tudo e
+-- deixar o B2 juntar as conversas duplicadas, como a migration 0027 faz. Com o
+-- índice de pé, a colisão veio da fusão pela tela e a conversa fica na lápide.
+-- Nos blocos da 0122 e da 0198 o índice sempre existe. Prova:
+-- tests/invariants/reaplicar-baseline-com-conversa-na-lapide.test.ts.
+update public.conversations       t set contact_id = c.is_merged_into from public.contacts c where t.contact_id = c.id and c.is_merged_into is not null
+  and not (to_regclass('public.uniq_conversations_1to1_per_contact_session') is not null and t.is_group = false and exists (
+    select 1 from public.conversations w join public.contacts wc on wc.id = w.contact_id
+     where w.organization_id = t.organization_id and w.channel_session_id = t.channel_session_id
+       and w.is_group = false
+       and (wc.id = c.is_merged_into                                    -- o principal já tem conversa ali
+            or (wc.is_merged_into = c.is_merged_into and w.id < t.id))  -- outra lápide dele vai primeiro
+  ));
 update public.messages            t set contact_id = c.is_merged_into from public.contacts c where t.contact_id = c.id and c.is_merged_into is not null;
 update public.ai_agent_runs       t set contact_id = c.is_merged_into from public.contacts c where t.contact_id = c.id and c.is_merged_into is not null;
 update public.crm_lead_activities t set contact_id = c.is_merged_into from public.contacts c where t.contact_id = c.id and c.is_merged_into is not null;
@@ -12038,7 +12057,15 @@ update public.contacts c
   from ranked r
  where c.id = r.id and r.id <> r.canonical_id;
 
-update public.conversations       t set contact_id = c.is_merged_into from public.contacts c where t.contact_id = c.id and c.is_merged_into is not null;
+-- Conversa que colidiria fica na lápide: ver a guarda no bloco da 0027.
+update public.conversations       t set contact_id = c.is_merged_into from public.contacts c where t.contact_id = c.id and c.is_merged_into is not null
+  and not (t.is_group = false and exists (
+    select 1 from public.conversations w join public.contacts wc on wc.id = w.contact_id
+     where w.organization_id = t.organization_id and w.channel_session_id = t.channel_session_id
+       and w.is_group = false
+       and (wc.id = c.is_merged_into                                    -- o principal já tem conversa ali
+            or (wc.is_merged_into = c.is_merged_into and w.id < t.id))  -- outra lápide dele vai primeiro
+  ));
 update public.messages            t set contact_id = c.is_merged_into from public.contacts c where t.contact_id = c.id and c.is_merged_into is not null;
 update public.ai_agent_runs       t set contact_id = c.is_merged_into from public.contacts c where t.contact_id = c.id and c.is_merged_into is not null;
 update public.crm_lead_activities t set contact_id = c.is_merged_into from public.contacts c where t.contact_id = c.id and c.is_merged_into is not null;
@@ -14571,19 +14598,33 @@ delete from public.lead_state l
       where w.contact_id = c.is_merged_into and w.organization_id = l.organization_id
    );
 
+-- Os quatro status vivos de `idx_followup_enrollments_one_live`, nos dois lados
+-- (com três, `paused_manual` no principal deixava o `active` da lápide passar e o
+-- repontamento abaixo dava ERROR a cada update), e várias lápides do mesmo
+-- principal sem acompanhamento nele: fica o de menor id, os outros são
+-- cancelados. Prova: tests/invariants/reaplicar-baseline-com-conversa-na-lapide.test.ts.
 update public.followup_enrollments e
    set status = 'cancelled', cancel_reason = 'nono_digito_merge', next_eval_at = null, updated_at = now()
   from public.contacts c
  where e.contact_id = c.id and c.is_merged_into is not null
-   and e.status in ('active', 'waiting_reply', 'paused_handoff')
+   and e.status in ('active', 'waiting_reply', 'paused_handoff', 'paused_manual')
    and exists (
-     select 1 from public.followup_enrollments w
+     select 1 from public.followup_enrollments w join public.contacts wc on wc.id = w.contact_id
       where w.organization_id = e.organization_id
-        and w.contact_id = c.is_merged_into
-        and w.status in ('active', 'waiting_reply', 'paused_handoff')
+        and w.status in ('active', 'waiting_reply', 'paused_handoff', 'paused_manual')
+        and (wc.id = c.is_merged_into                                    -- o principal já tem um vivo
+             or (wc.is_merged_into = c.is_merged_into and w.id < e.id))  -- outra lápide dele vai primeiro
    );
 
-update public.conversations       t set contact_id = c.is_merged_into from public.contacts c where t.contact_id = c.id and c.is_merged_into is not null;
+-- Conversa que colidiria fica na lápide: ver a guarda no bloco da 0027.
+update public.conversations       t set contact_id = c.is_merged_into from public.contacts c where t.contact_id = c.id and c.is_merged_into is not null
+  and not (t.is_group = false and exists (
+    select 1 from public.conversations w join public.contacts wc on wc.id = w.contact_id
+     where w.organization_id = t.organization_id and w.channel_session_id = t.channel_session_id
+       and w.is_group = false
+       and (wc.id = c.is_merged_into                                    -- o principal já tem conversa ali
+            or (wc.is_merged_into = c.is_merged_into and w.id < t.id))  -- outra lápide dele vai primeiro
+  ));
 update public.messages            t set contact_id = c.is_merged_into from public.contacts c where t.contact_id = c.id and c.is_merged_into is not null;
 update public.ai_agent_runs       t set contact_id = c.is_merged_into from public.contacts c where t.contact_id = c.id and c.is_merged_into is not null;
 update public.crm_lead_activities t set contact_id = c.is_merged_into from public.contacts c where t.contact_id = c.id and c.is_merged_into is not null;
@@ -14604,7 +14645,15 @@ update public.lead_notes          t set contact_id = c.is_merged_into from publi
 update public.before_send_traces  t set contact_id = c.is_merged_into from public.contacts c where t.contact_id = c.id and c.is_merged_into is not null;
 update public.followup_enrollments t set contact_id = c.is_merged_into from public.contacts c where t.contact_id = c.id and c.is_merged_into is not null;
 update public.demandas            t set contact_id = c.is_merged_into from public.contacts c where t.contact_id = c.id and c.is_merged_into is not null;
-update public.contact_field_proposals t set contact_id = c.is_merged_into from public.contacts c where t.contact_id = c.id and c.is_merged_into is not null;
+-- A proposta pendente que colidiria em `uq_contact_field_proposals_uma_viva` FICA
+-- na lápide, como a fusão a deixa (passo 5): mesma guarda das conversas.
+update public.contact_field_proposals t set contact_id = c.is_merged_into from public.contacts c where t.contact_id = c.id and c.is_merged_into is not null
+  and not (t.status = 'pending' and exists (
+    select 1 from public.contact_field_proposals w join public.contacts wc on wc.id = w.contact_id
+     where w.organization_id = t.organization_id and w.campo = t.campo and w.status = 'pending'
+       and (wc.id = c.is_merged_into                                    -- o principal já tem uma pendente
+            or (wc.is_merged_into = c.is_merged_into and w.id < t.id))  -- outra lápide dele vai primeiro
+  ));
 
 -- 3 · quem só tinha a grafia de 12 dígitos ganha o nono. Pula se o canônico
 -- já pertence a outro contato vivo (o passo 2 deveria ter fundido; isto é o
@@ -42356,6 +42405,73 @@ update public.agent_inbox_items
  where status <> 'resolved'
    and resolved_at is not null;
 -- ---- fim: a data de resolução do aviso acompanha o estado (migration 0457) ----
+
+-- ---- o gestor vê o Histórico de alterações (migration 0458) ----
+-- 0458 — O gestor vê o Histórico de alterações.
+--
+-- Pedido do André (07/12/2026), a partir de um achado da revisão do PR 724.
+-- A tela /app/audit, a rota GET /api/v1/audit e a exportação já aceitavam o
+-- papel `manager`: `requireRole("manager")` nas duas rotas, `minRole:
+-- "manager"` no catálogo de navegação, e a própria página diz "Visível para
+-- gestores e administradores". Só que as duas rotas leem pela sessão do
+-- usuário, e a policy `audit_log_select` (Spec 01) só entregava linha a
+-- `admin`. O gestor abria a tela e via a lista vazia, sem erro nenhum.
+--
+-- A régua do banco passa a ser a mesma das rotas: `manager` ou acima, na
+-- própria organização. O super-admin da plataforma continua vendo, e `agent`,
+-- `provider` e `viewer` continuam sem ver. Ninguém vê linha de outra
+-- organização.
+--
+-- O QUE O GESTOR PASSA A VER, sem rodeio: tudo o que o administrador já via,
+-- e isso inclui dado pessoal. A auditoria guarda valores e a anonimização da
+-- LGPD não a reescreve (só acrescenta `lgpd.redact_executed`). Medido no
+-- banco do Instituto em 07/12/2026:
+--   - ~25 mil linhas `mcp.tool_called` com os argumentos crus das ferramentas
+--     da IA (texto da mensagem, telefone, nome e nota do paciente), gravadas
+--     até 30/09/2026;
+--   - 229 `contact.updated`, 50 delas com e-mail, telefone ou nome antigos;
+--     `contact.field_confirmed` e `contact.field_rejected` com o valor;
+--   - os pedidos LGPD (`lgpd.*`), que nas outras telas só o administrador vê;
+--   - o IP e o navegador de quem fez, inclusive do suporte da plataforma.
+-- Vale também para paciente já anonimizado, e a exportação em CSV leva junto.
+-- A revisão independente apontou isso, e o André decidiu (07/12/2026) que o
+-- gestor vê tudo, igual ao administrador. Para restringir de novo, filtre por
+-- ação NA POLICY: a REST com o JWT do usuário lê a tabela direto, e filtrar só
+-- na rota não protege nada.
+--
+-- Efeito colateral: `fn_agent_tool_usage` (0103) é `security invoker`, e o
+-- comentário dela ("por usuário autenticado, audit_log_select continua
+-- exigindo admin") passa a valer para `manager`. A rota que a chama usa o
+-- service role, então nada muda na tela.
+--
+-- Muda só a leitura. Inserir continua só pelo servidor, e UPDATE, DELETE e
+-- TRUNCATE continuam negados aos papéis do PostgREST (migration 0258).
+--
+-- Idempotente e sem lock à toa: `drop policy` pede lock exclusivo na tabela
+-- de escrita mais quente do banco. Por isso a troca só acontece quando a
+-- definição em vigor não é esta, conferida pela impressão digital, como nos
+-- outros blocos `do $politica$` (tests/invariants/
+-- reaplicar-o-baseline-nao-abre-janela.test.ts). O mesmo texto vai ao apêndice
+-- do baseline.sql, que é o que o kit self-host aplica. No corpo do baseline a
+-- policy já nasce com `manager` para quem instala do zero. Quem ATUALIZA tem a
+-- policy antiga, que o corpo não toca (só a cria quando falta), e é este bloco
+-- que a troca.
+do $politica$ begin -- só recria quando a definição no banco não é esta (reaplicar-o-baseline-nao-abre-janela.test.ts)
+if not exists (select 1 from pg_policies where schemaname = 'public' and tablename = 'api_audit_log' and policyname = 'audit_log_select'
+    and md5(concat_ws('|', permissive, cmd, roles::text, coalesce(qual, '~'), coalesce(with_check, '~'))) = 'b035083873811584619ae1731f003438') then
+drop policy if exists audit_log_select on public.api_audit_log;
+create policy audit_log_select on public.api_audit_log
+  for select
+  using (
+    public.fn_is_platform_admin()
+    or (
+      organization_id in (select public.fn_user_org_ids())
+      and public.fn_role_at_least(organization_id, 'manager')
+    )
+  );
+end if;
+end $politica$;
+-- ---- fim: o gestor vê o Histórico de alterações (migration 0458) ----
 
 -- ---- VARREDURA anon: função nova nasce exposta em quem ATUALIZA (migration 0116) ----
 --

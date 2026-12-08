@@ -43,18 +43,36 @@
  *  2. o passo fixo nunca dependeu de IA: fechar faria uma falta de crédito ou
  *     uma queda do provedor calar todo antirresfriamento da organização;
  *  3. o pior caso da falha aberta é o comportamento de antes, e visível.
+ * Provedor sem crédito também não melhora tentando: sem a leitura, o passo sai
+ * na hora, em vez de a fila segurá-lo horas esperando a recarga.
+ *
+ * ═══ FECHADO × PROMESSA (revisão de 08/12/2026) ═══
+ *
+ * A recusa ENCERRA a inscrição, e nada mais vai atrás do contato naquele
+ * silêncio (o episódio é por ponteiro). Por isso só recusa o que está FECHADO:
+ * horário marcado, pagamento feito ou comprovante enviado. Promessa ("vou dar
+ * retorno", "te pago amanhã", "a equipe vai ligar", "me chama outro dia") é o
+ * lead que o antirresfriamento existe para retomar: no prazo, o porteiro ADIA o
+ * envio (o mesmo adiamento da janela de horário) e lê a conversa de novo no
+ * momento combinado, ou 24 h depois da promessa sem data; vencida, é silêncio
+ * comum e a mensagem sai. Cada espera vai de 1 h a 7 dias, e o porteiro não
+ * espera além de 30 dias desde a inscrição: passado isso, a mensagem sai.
  *
  * ═══ O PÚBLICO DO FLUXO (opcional) ═══
  *
  * O dono pode dizer, no gatilho de silêncio, para quem o fluxo é
  * (`params.publico`) e que etiqueta recebe quem está fora dele
  * (`params.etiqueta_fora_do_publico`). A MESMA leitura julga o público: fora
- * dele, nada sai, o contato recebe a etiqueta e a inscrição encerra com o
- * motivo. Um fluxo de silêncio com essa etiqueta nos segmentos o pega no
- * próximo sweep (o episódio é por ponteiro). Falha ao pôr a etiqueta NÃO é
- * falha de leitura: a leitura já disse "fora do público", e sair o passo seria
- * o defeito que o campo existe para evitar. Ela lança como qualquer erro de
- * banco do turno, e a fila tenta de novo.
+ * dele, nada sai (fora do público vence a promessa e o `enviar`, e vale mesmo
+ * sem `enviar` na resposta), o contato recebe a etiqueta e a inscrição encerra
+ * com o motivo. Um fluxo de silêncio ativo com essa etiqueta nos segmentos o
+ * pega numa varredura seguinte, se o silêncio dele ainda couber no tempo desse
+ * fluxo (até `FOLLOWUP_SILENCIO_ATRASO_MAXIMO_HORAS` além do limiar dele, sem
+ * retroativo). Quando nenhum outro fluxo de silêncio ativo usa a etiqueta, o
+ * motivo diz isso: a passagem é configuração do dono, e a falha dela aparece.
+ * Falha ao pôr a etiqueta NÃO é falha de leitura: a leitura já disse "fora do
+ * público", e sair o passo seria o defeito que o campo existe para evitar. Ela
+ * lança como qualquer erro de banco do turno, e a fila tenta de novo.
  */
 import type pg from 'pg';
 
@@ -66,6 +84,7 @@ import type { Queryable } from '../queue/queue';
 import { extrairObjetoJsonDoTexto } from '@/lib/agent-engine/texto/extrair-json-do-texto';
 import type { ServiceBoundary } from '@/lib/atendimento/fronteira';
 import { normalizarTag } from '@/lib/contacts/tag-normalizada';
+import { triggerConfigSchema } from '@/lib/followup/api-schemas';
 import { renderAgora } from '@/lib/tempo/agora';
 
 /**
@@ -84,20 +103,23 @@ export async function porteiroPendente(
   return (await porteiroDaInscricao(db, input)) !== null;
 }
 
-/** O que o porteiro lê do gatilho, quando é a vez dele. */
+/** O que o porteiro lê da inscrição e do gatilho, quando é a vez dele. */
 export interface FluxoDoPorteiro {
+  /** `started_at`: conta o teto das esperas por promessa. */
+  inscritaEm: Date | null;
   publico: string | null;
   /** Já normalizada como etiqueta de contato; só existe com `publico`. */
   etiquetaForaDoPublico: string | null;
 }
 
-/** `porteiroPendente` com o público do fluxo: `null` quando o porteiro não lê. */
+/** `porteiroPendente` com o que o turno precisa: `null` quando o porteiro não lê. */
 export async function porteiroDaInscricao(
   db: Queryable,
   input: { organizationId: string; enrollmentId: string; jobId: string },
 ): Promise<FluxoDoPorteiro | null> {
   const { rows } = await db.query<{
     porteiro_pendente: boolean | null;
+    inscrita_em?: string | Date | null;
     publico?: string | null;
     etiqueta_fora_do_publico?: string | null;
   }>(
@@ -109,6 +131,7 @@ export async function porteiroDaInscricao(
             and not exists (select 1 from send_ledger l
                              where l.organization_id = e.organization_id
                                and l.job_id = $3) as porteiro_pendente,
+            e.started_at as inscrita_em,
             p.trigger_config->'params'->>'publico' as publico,
             p.trigger_config->'params'->>'etiqueta_fora_do_publico' as etiqueta_fora_do_publico
        from followup_enrollments e
@@ -120,42 +143,84 @@ export async function porteiroDaInscricao(
   if (linha?.porteiro_pendente !== true) return null;
   const publico = linha.publico?.trim() || null;
   const etiqueta = publico && linha.etiqueta_fora_do_publico ? normalizarTag(linha.etiqueta_fora_do_publico) : '';
-  return { publico, etiquetaForaDoPublico: etiqueta || null };
+  return {
+    inscritaEm: linha.inscrita_em ? new Date(linha.inscrita_em) : null,
+    publico,
+    etiquetaForaDoPublico: etiqueta || null,
+  };
+}
+
+/**
+ * A leitura do porteiro tem janela própria, no mínimo esta: a confirmação do
+ * horário pode estar umas mensagens atrás, e o contexto do turno (20 mensagens,
+ * 1.000 tokens por padrão) a cortava. Uma instalação com contexto maior fica com o dela.
+ */
+export const PORTEIRO_HISTORICO_MINIMO = 40;
+export const PORTEIRO_TOKENS_MINIMOS = 4_000;
+
+/** Cada espera por promessa: de 1 h (não reler em laço) a 7 dias. */
+export const ESPERA_MINIMA_HORAS = 1;
+export const ESPERA_MAXIMA_HORAS = 7 * 24;
+/** Teto de todas as esperas, contado da inscrição: depois dele, a mensagem sai. */
+export const ESPERA_TOTAL_MAXIMA_DIAS = 30;
+/** O `reason` do adiamento (`action_deferred`) quando quem adia é o porteiro. */
+export const MOTIVO_DA_ESPERA_DO_PORTEIRO = 'porteiro_espera';
+
+/**
+ * Quando ler de novo: daqui a `esperarHoras`, sem passar do teto contado da
+ * inscrição. `null` = o teto já venceu, e a mensagem sai.
+ */
+export function quandoLerDeNovo(esperarHoras: number, inscritaEm: Date | null, agora: Date): Date | null {
+  const teto = (inscritaEm ?? agora).getTime() + ESPERA_TOTAL_MAXIMA_DIAS * 24 * 3_600_000;
+  if (teto <= agora.getTime()) return null;
+  return new Date(Math.min(agora.getTime() + esperarHoras * 3_600_000, teto));
 }
 
 const INSTRUCAO = [
   'Você é o porteiro de um follow-up automático (NÃO responde ao contato).',
   'A conversa abaixo ficou em silêncio, e um follow-up de retomada vai mandar agora a PRIMEIRA mensagem dele.',
   'Essa mensagem foi preparada de antemão (texto, imagem ou modelo) para reaquecer quem parou de responder: ela não sabe nada do que foi conversado.',
-  'Decida se ela ainda faz sentido. Nas mensagens, "inbound" é o contato e "outbound" é a empresa (a equipe, pelo celular ou por outra plataforma, ou o assistente).',
+  'Decida se ela faz sentido agora. Nas mensagens, "inbound" é o contato e "outbound" é a empresa (a equipe, pelo celular ou por outra plataforma, ou o assistente). Compare a hora de cada mensagem com o "Agora" abaixo.',
   '',
-  'NÃO envie quando a conversa mostra que:',
+  'NÃO envie só quando a conversa mostra algo FECHADO:',
   '- o contato já marcou um horário (a empresa confirmou data e hora, ou o contato aceitou um horário oferecido);',
-  '- o contato está no meio de um pagamento (pediu ou recebeu link, chave Pix ou dados para pagar; mandou ou ficou de mandar o comprovante);',
-  '- o contato e a empresa combinaram o próximo passo (a equipe vai ligar ou responder, o contato vai dar retorno, vai passar no local, pediu para falar outro dia).',
-  'Envie quando o contato só parou de responder sem nada fechado nem combinado: é para isso que o follow-up existe. Na dúvida, envie.',
+  '- o contato já pagou ou já mandou o comprovante.',
+  '',
+  'ESPERE quando há uma PROMESSA que ainda não venceu: o contato ficou de pagar, de mandar o comprovante, de dar retorno ou de passar no local, pediu para falar em outro dia, ou a equipe ficou de ligar ou de responder.',
+  '- com dia ou hora combinados, espere até passar esse momento;',
+  '- sem data, espere até completar 24 horas desde a promessa.',
+  'Promessa que já venceu sem acontecer é silêncio comum: envie.',
+  '',
+  'Envie quando o contato só parou de responder, sem nada fechado nem promessa no prazo: é para isso que o follow-up existe. Na dúvida, envie.',
 ].join('\n');
 
 const MOTIVO = '"motivo": "<frase curta em português para a equipe ler, sem nomes, telefones nem valores>"';
+
+function formato(publico: string | null): string {
+  return [
+    'Responda SOMENTE com JSON, sem explicação, em uma destas formas:',
+    `- enviar: {"enviar": true, ${MOTIVO}}`,
+    `- algo fechado: {"enviar": false, ${MOTIVO}}`,
+    `- promessa no prazo: {"enviar": false, "esperar_horas": <horas a partir de agora até ler de novo>, ${MOTIVO}}`,
+    ...(publico ? [`- fora do público: {"enviar": false, "fora_do_publico": true, ${MOTIVO}}`] : []),
+  ].join('\n');
+}
 
 /** O texto do público é do DONO do fluxo (configuração), nunca do contato. */
 function secaoDoPublico(publico: string): string {
   return [
     '## O público deste follow-up',
     `A empresa preparou este follow-up para este público: ${publico}`,
-    'Se a conversa mostrar que o contato NÃO faz parte desse público, não envie e marque "fora_do_publico": true. Conclua só pelo que a conversa mostra; na dúvida, o contato faz parte do público.',
+    'Se a conversa mostrar que o contato NÃO faz parte desse público, não envie e marque "fora_do_publico": true (vale mais que qualquer promessa). Conclua só pelo que a conversa mostra; na dúvida, o contato faz parte do público.',
   ].join('\n');
 }
 
 export function buildPorteiroMessage(context: LeadContext, now: Date, fuso: string, publico: string | null = null): string {
-  const formato = publico
-    ? `Responda SOMENTE com JSON, sem explicação: {"enviar": true ou false, "fora_do_publico": true ou false, ${MOTIVO}}.`
-    : `Responda SOMENTE com JSON, sem explicação: {"enviar": true ou false, ${MOTIVO}}.`;
   return [
     INSTRUCAO,
     ...(publico ? ['', secaoDoPublico(publico)] : []),
     '',
-    formato,
+    formato(publico),
     '',
     renderAgora(now, fuso),
     '',
@@ -166,7 +231,9 @@ export function buildPorteiroMessage(context: LeadContext, now: Date, fuso: stri
 
 export interface VereditoDoPorteiro {
   enviar: boolean;
-  /** Só com público configurado; fora do público vence `enviar`. */
+  /** Promessa no prazo: horas até ler de novo, já entre o mínimo e o máximo. `null` = sem espera. */
+  esperarHoras: number | null;
+  /** Só com público configurado; fora do público vence `enviar` e a espera. */
   foraDoPublico: boolean;
   motivo: string;
 }
@@ -176,14 +243,31 @@ const MOTIVO_MAX = 200;
 
 /**
  * `enviar` tem de ser booleano de verdade: "false" em texto, ou nada, é `null`
- * e o turno tenta de novo (nunca adivinha um veredito). O motivo é acessório:
- * ausente, o veredito vale com uma frase genérica.
+ * e o turno tenta de novo (nunca adivinha um veredito). `esperar_horas` só vale
+ * com `enviar: false`: ausente, nulo ou zero é "algo fechado"; número positivo é
+ * a espera, trazida para o intervalo aceito; qualquer outra coisa é ilegível,
+ * como o `enviar` em texto. Com público configurado (`comPublico`),
+ * `"fora_do_publico": true` vale sozinho, mesmo sem `enviar`: é a resposta que
+ * importa, e lê-la como ilegível levaria à falha aberta, que envia. Sem
+ * público, a marca não tem a que se referir e é ignorada. O motivo é
+ * acessório: ausente, o veredito vale com uma frase genérica.
  */
-export function parseVereditoDoPorteiro(text: string): VereditoDoPorteiro | null {
+export function parseVereditoDoPorteiro(text: string, comPublico = false): VereditoDoPorteiro | null {
   const obj = extrairObjetoJsonDoTexto(text);
-  if (obj === null || typeof obj.enviar !== 'boolean') return null;
-  const motivo = typeof obj.motivo === 'string' ? obj.motivo.trim().slice(0, MOTIVO_MAX) : '';
-  return { enviar: obj.enviar, foraDoPublico: obj.fora_do_publico === true, motivo: motivo || 'o agente não explicou' };
+  if (obj === null) return null;
+  const motivo = (typeof obj.motivo === 'string' ? obj.motivo.trim().slice(0, MOTIVO_MAX) : '') || 'o agente não explicou';
+  if (comPublico && obj.fora_do_publico === true) return { enviar: false, esperarHoras: null, foraDoPublico: true, motivo };
+  if (typeof obj.enviar !== 'boolean') return null;
+  const esperarHoras = obj.enviar ? null : horasDeEspera(obj.esperar_horas);
+  if (esperarHoras === undefined) return null;
+  return { enviar: obj.enviar, esperarHoras, foraDoPublico: false, motivo };
+}
+
+/** `null` = sem espera; `undefined` = ilegível; número = horas no intervalo aceito. */
+function horasDeEspera(cru: unknown): number | null | undefined {
+  if (cru === undefined || cru === null || cru === 0) return null;
+  if (typeof cru !== 'number' || !Number.isFinite(cru) || cru < 0) return undefined;
+  return Math.min(Math.max(cru, ESPERA_MINIMA_HORAS), ESPERA_MAXIMA_HORAS);
 }
 
 /** O que a inscrição recusada mostra: `cancel_reason`, evento `turn_skipped` e a fila. */
@@ -191,10 +275,49 @@ export function textoDaRecusaDoPorteiro(motivo: string): string {
   return `O agente leu a conversa e não enviou: ${motivo}`;
 }
 
-/** A recusa por público: o motivo do agente e, quando houve, a etiqueta que o contato recebeu. */
-export function textoForaDoPublico(motivo: string, etiqueta: string | null): string {
+/**
+ * A recusa por público: o motivo do agente e, quando houve, a etiqueta que o
+ * contato recebeu. `semFluxo`: nenhum outro fluxo de silêncio ativo usa a
+ * etiqueta, e a equipe precisa saber que ela não leva o contato a lugar nenhum.
+ */
+export function textoForaDoPublico(motivo: string, etiqueta: string | null, semFluxo = false): string {
   const base = textoDaRecusaDoPorteiro(`o contato está fora do público deste fluxo (${motivo})`);
-  return etiqueta ? `${base}; recebeu a etiqueta "${etiqueta}".` : `${base}.`;
+  if (!etiqueta) return `${base}.`;
+  return semFluxo
+    ? `${base}; recebeu a etiqueta "${etiqueta}", mas nenhum outro fluxo de silêncio ativo usa essa etiqueta nos segmentos.`
+    : `${base}; recebeu a etiqueta "${etiqueta}".`;
+}
+
+/**
+ * Algum OUTRO fluxo de silêncio ativo da organização tem esta etiqueta nos
+ * segmentos? Lido com a MESMA régua da varredura (`loadActiveSilencePointers`):
+ * ponteiro ativo com versão, gatilho que passa no `triggerConfigSchema`, cada
+ * segmento pela `normalizarTag`. Não garante a passagem (o silêncio ainda tem de
+ * caber no tempo do outro fluxo), mas o "não" é certo: sem nenhum, a etiqueta
+ * não leva o contato a lugar nenhum.
+ */
+export async function algumFluxoUsaAEtiqueta(
+  db: Queryable,
+  input: { organizationId: string; enrollmentId: string; etiqueta: string },
+): Promise<boolean> {
+  const { rows } = await db.query<{ trigger_config: unknown }>(
+    `select p.trigger_config
+       from followup_flow_pointers p
+      where p.organization_id = $1
+        and p.status = 'active'
+        and p.active_version_id is not null
+        and p.id is distinct from (select e.pointer_id from followup_enrollments e
+                                    where e.organization_id = $1 and e.id = $2)`,
+    [input.organizationId, input.enrollmentId],
+  );
+  return rows.some((r) => {
+    const gatilho = triggerConfigSchema.safeParse(r.trigger_config);
+    return (
+      gatilho.success &&
+      gatilho.data.kind === 'silence' &&
+      (gatilho.data.params.segments ?? []).some((s) => normalizarTag(s) === input.etiqueta)
+    );
+  });
 }
 
 /**
@@ -241,6 +364,7 @@ export async function lerAConversaAntesDoEnvio(
   args: { context: LeadContext; fuso: string; model?: string; publico?: string | null },
   deps: { registry?: ProviderRegistry; log: Logger; clock: () => Date },
 ): Promise<VereditoDoPorteiro> {
+  const publico = args.publico ?? null;
   const call = await runModelCall(
     db,
     cfg,
@@ -250,14 +374,13 @@ export async function lerAConversaAntesDoEnvio(
       jobId: ids.jobId,
       purpose: 'followup_porteiro',
       ...(args.model !== undefined ? { model: args.model } : {}),
-      messages: [{ role: 'user', content: buildPorteiroMessage(args.context, deps.clock(), args.fuso, args.publico ?? null) }],
+      messages: [{ role: 'user', content: buildPorteiroMessage(args.context, deps.clock(), args.fuso, publico) }],
     },
     { registry: deps.registry, log: deps.log },
   );
-  const veredito = parseVereditoDoPorteiro(call.result.text);
+  const veredito = parseVereditoDoPorteiro(call.result.text, publico !== null);
   if (veredito === null) {
     throw new Error('porteiro do follow-up: saída do modelo sem veredito reconhecível — turno re-tentado pela fila');
   }
-  // Sem público configurado, a marca não tem a que se referir.
-  return args.publico ? veredito : { ...veredito, foraDoPublico: false };
+  return veredito;
 }

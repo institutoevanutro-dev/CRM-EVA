@@ -193,10 +193,10 @@ for (const [quem, outra] of [["ana", "bia"], ["bia", "ana"]] as const) {
     ]);
     await expect(page.getByText(`Paciente esquecido ${sufixo}`)).toHaveCount(0);
     await expect(page.getByText(`Consulta da ${quem} ${sufixo}`)).toBeVisible();
-    // Avisos por assunto: só o pedido de pessoa da conversa DELA.
+    // Avisos por assunto: só a passagem para a equipe da conversa DELA.
     const avisos = cartao(page, "Avisos, separados por assunto");
     await expect(avisos.locator(".numero-destaque")).toHaveText("1");
-    await expect(avisos.getByRole("link", { name: /^1\s*Paciente pediu para falar com uma pessoa/ })).toHaveAttribute("href", "/app/ai/inbox");
+    await expect(avisos.getByRole("link", { name: /^1\s*Conversas que precisam de uma pessoa/ })).toHaveAttribute("href", "/app/ai/inbox");
     // O da colega e o da clínica não chegam a ela.
     await expect(page.getByText(`Paciente da ${outra} ${sufixo}`)).toHaveCount(0);
     await expect(page.getByText(`Consulta da ${outra} ${sufixo}`)).toHaveCount(0);
@@ -223,11 +223,11 @@ test("gerente vê a Visão da clínica e, no Meu dia, a fila e o aviso da clíni
   const esperando = cartao(page, "Pacientes esperando resposta");
   await expect(esperando.locator(".numero-destaque")).toHaveText("1", { timeout: 20_000 });
   await expect(esperando.getByRole("listitem")).toHaveText([new RegExp(`Paciente sem responsável ${sufixo}`)]);
-  // O aviso da clínica chega a ele; os pedidos de pessoa das atendentes, não.
+  // O aviso da clínica chega a ele; as passagens das conversas das atendentes, não.
   const avisos = cartao(page, "Avisos, separados por assunto");
   await expect(avisos.locator(".numero-destaque")).toHaveText("1");
   await expect(avisos.getByText(/Conexão do WhatsApp caiu/)).toBeVisible();
-  await expect(avisos.getByText("Paciente pediu para falar com uma pessoa")).toHaveCount(0);
+  await expect(avisos.getByText("Conversas que precisam de uma pessoa")).toHaveCount(0);
 
   // A Visão da clínica nasce em sanfona fechada (lote 19, item 187): o gerente a abre.
   const visao = page.getByRole("heading", { name: "Visão da clínica" });

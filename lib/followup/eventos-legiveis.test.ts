@@ -142,6 +142,19 @@ describe("descreveEvento", () => {
     );
   });
 
+  it("a espera do porteiro (promessa no prazo) diz quando relê e por quê, nos dois idiomas", () => {
+    const espera = evento({
+      event_type: "action_deferred",
+      payload: { until: "2026-12-09T12:00:00.000Z", reason: "porteiro_espera", motivo: "o contato ficou de pagar amanhã" },
+    });
+    const pt = descreveEvento(espera, nos, "pt-BR");
+    expect(pt.titulo).toBe("Esperou: o agente leu a conversa e viu uma promessa no prazo");
+    expect(pt.detalhe).toMatch(/^lê a conversa de novo em .+; o contato ficou de pagar amanhã$/);
+    expect(descreveEvento(espera, nos, "es").detalhe).toMatch(/^vuelve a leer la conversación el .+; o contato ficou de pagar amanhã$/);
+    // Não é a janela de horário: a frase da janela não aparece.
+    expect(pt.detalhe).not.toContain("janela");
+  });
+
   it("segurar pelo retorno agendado é dito como espera, não como falha", () => {
     const r = descreveEvento(
       evento({ event_type: "held_by_return", payload: { next_eval_at: "2026-10-03T12:00:00.000Z" } }),

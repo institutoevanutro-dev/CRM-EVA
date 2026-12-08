@@ -449,7 +449,7 @@ export const DICIONARIO: Traducoes = {
   "Atendimentos parados, esperando decisão": { es: "Atenciones detenidas, esperando una decisión" },
   "Equipe prometeu retorno e não voltou": { es: "El equipo prometió responder y no volvió" },
   "Consultas sem resultado marcado (veio ou faltou)": { es: "Consultas sin resultado marcado (vino o faltó)" },
-  "Paciente pediu para falar com uma pessoa": { es: "El paciente pidió hablar con una persona" },
+  "Conversas que precisam de uma pessoa": { es: "Conversaciones que necesitan a una persona" },
   "Mensagens de acompanhamento que pararam": { es: "Mensajes de seguimiento que se detuvieron" },
   "Ver tarefas": { es: "Ver tareas" },
   "Para arrumar": { es: "Para arreglar" },
@@ -1433,9 +1433,7 @@ export const DICIONARIO: Traducoes = {
   "Os atendimentos que o agente conduziu, do início ao desfecho.": {
     es: "Las atenciones que el agente condujo, desde el inicio hasta el desenlace.",
   },
-  "O que a IA encontrou e precisa de uma decisão sua.": {
-    es: "Lo que la IA encontró y necesita una decisión tuya.",
-  },
+  "O que precisa da atenção da equipe.": { es: "Lo que necesita la atención del equipo." },
   Alertas: { es: "Alertas" },
   "Melhorias que a IA sugere para si mesma, esperando sua decisão.": {
     es: "Mejoras que la IA se propone a sí misma mientras espera tu decisión.",
@@ -2505,8 +2503,8 @@ export const DICIONARIO: Traducoes = {
   },
   "Etiqueta para quem está fora do público (opcional)": { es: "Etiqueta para quien está fuera del público (opcional)" },
   "ex.: outro-fluxo": { es: "ej.: otro-flujo" },
-  "O contato recebe esta etiqueta, e um fluxo de silêncio com ela nos segmentos passa a cuidar dele.": {
-    es: "El contacto recibe esta etiqueta, y un flujo de silencio con ella en los segmentos pasa a encargarse de él.",
+  "O contato recebe esta etiqueta. Um fluxo de silêncio ativo com ela nos segmentos o pega quando o silêncio do contato está entre o tempo desse fluxo e 24 horas a mais, e só se o contato calou depois de esse fluxo entrar no ar. Dê a ele um tempo igual ou maior que o deste. Se nenhum fluxo ativo usar a etiqueta, o motivo na fila avisa.": {
+    es: "El contacto recibe esta etiqueta. Un flujo de silencio activo con ella en los segmentos lo toma cuando el silencio del contacto está entre el tiempo de ese flujo y 24 horas más, y solo si el contacto se calló después de que ese flujo entró en funcionamiento. Dale un tiempo igual o mayor que el de este. Si ningún flujo activo usa la etiqueta, el motivo en la cola lo avisa.",
   },
   "Número inteiro de horas, de 1 a": { es: "Número entero de horas, de 1 a" },
   "Cancelar se o lead responder": { es: "Cancelar si el lead responde" },
@@ -3175,8 +3173,8 @@ export const DICIONARIO: Traducoes = {
   "O que fazer:": { es: "Qué hacer:" },
   "O que mudou no resultado": { es: "Lo que cambió en el resultado" },
   "O que o agente deve saber": { es: "Lo que el agente debe saber" },
-  "O que o assistente passou para a equipe: conexões caídas, tarefas que falharam, atendimentos passados a pessoas.": {
-    es: "Lo que el asistente pasó al equipo: conexiones caídas, tareas que fallaron, atenciones pasadas a personas.",
+  "O que precisa da atenção da equipe: conexões caídas, tarefas que falharam, conversas que precisam de uma pessoa.": {
+    es: "Lo que necesita la atención del equipo: conexiones caídas, tareas que fallaron, conversaciones que necesitan a una persona.",
   },
   "O que os clientes mais quiseram, segundo o que o roteador entendeu de cada conversa.": {
     es: "Lo que los clientes más quisieron, según lo que el enrutador entendió de cada conversación.",
@@ -3225,8 +3223,8 @@ export const DICIONARIO: Traducoes = {
   "Quando isso acontecer, as conversas em andamento vão para a fila de atendimento humano e voltam ao automático uma a uma, pelo cabeçalho de cada conversa.": {
     es: "Cuando eso pase, las conversaciones en curso van a la fila de atención humana y vuelven al automático una a una, por el encabezado de cada conversación.",
   },
-  "Quando o assistente precisar de você, o aviso aparece aqui.": {
-    es: "Cuando el asistente te necesite, el aviso aparece aquí.",
+  "Quando algo precisar da atenção da equipe, o aviso aparece aqui.": {
+    es: "Cuando algo necesite la atención del equipo, el aviso aparece aquí.",
   },
   "Quando o assistente sugerir um próximo passo, ele aparece aqui — e some daqui assim que você decidir.": {
     es: "Cuando el asistente sugiera un próximo paso, aparece aquí — y desaparece de aquí en cuanto decidas.",
@@ -3373,8 +3371,8 @@ export const DICIONARIO: Traducoes = {
   "Quantas vezes o agente registrou que um cliente mudou de passo no atendimento — o sinal de que a conversa andou, e não só aconteceu. Inclui as mudanças para fechado e para perdido, então não leia como só progresso. Cartão movido à mão no quadro não entra aqui.": {
     es: "Cuántas veces el agente registró que un cliente cambió de paso en la atención — la señal de que la conversación avanzó, y no solo ocurrió. Incluye los cambios a cerrado y a perdido, así que no lo leas como solo progreso. La tarjeta movida a mano en el tablero no entra aquí.",
   },
-  "Conversas que o agente passou para um atendente humano, a cada 100 mensagens recebidas. Leia como estimativa: no geral o mesmo caso conta uma vez só, mesmo que o cliente peça ajuda várias vezes, mas em parte dos atendimentos ele pode contar mais de uma.": {
-    es: "Conversaciones que el agente pasó a una persona, cada 100 mensajes recibidos. Léelo como estimación: en general el mismo caso cuenta una sola vez, aunque el cliente pida ayuda varias veces, pero en parte de las atenciones puede contar más de una.",
+  "Conversas que precisaram de uma pessoa, a cada 100 mensagens recebidas. Leia como estimativa: no geral o mesmo caso conta uma vez só, mesmo que precise de ajuda várias vezes, mas em parte dos atendimentos ele pode contar mais de uma.": {
+    es: "Conversaciones que necesitaron a una persona, cada 100 mensajes recibidos. Léelo como estimación: en general el mismo caso cuenta una sola vez, aunque necesite ayuda varias veces, pero en parte de las atenciones puede contar más de una.",
   },
   "Não houve atendimento neste período, então os zeros abaixo querem dizer \"nada aconteceu\", e não \"foi mal\". Mude as datas acima para um período com movimento.": {
     es: "No hubo atención en este período, así que los ceros de abajo quieren decir \"no pasó nada\", y no \"salió mal\". Cambia las fechas de arriba a un período con movimiento.",
@@ -3507,6 +3505,15 @@ export const DICIONARIO: Traducoes = {
   },
   "O follow-up trava no mesmo passo: o cliente respondeu, mas o fluxo não segue para lugar nenhum.": {
     es: "El seguimiento se traba en el mismo paso: el cliente respondió, pero el flujo no avanza a ningún lado.",
+  },
+  "Ler a conversa antes do primeiro follow-up": {
+    es: "Leer la conversación antes del primer seguimiento",
+  },
+  "Antes da primeira mensagem de um follow-up de silêncio, lê a conversa: não envia quando o cliente já marcou horário ou já pagou, e espera quando há uma promessa no prazo, para ler de novo na hora combinada.": {
+    es: "Antes del primer mensaje de un seguimiento por silencio, lee la conversación: no envía cuando el cliente ya reservó un horario o ya pagó, y espera cuando hay una promesa dentro del plazo, para volver a leer a la hora acordada.",
+  },
+  "A primeira mensagem do follow-up sai sem ler a conversa, como antes, e o evento do envio diz que a leitura falhou.": {
+    es: "El primer mensaje del seguimiento sale sin leer la conversación, como antes, y el evento del envío dice que la lectura falló.",
   },
   "Escolher a hora do follow-up": {
     es: "Elegir la hora del seguimiento",
@@ -5622,7 +5629,6 @@ export const DICIONARIO: Traducoes = {
   "Lead ganho": { es: "Lead ganado" },
   "Lead perdido": { es: "Lead perdido" },
   "Você foi mencionado": { es: "Te mencionaron" },
-  "Conversa passada pela IA": { es: "Conversación pasada por la IA" },
   "Este navegador não recebe avisos. No iPhone, adicione o site à Tela de Início (Compartilhar › Adicionar à Tela de Início) e abra por lá. Precisa do iOS 16.4 ou mais novo.": {
     es: "Este navegador no recibe avisos. En el iPhone, agregue el sitio a la pantalla de inicio (Compartir › Agregar a inicio) y ábralo desde allí. Necesita iOS 16.4 o más reciente.",
   },
@@ -6795,18 +6801,21 @@ export const DICIONARIO: Traducoes = {
   "Você decide quem merece um empurrão seu, em vez de descobrir tarde demais": {
     es: "Tú decides quién merece un empujón tuyo, en vez de descubrirlo demasiado tarde",
   },
-  "Quando ele pede ajuda": { es: "Cuando pide ayuda" },
-  "Quando ele trava em algo que só uma pessoa resolve, o pedido aparece aqui.": {
-    es: "Cuando se traba en algo que solo una persona resuelve, el pedido aparece aquí.",
+  "Quando algo precisa de você": { es: "Cuando algo te necesita" },
+  "O que precisa da atenção da equipe aparece aqui: uma conversa que precisa de uma pessoa, uma conexão que caiu, uma tarefa que falhou.": {
+    es: "Lo que necesita la atención del equipo aparece aquí: una conversación que necesita a una persona, una conexión que se cayó, una tarea que falló.",
   },
   "Ele encontra algo que não pode decidir sozinho — um desconto, uma exceção, um caso estranho": {
     es: "Encuentra algo que no puede decidir solo — un descuento, una excepción, un caso raro",
   },
-  "Em vez de inventar, ele para e abre um pedido aqui": {
-    es: "En vez de inventar, se detiene y abre un pedido aquí",
+  "Em vez de inventar, ele para e abre um aviso aqui": {
+    es: "En vez de inventar, se detiene y abre un aviso aquí",
   },
-  "Você decide, e ele volta a andar com a sua resposta": {
-    es: "Tú decides, y él vuelve a avanzar con tu respuesta",
+  "Também chegam aqui outros avisos: a conexão que caiu, a tarefa que falhou, a conversa que alguém da equipe passou": {
+    es: "También llegan aquí otros avisos: la conexión que se cayó, la tarea que falló, la conversación que alguien del equipo pasó",
+  },
+  "Você assume a conversa, e ele fica de fora até ela ser devolvida ao automático": {
+    es: "Tú asumes la conversación, y él se queda fuera hasta que se devuelva al automático",
   },
   "As ideias dele": { es: "Sus ideas" },
   "Com o tempo ele sugere as próprias melhorias — e você decide se entram.": {
@@ -7016,6 +7025,10 @@ export const DICIONARIO: Traducoes = {
   "a janela estava fechada": { es: "la ventana estaba cerrada" },
   "a janela estava fechada; envia em {ate}": { es: "la ventana estaba cerrada; envía el {ate}" },
   "Adiado: a equipe ainda vai responder um caso aberto": { es: "Pospuesto: el equipo aún va a responder un caso abierto" },
+  "Esperou: o agente leu a conversa e viu uma promessa no prazo": {
+    es: "Esperó: el agente leyó la conversación y vio una promesa dentro del plazo",
+  },
+  "lê a conversa de novo em {ate}": { es: "vuelve a leer la conversación el {ate}" },
   "envia em {ate}": { es: "envía el {ate}" },
   "Segurou o fluxo por causa de um retorno agendado": { es: "Frenó el flujo por un regreso programado" },
   "volta a andar em {ate}, depois do retorno": { es: "vuelve a avanzar el {ate}, después del regreso" },
@@ -8644,7 +8657,9 @@ export const DICIONARIO: Traducoes = {
   // interface em espanhol — achado pela spec e2e, não pelo guarda estático:
   // `{par.titulo}` é uma expressão, e o guarda só enxerga literal.
   "O pior sinal: a pessoa pediu para sair.": { es: "La peor señal: la persona pidió darse de baja." },
-  "Confiança perdida na automação.": { es: "Confianza perdida en la automatización." },
+  "Passagens registradas no negócio do cliente, por qualquer motivo: pedido do cliente, limite de gasto com IA, robô do outro lado ou passagem feita pela equipe. A de contato sem negócio não entra.": {
+    es: "Pases registrados en el negocio del cliente, por cualquier motivo: pedido del cliente, límite de gasto con IA, robot del otro lado o pase hecho por el equipo. El de un contacto sin negocio no entra.",
+  },
   "Freios do assistente (IA)": { es: "Frenos del asistente (IA)" },
   "Conversão": { es: "Conversión" },
   "Custo humano": { es: "Costo humano" },
@@ -9524,9 +9539,10 @@ export const DICIONARIO: Traducoes = {
   },
   "Um evento recebido não pôde ser processado": { es: "Un evento recibido no se pudo procesar" },
   "O orçamento de IA foi atingido": { es: "Se alcanzó el presupuesto de IA" },
-  "O assistente passou um atendimento para um humano": {
-    es: "El asistente pasó una atención a una persona",
-  },
+  "Conversa que precisa de uma pessoa": { es: "Conversación que necesita a una persona" },
+  "Confirme a presença no compromisso": { es: "Confirme la asistencia a la cita" },
+  "A recuperação precisa de uma decisão da equipe": { es: "La recuperación necesita una decisión del equipo" },
+  "Um comentário do Instagram está parado sem resposta": { es: "Un comentario de Instagram está detenido sin respuesta" },
   "Proposta de melhoria do assistente aguardando sua revisão": {
     es: "Propuesta de mejora del asistente esperando tu revisión",
   },
@@ -9573,7 +9589,7 @@ export const DICIONARIO: Traducoes = {
   "Um material que você enviou não entrou na base de conhecimento": {
     es: "Un material que enviaste no entró en la base de conocimiento",
   },
-  "Aviso do assistente": { es: "Aviso del asistente" },
+  "Aviso do sistema": { es: "Aviso del sistema" },
   // ─── lib/agent-engine/queue/espera-de-saldo.ts ───
   "A IA está sem saldo no provedor": { es: "La IA se quedó sin saldo en el proveedor" },
   "Revisar credencial": { es: "Revisar credencial" },
@@ -11808,8 +11824,8 @@ export const DICIONARIO: Traducoes = {
     es: "Suenan con el sitio abierto cuando el aviso llega a la Central. MP3, OGG o WAV de hasta 1 MB.",
   },
   "Precisa de uma pessoa": { es: "Necesita una persona" },
-  "Quando o assistente passa a conversa para alguém da equipe, ou quando a IA fica sem crédito ou com a chave recusada no provedor.": {
-    es: "Cuando el asistente pasa la conversación a alguien del equipo, o cuando la IA se queda sin crédito o con la clave rechazada en el proveedor.",
+  "Quando uma conversa precisa de uma pessoa, ou quando a IA fica sem crédito ou com a chave recusada no provedor.": {
+    es: "Cuando una conversación necesita a una persona, o cuando la IA se queda sin crédito o con la clave rechazada en el proveedor.",
   },
   "Som personalizado": { es: "Sonido personalizado" },
   "Som do sistema": { es: "Sonido del sistema" },
@@ -11825,7 +11841,6 @@ export const DICIONARIO: Traducoes = {
   "O som precisa ser MP3, OGG ou WAV.": { es: "El sonido tiene que ser MP3, OGG o WAV." },
   "Aviso desconhecido.": { es: "Aviso desconocido." },
   // ─── lib/notifications/push-dos-avisos.ts (migration 0314) ───
-  "A IA passou uma conversa para a equipe": { es: "La IA pasó una conversación al equipo" },
   "Abra a conversa para responder o cliente.": { es: "Abre la conversación para responder al cliente." },
   // ─── Relatório por etiqueta (/app/tag-report) ───
   "Por etiqueta": { es: "Por etiqueta" },
@@ -13333,7 +13348,7 @@ export const DICIONARIO: Traducoes = {
   "Quando a IA abre um atendimento, a pessoa do assunto recebe a tarefa e um aviso no WhatsApp dela, enviado pelo número da clínica.": {
     es: "Cuando la IA abre una atención, la persona del asunto recibe la tarea y un aviso en su WhatsApp, enviado desde el número de la clínica.",
   },
-  "Pedido de atendente e o que não tiver dono": { es: "Pedido de agente y lo que no tenga responsable" },
+  "Conversa que a IA passa para uma pessoa e o que não tiver dono": { es: "Conversación que la IA pasa a una persona y lo que no tenga responsable" },
   "sem WhatsApp: não recebe aviso no celular": { es: "sin WhatsApp: no recibe aviso en el celular" },
   "Não foi possível salvar os responsáveis.": { es: "No se pudieron guardar los responsables." },
   "A pessoa escolhida antes não atende mais; este assunto vai para o padrão.": {
