@@ -24,7 +24,7 @@ export default async function AgentInboxPage() {
       <CabecalhoDaPagina
         titulo={traduzir("Central de avisos", idioma)}
         descricao={traduzir(
-            "O que o assistente passou para a equipe: conexões caídas, tarefas que falharam, atendimentos passados a pessoas.",
+            "O que precisa da atenção da equipe: conexões caídas, tarefas que falharam, conversas que precisam de uma pessoa.",
             idioma,
           )}
       />

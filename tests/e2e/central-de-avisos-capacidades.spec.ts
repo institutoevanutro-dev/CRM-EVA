@@ -65,12 +65,12 @@ test.describe("Central de avisos — o atendimento que saiu sem as ferramentas",
     });
 
     // (1) O RÓTULO. Diz o que aconteceu com o CLIENTE, não o que quebrou por
-    // dentro — `kindLabel` cai em "Aviso do assistente" para kind desconhecido,
+    // dentro — `kindLabel` cai em "Aviso do sistema" para kind desconhecido,
     // então este texto também prova que o kind chegou ao mapa de tradução.
     const aviso = page.getByText("Um atendimento saiu sem as ferramentas que você ligou").first();
     await expect(
       aviso,
-      "kind sem rótulo cairia no genérico 'Aviso do assistente' — o item existiria e não diria nada",
+      "kind sem rótulo cairia no genérico 'Aviso do sistema' — o item existiria e não diria nada",
     ).toBeVisible({ timeout: 30_000 });
 
     // (2) A SEVERIDADE. Atender sem as capacidades configuradas não é recado

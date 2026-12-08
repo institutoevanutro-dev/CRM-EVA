@@ -245,7 +245,13 @@ export function montarPares(
           rotulo: t("Passagens para atendente"),
           valor: cliente.pedidos_de_humano,
           unidade: "contagem",
-          nota: t("Confiança perdida na automação."),
+          // O número conta as atividades `handoff_triggered`, que
+          // `performHumanHandoff` grava por qualquer motivo — inclusive teto de
+          // gasto e passagem feita pela equipe. Não é medida de confiança. E é
+          // piso: a atividade só nasce quando há um negócio do contato para recebê-la.
+          nota: t(
+            "Passagens registradas no negócio do cliente, por qualquer motivo: pedido do cliente, limite de gasto com IA, robô do outro lado ou passagem feita pela equipe. A de contato sem negócio não entra.",
+          ),
         },
         {
           chave: "taxa_de_contorno",

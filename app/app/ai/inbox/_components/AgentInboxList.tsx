@@ -177,7 +177,7 @@ export function AgentInboxList({ canResolve }: { canResolve: boolean }) {
           </p>
           <p className="text-xs text-muted-foreground">
             {tab === "open"
-              ? t("Quando o assistente precisar de você, o aviso aparece aqui.")
+              ? t("Quando algo precisar da atenção da equipe, o aviso aparece aqui.")
               : t("Avisos que você marcar como resolvidos ficam aqui.")}
           </p>
         </div>
