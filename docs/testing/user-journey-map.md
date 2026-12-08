@@ -3069,3 +3069,15 @@ Pedido do André: o atendimento que a IA abre tem de ter DONO, e o dono tem de f
 | J46.10 `[P1]` | Uma pessoa da equipe clica "passar para pessoa" num caso; ou a IA pede pessoa numa conversa já atribuída | O pedido da equipe não vira tarefa nem WhatsApp (fica na Central); o da IA vai a quem já tem a conversa | INVARIANTE (`avisos-ao-responsavel-motor`) |
 
 **O que esta jornada NÃO tem:** WhatsApp real (o receptor faz o papel do WAHA), Safari de verdade, a IA abrindo o caso e pedindo a pessoa (a spec grava as linhas que o motor da IA gravaria), o lembrete de caso parado pela tela e o fechamento da tarefa do pedido de atendente (cobertos nos invariantes `avisos-ao-responsavel-motor` e `avisos-ao-responsavel-fechamento`).
+
+## J47 — O gestor abre o Histórico de alterações `[P1]` (2026-12-07)
+
+Achado da revisão do PR 724: o menu e a tela do Histórico aceitavam o gestor, mas a policy `audit_log_select` só entregava linha ao administrador, e o gestor via a lista vazia, sem erro. Migration 0458; por decisão do André, o gestor vê tudo o que o administrador vê, inclusive o dado pessoal que a auditoria guarda.
+
+| Caso | O que a pessoa faz | Resultado esperado | Situação |
+|---|---|---|---|
+| J47.1 `[P1]` | O gestor entra com e-mail e senha e abre Histórico de alterações | A linha gravada na clínica dele aparece; o estado vazio não aparece | E2E (`historico-do-gestor.spec.ts`, no CI) |
+| J47.2 `[P1]` | Atendente, prestador e leitor; gestor de outra clínica | Não leem a linha desta clínica | INVARIANTE (`historico-visivel-ao-gestor`) |
+| J47.3 `[P1]` | Quem atualiza um banco com a policy antiga | Recebe a do gestor; reaplicar não recria a policy | INVARIANTE (`historico-visivel-ao-gestor`) |
+
+**O que esta jornada NÃO tem:** Safari de verdade e a exportação em CSV clicada pela tela (a rota é a mesma régua, `requireRole("manager")`, e lê pela mesma policy).

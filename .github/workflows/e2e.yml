@@ -706,6 +706,7 @@ jobs:
         biblioteca-de-midias.spec.ts
         cor-da-etapa.spec.ts
         funil-visao-calendario.spec.ts
+        historico-do-gestor.spec.ts
         inbox-aparencia-e-acoes-sob-demanda.spec.ts
         inbox-campo-da-conversa.spec.ts
         inbox-conversa-em-pdf.spec.ts
