@@ -50,6 +50,8 @@ const CANAL = randomUUID();
 const CANAL_RESTRITO = randomUUID();
 const CANAL_VAZIO = randomUUID();
 const CANAL_CAIDO = randomUUID();
+/** Número oficial (só manda modelo) da mesma clínica; só o PADRAO o enxerga. */
+const OFICIAL = randomUUID();
 const ZAP_ERICK = "5527990001201";
 const ZAP_PADRAO = "5527990001202";
 const URL = "https://crm.clinica.test";
@@ -67,17 +69,21 @@ function deps(
 ) {
   const envios: Envio[] = [];
   const registros: string[] = [];
+  /** O número cuja trava (e ritmo) o envio tomou. */
+  const travas: string[] = [];
   const d: DepsDoAviso = {
     db: pool,
     agora: () => opcoes.agora ?? new Date(),
     urlDoApp: URL,
     esperar: async () => {},
     ritmo: {
-      comTrava: async (_org, _canalId, acao) =>
-        acao({
+      comTrava: async (_org, canalId, acao) => {
+        travas.push(canalId);
+        return acao({
           decidir: async () => opcoes.ritmo ?? { liberado: true, esperaMs: 0 },
           registrar: async () => {},
-        }),
+        });
+      },
     },
     enviar: async (org, canal, digitos, texto) => {
       envios.push({ org, canal, digitos, texto });
@@ -96,7 +102,7 @@ function deps(
       },
     },
   };
-  return { d, envios, registros };
+  return { d, envios, registros, travas };
 }
 
 async function conversa(
@@ -105,27 +111,28 @@ async function conversa(
     name: "Vagner Fictício",
     display_name: null,
   },
+  org = ORG,
 ): Promise<{ contato: string; conversa: string }> {
   const contato = randomUUID();
   const id = randomUUID();
   const telefone = `+55279${String(Math.floor(Math.random() * 1e8)).padStart(8, "0")}`;
   await pool.query(
     "insert into contacts(id, organization_id, name, display_name, phone_number) values ($1, $2, $3, $4, $5)",
-    [contato, ORG, nome.name, nome.display_name, telefone],
+    [contato, org, nome.name, nome.display_name, telefone],
   );
   await pool.query(
     `insert into conversations(id, organization_id, contact_id, channel_session_id, status, is_group)
      values ($1, $2, $3, $4, 'open', false)`,
-    [id, ORG, contato, canal],
+    [id, org, contato, canal],
   );
   return { contato, conversa: id };
 }
 
-async function caso(conversaId: string, kind = "clinico"): Promise<string> {
+async function caso(conversaId: string, kind = "clinico", org = ORG): Promise<string> {
   const { rows } = await pool.query<{ id: string }>(
     `insert into agent_cases(organization_id, conversation_id, title, summary, blocker, kind)
      values ($1, $2, $3, 'RESUMO-SIGILOSO', 'BLOQUEIO-SIGILOSO', $4) returning id`,
-    [ORG, conversaId, TITULO, kind],
+    [org, conversaId, TITULO, kind],
   );
   return rows[0]!.id;
 }
@@ -148,7 +155,7 @@ async function statusDoItem(id: string): Promise<string> {
   return rows[0]!.status;
 }
 
-async function avisoDa(origemId: string) {
+async function avisoDa(origemId: string, org = ORG) {
   const { rows } = await pool.query<{
     id: string;
     status: string;
@@ -160,9 +167,52 @@ async function avisoDa(origemId: string) {
   }>(
     `select id, status, erro, tentativas, responsavel_user_id, tarefa_id, proxima_tentativa_em
        from avisos_ao_responsavel where organization_id = $1 and origem_id = $2`,
-    [ORG, origemId],
+    [org, origemId],
   );
   return rows;
+}
+
+async function numeroOficial(org: string, id = randomUUID()) {
+  await pool.query(
+    `insert into channel_sessions(id, organization_id, provider, meta_phone_number_id, status, webhook_secret_encrypted)
+     values ($1, $2, 'meta_cloud', $3, 'WORKING', '\\x00'::bytea)`,
+    [id, org, `motor-${id}`],
+  );
+  return id;
+}
+
+/**
+ * Outra clínica: atende pelo número oficial e tem os números de texto livre
+ * pedidos, criados nesta ordem. O responsável padrão tem WhatsApp salvo.
+ */
+async function clinicaDoOficial(...livres: Array<{ status: string; arquivado: boolean }>) {
+  const org = randomUUID();
+  const membro = randomUUID();
+  await pool.query(
+    "insert into organizations(id,slug,legal_name,display_name) values($1::uuid,$1::text,'Oficial motor','Oficial motor')",
+    [org],
+  );
+  await pool.query("insert into auth.users(id,email) values($1,$2)", [membro, `${membro}@motor.test`]);
+  await pool.query(
+    `insert into user_organizations(user_id, organization_id, role, accepted_at, whatsapp_avisos)
+     values ($1, $2, 'agent', now(), '5527990001205')`,
+    [membro, org],
+  );
+  await pool.query(
+    "insert into responsaveis_por_assunto(organization_id, assunto, user_id) values ($1, 'padrao', $2)",
+    [org, membro],
+  );
+  const numeros: string[] = [];
+  for (const livre of livres) {
+    const id = randomUUID();
+    await pool.query(
+      `insert into channel_sessions(id, organization_id, provider, waha_session_name, status, webhook_secret_encrypted, archived_at)
+       values ($1, $2, 'waha', $3, $4, '\\x00'::bytea, $5)`,
+      [id, org, `motor-${id.slice(0, 8)}`, livre.status, livre.arquivado ? new Date() : null],
+    );
+    numeros.push(id);
+  }
+  return { org, oficial: await numeroOficial(org), livres: numeros };
 }
 
 async function itemDeLembrete(caseId: string): Promise<string> {
@@ -235,15 +285,18 @@ beforeAll(async () => {
       [id, ORG, `motor-${id.slice(0, 8)}`, status],
     );
   }
-  // CANAL_RESTRITO: só o PADRAO enxerga. CANAL_VAZIO: policy sem ninguém.
-  const { rows: politica } = await pool.query<{ id: string }>(
-    "insert into channel_routing_policies(organization_id, channel_session_id) values ($1, $2) returning id",
-    [ORG, CANAL_RESTRITO],
-  );
-  await pool.query(
-    "insert into channel_routing_responsibles(organization_id, policy_id, user_id) values ($1, $2, $3)",
-    [ORG, politica[0]!.id, PADRAO],
-  );
+  await numeroOficial(ORG, OFICIAL);
+  // CANAL_RESTRITO e OFICIAL: só o PADRAO enxerga. CANAL_VAZIO: policy sem ninguém.
+  for (const canal of [CANAL_RESTRITO, OFICIAL]) {
+    const { rows: politica } = await pool.query<{ id: string }>(
+      "insert into channel_routing_policies(organization_id, channel_session_id) values ($1, $2) returning id",
+      [ORG, canal],
+    );
+    await pool.query(
+      "insert into channel_routing_responsibles(organization_id, policy_id, user_id) values ($1, $2, $3)",
+      [ORG, politica[0]!.id, PADRAO],
+    );
+  }
   await pool.query(
     "insert into channel_routing_policies(organization_id, channel_session_id) values ($1, $2)",
     [ORG, CANAL_VAZIO],
@@ -733,6 +786,79 @@ describe("avisos ao responsável — motor", () => {
     const depois = deps({ agora: new Date(Date.now() + 120_000) });
     expect(await entregar(depois.d, ORG, (await avisoDa(id))[0]!.id)).toBe("sem_whatsapp");
     expect(depois.envios).toHaveLength(0);
+  });
+
+  describe("por qual número o aviso sai", () => {
+    it("conversa num número de texto livre: pelo PRÓPRIO número, mesmo não sendo o primeiro da clínica", async () => {
+      const { conversa: cv } = await conversa(CANAL_RESTRITO);
+      const id = await caso(cv);
+      const { d, envios, travas } = deps();
+
+      expect(await processarCasoAberto(d, ORG, id)).toBe("registrado");
+
+      expect(envios.map((e) => e.canal)).toEqual([
+        { provider: "waha", sessionRef: `motor-${CANAL_RESTRITO.slice(0, 8)}` },
+      ]);
+      expect(travas).toEqual([CANAL_RESTRITO]);
+    });
+
+    it("conversa no número oficial (só modelo): pelo primeiro número de texto livre da clínica, com a trava dele; quem recebe segue o número da conversa", async () => {
+      // O número oficial só deixa o PADRAO ver: o caso clínico (do ERICK) vai a ele.
+      const { conversa: cv } = await conversa(OFICIAL);
+      const id = await caso(cv);
+      const { d, envios, travas } = deps();
+
+      expect(await processarCasoAberto(d, ORG, id)).toBe("registrado");
+
+      expect(envios).toHaveLength(1);
+      expect(envios[0]).toMatchObject({
+        digitos: ZAP_PADRAO,
+        canal: { provider: "waha", sessionRef: `motor-${CANAL.slice(0, 8)}` },
+      });
+      expect(travas).toEqual([CANAL]);
+      expect((await avisoDa(id))[0]).toMatchObject({ status: "enviado", responsavel_user_id: PADRAO });
+    });
+
+    it("número oficial com o único número de texto livre caído: o aviso fica pendente e tenta de novo em 1 h", async () => {
+      const c = await clinicaDoOficial({ status: "FAILED", arquivado: false });
+      const id = await caso((await conversa(c.oficial, undefined, c.org)).conversa, "clinico", c.org);
+      const agora = new Date();
+      const { d, envios, travas } = deps({ agora });
+
+      expect(await processarCasoAberto(d, c.org, id)).toBe("registrado");
+
+      const [aviso] = await avisoDa(id, c.org);
+      expect(aviso).toMatchObject({ status: "pendente", erro: "canal_desconectado", tentativas: 1 });
+      expect(aviso!.proxima_tentativa_em.getTime()).toBe(agora.getTime() + 3_600_000);
+      expect(envios).toHaveLength(0);
+      expect(travas).toEqual(c.livres);
+    });
+
+    it("número oficial com um número de texto livre antigo caído e um novo de pé: sai pelo de pé", async () => {
+      const c = await clinicaDoOficial(
+        { status: "FAILED", arquivado: false },
+        { status: "WORKING", arquivado: false },
+      );
+      const id = await caso((await conversa(c.oficial, undefined, c.org)).conversa, "clinico", c.org);
+      const { d, envios, travas } = deps();
+
+      expect(await processarCasoAberto(d, c.org, id)).toBe("registrado");
+
+      expect(envios.map((e) => e.canal.sessionRef)).toEqual([`motor-${c.livres[1]!.slice(0, 8)}`]);
+      expect(travas).toEqual([c.livres[1]]);
+      expect((await avisoDa(id, c.org))[0]).toMatchObject({ status: "enviado" });
+    });
+
+    it("número oficial sem número de texto livre (o único foi arquivado): canal_sem_suporte, nada sai", async () => {
+      const c = await clinicaDoOficial({ status: "WORKING", arquivado: true });
+      const id = await caso((await conversa(c.oficial, undefined, c.org)).conversa, "clinico", c.org);
+      const { d, envios } = deps();
+
+      expect(await processarCasoAberto(d, c.org, id)).toBe("registrado");
+
+      expect((await avisoDa(id, c.org))[0]).toMatchObject({ status: "falhou", erro: "canal_sem_suporte" });
+      expect(envios).toHaveLength(0);
+    });
   });
 
   describe("Enviar teste (Equipe)", () => {

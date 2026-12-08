@@ -19,7 +19,7 @@ Ninguém é avisado no celular de forma confiável, e a Central acumula coisa qu
 | Pergunta | Decisão |
 |---|---|
 | Paciente não respondeu ao follow-up | **Some de vez.** O passo "Avisar a equipe" deixa de existir. |
-| De qual número sai o WhatsApp ao responsável | **Do número da clínica** (o mesmo que atende o paciente). |
+| De qual número sai o WhatsApp ao responsável | **Do número da clínica** que atende o paciente. Se esse número só manda modelo (o oficial), do primeiro número da clínica que manda texto livre (decisão de 08/12, ver item 5). |
 | Como se escolhe o responsável | **Por assunto do caso**, configurado na tela; um **responsável padrão** cobre o resto. |
 | Como o responsável responde ao paciente | **Pelo link do CRM** (o fluxo de caso que já existe); a tarefa fecha sozinha. |
 | Lembrete se não resolver | **No WhatsApp do responsável**, a cada 24 h, até 3 vezes (os números de hoje). |
@@ -36,7 +36,8 @@ Ninguém é avisado no celular de forma confiável, e a Central acumula coisa qu
    prazo de 24 h, ligada ao contato, ao negócio (se houver) e ao caso. **Não** o título do caso (revisão final, A1):
    `crm_tasks` é lida por quase todo papel e o caso só por quem vê a conversa (RLS de `agent_cases`, migration 0319);
    o título fica no caso e no WhatsApp do próprio responsável.
-4. Manda o WhatsApp, pelo número da clínica em que o paciente falou:
+4. Manda o WhatsApp pelo número da clínica em que o paciente falou, ou, se esse número só manda modelo, pelo primeiro
+   número de texto livre da clínica (item 5):
 
    ```
    Atendimento para você (Clínico)
@@ -90,14 +91,24 @@ Regra única: **o que foi entregue no WhatsApp sai da Central; o que não foi, f
 
 - Lembrete de caso parado e aviso de handoff: o aviso continua nascendo na Central (é o que dispara o envio). Quando o
   WhatsApp é entregue, o aviso é resolvido sozinho, com o registro de que foi entregue a quem.
-- Sem responsável, responsável sem WhatsApp cadastrado, número da clínica desconectado ou envio que falhou nas
-  tentativas: nada é resolvido e tudo aparece na Central como hoje.
+- Sem responsável, responsável sem WhatsApp cadastrado, número da clínica desconectado, clínica sem nenhum número de
+  texto livre (conversa no oficial) ou envio que falhou nas tentativas: nada é resolvido e tudo aparece na Central como
+  hoje.
 - Caso novo não tem aviso na Central hoje e continua não tendo; ele aparece em Atendimentos com "Responsável: Erick".
 
 ### 5. Janela e ritmo do WhatsApp
 
 O envio passa pelas mesmas portas de ritmo do canal (1 mensagem a cada 1,2 s + variação; janela do canal, hoje 7h–22h).
 Fora da janela, o aviso espera e sai na abertura da janela. A tarefa é criada na hora, sempre.
+
+**De qual número sai (André, 08/12/2026).** O aviso só sai por número que manda texto livre sem modelo. A conversa num
+número assim usa o próprio número; se ele estiver caído, o aviso espera e tenta de novo. A conversa num número que só
+manda modelo (o oficial da Meta) usa o primeiro número da clínica que manda texto livre, não arquivado: o de pé antes do
+caído, depois o mais antigo — o mesmo critério do "Enviar teste". Sem essa regra, na clínica que atende pelo número
+oficial nenhum aviso chegava ao celular. O ritmo, a janela e a trava passam a ser os do número que envia; quem recebe
+continua decidido pelo número da conversa (inclusive a restrição de quem enxerga cada número). Se a clínica só tem
+número de texto livre caído, o aviso espera e tenta de novo; se não tem nenhum, `canal_sem_suporte`, e Casos diz "não
+avisado: este canal não envia avisos".
 
 ### 6. Mensagem que chega do número de alguém da equipe
 

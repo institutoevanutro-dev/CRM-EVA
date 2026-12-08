@@ -47,6 +47,17 @@ describe("ehNumeroDeAvisoDaEquipe", () => {
     expect(b.filtros).toContainEqual(["is", "revoked_at", null]);
   });
 
+  it("a lista é da organização, não do número que recebe: o 'ok' chega ao número de texto livre que mandou o aviso da conversa no oficial", async () => {
+    const b = banco({ data: [{ whatsapp_avisos: "5527990002201", role: "agent" }], error: null });
+    expect(await ehNumeroDeAvisoDaEquipe(b.cliente, "org-1", "+5527990002201")).toBe(true);
+    expect(b.filtros.map(([op, coluna]) => `${op}:${coluna}`).sort()).toEqual([
+      "eq:organization_id",
+      "in:role",
+      "is:revoked_at",
+      "not:whatsapp_avisos",
+    ]);
+  });
+
   it("número salvo de quem NÃO atende (rebaixado a viewer) não é descartado: é o critério do motor", async () => {
     const b = banco({ data: [{ whatsapp_avisos: "5527990002201", role: "viewer" }], error: null });
     expect(await ehNumeroDeAvisoDaEquipe(b.cliente, "org-1", "+5527990002201")).toBe(false);
