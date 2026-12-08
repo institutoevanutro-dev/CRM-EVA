@@ -225,6 +225,11 @@ export async function GET(req: NextRequest): Promise<Response> {
     .eq("organization_id", activeOrg.orgId)
     .eq("kind", "at")
     .eq("job_kind", "followup_turn")
+    // O passo de fluxo re-agendado (janela fechada, espera do porteiro) também
+    // é `followup_turn` `at`, e já aparece pela inscrição. Listado aqui, virava
+    // uma "promessa" fantasma cujo Cancelar deixava o turno sem fechar, e o
+    // dead-man matava a inscrição. Mesmo filtro de `retorno-segura-o-fluxo.ts`.
+    .is("payload->>followup_enrollment_id", null)
     .order("next_run_at", { ascending: true, nullsFirst: false })
     .order("id", { ascending: true })
     .limit(limit + 1);
