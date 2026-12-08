@@ -26,6 +26,7 @@ import {
   agendaRetorno,
   cancelaRetorno,
   listaRetornos,
+  PASSO_DE_FLUXO_NO_PAYLOAD,
   situacaoDoRetorno,
   type AgendaRetornoInput,
   type ResultadoDoAgendamento,
@@ -73,11 +74,17 @@ function paraRetorno(row: LinhaDeCron): RetornoAgendado {
  * Os filtros `kind='at'` + `job_kind='followup_turn'` estão em TODA query de
  * propósito: `cron_jobs` também guarda watchdog e flywheel, e um cancelamento
  * que alcançasse a linha errada desligaria um mecanismo que ninguém pediu para
- * desligar — silenciosamente, porque a tabela é a mesma.
+ * desligar — silenciosamente, porque a tabela é a mesma. Pelo mesmo motivo,
+ * toda query exclui o passo de fluxo re-agendado (`PASSO_DE_FLUXO_NO_PAYLOAD`).
  */
 export function criaRetornoDbSupabase(admin: SupabaseClient): RetornoDb {
   const base = () =>
-    admin.from("cron_jobs").select(COLUNAS).eq("kind", "at").eq("job_kind", "followup_turn");
+    admin
+      .from("cron_jobs")
+      .select(COLUNAS)
+      .eq("kind", "at")
+      .eq("job_kind", "followup_turn")
+      .is(PASSO_DE_FLUXO_NO_PAYLOAD, null);
 
   return {
     async buscaRetornoVivo(orgId, contactId) {
@@ -140,6 +147,9 @@ export function criaRetornoDbSupabase(admin: SupabaseClient): RetornoDb {
         })
         .eq("organization_id", orgId)
         .eq("id", retornoId)
+        .eq("kind", "at")
+        .eq("job_kind", "followup_turn")
+        .is(PASSO_DE_FLUXO_NO_PAYLOAD, null)
         .eq("enabled", true)
         .select("id");
       if (error) throw new Error(`retorno_cancel_failed: ${error.message}`);

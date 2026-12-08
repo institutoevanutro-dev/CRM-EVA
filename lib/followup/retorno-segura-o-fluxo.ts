@@ -37,6 +37,8 @@
  */
 import type { SupabaseClient } from "@supabase/supabase-js";
 
+import { PASSO_DE_FLUXO_NO_PAYLOAD } from "./retorno";
+
 /**
  * Menor espera depois de um retorno, qualquer que seja o gatilho do fluxo. É a
  * proteção da issue #2907: com gatilho de 40 min, o retorno saiu às 18:56 e o
@@ -68,7 +70,7 @@ function retornos(admin: SupabaseClient, orgId: string) {
     .eq("kind", "at")
     .eq("job_kind", "followup_turn")
     .is("cancelled_at", null)
-    .is("payload->>followup_enrollment_id", null);
+    .is(PASSO_DE_FLUXO_NO_PAYLOAD, null);
 }
 
 const vivos = (admin: SupabaseClient, orgId: string) => retornos(admin, orgId).eq("enabled", true);

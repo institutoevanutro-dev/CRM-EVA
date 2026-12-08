@@ -26,7 +26,7 @@ import type { NextRequest } from "next/server";
 
 import { ok, fail } from "@/lib/api/wrappers";
 import { requireRole } from "@/lib/auth/require-role";
-import { situacaoDoRetorno } from "@/lib/followup/retorno";
+import { PASSO_DE_FLUXO_NO_PAYLOAD, situacaoDoRetorno } from "@/lib/followup/retorno";
 import { createClient } from "@/lib/supabase/server";
 import { rotuloDoContato } from "@/lib/contacts/rotulo-do-contato";
 import { traduzir } from "@/lib/i18n/dicionario";
@@ -228,8 +228,8 @@ export async function GET(req: NextRequest): Promise<Response> {
     // O passo de fluxo re-agendado (janela fechada, espera do porteiro) também
     // é `followup_turn` `at`, e já aparece pela inscrição. Listado aqui, virava
     // uma "promessa" fantasma cujo Cancelar deixava o turno sem fechar, e o
-    // dead-man matava a inscrição. Mesmo filtro de `retorno-segura-o-fluxo.ts`.
-    .is("payload->>followup_enrollment_id", null)
+    // dead-man matava a inscrição. O filtro é o de `lib/followup/retorno.ts`.
+    .is(PASSO_DE_FLUXO_NO_PAYLOAD, null)
     .order("next_run_at", { ascending: true, nullsFirst: false })
     .order("id", { ascending: true })
     .limit(limit + 1);
