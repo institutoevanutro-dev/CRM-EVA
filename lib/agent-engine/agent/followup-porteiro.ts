@@ -69,8 +69,10 @@
  * com o motivo. Um fluxo de silêncio ativo com essa etiqueta nos segmentos o
  * pega numa varredura seguinte, se o silêncio dele ainda couber no tempo desse
  * fluxo (até `FOLLOWUP_SILENCIO_ATRASO_MAXIMO_HORAS` além do limiar dele, sem
- * retroativo). Quando nenhum outro fluxo de silêncio ativo usa a etiqueta, o
- * motivo diz isso: a passagem é configuração do dono, e a falha dela aparece.
+ * retroativo) e se um agente publicado com follow-up habilitado o escolheu (o
+ * gate da varredura). Quando nenhum outro fluxo assim usa a etiqueta, o motivo
+ * diz isso: a passagem é configuração do dono, e a falha dela aparece. Se a
+ * consulta desse aviso falhar, a recusa segue sem ele.
  * Falha ao pôr a etiqueta NÃO é falha de leitura: a leitura já disse "fora do
  * público", e sair o passo seria o defeito que o campo existe para evitar. Ela
  * lança como qualquer erro de banco do turno, e a fila tenta de novo.
@@ -290,14 +292,14 @@ export function textoDaRecusaDoPorteiro(motivo: string): string {
 
 /**
  * A recusa por público: o motivo do agente e, quando houve, a etiqueta que o
- * contato recebeu. `semFluxo`: nenhum outro fluxo de silêncio ativo usa a
+ * contato recebeu. `semFluxo`: nenhum outro fluxo que a varredura arme usa a
  * etiqueta, e a equipe precisa saber que ela não leva o contato a lugar nenhum.
  */
 export function textoForaDoPublico(motivo: string, etiqueta: string | null, semFluxo = false): string {
   const base = textoDaRecusaDoPorteiro(`o contato está fora do público deste fluxo (${motivo})`);
   if (!etiqueta) return `${base}.`;
   return semFluxo
-    ? `${base}; recebeu a etiqueta "${etiqueta}", mas nenhum outro fluxo de silêncio ativo usa essa etiqueta nos segmentos.`
+    ? `${base}; recebeu a etiqueta "${etiqueta}", mas nenhum outro fluxo de silêncio ativo, escolhido num agente publicado com follow-up habilitado, usa essa etiqueta nos segmentos.`
     : `${base}; recebeu a etiqueta "${etiqueta}".`;
 }
 
@@ -305,7 +307,9 @@ export function textoForaDoPublico(motivo: string, etiqueta: string | null, semF
  * Algum OUTRO fluxo de silêncio ativo da organização tem esta etiqueta nos
  * segmentos? Lido com a MESMA régua da varredura (`loadActiveSilencePointers`):
  * ponteiro ativo com versão, gatilho que passa no `triggerConfigSchema`, cada
- * segmento pela `normalizarTag`. Não garante a passagem (o silêncio ainda tem de
+ * segmento pela `normalizarTag`, e o gate do agente
+ * (`isPointerEnabledForAutomaticTrigger`: um agente publicado com follow-up
+ * habilitado escolheu o fluxo). Não garante a passagem (o silêncio ainda tem de
  * caber no tempo do outro fluxo), mas o "não" é certo: sem nenhum, a etiqueta
  * não leva o contato a lugar nenhum.
  */
@@ -320,7 +324,15 @@ export async function algumFluxoUsaAEtiqueta(
         and p.status = 'active'
         and p.active_version_id is not null
         and p.id is distinct from (select e.pointer_id from followup_enrollments e
-                                    where e.organization_id = $1 and e.id = $2)`,
+                                    where e.organization_id = $1 and e.id = $2)
+        -- O gate da varredura (agent-followup-gate.ts): sem agente publicado
+        -- com follow-up habilitado escolhendo este fluxo, ele não arma.
+        and exists (select 1 from ai_agent_versions v
+                     where v.organization_id = p.organization_id
+                       and v.status = 'published'
+                       and v.followup->'enabled' = 'true'::jsonb
+                       and jsonb_typeof(v.followup->'flow_pointer_ids') = 'array'
+                       and v.followup->'flow_pointer_ids' ? p.id::text)`,
     [input.organizationId, input.enrollmentId],
   );
   return rows.some((r) => {

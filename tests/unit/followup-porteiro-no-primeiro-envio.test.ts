@@ -20,7 +20,8 @@
  *    contato não é desse público → nada sai, e ele recebe a etiqueta
  *    configurada para um fluxo dela o pegar. A marca vale mesmo sem `enviar`
  *    na resposta (lê-la como ilegível levaria à falha aberta, que envia), e o
- *    motivo avisa quando nenhum outro fluxo de silêncio ativo usa a etiqueta.
+ *    motivo avisa quando nenhum outro fluxo que a varredura arme usa a etiqueta
+ *    (se essa consulta falhar, a recusa segue sem o aviso).
  *
  * Toda conversa daqui é inventada.
  */
@@ -113,6 +114,8 @@ function fakePool(
     etiquetaFalha?: boolean;
     /** `trigger_config` dos OUTROS fluxos ativos; ausente = um fluxo de silêncio com a etiqueta. */
     outrosFluxos?: unknown[];
+    /** A consulta dos outros fluxos falha (banco fora do ar). */
+    outrosFluxosFalha?: boolean;
   } = {},
 ) {
   const query = vi.fn(async (sql: string, _params?: unknown[]): Promise<{ rows: Array<Record<string, unknown>>; rowCount?: number }> => {
@@ -130,6 +133,7 @@ function fakePool(
       return { rows: [{ resultado: { tags: ['retomada', e.etiqueta], adicionadas: [e.etiqueta] }, evento: 'evento-1' }] };
     }
     if (sql.includes('p.id is distinct from')) {
+      if (e.outrosFluxosFalha) throw new Error('banco indisponível');
       const outros = e.outrosFluxos ?? [{ kind: 'silence', params: { threshold_minutes: 240, segments: [e.etiqueta] } }];
       return { rows: outros.map((trigger_config) => ({ trigger_config })) };
     }
@@ -549,6 +553,15 @@ describe('worker: o público do fluxo (opcional, configurado pelo dono)', () => 
     expect(resultado(d.complete)).toEqual({ kind: 'skipped', reason: textoForaDoPublico('é para uma criança', 'infantil') });
   });
 
+  it('a consulta dos outros fluxos falhou: a recusa segue sem o aviso, sem relançar (o aviso não vale outra leitura)', async () => {
+    veredito({ enviar: false, fora_do_publico: true, motivo: 'é para uma criança' });
+    const d = deps();
+    const pool = fakePool({ publico: PUBLICO, etiqueta: 'infantil', outrosFluxosFalha: true });
+    await criarHandler(d.deps)(job({ fixed_body: 'Oi' }), pool, ctx);
+    expect(d.send).not.toHaveBeenCalled();
+    expect(resultado(d.complete)).toEqual({ kind: 'skipped', reason: textoForaDoPublico('é para uma criança', 'infantil') });
+  });
+
   it('falhar ao pôr a etiqueta NÃO abre: lança como erro de banco, e nada sai nem na última tentativa', async () => {
     veredito({ enviar: false, fora_do_publico: true, motivo: 'é para uma criança' });
     const d = deps();
@@ -645,7 +658,7 @@ describe('peças puras do porteiro', () => {
       'O agente leu a conversa e não enviou: o contato está fora do público deste fluxo (é para uma criança); recebeu a etiqueta "infantil".',
     );
     expect(textoForaDoPublico('é para uma criança', 'infantil', true)).toBe(
-      'O agente leu a conversa e não enviou: o contato está fora do público deste fluxo (é para uma criança); recebeu a etiqueta "infantil", mas nenhum outro fluxo de silêncio ativo usa essa etiqueta nos segmentos.',
+      'O agente leu a conversa e não enviou: o contato está fora do público deste fluxo (é para uma criança); recebeu a etiqueta "infantil", mas nenhum outro fluxo de silêncio ativo, escolhido num agente publicado com follow-up habilitado, usa essa etiqueta nos segmentos.',
     );
     expect(textoForaDoPublico('é para uma criança', null)).toBe(
       'O agente leu a conversa e não enviou: o contato está fora do público deste fluxo (é para uma criança).',

@@ -487,7 +487,7 @@ export function TriggerConfigControl({ flowId, triggerConfig }: Props) {
                   onChange={(e) => setForm((f) => ({ ...f, etiquetaForaDoPublico: e.target.value.replace(/,/g, "") }))}
                 />
                 <p className="text-xs text-muted-foreground">
-                  {t("O contato recebe esta etiqueta. Um fluxo de silêncio ativo com ela nos segmentos o pega quando o silêncio do contato está entre o tempo desse fluxo e 24 horas a mais, e só se o contato calou depois de esse fluxo entrar no ar. Dê a ele um tempo igual ou maior que o deste. Se nenhum fluxo ativo usar a etiqueta, o motivo na fila avisa.")}
+                  {t("O contato recebe esta etiqueta. Um fluxo de silêncio ativo com ela nos segmentos, escolhido num agente publicado com follow-up habilitado, o pega quando o silêncio do contato está entre o tempo desse fluxo e 24 horas a mais, e só se o contato calou depois de esse fluxo entrar no ar. Dê a ele um tempo igual ou maior que o deste. Se nenhum fluxo assim usar a etiqueta, o motivo na fila avisa.")}
                 </p>
               </div>
             </>

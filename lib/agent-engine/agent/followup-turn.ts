@@ -1180,8 +1180,18 @@ async function porteiroDoPrimeiroEnvio(
         boundary: parseServiceBoundary(job.payload.service_boundary),
       });
       // A passagem para outro fluxo é configuração do dono: sem nenhum fluxo
-      // ativo com a etiqueta, o motivo diz que ela não leva a lugar nenhum.
-      semFluxo = etiquetado && !(await algumFluxoUsaAEtiqueta(pool, { organizationId: target.tenantId, enrollmentId, etiqueta }));
+      // que a varredura arme com a etiqueta, o motivo diz que ela não leva a
+      // lugar nenhum. Só o aviso depende desta consulta: se ela falha, a recusa
+      // segue sem ele (relançar faria a fila pagar outra leitura por um aviso).
+      if (etiquetado) {
+        try {
+          semFluxo = !(await algumFluxoUsaAEtiqueta(pool, { organizationId: target.tenantId, enrollmentId, etiqueta }));
+        } catch (err) {
+          log.warn('porteiro do follow-up: não deu para conferir se outro fluxo usa a etiqueta; a recusa segue sem o aviso', {
+            erro: err instanceof Error ? err.message : String(err),
+          });
+        }
+      }
     }
     log.info('primeiro envio do follow-up de silêncio barrado: contato fora do público do fluxo');
     return { kind: 'recusa', reason: textoForaDoPublico(veredito.motivo, etiquetado ? etiqueta : null, semFluxo) };
