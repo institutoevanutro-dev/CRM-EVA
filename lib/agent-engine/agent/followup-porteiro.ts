@@ -43,6 +43,20 @@
  *  2. o passo fixo nunca dependeu de IA: fechar faria uma falta de crédito ou
  *     uma queda do provedor calar todo antirresfriamento da organização;
  *  3. o pior caso da falha aberta é o comportamento de antes, e visível.
+ * Provedor sem crédito também não melhora tentando: sem a leitura, o passo sai
+ * na hora, em vez de a fila segurá-lo horas esperando a recarga.
+ *
+ * ═══ FECHADO × PROMESSA (revisão de 08/12/2026) ═══
+ *
+ * A recusa ENCERRA a inscrição, e nada mais vai atrás do contato naquele
+ * silêncio (o episódio é por ponteiro). Por isso só recusa o que está FECHADO:
+ * horário marcado, pagamento feito ou comprovante enviado. Promessa ("vou dar
+ * retorno", "te pago amanhã", "a equipe vai ligar", "me chama outro dia") é o
+ * lead que o antirresfriamento existe para retomar: no prazo, o porteiro ADIA o
+ * envio (o mesmo adiamento da janela de horário) e lê a conversa de novo no
+ * momento combinado, ou 24 h depois da promessa sem data; vencida, é silêncio
+ * comum e a mensagem sai. Cada espera vai de 1 h a 7 dias, e o porteiro não
+ * espera além de 30 dias desde a inscrição: passado isso, a mensagem sai.
  */
 import type pg from 'pg';
 
@@ -67,7 +81,21 @@ export async function porteiroPendente(
   db: Queryable,
   input: { organizationId: string; enrollmentId: string; jobId: string },
 ): Promise<boolean> {
-  const { rows } = await db.query<{ porteiro_pendente: boolean | null }>(
+  return (await porteiroDaInscricao(db, input)) !== null;
+}
+
+/** O que o porteiro lê da inscrição, quando é a vez dele. */
+export interface InscricaoDoPorteiro {
+  /** `started_at`: conta o teto das esperas por promessa. */
+  inscritaEm: Date | null;
+}
+
+/** `porteiroPendente` com o que o turno precisa: `null` quando o porteiro não lê. */
+export async function porteiroDaInscricao(
+  db: Queryable,
+  input: { organizationId: string; enrollmentId: string; jobId: string },
+): Promise<InscricaoDoPorteiro | null> {
+  const { rows } = await db.query<{ porteiro_pendente: boolean | null; inscrita_em?: string | Date | null }>(
     `select p.trigger_config->>'kind' = 'silence'
             and not exists (select 1 from followup_enrollment_events ev
                              where ev.organization_id = e.organization_id
@@ -75,36 +103,79 @@ export async function porteiroPendente(
                                and ev.event_type = 'action_sent')
             and not exists (select 1 from send_ledger l
                              where l.organization_id = e.organization_id
-                               and l.job_id = $3) as porteiro_pendente
+                               and l.job_id = $3) as porteiro_pendente,
+            e.started_at as inscrita_em
        from followup_enrollments e
        join followup_flow_pointers p on p.id = e.pointer_id and p.organization_id = e.organization_id
       where e.organization_id = $1 and e.id = $2`,
     [input.organizationId, input.enrollmentId, input.jobId],
   );
-  return rows[0]?.porteiro_pendente === true;
+  const linha = rows[0];
+  if (linha?.porteiro_pendente !== true) return null;
+  return { inscritaEm: linha.inscrita_em ? new Date(linha.inscrita_em) : null };
+}
+
+/**
+ * A leitura do porteiro tem janela própria, no mínimo esta: a confirmação do
+ * horário pode estar umas mensagens atrás, e o contexto do turno (20 mensagens,
+ * 1.000 tokens por padrão) a cortava. Uma instalação com contexto maior fica com o dela.
+ */
+export const PORTEIRO_HISTORICO_MINIMO = 40;
+export const PORTEIRO_TOKENS_MINIMOS = 4_000;
+
+/** Cada espera por promessa: de 1 h (não reler em laço) a 7 dias. */
+export const ESPERA_MINIMA_HORAS = 1;
+export const ESPERA_MAXIMA_HORAS = 7 * 24;
+/** Teto de todas as esperas, contado da inscrição: depois dele, a mensagem sai. */
+export const ESPERA_TOTAL_MAXIMA_DIAS = 30;
+/** O `reason` do adiamento (`action_deferred`) quando quem adia é o porteiro. */
+export const MOTIVO_DA_ESPERA_DO_PORTEIRO = 'porteiro_espera';
+
+/**
+ * Quando ler de novo: daqui a `esperarHoras`, sem passar do teto contado da
+ * inscrição. `null` = o teto já venceu, e a mensagem sai.
+ */
+export function quandoLerDeNovo(esperarHoras: number, inscritaEm: Date | null, agora: Date): Date | null {
+  const teto = (inscritaEm ?? agora).getTime() + ESPERA_TOTAL_MAXIMA_DIAS * 24 * 3_600_000;
+  if (teto <= agora.getTime()) return null;
+  return new Date(Math.min(agora.getTime() + esperarHoras * 3_600_000, teto));
 }
 
 const INSTRUCAO = [
   'Você é o porteiro de um follow-up automático (NÃO responde ao contato).',
   'A conversa abaixo ficou em silêncio, e um follow-up de retomada vai mandar agora a PRIMEIRA mensagem dele.',
   'Essa mensagem foi preparada de antemão (texto, imagem ou modelo) para reaquecer quem parou de responder: ela não sabe nada do que foi conversado.',
-  'Decida se ela ainda faz sentido. Nas mensagens, "inbound" é o contato e "outbound" é a empresa (a equipe, pelo celular ou por outra plataforma, ou o assistente).',
+  'Decida se ela faz sentido agora. Nas mensagens, "inbound" é o contato e "outbound" é a empresa (a equipe, pelo celular ou por outra plataforma, ou o assistente). Compare a hora de cada mensagem com o "Agora" abaixo.',
   '',
-  'NÃO envie quando a conversa mostra que:',
+  'NÃO envie só quando a conversa mostra algo FECHADO:',
   '- o contato já marcou um horário (a empresa confirmou data e hora, ou o contato aceitou um horário oferecido);',
-  '- o contato está no meio de um pagamento (pediu ou recebeu link, chave Pix ou dados para pagar; mandou ou ficou de mandar o comprovante);',
-  '- o contato e a empresa combinaram o próximo passo (a equipe vai ligar ou responder, o contato vai dar retorno, vai passar no local, pediu para falar outro dia).',
-  'Envie quando o contato só parou de responder sem nada fechado nem combinado: é para isso que o follow-up existe. Na dúvida, envie.',
+  '- o contato já pagou ou já mandou o comprovante.',
   '',
-  'Responda SOMENTE com JSON, sem explicação: {"enviar": true ou false, "motivo": "<frase curta em português para a equipe ler, sem nomes, telefones nem valores>"}.',
+  'ESPERE quando há uma PROMESSA que ainda não venceu: o contato ficou de pagar, de mandar o comprovante, de dar retorno ou de passar no local, pediu para falar em outro dia, ou a equipe ficou de ligar ou de responder.',
+  '- com dia ou hora combinados, espere até passar esse momento;',
+  '- sem data, espere até completar 24 horas desde a promessa.',
+  'Promessa que já venceu sem acontecer é silêncio comum: envie.',
+  '',
+  'Envie quando o contato só parou de responder, sem nada fechado nem promessa no prazo: é para isso que o follow-up existe. Na dúvida, envie.',
+].join('\n');
+
+const MOTIVO = '"motivo": "<frase curta em português para a equipe ler, sem nomes, telefones nem valores>"';
+
+const FORMATO = [
+  'Responda SOMENTE com JSON, sem explicação, em uma destas formas:',
+  `- enviar: {"enviar": true, ${MOTIVO}}`,
+  `- algo fechado: {"enviar": false, ${MOTIVO}}`,
+  `- promessa no prazo: {"enviar": false, "esperar_horas": <horas a partir de agora até ler de novo>, ${MOTIVO}}`,
 ].join('\n');
 
 export function buildPorteiroMessage(context: LeadContext, now: Date, fuso: string): string {
-  return [INSTRUCAO, '', renderAgora(now, fuso), '', '## A conversa (contato + últimas mensagens)', JSON.stringify(context)].join('\n');
+  return [INSTRUCAO, '', FORMATO, '', renderAgora(now, fuso), '', '## A conversa (contato + últimas mensagens)', JSON.stringify(context)].join('\n');
 }
 
 export interface VereditoDoPorteiro {
   enviar: boolean;
+  /** Promessa no prazo: horas até ler de novo, já entre o mínimo e o máximo. `null` = sem espera. */
+  esperarHoras: number | null;
   motivo: string;
 }
 
@@ -113,14 +184,26 @@ const MOTIVO_MAX = 200;
 
 /**
  * `enviar` tem de ser booleano de verdade: "false" em texto, ou nada, é `null`
- * e o turno tenta de novo (nunca adivinha um veredito). O motivo é acessório:
- * ausente, o veredito vale com uma frase genérica.
+ * e o turno tenta de novo (nunca adivinha um veredito). `esperar_horas` só vale
+ * com `enviar: false`: ausente, nulo ou zero é "algo fechado"; número positivo é
+ * a espera, trazida para o intervalo aceito; qualquer outra coisa é ilegível,
+ * como o `enviar` em texto. O motivo é acessório: ausente, o veredito vale com
+ * uma frase genérica.
  */
 export function parseVereditoDoPorteiro(text: string): VereditoDoPorteiro | null {
   const obj = extrairObjetoJsonDoTexto(text);
   if (obj === null || typeof obj.enviar !== 'boolean') return null;
+  const esperarHoras = obj.enviar ? null : horasDeEspera(obj.esperar_horas);
+  if (esperarHoras === undefined) return null;
   const motivo = typeof obj.motivo === 'string' ? obj.motivo.trim().slice(0, MOTIVO_MAX) : '';
-  return { enviar: obj.enviar, motivo: motivo || 'o agente não explicou' };
+  return { enviar: obj.enviar, esperarHoras, motivo: motivo || 'o agente não explicou' };
+}
+
+/** `null` = sem espera; `undefined` = ilegível; número = horas no intervalo aceito. */
+function horasDeEspera(cru: unknown): number | null | undefined {
+  if (cru === undefined || cru === null || cru === 0) return null;
+  if (typeof cru !== 'number' || !Number.isFinite(cru) || cru < 0) return undefined;
+  return Math.min(Math.max(cru, ESPERA_MINIMA_HORAS), ESPERA_MAXIMA_HORAS);
 }
 
 /** O que a inscrição recusada mostra: `cancel_reason`, evento `turn_skipped` e a fila. */

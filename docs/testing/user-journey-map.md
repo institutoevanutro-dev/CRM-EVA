@@ -423,6 +423,32 @@ pelo critério que já estava escrito lá: decisão humana não colapsa.
 
 ---
 
+## J9d — O primeiro follow-up de silêncio lê a conversa antes de sair `[P1]` (2026-12-08)
+
+Contexto do código: `lib/agent-engine/agent/followup-porteiro.ts` (o porteiro) e
+`porteiroDoPrimeiroEnvio` em `lib/agent-engine/agent/followup-turn.ts`. Achado
+medido numa clínica em 07/12/2026: o antirresfriamento mandou a primeira mensagem
+a quem a equipe tinha acabado de agendar pelo celular e a quem pagava a taxa. A
+revisão de 08/12/2026 separou o fechado da promessa: recusar encerra a inscrição,
+e promessa é o lead que o follow-up existe para retomar.
+
+| # | Caso | Expectativa | Resultado |
+|---|------|-------------|-----------|
+| J9d.1 | A equipe confirmou data e hora, ou o contato aceitou um horário | nada sai; a inscrição encerra com "O agente leu a conversa e não enviou: …" na fila e no histórico | PASS (unit, modelo simulado) |
+| J9d.2 | O contato já pagou ou mandou o comprovante | nada sai; encerra com o motivo | PASS (unit, modelo simulado) |
+| J9d.3 | Promessa no prazo: o contato ficou de pagar ou de dar retorno, pediu outro dia; a equipe ficou de ligar | nada sai agora; o envio é adiado e o agente lê de novo na hora combinada (sem data, 24 h depois da promessa); cada espera de 1 h a 7 dias, nunca além de 30 dias desde a inscrição | PASS (unit, modelo simulado) |
+| J9d.4 | Promessa vencida, ou o contato só parou de responder | sai como antes | PASS (unit, modelo simulado) |
+| J9d.5 | A leitura falha (provedor fora do ar ou sem crédito, orçamento esgotado, resposta ilegível) | tenta de novo enquanto há tentativa; sem crédito, orçamento ou na última tentativa, sai como antes e o histórico diz "sem ler a conversa antes" | PASS (unit) |
+| J9d.6 | Pela tela: o motivo na coluna "Nó atual / Motivo" e a espera no histórico | aparecem | NÃO RODADO (sem Playwright; rota e histórico por unit) |
+
+**Limite declarado:** o julgamento de um modelo de verdade (fechado × promessa ×
+silêncio) não foi medido: os testes simulam a resposta do modelo. Os nós antes do
+primeiro envio (mover etapa, etiqueta) rodam também para quem o porteiro recusa, e
+uma inscrição criada por regra de automação ou pela API num fluxo de silêncio
+também passa pela leitura.
+
+---
+
 ## J9c — A sequência por silêncio não recomeça sozinha `[P1]` (2026-10-06)
 
 Contexto do código: `lib/followup/silence-sweep.ts` (varredura a cada minuto) e a

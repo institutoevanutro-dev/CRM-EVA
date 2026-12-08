@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto";
 import { afterAll, describe, expect, it } from "vitest";
 import pg from "pg";
 
-import { porteiroPendente } from "@/lib/agent-engine/agent/followup-porteiro";
+import { porteiroDaInscricao, porteiroPendente } from "@/lib/agent-engine/agent/followup-porteiro";
 import { criarOrigemDeFollowup } from "./followup-service-origin";
 
 /**
@@ -73,6 +73,12 @@ describe("porteiroPendente — contra o baseline", () => {
   it("silêncio, nada enviado e nada começado: lê a conversa", async () => {
     const c = await cenario(SILENCIO);
     expect(await porteiroPendente(pool, c.ids)).toBe(true);
+  });
+
+  it("devolve o started_at da inscrição: é dele que conta o teto das esperas por promessa", async () => {
+    const c = await cenario(SILENCIO);
+    await pool.query(`update followup_enrollments set started_at = '2026-11-20T12:00:00Z' where organization_id = $1 and id = $2`, [c.org, c.inscricao]);
+    expect(await porteiroDaInscricao(pool, c.ids)).toEqual({ inscritaEm: new Date("2026-11-20T12:00:00Z") });
   });
 
   it("depois do primeiro action_sent da inscrição, não lê mais", async () => {

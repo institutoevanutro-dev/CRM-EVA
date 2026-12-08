@@ -3487,6 +3487,15 @@ export const DICIONARIO: Traducoes = {
   "O follow-up trava no mesmo passo: o cliente respondeu, mas o fluxo não segue para lugar nenhum.": {
     es: "El seguimiento se traba en el mismo paso: el cliente respondió, pero el flujo no avanza a ningún lado.",
   },
+  "Ler a conversa antes do primeiro follow-up": {
+    es: "Leer la conversación antes del primer seguimiento",
+  },
+  "Antes da primeira mensagem de um follow-up de silêncio, lê a conversa: não envia quando o cliente já marcou horário ou já pagou, e espera quando há uma promessa no prazo, para ler de novo na hora combinada.": {
+    es: "Antes del primer mensaje de un seguimiento por silencio, lee la conversación: no envía cuando el cliente ya reservó un horario o ya pagó, y espera cuando hay una promesa dentro del plazo, para volver a leer a la hora acordada.",
+  },
+  "A primeira mensagem do follow-up sai sem ler a conversa, como antes, e o evento do envio diz que a leitura falhou.": {
+    es: "El primer mensaje del seguimiento sale sin leer la conversación, como antes, y el evento del envío dice que la lectura falló.",
+  },
   "Escolher a hora do follow-up": {
     es: "Elegir la hora del seguimiento",
   },
@@ -6995,6 +7004,10 @@ export const DICIONARIO: Traducoes = {
   "a janela estava fechada": { es: "la ventana estaba cerrada" },
   "a janela estava fechada; envia em {ate}": { es: "la ventana estaba cerrada; envía el {ate}" },
   "Adiado: a equipe ainda vai responder um caso aberto": { es: "Pospuesto: el equipo aún va a responder un caso abierto" },
+  "Esperou: o agente leu a conversa e viu uma promessa no prazo": {
+    es: "Esperó: el agente leyó la conversación y vio una promesa dentro del plazo",
+  },
+  "lê a conversa de novo em {ate}": { es: "vuelve a leer la conversación el {ate}" },
   "envia em {ate}": { es: "envía el {ate}" },
   "Segurou o fluxo por causa de um retorno agendado": { es: "Frenó el flujo por un regreso programado" },
   "volta a andar em {ate}, depois do retorno": { es: "vuelve a avanzar el {ate}, después del regreso" },

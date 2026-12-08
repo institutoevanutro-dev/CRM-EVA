@@ -7,9 +7,12 @@
  * taxa. Nada no banco dizia isso; só a conversa. Aqui se prende, no turno do
  * worker, que o primeiro envio de silêncio lê a conversa antes de sair:
  *
- *  - a equipe confirmou o agendamento → nada sai, e o motivo vai à inscrição;
- *  - o contato está pagando a taxa → nada sai;
- *  - silêncio comum, nada combinado → sai como hoje;
+ *  - algo FECHADO (a equipe confirmou o agendamento, o contato já pagou) → nada
+ *    sai, e o motivo encerra a inscrição;
+ *  - PROMESSA no prazo (o contato ficou de mandar o comprovante, a equipe ficou
+ *    de ligar) → nada sai agora: o envio é adiado e a conversa é lida de novo na
+ *    hora combinada, sem passar do teto contado da inscrição;
+ *  - promessa vencida ou silêncio comum → sai como hoje;
  *  - a leitura falhou → a fila tenta de novo; na última tentativa (ou com erro
  *    que não melhora tentando) o passo sai como antes, marcado `sem_leitura`.
  *
@@ -25,11 +28,15 @@ import type * as BeforeSendModule from '@/lib/agent-engine/guardrails/before-sen
 import type { LeadContext, LeadContextMessage } from '@/lib/agent-engine/edge/crm/get-lead-context';
 import type { JobRow } from '@/lib/agent-engine/queue/queue';
 import {
+  ESPERA_MAXIMA_HORAS,
+  ESPERA_TOTAL_MAXIMA_DIAS,
   buildPorteiroMessage,
   parseVereditoDoPorteiro,
   porteiroPendente,
+  quandoLerDeNovo,
   textoDaRecusaDoPorteiro,
 } from '@/lib/agent-engine/agent/followup-porteiro';
+import { getLeadContext } from '@/lib/agent-engine/edge/crm/get-lead-context';
 import { DEFAULT_CHANNEL_PROVIDER } from '@/lib/channels/capabilities';
 import { TEXTO_DO_BLOQUEIO } from '@/lib/followup/bloqueios-obrigatorios';
 
@@ -83,10 +90,14 @@ function job(payload: Record<string, unknown>, tentativa = { attempts: 1, max_at
   } as JobRow;
 }
 
+const HORA = 3_600_000;
+
 /** Pool que responde como o Postgres: fluxo de silêncio com `allow`, IA solta na conversa. */
-function fakePool(e: { pendente?: boolean; is_blocked?: boolean } = {}) {
-  const query = vi.fn(async (sql: string): Promise<{ rows: Array<Record<string, unknown>>; rowCount?: number }> => {
-    if (sql.includes('porteiro_pendente')) return { rows: [{ porteiro_pendente: e.pendente ?? true }] };
+function fakePool(e: { pendente?: boolean; is_blocked?: boolean; inscritaEm?: Date } = {}) {
+  const query = vi.fn(async (sql: string, _params?: unknown[]): Promise<{ rows: Array<Record<string, unknown>>; rowCount?: number }> => {
+    if (sql.includes('porteiro_pendente')) {
+      return { rows: [{ porteiro_pendente: e.pendente ?? true, inscrita_em: (e.inscritaEm ?? new Date(Date.now() - HORA)).toISOString() }] };
+    }
     if (sql.includes('d.fechada_em::text')) return { rows: [{ ...boundary, status: 'open', demanda_fechada_em: null }] };
     if (/from send_ledger l/.test(sql)) return { rows: [{ status: 'accepted', error_code: null }] };
     if (sql.includes('as handoff')) return { rows: [{ handoff: false }] };
@@ -133,6 +144,14 @@ function deps() {
   };
 }
 
+/** O job que o adiamento do porteiro deixou na fila: quando volta e de qual job veio. */
+function reagendado(pool: unknown): { em: Date; payload: Record<string, unknown> } | null {
+  const calls = (pool as { query: ReturnType<typeof vi.fn> }).query.mock.calls as Array<[string, unknown[]]>;
+  const insert = calls.find(([sql]) => sql.includes('insert into cron_jobs'));
+  if (!insert) return null;
+  return { em: new Date(insert[1][8] as Date), payload: insert[1][7] as Record<string, unknown> };
+}
+
 const ctx = { workerId: 'w1' };
 const resultado = (complete: ReturnType<typeof vi.fn>) => (complete.mock.calls[0]?.[1] as { result?: unknown } | undefined)?.result;
 const veredito = (v: unknown) => runModelCall.mockResolvedValue({ result: { text: JSON.stringify(v) }, model: 'modelo-de-teste' });
@@ -149,6 +168,19 @@ const PAGANDO = [
   msg('inbound', 'Como faço para reservar o horário?', '2026-12-05T10:00:00-03:00'),
   msg('outbound', 'A reserva é com a taxa; segue a chave Pix', '2026-12-05T10:03:00-03:00'),
   msg('inbound', 'Já já te mando o comprovante', '2026-12-05T10:10:00-03:00'),
+];
+const PAGO = [
+  msg('outbound', 'A reserva é com a taxa; segue a chave Pix', '2026-12-05T10:03:00-03:00'),
+  msg('inbound', 'Pronto, segue o comprovante', '2026-12-05T10:30:00-03:00'),
+  msg('outbound', 'Recebido, obrigada!', '2026-12-05T10:32:00-03:00'),
+];
+const EQUIPE_VAI_LIGAR = [
+  msg('inbound', 'Queria saber mais sobre o tratamento', '2026-12-05T10:00:00-03:00'),
+  msg('outbound', 'Vou ver a agenda da doutora e te ligo amanhã de manhã', '2026-12-05T10:05:00-03:00'),
+];
+const PROMESSA_VENCIDA = [
+  msg('outbound', 'Conseguiu ver o melhor dia para você?', '2026-12-01T10:00:00-03:00'),
+  msg('inbound', 'Amanhã te dou retorno', '2026-12-01T10:30:00-03:00'),
 ];
 const SILENCIO_COMUM = [
   msg('inbound', 'Quanto custa a avaliação?', '2026-12-05T10:00:00-03:00'),
@@ -183,17 +215,19 @@ describe('worker: o primeiro envio de silêncio lê a conversa antes de sair', (
     expect(promptDoPorteiro()).toContain('Fica confirmado quinta às 15h, te esperamos!');
   });
 
-  it('o contato está pagando a taxa → nada sai', async () => {
-    mensagens = PAGANDO;
-    veredito({ enviar: false, motivo: 'o contato está pagando a taxa de reserva' });
+  it('o contato já pagou e mandou o comprovante → nada sai, e encerra', async () => {
+    mensagens = PAGO;
+    veredito({ enviar: false, motivo: 'o contato já mandou o comprovante da taxa' });
     const d = deps();
-    await criarHandler(d.deps)(job({ fixed_body: 'Oi, ainda tem interesse?' }), fakePool(), ctx);
+    const pool = fakePool();
+    await criarHandler(d.deps)(job({ fixed_body: 'Oi, ainda tem interesse?' }), pool, ctx);
     expect(d.send).not.toHaveBeenCalled();
     expect(resultado(d.complete)).toEqual({
       kind: 'skipped',
-      reason: textoDaRecusaDoPorteiro('o contato está pagando a taxa de reserva'),
+      reason: textoDaRecusaDoPorteiro('o contato já mandou o comprovante da taxa'),
     });
-    expect(promptDoPorteiro()).toContain('Já já te mando o comprovante');
+    expect(reagendado(pool)).toBeNull();
+    expect(promptDoPorteiro()).toContain('Pronto, segue o comprovante');
   });
 
   it('silêncio comum, nada combinado → sai como hoje, sem marca nenhuma', async () => {
@@ -233,6 +267,84 @@ describe('worker: o primeiro envio de silêncio lê a conversa antes de sair', (
   });
 });
 
+describe('worker: promessa no prazo adia e relê; nunca encerra o lead frio', () => {
+  it('o contato ficou de mandar o comprovante → nada sai agora: o envio volta na hora e relê', async () => {
+    mensagens = PAGANDO;
+    veredito({ enviar: false, esperar_horas: 20, motivo: 'o contato ficou de mandar o comprovante' });
+    const d = deps();
+    const pool = fakePool();
+    const antes = Date.now();
+    await criarHandler(d.deps)(job({ fixed_body: 'Oi, ainda tem interesse?' }), pool, ctx);
+    expect(d.send).not.toHaveBeenCalled();
+    const r = resultado(d.complete) as { kind: string; until: Date; reason: string; motivo: string };
+    expect(r).toMatchObject({ kind: 'deferred', reason: 'porteiro_espera', motivo: 'o contato ficou de mandar o comprovante' });
+    expect(r.until.getTime()).toBeGreaterThanOrEqual(antes + 20 * HORA);
+    expect(r.until.getTime()).toBeLessThanOrEqual(Date.now() + 20 * HORA);
+    // O job volta na hora da espera, como o adiamento da janela de horário.
+    const volta = reagendado(pool);
+    expect(volta?.em.getTime()).toBe(r.until.getTime());
+    expect(volta?.payload).toMatchObject({ reschedule_of: 'job-1', fixed_body: 'Oi, ainda tem interesse?' });
+    expect(promptDoPorteiro()).toContain('Já já te mando o comprovante');
+  });
+
+  it('a equipe ficou de ligar → adia, não encerra', async () => {
+    mensagens = EQUIPE_VAI_LIGAR;
+    veredito({ enviar: false, esperar_horas: 18, motivo: 'a equipe ficou de ligar amanhã de manhã' });
+    const d = deps();
+    await criarHandler(d.deps)(job({ fixed_body: 'Oi' }), fakePool(), ctx);
+    expect(d.send).not.toHaveBeenCalled();
+    expect(resultado(d.complete)).toMatchObject({ kind: 'deferred', reason: 'porteiro_espera' });
+  });
+
+  it('promessa vencida é silêncio comum → sai como hoje', async () => {
+    mensagens = PROMESSA_VENCIDA;
+    veredito({ enviar: true, motivo: 'o contato prometeu retorno há dias e não voltou' });
+    const d = deps();
+    await criarHandler(d.deps)(job({ fixed_body: 'Oi' }), fakePool(), ctx);
+    expect(d.send).toHaveBeenCalledTimes(1);
+    expect(resultado(d.complete)).toEqual({ kind: 'sent' });
+    expect(promptDoPorteiro()).toContain('Promessa que já venceu sem acontecer é silêncio comum: envie.');
+  });
+
+  it('cada espera para em 7 dias', async () => {
+    veredito({ enviar: false, esperar_horas: 1000, motivo: 'pediu para falar no mês que vem' });
+    const d = deps();
+    await criarHandler(d.deps)(job({ fixed_body: 'Oi' }), fakePool(), ctx);
+    const r = resultado(d.complete) as { until: Date };
+    expect(r.until.getTime()).toBeLessThanOrEqual(Date.now() + ESPERA_MAXIMA_HORAS * HORA);
+    expect(r.until.getTime()).toBeGreaterThan(Date.now() + (ESPERA_MAXIMA_HORAS - 1) * HORA);
+  });
+
+  it('a espera não passa do teto contado da inscrição', async () => {
+    const inscritaEm = new Date(Date.now() - (ESPERA_TOTAL_MAXIMA_DIAS * 24 - 12) * HORA);
+    veredito({ enviar: false, esperar_horas: 48, motivo: 'pediu para falar depois' });
+    const d = deps();
+    await criarHandler(d.deps)(job({ fixed_body: 'Oi' }), fakePool({ inscritaEm }), ctx);
+    const r = resultado(d.complete) as { kind: string; until: Date };
+    expect(r.kind).toBe('deferred');
+    expect(r.until.getTime()).toBe(inscritaEm.getTime() + ESPERA_TOTAL_MAXIMA_DIAS * 24 * HORA);
+  });
+
+  it('teto vencido: a promessa já esperou demais, e a mensagem sai', async () => {
+    const inscritaEm = new Date(Date.now() - (ESPERA_TOTAL_MAXIMA_DIAS + 1) * 24 * HORA);
+    veredito({ enviar: false, esperar_horas: 24, motivo: 'o contato ficou de dar retorno' });
+    const d = deps();
+    const pool = fakePool({ inscritaEm });
+    await criarHandler(d.deps)(job({ fixed_body: 'Oi' }), pool, ctx);
+    expect(d.send).toHaveBeenCalledTimes(1);
+    expect(resultado(d.complete)).toEqual({ kind: 'sent' });
+    expect(reagendado(pool)).toBeNull();
+  });
+
+  it('espera ilegível é falha de leitura: tenta de novo, nunca adivinha', async () => {
+    veredito({ enviar: false, esperar_horas: '24', motivo: 'promessa' });
+    const d = deps();
+    await expect(criarHandler(d.deps)(job({ fixed_body: 'Oi' }), fakePool(), ctx)).rejects.toThrow(/sem veredito/);
+    expect(d.send).not.toHaveBeenCalled();
+    expect(d.complete).not.toHaveBeenCalled();
+  });
+});
+
 describe('worker: a leitura falhou (falha ABERTA, depois das tentativas)', () => {
   it('com tentativa sobrando: o turno lança para a fila tentar de novo, e nada sai', async () => {
     runModelCall.mockRejectedValue(new Error('provedor fora do ar'));
@@ -257,6 +369,23 @@ describe('worker: a leitura falhou (falha ABERTA, depois das tentativas)', () =>
     expect(resultado(d.complete)).toEqual({ kind: 'sent', porteiro: 'sem_leitura' });
   });
 
+  it('provedor sem crédito também não melhora tentando: sai já na primeira, marcado', async () => {
+    runModelCall.mockRejectedValue(new Error('400 Your credit balance is too low to access the Anthropic API'));
+    const d = deps();
+    await criarHandler(d.deps)(job({ fixed_body: 'Oi' }), fakePool(), ctx);
+    expect(d.send).toHaveBeenCalledTimes(1);
+    expect(resultado(d.complete)).toEqual({ kind: 'sent', porteiro: 'sem_leitura' });
+  });
+
+  it('a leitura tem janela própria: ao menos 40 mensagens e 4.000 tokens', async () => {
+    vi.mocked(getLeadContext).mockClear();
+    veredito({ enviar: true, motivo: 'silêncio comum' });
+    const d = deps();
+    await criarHandler(d.deps)(job({ fixed_body: 'Oi' }), fakePool(), ctx);
+    // O contexto do turno destes testes é vazio (`knobs: {}`): vale o piso do porteiro.
+    expect(vi.mocked(getLeadContext).mock.calls.map((c) => c[3])).toContainEqual({ historyLimit: 40, maxTokens: 4_000 });
+  });
+
   it('erro que não melhora tentando (orçamento de IA esgotado): sai já na primeira, marcado', async () => {
     runModelCall.mockRejectedValue(Object.assign(new Error('orçamento de IA esgotado'), { terminal: true }));
     const d = deps();
@@ -268,18 +397,44 @@ describe('worker: a leitura falhou (falha ABERTA, depois das tentativas)', () =>
 
 describe('peças puras do porteiro', () => {
   it('o veredito exige booleano de verdade; o motivo é acessório e curto', () => {
-    expect(parseVereditoDoPorteiro('{"enviar": false, "motivo": "já agendou"}')).toEqual({ enviar: false, motivo: 'já agendou' });
-    expect(parseVereditoDoPorteiro('Claro! ```json\n{"enviar": true}\n```')).toEqual({ enviar: true, motivo: 'o agente não explicou' });
+    expect(parseVereditoDoPorteiro('{"enviar": false, "motivo": "já agendou"}')).toEqual({ enviar: false, esperarHoras: null, motivo: 'já agendou' });
+    expect(parseVereditoDoPorteiro('Claro! ```json\n{"enviar": true}\n```')).toEqual({ enviar: true, esperarHoras: null, motivo: 'o agente não explicou' });
     expect(parseVereditoDoPorteiro('{"enviar": "false"}')).toBeNull();
     expect(parseVereditoDoPorteiro('{"motivo": "sem decisão"}')).toBeNull();
     expect(parseVereditoDoPorteiro('não sei')).toBeNull();
     expect(parseVereditoDoPorteiro(JSON.stringify({ enviar: false, motivo: 'x'.repeat(500) }))!.motivo).toHaveLength(200);
   });
 
+  it('a espera só vale com enviar: false, e vem para o intervalo aceito (1 h a 7 dias)', () => {
+    const horas = (v: Record<string, unknown>) => parseVereditoDoPorteiro(JSON.stringify(v))?.esperarHoras;
+    expect(horas({ enviar: false, esperar_horas: 20 })).toBe(20);
+    expect(horas({ enviar: false, esperar_horas: 0 })).toBeNull();
+    expect(horas({ enviar: false, esperar_horas: null })).toBeNull();
+    expect(horas({ enviar: false, esperar_horas: 0.2 })).toBe(1);
+    expect(horas({ enviar: false, esperar_horas: 1000 })).toBe(ESPERA_MAXIMA_HORAS);
+    expect(horas({ enviar: true, esperar_horas: 5 })).toBeNull();
+    // Ilegível como o `enviar` em texto: o turno tenta de novo.
+    expect(parseVereditoDoPorteiro('{"enviar": false, "esperar_horas": "24"}')).toBeNull();
+    expect(parseVereditoDoPorteiro('{"enviar": false, "esperar_horas": -3}')).toBeNull();
+  });
+
+  it('quandoLerDeNovo: daqui a N horas, sem passar do teto contado da inscrição', () => {
+    const agora = new Date('2026-12-08T12:00:00.000Z');
+    const dia = 24 * HORA;
+    expect(quandoLerDeNovo(20, new Date(agora.getTime() - dia), agora)).toEqual(new Date(agora.getTime() + 20 * HORA));
+    const quase = new Date(agora.getTime() - (ESPERA_TOTAL_MAXIMA_DIAS * dia - 6 * HORA));
+    expect(quandoLerDeNovo(48, quase, agora)).toEqual(new Date(agora.getTime() + 6 * HORA));
+    expect(quandoLerDeNovo(48, new Date(agora.getTime() - ESPERA_TOTAL_MAXIMA_DIAS * dia), agora)).toBeNull();
+    expect(quandoLerDeNovo(10, null, agora)).toEqual(new Date(agora.getTime() + 10 * HORA));
+  });
+
   it('a mensagem ao modelo leva a regra, o agora no fuso e a conversa inteira do contexto', () => {
     const context = { lead_id: 'lead-1', recent_messages: AGENDADO } as unknown as LeadContext;
     const texto = buildPorteiroMessage(context, new Date('2026-12-07T13:00:00.000Z'), 'America/Sao_Paulo');
-    expect(texto).toContain('NÃO envie quando');
+    expect(texto).toContain('NÃO envie só quando a conversa mostra algo FECHADO');
+    expect(texto).toContain('ESPERE quando há uma PROMESSA que ainda não venceu');
+    expect(texto).toContain('sem data, espere até completar 24 horas desde a promessa');
+    expect(texto).toContain('"esperar_horas"');
     expect(texto).toContain('Na dúvida, envie.');
     expect(texto).toContain('## Agora');
     expect(texto).toContain('Fica confirmado quinta às 15h, te esperamos!');
