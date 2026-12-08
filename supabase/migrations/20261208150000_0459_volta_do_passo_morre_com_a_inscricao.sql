@@ -4,8 +4,8 @@
 -- (espera do porteiro, horário fechado, teto do número, retorno do agente) volta
 -- por uma linha de `cron_jobs` `kind='at'` com `payload.followup_enrollment_id`.
 -- Quando a inscrição encerrava (cancelada pela equipe, concluída, morta,
--- anonimizada), essa linha seguia ligada até o `next_run_at`, até 7 dias, e era
--- lida como "envio a caminho":
+-- anonimizada) ou era apagada (o fluxo excluído), essa linha seguia ligada até o
+-- `next_run_at`, até 7 dias, e era lida como "envio a caminho":
 --   - a reativação aprovada não agendava ("o contato já tem um follow-up
 --     pendente"), e a retomada se perdia;
 --   - o Radar mostrava o contato "em voo".
@@ -13,10 +13,10 @@
 --
 -- Quem encerra a inscrição são muitos escritores, no TypeScript e em funções do
 -- banco. Em vez de lembrar em cada um, a regra mora na tabela: quando a
--- inscrição passa a um estado final (`completed`, `cancelled`, `dead`), as voltas
--- dela que ainda estão ligadas são desligadas, com `cancelled_at` e o motivo.
--- Pausar (`paused_handoff`, `paused_manual`) não desliga: a inscrição continua
--- viva e a volta continua valendo.
+-- inscrição passa a um estado final (`completed`, `cancelled`, `dead`) ou é
+-- apagada, as voltas dela que ainda estão ligadas são desligadas, com
+-- `cancelled_at` e o motivo. Pausar (`paused_handoff`, `paused_manual`) não
+-- desliga: a inscrição continua viva e a volta continua valendo.
 --
 -- `security definer`: a regra vale qualquer que seja quem encerra (a rota de
 -- cancelar escreve pela sessão do gestor). Ela só alcança as voltas da inscrição
@@ -29,15 +29,17 @@
 create or replace function public.fn_followup_volta_morre_com_a_inscricao()
 returns trigger language plpgsql security definer set search_path = public as $$
 begin
+  -- OLD serve aos dois gatilhos: no UPDATE o id e a organização não mudam, e no
+  -- DELETE não há NEW.
   update public.cron_jobs
      set enabled = false,
          cancelled_at = now(),
          cancel_reason = 'Inscrição do follow-up encerrada',
          updated_at = now()
-   where organization_id = new.organization_id
+   where organization_id = old.organization_id
      and enabled
      and job_kind = 'followup_turn'
-     and payload->>'followup_enrollment_id' = new.id::text;
+     and payload->>'followup_enrollment_id' = old.id::text;
   return null;
 end;
 $$;
@@ -55,15 +57,29 @@ create or replace trigger trg_followup_volta_morre_com_a_inscricao
         and old.status not in ('completed', 'cancelled', 'dead'))
   execute function public.fn_followup_volta_morre_com_a_inscricao();
 
--- Cura: as voltas que já tinham ficado ligadas depois de a inscrição encerrar.
+-- A inscrição apagada não passa por UPDATE: a rota que exclui o fluxo
+-- (`followup-flows/[id]`) apaga as inscrições antes do ponteiro, e apagar o
+-- ponteiro apaga em cascata as que restarem. Gatilho de linha dispara também na
+-- cascata. Sem WHEN: apagada, a inscrição não tem mais volta, em estado nenhum.
+create or replace trigger trg_followup_volta_morre_com_a_inscricao_apagada
+  after delete on public.followup_enrollments
+  for each row
+  execute function public.fn_followup_volta_morre_com_a_inscricao();
+
+-- Cura: as voltas que já tinham ficado ligadas sem inscrição viva, porque ela
+-- encerrou ou foi apagada. Passo de fluxo é a linha com
+-- `payload.followup_enrollment_id`; o retorno do agente não tem, e fica.
 update public.cron_jobs c
    set enabled = false,
        cancelled_at = now(),
        cancel_reason = 'Inscrição do follow-up encerrada',
        updated_at = now()
-  from public.followup_enrollments e
  where c.enabled
    and c.job_kind = 'followup_turn'
-   and c.payload->>'followup_enrollment_id' = e.id::text
-   and e.organization_id = c.organization_id
-   and e.status in ('completed', 'cancelled', 'dead');
+   and c.payload->>'followup_enrollment_id' is not null
+   and not exists (
+     select 1
+       from public.followup_enrollments e
+      where e.id::text = c.payload->>'followup_enrollment_id'
+        and e.organization_id = c.organization_id
+        and e.status not in ('completed', 'cancelled', 'dead'));
