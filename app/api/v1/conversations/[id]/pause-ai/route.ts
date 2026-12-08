@@ -148,7 +148,7 @@ export async function POST(_req: NextRequest, ctx: RouteCtx): Promise<Response> 
   });
 
   // O log que aparece na TELA (invariante 3: log invisível é log morto). A
-  // auditoria acima só `admin` lê; esta linha vai para o painel da conversa.
+  // auditoria acima só gestor e admin leem; esta linha vai para o painel da conversa.
   await registrarTrocaDeComando({
     supabase,
     organizationId: org.orgId,
