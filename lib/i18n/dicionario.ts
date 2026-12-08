@@ -2242,6 +2242,9 @@ export const DICIONARIO: Traducoes = {
   "Fluxo desativado.": { es: "Flujo desactivado." },
   "Fluxo revertido para a versão anterior.": { es: "Flujo revertido a la versión anterior." },
   "Gatilho atualizado.": { es: "Disparador actualizado." },
+  "Gatilho salvo; o fluxo agora segue mesmo com a equipe atendendo.": {
+    es: "Disparador guardado; el flujo ahora sigue aunque el equipo esté atendiendo.",
+  },
   "Regra de quando a equipe assume atualizada.": { es: "Regla de cuándo asume el equipo actualizada." },
   "Follow-up pausado.": { es: "Seguimiento pausado." },
   "Follow-up retomado.": { es: "Seguimiento reanudado." },

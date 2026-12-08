@@ -547,7 +547,7 @@ export function TriggerConfigControl({ flowId, triggerConfig, handoffPolicy }: P
             type="button"
             size="sm"
             className="h-auto min-h-11 w-full whitespace-normal py-2 text-center lg:h-auto lg:min-h-8"
-            disabled={!dirty || thresholdInvalid || stageInvalid || reentradaInvalid || update.isPending}
+            disabled={(!dirty && !passaASeguir) || thresholdInvalid || stageInvalid || reentradaInvalid || update.isPending}
             onClick={onSave}
             data-testid="trigger-config-save"
           >

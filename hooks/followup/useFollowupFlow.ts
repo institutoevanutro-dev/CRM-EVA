@@ -164,11 +164,16 @@ export function useUpdateTriggerConfig(id: string) {
       const res = await apiClient.patch<SingleResponse>(`/api/v1/ai/followup-flows/${id}`, patch);
       return res.data;
     },
-    onSuccess: (updated) => {
+    onSuccess: (updated, patch) => {
       qc.setQueryData<FollowupFlowDetailRow>(followupFlowQueryKey(id), (prev) =>
         prev ? { ...prev, ...updated } : prev,
       );
-      toast.success(t("Gatilho atualizado."));
+      // A regra vale também para as inscrições que já estão no ar: o toast diz que ela mudou.
+      toast.success(
+        patch.handoff_policy === "allow"
+          ? t("Gatilho salvo; o fluxo agora segue mesmo com a equipe atendendo.")
+          : t("Gatilho atualizado."),
+      );
     },
     onError: (err) => showApiError(err),
   });

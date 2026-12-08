@@ -24,6 +24,8 @@ vi.mock("@/lib/api/client", () => ({
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn(), warning: vi.fn() } }));
 vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (s: string) => s }));
 
+import { toast } from "sonner";
+
 import { type FollowupFlowDetailRow, useFollowupFlow } from "@/hooks/followup/useFollowupFlow";
 
 import { TriggerConfigControl } from "./TriggerConfigControl";
@@ -151,6 +153,29 @@ describe("gatilho de silêncio · só depois da equipe", () => {
     expect(screen.getByLabelText(ROTULO)).toHaveAttribute("data-state", "checked");
     expect(screen.queryByTestId("aviso-so-depois-da-equipe")).toBeNull();
     expect(screen.getByTestId("trigger-config-save")).toHaveTextContent("Salvar gatilho");
+  });
+
+  it("a combinação já gravada (nada editado): o botão fica ativo, leva a regra junto e o aviso diz que a regra mudou", async () => {
+    const user = userEvent.setup();
+    const ligado = { ...SILENCIO, params: { ...SILENCIO.params, so_depois_da_equipe: true } };
+    montar(ligado, "pause");
+    await user.click(screen.getByTestId("trigger-config-button"));
+    const salvar = screen.getByTestId("trigger-config-save");
+    expect(salvar).toBeEnabled();
+    expect(salvar).toHaveTextContent("Salvar e passar a «Seguir mesmo com a equipe atendendo»");
+    await user.click(salvar);
+    await waitFor(() => expect(patchMock).toHaveBeenCalledTimes(1));
+    expect(patchMock).toHaveBeenCalledWith(`/api/v1/ai/followup-flows/${FLUXO}`, { trigger_config: ligado, handoff_policy: "allow" });
+    await waitFor(() =>
+      expect(toast.success).toHaveBeenCalledWith("Gatilho salvo; o fluxo agora segue mesmo com a equipe atendendo."),
+    );
+  });
+
+  it("sem a combinação e sem edição, o botão segue desativado", async () => {
+    const user = userEvent.setup();
+    montar(SILENCIO, "pause");
+    await user.click(screen.getByTestId("trigger-config-button"));
+    expect(screen.getByTestId("trigger-config-save")).toBeDisabled();
   });
 
   it("não existe fora do gatilho de silêncio", async () => {
