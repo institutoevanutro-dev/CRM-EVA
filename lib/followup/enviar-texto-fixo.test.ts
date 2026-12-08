@@ -28,11 +28,21 @@ vi.mock("@/lib/logger", () => ({ logger: { info: vi.fn(), warn: vi.fn(), error: 
 const conferir = vi.fn();
 /** A resposta do banco a `porteiroPendente` (primeiro envio de um follow-up de silêncio). */
 let porteiroPendente = false;
+/** O `next_run_at` do retorno do agente que segura o contato (`retornoQueSeguraOPasso`); `null` = nenhum. */
+let retornoQueSegura: string | null = null;
 const consultas: Array<{ sql: string; params: unknown[] }> = [];
 vi.mock("@/lib/agent-engine/db/request-pool", () => ({
   getRequestPool: () => ({
     query: async (sql: string, params: unknown[]) => {
       consultas.push({ sql, params });
+      if (sql.includes("envio_comecado")) {
+        return {
+          rows: retornoQueSegura === null
+            ? []
+            : [{ trigger_config: { kind: "silence", params: { threshold_minutes: 60 } }, contact_id: "contact-1", envio_comecado: false }],
+        };
+      }
+      if (sql.includes("max(next_run_at)")) return { rows: [{ quando: retornoQueSegura }] };
       return { rows: sql.includes("porteiro_pendente") ? [{ porteiro_pendente: porteiroPendente }] : [] };
     },
   }),
@@ -135,6 +145,7 @@ beforeEach(() => {
   conferir.mockResolvedValue({ envia: true });
   adiarAteAJanelaAbrir.mockResolvedValue(null);
   porteiroPendente = false;
+  retornoQueSegura = null;
   consultas.length = 0;
 });
 
@@ -432,4 +443,12 @@ it("primeiro envio de um follow-up de silêncio fica com o worker: só ele lê a
   expect(sendMessageHandler).not.toHaveBeenCalled();
   expect(statusUpdates).toEqual([]);
   expect(consultas.find((c) => c.sql.includes("porteiro_pendente"))?.params).toEqual(["org-1", "enr-1", "job-1"]);
+});
+
+it("passo que um retorno do agente segura fica com o worker: só ele re-agenda a volta e fecha como adiado", async () => {
+  retornoQueSegura = "2026-12-10T08:00:00.000Z";
+  expect(await enviarTextoFixoPendente(admin())).toBe(0);
+  expect(sendMessageHandler).not.toHaveBeenCalled();
+  expect(statusUpdates).toEqual([]);
+  expect(consultas.find((c) => c.sql.includes("envio_comecado"))?.params).toEqual(["org-1", "enr-1", "job-1"]);
 });

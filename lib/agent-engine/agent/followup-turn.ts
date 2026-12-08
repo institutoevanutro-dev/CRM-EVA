@@ -47,6 +47,7 @@ import { AgendaPuladoError, MOTIVO_DO_PULO, decidirNoEnvio } from '@/lib/agenda/
 import { escolhaDoFluxoPg } from '@/lib/agenda/escolha-no-envio-leitura';
 import { protecaoAgendaPg } from '@/lib/agenda/protecao-followup';
 import { aplicarPessoaNoComandoAoTurno } from '@/lib/followup/pessoa-no-comando-no-turno';
+import { MOTIVO_DO_ADIAMENTO_PELO_RETORNO, retornoQueSeguraOPasso } from '@/lib/followup/retorno-segura-o-fluxo';
 import { MARCA_DO_TEXTO_FIXO_DO_FLUXO } from '@/lib/followup/resposta-a-automacao';
 import {
   MOTIVO_TEXTO_VAZIO_SEM_VALOR,
@@ -847,6 +848,28 @@ async function runFlowDrivenTurn(
       }
     }
 
+    // O RETORNO FALA PRIMEIRO TAMBÉM AQUI (`retorno-segura-o-fluxo.ts`). O passo
+    // adiado (espera do porteiro, janela fechada) volta pelo cron direto a este
+    // turno, sem passar pelo `held_by_return` do motor: sem isto, o retorno que o
+    // agente agendou durante a espera e o passo saíam os dois. Antes do porteiro,
+    // que é leitura paga. Mesmo adiamento da janela: a volta é re-agendada com o
+    // job preso e o passo fecha como adiado.
+    const seguraAte = await retornoQueSeguraOPasso(pool, { organizationId: target.tenantId, enrollmentId, jobId: job.id }, clock());
+    if (seguraAte !== null) {
+      const ate = new Date(seguraAte);
+      runLog.info('passo do fluxo segurado por um retorno agendado', { ate: seguraAte });
+      await rescheduleReentry(pool, { tenantId: target.tenantId, leadId: target.leadId, jobId: job.id, at: ate, payload: job.payload });
+      await complete(pool, {
+        jobId: job.id,
+        jobClaim: claimOfJob(job),
+        organizationId: target.tenantId,
+        enrollmentId,
+        nodeId,
+        result: { kind: 'deferred', until: ate, reason: MOTIVO_DO_ADIAMENTO_PELO_RETORNO },
+      });
+      return;
+    }
+
     // O PORTEIRO: o primeiro envio de um follow-up de silêncio lê a conversa
     // antes de sair (`followup-porteiro.ts`). Recusa encerra a inscrição com o
     // motivo; leitura que falhou de vez deixa o passo sair, marcado no evento.
@@ -991,14 +1014,15 @@ async function runFlowDrivenTurn(
       });
       result = await resultadoDoEnvioDoFollowup(pool, job.organization_id, job.id);
     } catch (err) {
-      // A janela anti-ban do canal fechou no turno da IA. Com `reagendaQuemChama`
-      // o job continua preso: a volta é re-agendada aqui e o passo fecha como
-      // adiado (`action_deferred`), como no porteiro e na janela de horário. Se o
-      // turno re-agendasse o mesmo job, a trava sairia junto e o fechamento
-      // falharia, e o dead-man leria a espera como worker morto.
+      // O turno da IA não pôde falar agora (janela anti-ban do canal, IA
+      // pausada, teto de envios do número). Com `reagendaQuemChama` o job
+      // continua preso: a volta é re-agendada aqui e o passo fecha como adiado
+      // (`action_deferred`, com o motivo do turno), como no porteiro e na janela
+      // de horário. Se o turno re-agendasse o mesmo job, a trava sairia junto e
+      // o fechamento falharia, e o dead-man leria a espera como worker morto.
       if (err instanceof TurnoAdiadoPelaJanelaError) {
         await rescheduleReentry(pool, { tenantId: target.tenantId, leadId: target.leadId, jobId: job.id, at: err.abertura, payload: job.payload });
-        await fechar({ kind: 'deferred', until: err.abertura, reason: 'fora_da_janela' });
+        await fechar({ kind: 'deferred', until: err.abertura, reason: err.motivo });
         return;
       }
       // Erro na ÚLTIMA tentativa, sem nada da IA aceito nem esperando o canal:

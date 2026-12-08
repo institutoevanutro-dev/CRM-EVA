@@ -10521,6 +10521,7 @@ export const DICIONARIO: Traducoes = {
   "dados inválidos": { es: "datos inválidos" },
   // ─── Fase A: mensagens de erro de rotas de API (codemod + revisão manual) ───
   "A decisão não pôde ser registrada. Nada foi enviado ao cliente.": { es: "La decisión no pudo ser registrada. No se envió nada al cliente." },
+  "Não foi possível conferir o contato e os envios agendados. Nada foi decidido; tente de novo.": { es: "No fue posible revisar el contacto y los envíos programados. No se decidió nada; intenta de nuevo." },
   "A etapa escolhida para o gatilho não existe mais neste funil — escolha outra.": { es: "La etapa elegida para el disparador ya no existe en este embudo — elige otra." },
   "A proposta mudou desde que você a leu. Confira a nova antes de decidir.": { es: "La propuesta cambió desde que la leíste. Revisa la nueva antes de decidir." },
   "A régua do abandono precisa ser um número inteiro de horas entre 1 e 2160.": { es: "La regla de abandono debe ser un número entero de horas entre 1 y 2160." },
@@ -10558,6 +10559,7 @@ export const DICIONARIO: Traducoes = {
   "O da conversa (padrão)": { es: "El de la conversación (predeterminado)" },
   "Se o contato ainda não tem conversa neste número, ela é criada no envio. As travas e a janela de envio que valem são as deste número.": { es: "Si el contacto aún no tiene conversación en este número, se crea en el envío. Los bloqueos y la ventana de envío que valen son los de este número." },
   "Segurou o envio: o número já abriu as conversas novas permitidas hoje": { es: "Frenó el envío: el número ya abrió las conversaciones nuevas permitidas hoy" },
+  "Segurou o envio: o número atingiu o limite de mensagens de hoje": { es: "Frenó el envío: el número alcanzó el límite de mensajes de hoy" },
   "tenta de novo em {ate}": { es: "lo intenta de nuevo el {ate}" },
   "Esta automação não tem mais nenhuma ação de webhook — não há o que reenviar.": { es: "Esta automatización ya no tiene ninguna acción de webhook — no hay nada que reenviar." },
   "Esta conversa está encerrada — não há atendimento automático a pausar.": { es: "Esta conversación está cerrada — no hay atención automática que pausar." },
