@@ -66,12 +66,12 @@ const FLUXO: FollowupFlowDetailRow = {
 
 const GRAFO: FlowGraph = { nodes: [], edges: [] };
 
-function montar(selection: "node" | "edge" | null, onPublishSuccess: () => void = () => {}) {
+function montar(selection: "node" | "edge" | null, onPublishSuccess: () => void = () => {}, flow: FollowupFlowDetailRow = FLUXO) {
   const onDeleteSelection = vi.fn();
   render(
     <PublishBar
       flowId="fluxo-1"
-      flow={FLUXO}
+      flow={flow}
       graph={GRAFO}
       dirty={false}
       selection={selection}
@@ -165,5 +165,25 @@ describe("PublishBar — aviso de mídia ao publicar", () => {
       expect.any(String),
       expect.objectContaining({ description: expect.stringContaining("sem termo de uso de imagem") }),
     );
+  });
+});
+
+describe("PublishBar — «só depois da equipe» ao lado do seletor da regra da equipe", () => {
+  const COM_O_FILTRO = { kind: "silence", params: { threshold_minutes: 2880, so_depois_da_equipe: true } };
+  const AVISO = "aviso-so-depois-da-equipe-barra";
+
+  it("filtro ligado e o fluxo pausa quando a equipe assume: o aviso aparece ao lado do seletor", () => {
+    montar(null, () => {}, { ...FLUXO, handoff_policy: "pause", trigger_config: COM_O_FILTRO });
+    expect(screen.getByTestId(AVISO)).toHaveTextContent("Seguir mesmo com a equipe atendendo");
+  });
+
+  it("com «Seguir mesmo com a equipe atendendo», não há aviso", () => {
+    montar(null, () => {}, { ...FLUXO, handoff_policy: "allow", trigger_config: COM_O_FILTRO });
+    expect(screen.queryByTestId(AVISO)).toBeNull();
+  });
+
+  it("sem o filtro, pausar não avisa nada", () => {
+    montar(null, () => {}, { ...FLUXO, handoff_policy: "pause", trigger_config: { kind: "silence", params: { threshold_minutes: 2880 } } });
+    expect(screen.queryByTestId(AVISO)).toBeNull();
   });
 });

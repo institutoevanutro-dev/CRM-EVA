@@ -16,7 +16,7 @@ import { ok, fail } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
 import { requireRole } from "@/lib/auth/require-role";
 import { createClient } from "@/lib/supabase/server";
-import { patchFollowupFlowSchema } from "@/lib/followup/api-schemas";
+import { patchFollowupFlowSchema, soDepoisDaEquipeSemSeguir } from "@/lib/followup/api-schemas";
 import { conferirCanalDoGatilho, leitorDeCanal } from "@/lib/followup/canal-do-gatilho";
 import { traduzir } from "@/lib/i18n/dicionario";
 
@@ -117,7 +117,7 @@ export async function PATCH(req: NextRequest, ctx: RouteCtx): Promise<Response> 
   const supabase = await createClient();
   const { data: existing, error: fetchErr } = await supabase
     .from("followup_flow_pointers")
-    .select("id")
+    .select("id, handoff_policy, trigger_config")
     .eq("id", id)
     .eq("organization_id", activeOrg.orgId)
     .maybeSingle();
@@ -136,6 +136,23 @@ export async function PATCH(req: NextRequest, ctx: RouteCtx): Promise<Response> 
       return fail("internal_error", reloadErr?.message ?? "reload_failed", 500, { requestId });
     }
     return ok(unchanged, { requestId });
+  }
+
+  // «Só depois da equipe» só envia com «Seguir mesmo com a equipe atendendo».
+  // Decide o estado FINAL (o gravado mais o patch), mude o patch o gatilho, a
+  // regra ou os dois. Patch que não toca nenhum dos dois não é barrado.
+  if (
+    (patch.trigger_config !== undefined || patch.handoff_policy !== undefined) &&
+    soDepoisDaEquipeSemSeguir(patch.trigger_config ?? existing.trigger_config, patch.handoff_policy ?? existing.handoff_policy)
+  ) {
+    return fail(
+      "trigger_handoff_conflict",
+      t(
+        "Não dá para combinar «Só quando a última mensagem foi de alguém da equipe» com pausar ou cancelar quando a equipe assume: a própria mensagem da equipe encerraria o fluxo antes do primeiro envio. Escolha «Seguir mesmo com a equipe atendendo» ou desligue essa opção do gatilho.",
+      ),
+      422,
+      { requestId },
+    );
   }
 
   // Canal fixado (0377): só número desta conta, não excluído e de WhatsApp.

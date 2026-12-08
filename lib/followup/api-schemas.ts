@@ -98,6 +98,18 @@ export const patchFollowupFlowSchema = z.strictObject({
   send_window: janelaDoFluxoSchema.nullable().optional(),
 });
 
+/**
+ * «Só depois da equipe» com pausar ou cancelar quando a equipe assume nunca
+ * envia: a fala da equipe que inscreve o contato é a mesma que
+ * `humano_respondeu` (bloqueios-obrigatorios.ts) usa para encerrar a inscrição
+ * no primeiro envio. O PATCH recusa o estado final com essa combinação; a tela
+ * avisa antes.
+ */
+export function soDepoisDaEquipeSemSeguir(triggerConfig: unknown, handoffPolicy: unknown): boolean {
+  const cfg = triggerConfig as { kind?: unknown; params?: { so_depois_da_equipe?: unknown } } | null | undefined;
+  return cfg?.kind === "silence" && cfg.params?.so_depois_da_equipe === true && handoffPolicy !== "allow";
+}
+
 export const rollbackFollowupFlowSchema = z.strictObject({
   version_id: z.string().uuid(),
 });

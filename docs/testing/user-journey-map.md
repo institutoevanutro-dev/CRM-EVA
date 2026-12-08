@@ -442,7 +442,7 @@ contato calado era inscrito de novo no minuto seguinte, para sempre.
 | J9c.7 | Mais de 1000 conversas abertas | todas consideradas (keyset até a página vazia) | PASS (unit) |
 | J9c.8 | Pela tela, ponta a ponta | `followup-journey` e `j20-elegibilidade-followup` recuam a vigência que semeiam | NÃO RODADO localmente — prova no `e2e` do CI |
 | J9c.9 | Contato só responde com emoji (sem letra nem dígito) a mensagem automática — regra de automação, lembrete da Agenda, campanha ou texto fixo de fluxo (pós-consulta) — em até 48 h, sem nada com conteúdo nas 48 h antes dela | não entra no fluxo de silêncio; com conteúdo no período, entra | PASS (unit) |
-| J9c.10 | Fluxo de silêncio com «Só quando a última mensagem foi de alguém da equipe»; a nossa última mensagem depois da última do contato foi da IA, de outro fluxo, de lembrete, campanha ou regra, resposta automática do WhatsApp Business ou eco do nosso envio | não entra; entra só quando foi de uma pessoa, pelo Inbox ou pelo celular; leitura que falha = ninguém do fluxo entra naquele minuto (falha fechada) | PASS (unit + jsdom da tela); Playwright NÃO RODADO |
+| J9c.10 | Fluxo de silêncio com «Só quando a última mensagem foi de alguém da equipe»; a nossa última mensagem depois da última do contato foi da IA, de outro fluxo, de lembrete, campanha ou regra, resposta automática do WhatsApp Business ou eco do nosso envio | não entra; entra só quando foi de uma pessoa, pelo Inbox ou pelo celular; leitura que falha = ninguém do fluxo entra naquele minuto (falha fechada). O teto do silêncio mede da fala da equipe: escreveu no sábado 18h, a equipe respondeu na segunda 9h, entra na quarta depois das 9h (limiar 48 h); fala da equipe mais de 7 dias depois da entrada é mensagem nova e não conta. Salvar o interruptor com «Pausar» ou «Cancelar quando a equipe assume» é recusado com explicação | PASS (unit + jsdom da tela + rota); Playwright NÃO RODADO |
 
 **Limite declarado:** "qualquer resposta encerra a sequência" só vale com
 "cancelar ao responder" ligado no gatilho (vem desligado).
@@ -453,8 +453,12 @@ e o motivo só aparece como `skipped_resposta_a_automacao` no metadata de
 inscrição manual pela tela; a conversa segue no Inbox para a recepção.
 
 **Limite declarado (J9c.10):** com «Pausar» ou «Cancelar quando a equipe assume»,
-a mesma fala da equipe que inscreve o contato barra o primeiro envio. A tela avisa
-ao lado do interruptor; o servidor aceita a combinação.
+a mesma fala da equipe que inscreve o contato barra o primeiro envio. O servidor
+recusa salvar essa combinação (422, mude o patch o gatilho ou a regra), a tela avisa
+ao lado do interruptor e ao lado do seletor da regra; só uma combinação gravada por
+fora da tela (banco, versão antiga) ainda existe, e aí o aviso da barra é o que sobra.
+Quem a equipe respondeu e o filtro recusa volta a ser lido a cada minuto enquanto
+estiver na janela (até 7 dias além do teto); a falha de leitura só vai ao log.
 
 ---
 

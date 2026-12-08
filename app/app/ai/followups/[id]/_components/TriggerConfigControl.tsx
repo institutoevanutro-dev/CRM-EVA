@@ -22,6 +22,7 @@ import {
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { normalizarTag, TAMANHO_MAXIMO_DA_TAG } from "@/lib/contacts/tag-normalizada";
+import { soDepoisDaEquipeSemSeguir } from "@/lib/followup/api-schemas";
 import { useUpdateTriggerConfig } from "@/hooks/followup/useFollowupFlow";
 import { useEtapasDeGatilho } from "@/hooks/followup/useEtapasDeGatilho";
 import { canaisQueEnviam, channelLabel, useChannelSessions } from "@/hooks/channels/useChannelSessions";
@@ -464,8 +465,9 @@ export function TriggerConfigControl({ flowId, triggerConfig, handoffPolicy }: P
                 </p>
                 {/* Com pausar/cancelar, a mesma fala da equipe que inscreve o
                     contato barra o primeiro envio (`humano_respondeu` em
-                    bloqueios-obrigatorios.ts): o fluxo inscreveria e nunca enviaria. */}
-                {form.soDepoisDaEquipe && handoffPolicy !== undefined && handoffPolicy !== "allow" && (
+                    bloqueios-obrigatorios.ts): o PATCH recusa salvar, e o aviso
+                    vem antes. A regra é a mesma da rota. */}
+                {handoffPolicy !== undefined && soDepoisDaEquipeSemSeguir(toTriggerConfig(form), handoffPolicy) && (
                   <p className="text-xs text-warning-fg" data-testid="aviso-so-depois-da-equipe">
                     {t("Para funcionar, mude o seletor da barra do fluxo para «Seguir mesmo com a equipe atendendo». Nos outros modos, a própria mensagem da equipe interrompe o fluxo antes do primeiro envio.")}
                   </p>

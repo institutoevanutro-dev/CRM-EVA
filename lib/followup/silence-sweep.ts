@@ -93,7 +93,12 @@ import { StaleServiceBoundaryError, parseServiceBoundary, assertCurrentServiceBo
  * última do contato foi escrita por uma pessoa (`skipped_sem_fala_da_equipe`).
  * Pergunta por quem passou pelas guardas acima e, ao contrário delas, falha
  * FECHADA: sem a prova, ninguém do ponteiro entra naquele tick. Régua em
- * `silencio-depois-da-equipe.ts`.
+ * `silencio-depois-da-equipe.ts`. Nesses ponteiros a segunda trava mede da fala
+ * decisiva da EQUIPE, não da entrada: quem escreveu no sábado e foi respondido
+ * na segunda ainda entra. A fala só vale como resposta até
+ * `PRAZO_DA_RESPOSTA_DA_EQUIPE_MS` (7 dias) depois da entrada; fora disso,
+ * `skipped_silencio_antigo`. A primeira trava (vigência, versão, acesso da IA)
+ * segue medindo a entrada. Os outros ponteiros não mudam.
  *
  * agent_id: cada pointer é gateado por `resolveAgentForAutomaticTrigger`, que
  * devolve o agente publicado que ARMA o pointer (menor uuid se >1) — esse
@@ -119,7 +124,7 @@ import { contatosQueORetornoSegura, folgaDepoisDoRetorno } from "./retorno-segur
 import { contatosQueSoResponderamAAutomacao, type CandidatoDoSilencio } from "./resposta-a-automacao";
 import { contatosQueSoReagiramACasoAberto } from "./reacao-a-caso-aberto";
 import { contatosSemSilencioDesdeANossaResposta } from "./silencio-desde-a-nossa-resposta";
-import { contatosCujaUltimaFalaFoiDaEquipe } from "./silencio-depois-da-equipe";
+import { PRAZO_DA_RESPOSTA_DA_EQUIPE_MS, contatosCujaUltimaFalaFoiDaEquipe } from "./silencio-depois-da-equipe";
 import { logger } from "@/lib/logger";
 
 /**
@@ -225,11 +230,12 @@ export interface SilenceSweepDb {
   ): Promise<Set<string>>;
   /**
    * Com `so_depois_da_equipe`: dos contatos que passaram pelas guardas acima, os
-   * que a equipe atendeu por último (ver `silencio-depois-da-equipe.ts`).
-   * Devolve só os PROVADOS e pode lançar. Sem o método, ninguém prova: a
-   * varredura não inscreve ninguém do ponteiro (falha fechada).
+   * que a equipe atendeu por último, com o `sent_at` dessa fala (ver
+   * `silencio-depois-da-equipe.ts`). Devolve só os PROVADOS e pode lançar. Sem o
+   * método, ninguém prova: a varredura não inscreve ninguém do ponteiro (falha
+   * fechada).
    */
-  loadContatosComUltimaFalaDaEquipe?(orgId: string, contatos: ContatoEmSilencio[]): Promise<Set<string>>;
+  loadContatosComUltimaFalaDaEquipe?(orgId: string, contatos: ContatoEmSilencio[]): Promise<Map<string, string>>;
   /**
    * Dentre `contactIds`, quais têm um enrollment TERMINAL (completed,
    * cancelled ou dead) deste pointer CONCLUÍDO depois de `cutoffIso` — ainda
@@ -292,7 +298,11 @@ export interface SilenceSweepSummary {
    * aconteceu", fora da auditoria.
    */
   skipped_before_activation: number;
-  /** Silêncio mais velho que limiar + atraso máximo (segunda trava). Fora da auditoria. */
+  /**
+   * Silêncio mais velho que limiar + atraso máximo (segunda trava). Com
+   * `so_depois_da_equipe`, medido da fala da equipe, e também a fala que saiu
+   * mais de 7 dias depois da entrada. Fora da auditoria.
+   */
   skipped_silencio_antigo: number;
   /** Já inscrito neste ponteiro neste silêncio — "nada aconteceu", fora da auditoria. */
   skipped_same_episode: number;
@@ -401,13 +411,17 @@ export async function runSilenceSweep(deps: SilenceSweepDeps): Promise<SilenceSw
     // paradas desde 02/11 inscritas de uma vez). O teto (limiar + atraso
     // máximo) é a segunda trava, para o que nenhum marco cobre.
     const teto = Date.parse(cutoffIso) - atrasoMaximoMs;
+    // Só depois da equipe: o teto mede da fala da equipe (no laço), e ela só é
+    // resposta até o prazo depois da entrada — então a entrada pode ser até o
+    // prazo mais velha que o teto. Os outros ponteiros medem da entrada.
+    const tetoDaEntrada = pointer.so_depois_da_equipe ? teto - PRAZO_DA_RESPOSTA_DA_EQUIPE_MS : teto;
     const vigencia = Math.max(Date.parse(pointer.active_since), Date.parse(pointer.version_since ?? "") || -Infinity);
-    const piso = new Date(Math.max(vigencia, teto)).toISOString();
+    const piso = new Date(Math.max(vigencia, tetoDaEntrada)).toISOString();
     const contatos = (
       await db.loadSilentContacts(pointer.organization_id, cutoffIso, pointer.segments, piso)
     ).filter((c) => {
       const em = Date.parse(c.ultima_entrada_em);
-      if (em < teto) {
+      if (em < tetoDaEntrada) {
         summary.skipped_silencio_antigo++;
         return false;
       }
@@ -506,11 +520,13 @@ export async function runSilenceSweep(deps: SilenceSweepDeps): Promise<SilenceSw
     // contrário delas, falha FECHADA. O parâmetro estreita o público que o dono
     // escolheu; sem provar que a nossa última fala foi de uma pessoa, ninguém
     // deste ponteiro entra, e o tick seguinte pergunta de novo.
-    let daEquipe: Set<string> | null = null;
+    let daEquipe: Map<string, string> | null = null;
+    const entradaDe = new Map<string, number>();
     if (pointer.so_depois_da_equipe) {
       const barrados = [soReagiram, reagiuACaso, semSilencioDesdeANossa];
       const perguntar = contatos.filter((c) => vaoAoInsert.has(c.contact_id) && !barrados.some((b) => b.has(c.contact_id)));
-      daEquipe = new Set();
+      for (const c of perguntar) entradaDe.set(c.contact_id, Date.parse(c.ultima_entrada_em));
+      daEquipe = new Map();
       if (perguntar.length > 0) {
         try {
           // Adapter sem o método (dublê de teste) também não prova.
@@ -548,9 +564,18 @@ export async function runSilenceSweep(deps: SilenceSweepDeps): Promise<SilenceSw
         summary.skipped_silencio_desde_a_nossa_resposta++;
         continue;
       }
-      if (daEquipe && !daEquipe.has(contactId)) {
-        summary.skipped_sem_fala_da_equipe++;
-        continue;
+      if (daEquipe) {
+        const falaDaEquipe = daEquipe.get(contactId);
+        if (falaDaEquipe === undefined) {
+          summary.skipped_sem_fala_da_equipe++;
+          continue;
+        }
+        // A segunda trava medida da fala da equipe, que só é resposta até o prazo.
+        const falaEm = Date.parse(falaDaEquipe);
+        if (!(falaEm >= teto && falaEm - (entradaDe.get(contactId) ?? NaN) <= PRAZO_DA_RESPOSTA_DA_EQUIPE_MS)) {
+          summary.skipped_silencio_antigo++;
+          continue;
+        }
       }
       const { inserted } = await db.insertEnrollment({
         organization_id: pointer.organization_id,

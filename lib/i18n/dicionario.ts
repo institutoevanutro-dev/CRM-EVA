@@ -2440,6 +2440,9 @@ export const DICIONARIO: Traducoes = {
   "Cancelar quando a equipe assume": { es: "Cancelar cuando el equipo asume" },
   "Seguir mesmo com a equipe atendendo": { es: "Seguir aunque el equipo esté atendiendo" },
   "Quando a equipe assume a conversa": { es: "Cuando el equipo asume la conversación" },
+  "Com «Só quando a última mensagem foi de alguém da equipe» no gatilho, esta regra impede todo envio. Escolha «Seguir mesmo com a equipe atendendo».": {
+    es: "Con «Solo cuando el último mensaje fue de alguien del equipo» en el disparador, esta regla impide todo envío. Elige «Seguir aunque el equipo esté atendiendo».",
+  },
   Desativar: { es: "Desactivar" },
   "Voltar à versão anterior": { es: "Volver a la versión anterior" },
   "Voltar à versão anterior?": { es: "¿Volver a la versión anterior?" },
@@ -10538,6 +10541,9 @@ export const DICIONARIO: Traducoes = {
   "Erro ao publicar versão da memória.": { es: "Error al publicar versión de la memoria." },
   "Escolha a etapa do funil que dispara este fluxo antes de publicar.": { es: "Elige la etapa del embudo que dispara este flujo antes de publicar." },
   "O número escolhido para o envio não existe nesta conta. Escolha outro.": { es: "El número elegido para el envío no existe en esta cuenta. Elige otro." },
+  "Não dá para combinar «Só quando a última mensagem foi de alguém da equipe» com pausar ou cancelar quando a equipe assume: a própria mensagem da equipe encerraria o fluxo antes do primeiro envio. Escolha «Seguir mesmo com a equipe atendendo» ou desligue essa opção do gatilho.": {
+    es: "No se puede combinar «Solo cuando el último mensaje fue de alguien del equipo» con pausar o cancelar cuando el equipo asume: el propio mensaje del equipo terminaría el flujo antes del primer envío. Elige «Seguir aunque el equipo esté atendiendo» o desactiva esa opción del disparador.",
+  },
   "O número escolhido para o envio foi excluído. Escolha outro.": { es: "El número elegido para el envío fue eliminado. Elige otro." },
   "O acompanhamento só sai por número de WhatsApp. Escolha outro.": { es: "El seguimiento solo sale por un número de WhatsApp. Elige otro." },
   "Enviar pelo número/canal": { es: "Enviar por el número/canal" },

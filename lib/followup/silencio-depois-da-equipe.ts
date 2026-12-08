@@ -38,6 +38,14 @@
  * pergunta de novo. Erro de leitura LANÇA; a varredura não inscreve ninguém do
  * ponteiro naquele tick e loga.
  *
+ * ─── O teto ──────────────────────────────────────────────────────────────────
+ *
+ * Devolve também o horário da fala decisiva: com o parâmetro, a varredura mede
+ * o teto do silêncio dela, e não da entrada do contato (a equipe que responde na
+ * segunda o que chegou no sábado ainda retoma). A fala só é RESPOSTA até
+ * `PRAZO_DA_RESPOSTA_DA_EQUIPE_MS` depois da entrada; a regra mora em
+ * `silence-sweep.ts`.
+ *
  * ─── Custo ──────────────────────────────────────────────────────────────────
  *
  * Uma leitura por candidato, de trás para frente em
@@ -52,6 +60,14 @@ import { MARCA_DE_ECO_NOSSO } from "@/lib/escalacao/fala-da-equipe";
 
 import { MARCA_DO_TEXTO_FIXO_DO_FLUXO, type CandidatoDoSilencio } from "./resposta-a-automacao";
 import { ECO_AUTOMATICO_DO_CELULAR_MS } from "./silencio-desde-a-nossa-resposta";
+
+/**
+ * Até quando, depois da última mensagem do contato, a fala da equipe ainda é
+ * RESPOSTA a ela. Mais que isso é mensagem nova para contato frio — lista de
+ * transmissão, campanha pelo celular — e contar o silêncio dela rearmaria o
+ * fluxo para quem não falou com ninguém.
+ */
+export const PRAZO_DA_RESPOSTA_DA_EQUIPE_MS = 7 * 24 * 3_600_000;
 
 /** "Chegou ao contato" — o mesmo conjunto das outras guardas. Fila e falha ninguém leu. */
 const STATUS_ENTREGUE = ["sent", "delivered", "read"];
@@ -125,16 +141,16 @@ async function ehEcoDeSaidaNossa(admin: SupabaseClient, orgId: string, conversat
 
 /**
  * Dos candidatos do silêncio, os contatos cuja última mensagem nossa depois da
- * última deles foi de uma pessoa da equipe. Devolve só os provados. Erro de
- * leitura LANÇA `silencio_depois_da_equipe_query_failed`; a varredura falha
- * fechada.
+ * última deles foi de uma pessoa da equipe, com o `sent_at` dessa fala. Devolve
+ * só os provados. Erro de leitura LANÇA `silencio_depois_da_equipe_query_failed`;
+ * a varredura falha fechada.
  */
 export async function contatosCujaUltimaFalaFoiDaEquipe(
   admin: SupabaseClient,
   orgId: string,
   candidatos: CandidatoDoSilencio[],
-): Promise<Set<string>> {
-  const daEquipe = new Set<string>();
+): Promise<Map<string, string>> {
+  const daEquipe = new Map<string, string>();
   for (const candidato of candidatos) {
     const inboundMs = Date.parse(candidato.inboundAt);
     if (!Number.isFinite(inboundMs)) continue;
@@ -155,7 +171,7 @@ export async function contatosCujaUltimaFalaFoiDaEquipe(
         if (Date.parse(s.sent_at) <= inboundMs + ECO_AUTOMATICO_DO_CELULAR_MS) continue;
         if (await ehEcoDeSaidaNossa(admin, orgId, candidato.conversationId, s)) continue;
       }
-      if (ehFalaDaEquipe(s)) daEquipe.add(candidato.contactId);
+      if (ehFalaDaEquipe(s)) daEquipe.set(candidato.contactId, s.sent_at);
       break;
     }
   }

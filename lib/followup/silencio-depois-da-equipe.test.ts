@@ -84,13 +84,14 @@ const DA_IA = saida({
 async function decidir(respostas: Resposta[]) {
   const { admin, consultas } = fakeAdmin(respostas);
   const daEquipe = await contatosCujaUltimaFalaFoiDaEquipe(admin, ORG, [candidato]);
-  return { daEquipe: daEquipe.has("c-1"), consultas };
+  return { daEquipe: daEquipe.has("c-1"), falaEm: daEquipe.get("c-1"), consultas };
 }
 
 describe("contatosCujaUltimaFalaFoiDaEquipe — quem falou por último", () => {
-  it("a equipe respondeu pelo celular e o contato calou → entra", async () => {
-    const { daEquipe, consultas } = await decidir([[saida()], []]);
+  it("a equipe respondeu pelo celular e o contato calou → entra, com o horário dessa fala", async () => {
+    const { daEquipe, falaEm, consultas } = await decidir([[saida()], []]);
     expect(daEquipe).toBe(true);
+    expect(falaEm, "o teto da varredura mede daqui").toBe("2026-12-01T15:00:00.000Z");
     expect(consultas, "a saída e a conferência do eco").toHaveLength(2);
   });
 
@@ -163,10 +164,12 @@ describe("contatosCujaUltimaFalaFoiDaEquipe — o que não é fala de ninguém",
     expect(consultas).toHaveLength(1);
   });
 
-  it("eco de um envio da equipe pela tela: a linha original (`user`) decide → entra", async () => {
+  it("eco de um envio da equipe pela tela: a linha original (`user`) decide → entra, com o horário dela", async () => {
     const eco = saida({ id: "m-eco", external_id: "3EB0TELATELATELATELA" });
     const daTela = saida({ id: "m-tela", sent_via: "user", sent_at: "2026-12-01T14:59:00.000Z", external_id: "true_5500000000000@c.us_3EB0TELATELATELATELA" });
-    expect((await decidir([[eco, daTela], [{ external_id: daTela.external_id }]])).daEquipe).toBe(true);
+    const { daEquipe, falaEm } = await decidir([[eco, daTela], [{ external_id: daTela.external_id }]]);
+    expect(daEquipe).toBe(true);
+    expect(falaEm, "o eco não é a fala").toBe("2026-12-01T14:59:00.000Z");
   });
 
   it("id que só termina igual, sem o `_` antes, não é eco → entra", async () => {
@@ -241,7 +244,8 @@ describe("runSilenceSweep — so_depois_da_equipe", () => {
       db.loadContatosComUltimaFalaDaEquipe = async (_org, cs) => {
         perguntados.push(cs.map((c) => c.contact_id));
         if (opts.falha) throw opts.falha;
-        return new Set(cs.map((c) => c.contact_id).filter((id) => id === ATENDIDO));
+        // A equipe respondeu 30 min depois da entrada: dentro do teto e do prazo.
+        return new Map(cs.filter((c) => c.contact_id === ATENDIDO).map((c) => [c.contact_id, "2026-12-01T13:30:00.000Z"] as const));
       };
     }
     return { db, insert, perguntados };
@@ -359,9 +363,117 @@ describe("createSupabaseSilenceSweepDb — so_depois_da_equipe ligado na produç
 
     const daEquipe = await db.loadContatosComUltimaFalaDaEquipe!(ORG, contatos);
 
-    expect([...daEquipe]).toEqual([ATENDIDO_NA_PRODUCAO]);
+    expect([...daEquipe]).toEqual([[ATENDIDO_NA_PRODUCAO, "2026-12-01T15:00:00.000Z"]]);
     const leitura = consultas[2]!;
     expect(leitura).toContainEqual({ metodo: "eq", args: ["conversation_id", "conversa-do-inbound"] });
     expect(leitura).toContainEqual({ metodo: "gt", args: ["sent_at", "2026-12-01T13:00:00.000Z"] });
+  });
+});
+
+/**
+ * O TETO COM «SÓ DEPOIS DA EQUIPE». O teto do silêncio (limiar + atraso máximo)
+ * mede da ENTRADA do contato; com o parâmetro, mede da fala decisiva da equipe,
+ * senão quem a equipe respondeu mais de 24 h depois nunca entra. A fala só é
+ * resposta até 7 dias depois da entrada. Limiar de 48 h e atraso máximo de 24 h,
+ * como o fluxo de retomada; os comentários dão a hora de Brasília (UTC−3).
+ */
+describe("o teto do silêncio com «só depois da equipe»", () => {
+  const H = 3_600_000;
+
+  function varrer(opts: { so?: boolean; entrada: string; fala?: string; agora: string }) {
+    const pisos: Array<string | undefined> = [];
+    const perguntados: string[][] = [];
+    const insert = vi.fn(async () => ({ inserted: true }));
+    const fala = opts.fala;
+    const db: SilenceSweepDb = {
+      loadActiveSilencePointers: async () => [
+        {
+          id: "p-48h",
+          organization_id: ORG,
+          active_version_id: "v-1",
+          threshold_minutes: 2880,
+          segments: ["retomar"],
+          active_since: "2026-01-01T00:00:00.000Z",
+          ...(opts.so ? { so_depois_da_equipe: true } : {}),
+        },
+      ],
+      loadSilentContacts: async (_org, _corte, _segmentos, desde) => {
+        pisos.push(desde);
+        return [{ contact_id: "c-1", ultima_entrada_em: opts.entrada, ultima_entrada_gravada_em: opts.entrada }];
+      },
+      loadUltimaInscricaoNoPonteiro: async () => new Map(),
+      loadContatosComInscricaoViva: async () => new Set(),
+      loadContatosComRetornoVivo: async () => new Set(),
+      loadContactIdsEmCooldown: async () => new Set(),
+      loadTriggerNodeId: async () => "t-1",
+      insertEnrollment: insert,
+      loadContatosComUltimaFalaDaEquipe: async (_org, cs) => {
+        perguntados.push(cs.map((c) => c.contact_id));
+        return new Map(fala === undefined ? [] : cs.map((c) => [c.contact_id, fala] as const));
+      },
+    };
+    return runSilenceSweep({
+      db,
+      gateDb: { loadEnabledPublishedFollowupAgents: async () => [{ agentId: "a-1", pointerIds: ["p-48h"] }] },
+      clock: () => new Date(opts.agora),
+      atrasoMaximoMs: 24 * H,
+    }).then((summary) => ({ summary, insert, pisos, perguntados }));
+  }
+
+  it("o fim de semana: entrada no sábado 18h, equipe na segunda 9h → entra na quarta depois das 9h", async () => {
+    const { summary, insert, pisos } = await varrer({
+      so: true,
+      entrada: "2026-12-05T21:00:00.000Z", // sábado 18h
+      fala: "2026-12-07T12:00:00.000Z", // segunda 9h
+      agora: "2026-12-09T12:30:00.000Z", // quarta 9h30
+    });
+    expect(summary.enrolled).toBe(1);
+    expect(insert).toHaveBeenCalledTimes(1);
+    // teto = quarta 9h30 − 48 h − 24 h = domingo 9h30; a leitura alcança a entrada até 7 dias antes dele.
+    expect(pisos).toEqual(["2026-11-29T12:30:00.000Z"]);
+  });
+
+  it("a fala decisiva da equipe 48 h depois da última entrada do contato → entra", async () => {
+    const { summary } = await varrer({
+      so: true,
+      entrada: "2026-12-01T12:00:00.000Z",
+      fala: "2026-12-03T12:00:00.000Z",
+      agora: "2026-12-05T12:30:00.000Z",
+    });
+    expect(summary.enrolled).toBe(1);
+  });
+
+  it("a fala da equipe mais de 7 dias depois da entrada é mensagem nova, não resposta → fica de fora", async () => {
+    const { summary, insert } = await varrer({
+      so: true,
+      entrada: "2026-11-24T12:00:00.000Z",
+      fala: "2026-12-01T13:00:00.000Z", // 7 dias e 1 h depois
+      agora: "2026-12-03T13:30:00.000Z",
+    });
+    expect(insert).not.toHaveBeenCalled();
+    expect(summary.skipped_silencio_antigo).toBe(1);
+  });
+
+  it("a fala da equipe mais velha que o teto → fica de fora, como antes ficava a entrada", async () => {
+    const { summary, insert } = await varrer({
+      so: true,
+      entrada: "2026-12-01T12:00:00.000Z",
+      fala: "2026-12-01T13:00:00.000Z",
+      agora: "2026-12-05T12:30:00.000Z",
+    });
+    expect(insert).not.toHaveBeenCalled();
+    expect(summary.skipped_silencio_antigo).toBe(1);
+  });
+
+  it("ponteiro SEM o parâmetro: o teto segue medido pela entrada, e o mesmo fim de semana fica de fora", async () => {
+    const { summary, insert, pisos, perguntados } = await varrer({
+      entrada: "2026-12-05T21:00:00.000Z",
+      fala: "2026-12-07T12:00:00.000Z",
+      agora: "2026-12-09T12:30:00.000Z",
+    });
+    expect(insert).not.toHaveBeenCalled();
+    expect(summary.skipped_silencio_antigo).toBe(1);
+    expect(pisos, "o piso de sempre: o teto").toEqual(["2026-12-06T12:30:00.000Z"]);
+    expect(perguntados, "ninguém pergunta pela equipe").toEqual([]);
   });
 });
