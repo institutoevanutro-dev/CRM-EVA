@@ -348,7 +348,7 @@ export const NAV_CATALOG = [
   {
     href: "/app/ai/credentials",
     label: "Chaves de acesso à IA",
-    description: "A chave do provedor de IA que os agentes usam para pensar.",
+    description: "A chave do provedor de IA (as credenciais) que os agentes usam para pensar.",
     icon: "Key",
     group: "ia",
     section: "Montar o agente",

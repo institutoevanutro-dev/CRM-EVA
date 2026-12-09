@@ -1038,7 +1038,7 @@ export async function sendMessageHandler(
       .update({
         status: "failed",
         error_code: "channel_archived",
-        error_message: "Este número foi excluído da Central de Conexões.",
+        error_message: "Este número foi excluído de Configurações › Conexões.",
       })
       .eq("id", message.id)
       .select(MSG_COLS)
@@ -1083,7 +1083,7 @@ export async function sendMessageHandler(
     // A tela prometeria "sai sozinha" para uma resposta que nunca sairia.
     await falharAntesDeEnviar(
       "instagram_desconectado",
-      "A conexão deste perfil do Instagram caiu. Reconecte o Instagram em Conexões e envie de novo.",
+      "A conexão deste perfil do Instagram caiu. Reconecte o Instagram em Configurações › Conexões e envie de novo.",
     );
   } else if ((!c.channel_sessions || c.channel_sessions.status !== "WORKING") && midiaSemReenvio) {
     await falharMidiaComCanalFora();

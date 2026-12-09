@@ -574,7 +574,7 @@ function OQueSeguraOEnvio({
       {espera.tipo === "sem_numero_conectado" ? (
         <>
           <strong>{t("Nenhum número desta campanha está conectado agora")}</strong> ({espera.numeros.join(", ")}).{" "}
-          {t("Reconecte em Conexões: enquanto nenhum número estiver no ar, a fila não anda.")}
+          {t("Reconecte em Configurações › Conexões: enquanto nenhum número estiver no ar, a fila não anda.")}
         </>
       ) : (
         t(

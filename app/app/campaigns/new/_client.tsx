@@ -148,7 +148,7 @@ export function NovaCampanha() {
           </select>
           {canais.data?.length === 0 && (
             <p className="text-sm text-warning-fg">
-              {t("Nenhum número conectado. Conecte um em Conexões antes de criar a campanha.")}
+              {t("Nenhum número conectado. Conecte um em Configurações › Conexões antes de criar a campanha.")}
             </p>
           )}
         </div>

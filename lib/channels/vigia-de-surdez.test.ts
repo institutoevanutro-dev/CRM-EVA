@@ -387,7 +387,7 @@ describe("avisos do vigia", () => {
       relogio,
     });
     expect(a.title).toBe('WhatsApp "Recepção" continua sem receber mensagens');
-    expect(a.body.slice(0, 140)).toMatch(/reconecte em Conexões/i);
+    expect(a.body.slice(0, 140)).toMatch(/reconecte em Configurações › Conexões/i);
     expect(a.body).toMatch(/2 reinícios automáticos/);
     expect(a.body).toMatch(/falta de movimento/);
 

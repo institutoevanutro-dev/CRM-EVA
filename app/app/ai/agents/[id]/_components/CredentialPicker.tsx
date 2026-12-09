@@ -101,7 +101,7 @@ export function CredentialPicker({
           >
             {t("Cadastrar credencial")} {provider}
           </Link>{" "}
-          {t("na tela Chaves de acesso à IA.")}
+          {t("em Configurações › Chaves de acesso à IA.")}
         </p>
       ) : null}
     </div>

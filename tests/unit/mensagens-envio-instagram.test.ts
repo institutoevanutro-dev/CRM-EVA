@@ -156,7 +156,7 @@ describe("envio pelo Instagram", () => {
     expect(msg).toMatchObject({
       status: "failed",
       error_code: "instagram_desconectado",
-      error_message: "A conexão deste perfil do Instagram caiu. Reconecte o Instagram em Conexões e envie de novo.",
+      error_message: "A conexão deste perfil do Instagram caiu. Reconecte o Instagram em Configurações › Conexões e envie de novo.",
     });
   });
 

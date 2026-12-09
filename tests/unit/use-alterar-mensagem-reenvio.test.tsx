@@ -84,12 +84,12 @@ describe("reenvio que o canal recusou de novo", () => {
   it("frase nossa gravada no envio (canal excluído) chega ao aviso", async () => {
     post.mockResolvedValueOnce({ data: {
       status: "failed", error_code: "channel_archived",
-      error_message: "Este número foi excluído da Central de Conexões.",
+      error_message: "Este número foi excluído de Configurações › Conexões.",
     } });
     const { hook } = setup();
     await reenviar(hook);
     const descricao = (toastErro.mock.calls[0] as [string, { description: string }])[1].description;
-    expect(descricao).toBe("Este número foi excluído da Central de Conexões.");
+    expect(descricao).toBe("Este número foi excluído de Configurações › Conexões.");
   });
 
   it("número sem conexão (queued com o motivo): avisa que não saiu, porque não sai sozinha depois", async () => {

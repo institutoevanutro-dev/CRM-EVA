@@ -39,7 +39,7 @@ describe("wacallsFriendlyError", () => {
 
   it("traduz not paired para orientação de pareamento", () => {
     expect(wacallsFriendlyError(new Error("session not paired"))).toBe(
-      "O número de chamada de voz ainda não foi pareado. Configure em Configurações › Conexões › Chamada de voz.",
+      "O número de chamada de voz ainda não foi pareado. Um administrador pode parear em Configurações › Conexões › Chamada de voz.",
     );
   });
 

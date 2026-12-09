@@ -106,7 +106,7 @@ export async function POST(
   if (session.archived_at) {
     return fail(
       "channel_archived",
-      t("Este número foi excluído da Central de Conexões — reconectar não o traz de volta. Conecte um número para voltar a atender."),
+      t("Este número foi excluído de Configurações › Conexões — reconectar não o traz de volta. Conecte um número para voltar a atender."),
       409,
       { requestId },
     );

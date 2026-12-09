@@ -287,12 +287,23 @@ export function JanelaFechadaAviso({
         // `fonte === null` (acima) é um caso DIFERENTE deste: aqui o canal TEM
         // definições aprovadas, só que zero passaram a barra; ali o canal não
         // tem o conceito — o Instagram Direct não gerencia modelo nenhum. Cair
-        // no MESMO texto ali diria "crie um em Conexões → Templates" para um
-        // canal que não tem essa tela, e o operador procuraria uma porta que
-        // não existe. O texto dos 7 dias (`motivo`, acima) já é a saída certa:
-        // sair do CRM e responder pelo app quando a pessoa escrever de novo.
+        // no MESMO texto ali diria "crie ou sincronize um em Configurações ›
+        // Conexões" para um canal que não tem modelo nenhum lá, e o operador
+        // procuraria o que não existe. O texto dos 7 dias (`motivo`, acima) já
+        // é a saída certa: sair do CRM e responder pelo app quando a pessoa
+        // escrever de novo.
+        //
+        // O caminho muda com a fonte porque a aba muda: a do número oficial só
+        // SINCRONIZA (criar é no Gerenciador do WhatsApp); a do parceiro cria.
         <p className="text-xs text-warning-fg">
-          {t("Nenhum modelo aprovado ainda. Crie ou sincronize um em")} <strong>{t("Configurações › Conexões")}</strong>{" "}
+          {fonte === "oficial"
+            ? t("Nenhum modelo aprovado ainda. Crie um no Gerenciador do WhatsApp e sincronize em")
+            : t("Nenhum modelo aprovado ainda. Crie ou sincronize um em")}{" "}
+          <strong>
+            {fonte === "oficial"
+              ? t("Configurações › Conexões › API Oficial (Meta) › Templates da Meta")
+              : t("Configurações › Conexões › Provedor parceiro › Modelos do parceiro")}
+          </strong>{" "}
           {t("e envie quando a plataforma aprovar.")}
         </p>
       ) : (

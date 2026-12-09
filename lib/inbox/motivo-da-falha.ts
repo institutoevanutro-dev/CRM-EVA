@@ -16,7 +16,7 @@ import type { Message } from "@/lib/types/messaging";
 export const FRASES_DA_CONVERSA: Record<string, string> = {
   pre_go_live: "Envio automático bloqueado pelo modo de teste do canal.",
   pre_go_live_indisponivel: "Não foi possível verificar o acesso da IA. Nenhuma mensagem foi enviada.",
-  channel_archived: "Este número foi excluído da Central de Conexões.",
+  channel_archived: "Este número foi excluído de Configurações › Conexões.",
 };
 
 /**

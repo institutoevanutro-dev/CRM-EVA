@@ -270,7 +270,7 @@ export async function resolverModeloDaCampanha(
   if (!linha) {
     return {
       ok: false,
-      mensagem: `O modelo «${name}» (${language}) não está neste número. Sincronize os modelos em Conexões ou escolha outro.`,
+      mensagem: `O modelo «${name}» (${language}) não está neste número. Sincronize os modelos em Configurações › Conexões › API Oficial (Meta) › Templates da Meta ou escolha outro.`,
     };
   }
   if (!isStatusSendable(linha.status)) {

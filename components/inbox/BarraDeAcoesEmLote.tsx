@@ -213,7 +213,7 @@ export function BarraDeAcoesEmLote({
             </AlertDialogTitle>
             <AlertDialogDescription>
               {t(
-                "As conversas dessas pessoas saem da lista de Conversas, das contagens e do Início. O automático não responde e nenhuma mensagem automática sai. Nada é apagado: as mensagens continuam guardadas, e um gestor pode trazê-las de volta em Mais › Ocultos.",
+                "As conversas dessas pessoas saem da lista de Conversas, das contagens e do Início. O automático não responde e nenhuma mensagem automática sai. Nada é apagado: as mensagens continuam guardadas, e um gestor pode trazê-las de volta em Conversas › Mais › Ocultos.",
               )}
             </AlertDialogDescription>
           </AlertDialogHeader>
