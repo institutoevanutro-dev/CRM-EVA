@@ -109,7 +109,7 @@ test.describe("navegação por área (spec 2026-10-07-cores-e-menu)", () => {
   });
 
   test("a tela aberta tem o nome que o menu deu a ela", async ({ page }) => {
-    // Quatro telas tinham um nome no menu e outro no título (dezembro de 2026): quem lia
+    // Três telas tinham um nome no menu e outro no título (dezembro de 2026): quem lia
     // "confira em Credenciais" procurava uma tela que, aberta, se chamava "Chaves de acesso à IA".
     await loginAdmin(page);
     for (const [nome, rota] of [

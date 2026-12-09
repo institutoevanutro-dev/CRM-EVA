@@ -99,7 +99,7 @@ describe("o vocabulário do funil na interface", () => {
     const infratores: string[] = [];
     let lidas = 0;
     for (const f of ARQUIVOS) {
-      for (const m of readFileSync(f, "utf8").matchAll(/\b(?:t|traduzir)\(\s*(?:"([^"]+)"|'([^']+)')/g)) {
+      for (const m of readFileSync(f, "utf8").matchAll(/\b(?:t|traduzir)\(\s*(?:"((?:[^"\\]|\\.)+)"|'((?:[^'\\]|\\.)+)')/g)) {
         lidas++;
         const frase = m[1] ?? m[2] ?? "";
         if (PROIBIDAS.test(frase)) infratores.push(`${f} → ${frase}`);

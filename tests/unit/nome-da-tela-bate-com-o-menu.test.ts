@@ -12,7 +12,7 @@ import { linhasSemComentario } from "./helpers/varrer-codigo";
 /**
  * O NOME QUE O MENU DÁ É O NOME QUE A TELA TEM.
  *
- * Quatro telas tinham dois nomes, um no menu e outro no título (dezembro de
+ * Três telas tinham dois nomes, um no menu e outro no título (dezembro de
  * 2026): "Credenciais" abria "Chaves de acesso à IA", "Uso e orçamento" abria
  * "Uso de IA", a aba "Materiais" abria "O que o agente sabe", e havia duas
  * telas chamadas "Meta Ads". Quem lia "confira em Credenciais" numa mensagem
