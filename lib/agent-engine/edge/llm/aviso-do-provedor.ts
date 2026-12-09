@@ -126,7 +126,7 @@ const O_QUE_FAZER: Record<'ia' | 'jev', Record<MotivoDoAviso, string>> = {
     sem_saldo:
       'O que fazer: coloque crédito na conta do provedor, no site dele. As respostas que ficaram na fila saem sozinhas quando o crédito voltar, por até 6 horas.',
     chave_recusada:
-      'O que fazer: gere uma chave nova no site do provedor e troque a chave em IA › Credenciais (a tela IA › Provedores mostra qual chave cada parte do sistema usa). Se a IA usa a chave do servidor, peça a quem administra a instalação para trocá-la.',
+      'O que fazer: gere uma chave nova no site do provedor e troque a chave em Configurações › Chaves de acesso à IA (a tela Configurações › Provedores mostra qual chave cada parte do sistema usa). Se a IA usa a chave do servidor, peça a quem administra a instalação para trocá-la.',
   },
   jev: {
     sem_saldo: 'O que fazer: coloque crédito na conta da TypeSafe.',

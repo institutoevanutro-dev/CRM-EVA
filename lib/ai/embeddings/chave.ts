@@ -67,7 +67,7 @@ export type OrigemDaChave =
 
 export const EXPLICACAO_DA_ORIGEM: Record<OrigemDaChave, string> = {
   binding_do_ponto: "Escolhida por você no painel de Provedores.",
-  credencial_da_organizacao: "Usando a chave OpenAI cadastrada em Credenciais.",
+  credencial_da_organizacao: "Usando a chave OpenAI cadastrada em Configurações › Chaves de acesso à IA.",
   gateway_da_instalacao: "Usando o gateway de IA configurado nesta instalação.",
   chave_da_instalacao: "Usando a chave que veio na instalação.",
 };

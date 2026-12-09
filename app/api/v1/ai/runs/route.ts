@@ -30,7 +30,7 @@ export const dynamic = "force-dynamic";
  */
 const O_QUE_FAZER: Record<string, string> = {
   credencial_recusada:
-    "O provedor não aceitou a chave. Confira se ela ainda é válida em Credenciais — chaves são revogadas ou expiram.",
+    "O provedor não aceitou a chave. Confira se ela ainda é válida em Configurações › Chaves de acesso à IA — chaves são revogadas ou expiram.",
   modelo_inexistente:
     "O modelo escolhido não existe mais nesse provedor. Escolha outro no painel de Provedores.",
   limite_ou_saldo:

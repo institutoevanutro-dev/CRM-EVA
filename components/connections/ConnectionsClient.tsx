@@ -551,7 +551,7 @@ export function frasesDoImpacto(
   );
 
   const frases: string[] = [];
-  if (noInbox) frases.push(`${t("Continua em Conversas:")} ${noInbox}.`);
+  if (noInbox) frases.push(`${t("Continua na tela de Conversas:")} ${noInbox}.`);
   if (semNumero)
     frases.push(`${t("Fica salvo, mas sem número — para de atender:")} ${semNumero}.`);
   // Sobra o caso em que só há registro interno (auditoria de envio): nada a

@@ -107,7 +107,7 @@ describe("Sidebar por área", () => {
     comoPapel("admin");
     rota.atual = "/app/team";
     render(<SidebarContent collapsed={false} />);
-    for (const fora of ["Clínica", "Integrações", "Equipe", "Conexões", "Produtos", "Credenciais"]) {
+    for (const fora of ["Clínica", "Integrações", "Equipe", "Conexões", "Produtos", "Chaves de acesso à IA"]) {
       expect(rotulos(), fora).not.toContain(fora);
     }
     expect(screen.getByRole("link", { name: "Configurações" })).toHaveAttribute("aria-current", "page");

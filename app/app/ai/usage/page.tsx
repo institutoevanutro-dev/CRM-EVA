@@ -9,7 +9,7 @@ import { traduzir } from "@/lib/i18n/dicionario";
 import { UsageDashboardClient } from "./_client";
 import { CabecalhoDaPagina } from "@/components/shell/CabecalhoDaPagina";
 
-export const metadata = { title: "Uso e orçamento" };
+export const metadata = { title: "Uso de IA" };
 
 export const dynamic = "force-dynamic";
 

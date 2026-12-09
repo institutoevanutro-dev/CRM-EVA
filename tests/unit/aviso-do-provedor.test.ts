@@ -102,7 +102,7 @@ describe("o texto", () => {
     expect(tituloDoAviso("anthropic", "chave_recusada", "pt-BR")).toBe(
       "O provedor Anthropic (Claude) recusou a chave da IA",
     );
-    expect(corpoDoAviso("anthropic", "chave_recusada", "pt-BR", null, quando)).toContain("IA › Credenciais");
+    expect(corpoDoAviso("anthropic", "chave_recusada", "pt-BR", null, quando)).toContain("Configurações › Chaves de acesso à IA");
   });
 
   it("o do Jev diz que o assistente segue respondendo e onde fica a chave dele", () => {
@@ -110,7 +110,7 @@ describe("o texto", () => {
     expect(tituloDoAviso("typesafe", "chave_recusada", "pt-BR")).toBe("O provedor Jev (TypeSafe) recusou a chave da IA");
     expect(corpo).toContain("O assistente continua respondendo normalmente.");
     expect(corpo).toContain("JEV_API_KEY");
-    expect(corpo).not.toContain("IA › Credenciais");
+    expect(corpo).not.toContain("Configurações › Chaves de acesso à IA");
   });
 
   it("toda frase tem tradução, e nenhuma leva travessão", () => {

@@ -347,7 +347,7 @@ export const NAV_CATALOG = [
   },
   {
     href: "/app/ai/credentials",
-    label: "Credenciais",
+    label: "Chaves de acesso à IA",
     description: "A chave do provedor de IA que os agentes usam para pensar.",
     icon: "Key",
     group: "ia",
@@ -469,8 +469,8 @@ export const NAV_CATALOG = [
   },
   {
     href: "/app/ai/usage",
-    label: "Uso e orçamento",
-    description: "Quanto a IA consumiu e qual é o teto de gasto do mês.",
+    label: "Uso de IA",
+    description: "Quanto a IA consumiu e qual é o orçamento (teto de gasto) do mês.",
     icon: "Gauge",
     group: "ia",
     section: "Acompanhar o agente",
@@ -775,7 +775,7 @@ export const NAV_CATALOG = [
     // Uma tela só, com dois campos de token parecidos, é como se cola o token
     // errado no campo errado e se perde uma semana achando que quebrou.
     href: "/app/settings/meta-ads",
-    label: "Meta Ads",
+    label: "Conexão do Meta Ads",
     description: "Conectar a conta de anúncios para ler o desempenho das campanhas.",
     icon: "Megaphone",
     group: "organizacao",

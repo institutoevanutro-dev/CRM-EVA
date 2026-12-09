@@ -69,7 +69,7 @@ export function TagsInternasForm({ tags, idioma }: { tags: string[]; idioma: Idi
           <h3 className="text-sm font-semibold">{t("Etiquetas de contato interno")}</h3>
           <p className="max-w-2xl text-xs text-muted-foreground">
             {t(
-              "Para equipe, sócio, família ou fornecedor. O contato com uma destas etiquetas não vira card no funil e não recebe mensagens automáticas da IA nem dos acompanhamentos. A conversa continua normal em Conversas, e a equipe responde por lá como sempre. Uma etiqueta por linha.",
+              "Para equipe, sócio, família ou fornecedor. O contato com uma destas etiquetas não vira card no funil e não recebe mensagens automáticas da IA nem dos acompanhamentos. A conversa continua normal na tela de Conversas, e a equipe responde por lá como sempre. Uma etiqueta por linha.",
             )}
           </p>
         </div>

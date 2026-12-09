@@ -51,7 +51,7 @@ describe("CommandPalette", () => {
     const user = userEvent.setup();
     abrir();
     await user.type(screen.getByRole("combobox"), "orcamento");
-    expect(screen.getByRole("option", { name: /Uso e orçamento/ })).toBeTruthy();
+    expect(screen.getByRole("option", { name: /Uso de IA/ })).toBeTruthy();
   });
 
   it("busca também na descrição, não só no rótulo", async () => {

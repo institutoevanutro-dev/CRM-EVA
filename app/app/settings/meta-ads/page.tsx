@@ -36,7 +36,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { FormularioDeMetaAds } from "./_form";
 import { CabecalhoDaPagina } from "@/components/shell/CabecalhoDaPagina";
 
-export const metadata = { title: "Meta Ads" };
+export const metadata = { title: "Conexão do Meta Ads" };
 export const dynamic = "force-dynamic";
 
 export default async function MetaAdsSettingsPage() {
@@ -58,9 +58,9 @@ export default async function MetaAdsSettingsPage() {
   return (
     <div className="flex h-full flex-col gap-6 overflow-y-auto">
       <CabecalhoDaPagina
-        titulo={t("Meta Ads")}
+        titulo={t("Conexão do Meta Ads")}
         descricao={t(
-            "Conecte um token de acesso para o sistema ler o desempenho das suas campanhas e mostrá-lo em Análise › Meta Ads. É uma conexão só de leitura: nada é criado, pausado ou alterado na sua conta de anúncios.",
+            "Conecte um token de acesso para o sistema ler o desempenho das suas campanhas e mostrá-lo em Análise › Desempenho › Meta Ads. É uma conexão só de leitura: nada é criado, pausado ou alterado na sua conta de anúncios.",
           )}
       />
 

@@ -136,7 +136,7 @@ describe("sem investimento", () => {
     render(<PainelDoFunilClient podeConectar={false} />);
     const texto = document.querySelector('[data-numero="investimento"]')?.textContent ?? "";
     expect(texto).toContain("Peça a quem administra");
-    expect(texto).not.toContain("Configurações › Meta Ads");
+    expect(texto).not.toContain("Configurações › Conexão do Meta Ads");
   });
 });
 

@@ -54,7 +54,7 @@ export class SemChaveDeEmbeddingError extends Error {
   constructor(readonly organizationId: string) {
     super(
       "Esta organização não tem chave da OpenAI para indexar nem consultar o material. " +
-        "Cadastre uma em Credenciais, ou defina OPENAI_API_KEY na instalação.",
+        "Cadastre uma em Configurações › Chaves de acesso à IA, ou defina OPENAI_API_KEY na instalação.",
     );
     this.name = "SemChaveDeEmbeddingError";
   }

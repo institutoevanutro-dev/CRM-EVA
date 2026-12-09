@@ -188,7 +188,7 @@ export const PONTOS_DE_IA: readonly PontoDeIa[] = [
     exige: { tools: true, imagem: true },
     emissor: "lib/agent-engine/agent/inbound-turn.ts",
     sintomaDeFalha:
-      "O cliente manda mensagem e ninguém responde. A conversa fica parada em Conversas sem aviso.",
+      "O cliente manda mensagem e ninguém responde. A conversa fica parada na tela de Conversas sem aviso.",
     registraEm: "llm_calls",
   },
   {

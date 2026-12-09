@@ -24,7 +24,7 @@ export default async function PainelDoFunilPage() {
   if (!activeOrg) redirect("/app");
   const plataforma = user.is_platform_admin && !user.support;
   if (!plataforma && ROLE_RANK[activeOrg.role] < ROLE_RANK.manager) redirect("/403");
-  // Quem não pode conectar não deve ler "vá em Configurações › Meta Ads": a tela
+  // Quem não pode conectar não deve ler "vá em Configurações › Conexão do Meta Ads": a tela
   // lá é `admin`, e mandar um manager para um 403 é pior que dizer a verdade.
   const podeConectar = plataforma || ROLE_RANK[activeOrg.role] >= ROLE_RANK.admin;
   const t = (texto: string) => traduzir(texto, user.idioma);

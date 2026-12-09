@@ -176,7 +176,7 @@ export function TestarClient({ nome, agenteId, versaoId }: Props) {
                 {t(
                   "As causas mais comuns são a chave da empresa de IA sem saldo ou o modelo indisponível. Dá para conferir em",
                 )}{" "}
-                <strong>{t("IA › Credenciais")}</strong>{" "}
+                <strong>{t("Configurações › Chaves de acesso à IA")}</strong>{" "}
                 {t("e seguir daqui mesmo — o que você montou está salvo.")}
               </p>
             </div>

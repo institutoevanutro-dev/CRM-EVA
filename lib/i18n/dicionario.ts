@@ -112,8 +112,8 @@ export const DICIONARIO: Traducoes = {
   "Novas mensagens · Ir para o fim": { es: "Mensajes nuevos · Ir al final" },
   // Configurações › Etiquetas: contato interno (#2353 do original).
   "Etiquetas de contato interno": { es: "Etiquetas de contacto interno" },
-  "Para equipe, sócio, família ou fornecedor. O contato com uma destas etiquetas não vira card no funil e não recebe mensagens automáticas da IA nem dos acompanhamentos. A conversa continua normal em Conversas, e a equipe responde por lá como sempre. Uma etiqueta por linha.": {
-    es: "Para equipo, socio, familia o proveedor. El contacto con una de estas etiquetas no se convierte en tarjeta en el embudo y no recibe mensajes automáticos de la IA ni de los seguimientos. La conversación sigue normal en Conversaciones, y el equipo responde allí como siempre. Una etiqueta por línea.",
+  "Para equipe, sócio, família ou fornecedor. O contato com uma destas etiquetas não vira card no funil e não recebe mensagens automáticas da IA nem dos acompanhamentos. A conversa continua normal na tela de Conversas, e a equipe responde por lá como sempre. Uma etiqueta por linha.": {
+    es: "Para equipo, socio, familia o proveedor. El contacto con una de estas etiquetas no se convierte en tarjeta en el embudo y no recibe mensajes automáticos de la IA ni de los seguimientos. La conversación sigue normal en la pantalla de Conversaciones, y el equipo responde allí como siempre. Una etiqueta por línea.",
   },
   "Em branco, nenhum contato é interno, como antes.": { es: "En blanco, ningún contacto es interno, como antes." },
   "Lista salva.": { es: "Lista guardada." },
@@ -547,8 +547,8 @@ export const DICIONARIO: Traducoes = {
   "Essa chave parece incompleta. Cole a chave inteira, do começo ao fim.": {
     es: "Esa clave parece incompleta. Pega la clave entera, de principio a fin.",
   },
-  "Já existe uma chave cadastrada com esse nome. Veja em IA › Credenciais.": {
-    es: "Ya existe una clave registrada con ese nombre. Revisa en IA › Credenciales.",
+  "Já existe uma chave cadastrada com esse nome. Veja em Configurações › Chaves de acesso à IA.": {
+    es: "Ya existe una clave registrada con ese nombre. Revisa en Configuración › Claves de acceso a la IA.",
   },
   "Não consegui guardar a chave agora. Tente de novo.": {
     es: "No pude guardar la clave ahora. Intenta de nuevo.",
@@ -1410,7 +1410,6 @@ export const DICIONARIO: Traducoes = {
   "Qual agente pega qual conversa, e quando o humano assume.": {
     es: "Qué agente toma cada conversación y cuándo interviene una persona.",
   },
-  Credenciais: { es: "Credenciales" },
   "A chave do provedor de IA que os agentes usam para pensar.": {
     es: "La clave del proveedor de IA que los agentes usan para pensar.",
   },
@@ -1441,9 +1440,8 @@ export const DICIONARIO: Traducoes = {
   "O que a IA fez — e, quando falhou, o que aconteceu e o que fazer.": {
     es: "Lo que hizo la IA y, cuando falló, qué ocurrió y qué hacer.",
   },
-  "Uso e orçamento": { es: "Uso y presupuesto" },
-  "Quanto a IA consumiu e qual é o teto de gasto do mês.": {
-    es: "Cuánto consumió la IA y cuál es el límite de gasto del mes.",
+  "Quanto a IA consumiu e qual é o orçamento (teto de gasto) do mês.": {
+    es: "Cuánto consumió la IA y cuál es el presupuesto (límite de gasto) del mes.",
   },
 
   // ─── Hub do CRM (NavHub: seções e subtítulo) ───
@@ -1815,7 +1813,7 @@ export const DICIONARIO: Traducoes = {
   "Nenhuma credencial": { es: "Ninguna credencial" },
   cadastrada: { es: "registrada" },
   "Cadastrar credencial": { es: "Registrar credencial" },
-  "na aba Credenciais.": { es: "en la pestaña Credenciales." },
+  "na tela Chaves de acesso à IA.": { es: "en la pantalla Claves de acceso a la IA." },
   "Palavras que chamam uma pessoa na hora": { es: "Palabras que llaman a una persona al instante" },
   Remover: { es: "Quitar" },
   "Sem palavras-chave.": { es: "Sin palabras clave." },
@@ -2898,9 +2896,9 @@ export const DICIONARIO: Traducoes = {
   "Modelo do classificador": { es: "Modelo del clasificador" },
   "Automático — usa o provedor da organização": { es: "Automático — usa el proveedor de la organización" },
   "chave desta instalação": { es: "clave de esta instalación" },
-  "Nenhuma chave de IA utilizável nesta organização — cadastre uma em Agentes IA › Credenciais para poder escolher o modelo.":
+  "Nenhuma chave de IA utilizável nesta organização — cadastre uma em Configurações › Chaves de acesso à IA para poder escolher o modelo.":
     {
-      es: "No hay ninguna clave de IA utilizable en esta organización — registra una en Agentes IA › Credenciales para poder elegir el modelo.",
+      es: "No hay ninguna clave de IA utilizable en esta organización — registra una en Configuración › Claves de acceso a la IA para poder elegir el modelo.",
     },
   "Só aparecem modelos de provedores com chave cadastrada aqui. Se a conta do provedor estiver sem crédito, a identificação falha e tudo cai no fallback.":
     {
@@ -3425,8 +3423,8 @@ export const DICIONARIO: Traducoes = {
   "Escreve a resposta que o cliente lê no WhatsApp, consultando o material do seu negócio e usando as ferramentas do CRM.": {
     es: "Escribe la respuesta que el cliente lee en WhatsApp, consultando el material de tu negocio y usando las herramientas del CRM.",
   },
-  "O cliente manda mensagem e ninguém responde. A conversa fica parada em Conversas sem aviso.": {
-    es: "El cliente manda un mensaje y nadie responde. La conversación queda detenida en Conversaciones sin aviso.",
+  "O cliente manda mensagem e ninguém responde. A conversa fica parada na tela de Conversas sem aviso.": {
+    es: "El cliente manda un mensaje y nadie responde. La conversación queda detenida en la pantalla de Conversaciones sin aviso.",
   },
   "Trabalhar o funil": {
     es: "Trabajar el embudo",
@@ -3668,8 +3666,8 @@ export const DICIONARIO: Traducoes = {
   "O sistema erra a hora de resumir a conversa: resume cedo demais e perde contexto, ou tarde demais e a resposta é recusada.": {
     es: "El sistema se equivoca en el momento de resumir la conversación: resume demasiado pronto y pierde contexto, o demasiado tarde y la respuesta es rechazada.",
   },
-  "O provedor não aceitou a chave. Confira se ela ainda é válida em Credenciais — chaves são revogadas ou expiram.": {
-    es: "El proveedor no aceptó la clave. Revisa si todavía es válida en Credenciales — las claves se revocan o expiran.",
+  "O provedor não aceitou a chave. Confira se ela ainda é válida em Configurações › Chaves de acesso à IA — chaves são revogadas ou expiram.": {
+    es: "El proveedor no aceptó la clave. Revisa si todavía es válida en Configuración › Claves de acceso a la IA — las claves se revocan o expiran.",
   },
   "O modelo escolhido não existe mais nesse provedor. Escolha outro no painel de Provedores.": {
     es: "El modelo elegido ya no existe en ese proveedor. Elige otro en el panel de Proveedores.",
@@ -5086,7 +5084,7 @@ export const DICIONARIO: Traducoes = {
   "Verificação recusada.": { es: "Verificación rechazada." },
   "Verificação aprovada.": { es: "Verificación aprobada." },
 
-  "Continua em Conversas:": { es: "Sigue en Conversaciones:" },
+  "Continua na tela de Conversas:": { es: "Sigue en la pantalla de Conversaciones:" },
   "Fica salvo, mas sem número — para de atender:": {
     es: "Queda guardado, pero sin número — deja de atender:",
   },
@@ -6573,7 +6571,7 @@ export const DICIONARIO: Traducoes = {
   "nem cadastrada aqui, nem vinda da instalação. Cole a chave no campo acima («o cérebro dele») e crie o atendente de novo — ou cadastre em": {
     es: "ni registrada aquí, ni proveniente de la instalación. Pega la clave en el campo de arriba («su cerebro») y crea el agente de nuevo — o regístrala en",
   },
-  "IA › Credenciais": { es: "IA › Credenciales" },
+  "Configurações › Chaves de acesso à IA": { es: "Configuración › Claves de acceso a la IA" },
   "Continuar sem publicar": { es: "Continuar sin publicar" },
   "— e rascunho não responde mensagem.": { es: "— y un borrador no responde mensajes." },
   "Os modelos": { es: "Los modelos" },
@@ -9499,7 +9497,6 @@ export const DICIONARIO: Traducoes = {
   "Habilidade instalada": { es: "Habilidad instalada" },
   "Preparar de novo": { es: "Preparar de nuevo" },
   "Ver o que ele aprendeu": { es: "Ver lo que aprendió" },
-  "O que o agente sabe": { es: "Lo que el agente sabe" },
   "Não publicado": { es: "No publicado" },
   "Conexão do WhatsApp caiu — precisa escanear o QR de novo": {
     es: "Se cayó la conexión de WhatsApp — hay que escanear el QR de nuevo",
@@ -9617,8 +9614,8 @@ export const DICIONARIO: Traducoes = {
   "O que fazer: coloque crédito na conta do provedor, no site dele. As respostas que ficaram na fila saem sozinhas quando o crédito voltar, por até 6 horas.": {
     es: "Qué hacer: carga crédito en la cuenta del proveedor, en su sitio. Las respuestas que quedaron en la fila salen solas cuando vuelva el crédito, durante hasta 6 horas.",
   },
-  "O que fazer: gere uma chave nova no site do provedor e troque a chave em IA › Credenciais (a tela IA › Provedores mostra qual chave cada parte do sistema usa). Se a IA usa a chave do servidor, peça a quem administra a instalação para trocá-la.": {
-    es: "Qué hacer: genera una clave nueva en el sitio del proveedor y cámbiala en IA › Credenciales (la pantalla IA › Proveedores muestra qué clave usa cada parte del sistema). Si la IA usa la clave del servidor, pide a quien administra la instalación que la cambie.",
+  "O que fazer: gere uma chave nova no site do provedor e troque a chave em Configurações › Chaves de acesso à IA (a tela Configurações › Provedores mostra qual chave cada parte do sistema usa). Se a IA usa a chave do servidor, peça a quem administra a instalação para trocá-la.": {
+    es: "Qué hacer: genera una clave nueva en el sitio del proveedor y cámbiala en Configuración › Claves de acceso a la IA (la pantalla Configuración › Proveedores muestra qué clave usa cada parte del sistema). Si la IA usa la clave del servidor, pide a quien administra la instalación que la cambie.",
   },
   "O que fazer: coloque crédito na conta da TypeSafe.": { es: "Qué hacer: carga crédito en la cuenta de TypeSafe." },
   "O que fazer: a chave do Jev fica na configuração do servidor (JEV_API_KEY). Peça a quem administra a instalação para trocá-la.": {
@@ -9728,7 +9725,7 @@ export const DICIONARIO: Traducoes = {
   "Os produtos sincronizados da sua loja, com preço, descrição e disponibilidade.": { es: "Los productos sincronizados de tu tienda, con precio, descripción y disponibilidad." },
   "Entra sozinho: os produtos vêm da sincronização com a sua loja, não de conteúdo digitado aqui.": { es: "Entra solo: los productos vienen de la sincronización con tu tienda, no de contenido escrito aquí." },
   "Escolhida por você no painel de Provedores.": { es: "La elegiste en el panel de Proveedores." },
-  "Usando a chave OpenAI cadastrada em Credenciais.": { es: "Usando la clave de OpenAI cargada en Credenciales." },
+  "Usando a chave OpenAI cadastrada em Configurações › Chaves de acesso à IA.": { es: "Usando la clave de OpenAI cargada en Configuración › Claves de acceso a la IA." },
   "Usando o gateway de IA configurado nesta instalação.": { es: "Usando el gateway de IA configurado en esta instalación." },
   "Usando a chave que veio na instalação.": { es: "Usando la clave que vino con la instalación." },
   "A chave escolhida no painel de Provedores para este ponto não está utilizável (desativada, apagada ou ainda não validada). Seguindo com a próxima chave disponível.": { es: "La clave elegida en el panel de Proveedores para este punto no es utilizable (desactivada, borrada o todavía sin validar). Seguimos con la siguiente clave disponible." },
@@ -10132,6 +10129,7 @@ export const DICIONARIO: Traducoes = {
   // tela em espanhol com cabeçalho traduzido e conteúdo em português, com o CI
   // verde. Ao mexer nos mapas daqueles arquivos, volte aqui.
   "Meta Ads": { es: "Meta Ads" },
+  "Conexão do Meta Ads": { es: "Conexión de Meta Ads" },
   "O desempenho das campanhas que estão trazendo gente para cá. Os números vêm da plataforma no momento em que você clica em Atualizar — nada fica guardado aqui.":
     { es: "El rendimiento de las campañas que están trayendo gente hasta aquí. Los números vienen de la plataforma en el momento en que haces clic en Actualizar — nada queda guardado aquí." },
   "Nenhuma conta de anúncios conectada.": { es: "Ninguna cuenta publicitaria conectada." },
@@ -10215,8 +10213,8 @@ export const DICIONARIO: Traducoes = {
   "Instalações do app": { es: "Instalaciones de la app" },
 
   // Falhas da plataforma — chegam por variável (MENSAGEM_POR_CODIGO)
-  "A plataforma recusou o token de acesso — ele expirou ou foi revogado. Gere um novo em Configurações › Meta Ads.":
-    { es: "La plataforma rechazó el token de acceso — expiró o fue revocado. Genera uno nuevo en Configuración › Meta Ads." },
+  "A plataforma recusou o token de acesso — ele expirou ou foi revogado. Gere um novo em Configurações › Conexão do Meta Ads.":
+    { es: "La plataforma rechazó el token de acceso — expiró o fue revocado. Genera uno nuevo en Configuración › Conexión de Meta Ads." },
   "O token não tem permissão de leitura de anúncios (ads_read), ou não alcança esta conta. Refaça o token no Meta for Developers marcando essa permissão.":
     { es: "El token no tiene permiso de lectura de anuncios (ads_read), o no alcanza esta cuenta. Vuelve a generarlo en Meta for Developers marcando ese permiso." },
   "A plataforma limitou as chamadas por excesso de consultas. Espere alguns minutos antes de atualizar de novo.":
@@ -10231,8 +10229,8 @@ export const DICIONARIO: Traducoes = {
     { es: "Tu rol no permite ver los datos de anuncios." },
 
   // Configurações → Meta Ads
-  "Conecte um token de acesso para o sistema ler o desempenho das suas campanhas e mostrá-lo em Análise › Meta Ads. É uma conexão só de leitura: nada é criado, pausado ou alterado na sua conta de anúncios.":
-    { es: "Conecta un token de acceso para que el sistema lea el rendimiento de tus campañas y lo muestre en Análisis › Meta Ads. Es una conexión solo de lectura: nada se crea, pausa ni modifica en tu cuenta publicitaria." },
+  "Conecte um token de acesso para o sistema ler o desempenho das suas campanhas e mostrá-lo em Análise › Desempenho › Meta Ads. É uma conexão só de leitura: nada é criado, pausado ou alterado na sua conta de anúncios.":
+    { es: "Conecta un token de acceso para que el sistema lea el rendimiento de tus campañas y lo muestre en Análisis › Rendimiento › Meta Ads. Es una conexión solo de lectura: nada se crea, pausa ni modifica en tu cuenta publicitaria." },
   "O token precisa da permissão ads_read. Gere-o no Meta for Developers, na sua conta de aplicativo, e cole abaixo — ele fica guardado criptografado e nunca é mostrado de volta.":
     { es: "El token necesita el permiso ads_read. Génralo en Meta for Developers, en tu cuenta de aplicación, y pégalo abajo — se guarda cifrado y nunca se muestra de vuelta." },
   "Para trocar apenas a conta padrão, deixe o campo do token em branco — o token guardado é mantido.":
@@ -11800,7 +11798,7 @@ export const DICIONARIO: Traducoes = {
   "Erro ao salvar a configuração.": { es: "Error al guardar la configuración." },
   "Perguntas frequentes": { es: "Preguntas frecuentes" },
   "Respostas que você escreveu e que saem sem chamar a IA quando a mensagem é claramente uma destas perguntas. Na dúvida, a IA responde como sempre.": { es: "Respuestas que usted escribió y que salen sin llamar a la IA cuando el mensaje es claramente una de estas preguntas. Ante la duda, la IA responde como siempre." },
-  "Diferente de “Perguntas e respostas” em O que o agente sabe: lá a IA lê o conteúdo e responde com as palavras dela; aqui sai o seu texto, igual, sem IA.": { es: "Distinto de “Preguntas y respuestas” en Lo que sabe el agente: allí la IA lee el contenido y responde con sus palabras; aquí sale tu texto, igual, sin IA." },
+  "Diferente de “Perguntas e respostas” em Materiais: lá a IA lê o conteúdo e responde com as palavras dela; aqui sai o seu texto, igual, sem IA.": { es: "Distinto de “Preguntas y respuestas” en Materiales: allí la IA lee el contenido y responde con sus palabras; aquí sale tu texto, igual, sin IA." },
   "Respostas prontas que saem sem chamar a IA quando a pergunta é clara.": { es: "Respuestas listas que salen sin llamar a la IA cuando la pregunta es clara." },
   "Responder sem IA": { es: "Responder sin IA" },
   "Quando ligado, a mensagem curta e de um assunto só que for claramente uma destas perguntas recebe a resposta cadastrada, marcada “Resposta pronta” na conversa.": { es: "Cuando está activado, el mensaje corto y de un solo tema que sea claramente una de estas preguntas recibe la respuesta registrada, marcada “Respuesta lista” en la conversación." },
@@ -11811,7 +11809,7 @@ export const DICIONARIO: Traducoes = {
   "Mais rígido: só responde quando a mensagem é quase igual a uma das formas de perguntar. Mais solto: aceita jeitos mais diferentes de perguntar.": { es: "Más estricto: solo responde cuando el mensaje es casi igual a una de las formas de preguntar. Más flexible: acepta formas más distintas de preguntar." },
   "Salvar configuração": { es: "Guardar configuración" },
   "Configuração salva.": { es: "Configuración guardada." },
-  "Algumas formas de perguntar ainda não são reconhecidas: falta a chave da OpenAI (Credenciais) ou o cálculo falhou.": { es: "Algunas formas de preguntar todavía no se reconocen: falta la clave de OpenAI (Credenciales) o el cálculo falló." },
+  "Algumas formas de perguntar ainda não são reconhecidas: falta a chave da OpenAI (Configurações › Chaves de acesso à IA) ou o cálculo falhou.": { es: "Algunas formas de preguntar todavía no se reconocen: falta la clave de OpenAI (Configuración › Claves de acceso a la IA) o el cálculo falló." },
   "Calcular agora": { es: "Calcular ahora" },
   "Nova pergunta frequente": { es: "Nueva pregunta frecuente" },
   "Editar pergunta frequente": { es: "Editar pregunta frecuente" },
@@ -11824,7 +11822,7 @@ export const DICIONARIO: Traducoes = {
   "Salva, mas algumas formas de perguntar ainda não são reconhecidas.": { es: "Guardada, pero algunas formas de preguntar todavía no se reconocen." },
   "Pergunta frequente salva.": { es: "Pregunta frecuente guardada." },
   "Reconhecimento calculado.": { es: "Reconocimiento calculado." },
-  "Não foi possível calcular agora. Confira a chave da OpenAI em Credenciais.": { es: "No fue posible calcular ahora. Revise la clave de OpenAI en Credenciales." },
+  "Não foi possível calcular agora. Confira a chave da OpenAI em Configurações › Chaves de acesso à IA.": { es: "No fue posible calcular ahora. Revise la clave de OpenAI en Configuración › Claves de acceso a la IA." },
   "Ligado": { es: "Encendido" },
   // ─── sons dos avisos (migration 0313; app/app/settings/notifications/_sons.tsx) ───
   "Sons dos avisos": { es: "Sonidos de los avisos" },
@@ -12155,9 +12153,9 @@ export const DICIONARIO: Traducoes = {
   "Não consegui ler os dados do painel.": { es: "No pude leer los datos del panel." },
   "Painel do funil": { es: "Panel del embudo" },
   "Leads, interação, etapas, comparecimento, custo por venda e ROAS do período, com recorte por origem.": { es: "Leads, interacción, etapas, asistencia, costo por venta y ROAS del período, con desglose por origen." },
-  "Confira em Configurações › Meta Ads.": { es: "Revíselo en Configuración › Meta Ads." },
+  "Confira em Configurações › Conexão do Meta Ads.": { es: "Revíselo en Configuración › Conexión de Meta Ads." },
   "Peça a quem administra a organização.": { es: "Pídaselo a quien administra la organización." },
-  "Nenhuma conta de anúncios conectada. Conecte em Configurações › Meta Ads.": { es: "No hay ninguna cuenta de anuncios conectada. Conéctela en Configuración › Meta Ads." },
+  "Nenhuma conta de anúncios conectada. Conecte em Configurações › Conexão do Meta Ads.": { es: "No hay ninguna cuenta de anuncios conectada. Conéctela en Configuración › Conexión de Meta Ads." },
   "Nenhuma conta de anúncios conectada. Peça a quem administra a organização para conectar.": { es: "No hay ninguna cuenta de anuncios conectada. Pida a quien administra la organización que la conecte." },
   "O token não alcança nenhuma conta de anúncios.": { es: "El token no alcanza ninguna cuenta de anuncios." },
   "Recorte": { es: "Desglose" },
@@ -12487,10 +12485,10 @@ export const DICIONARIO: Traducoes = {
   "Nada é apagado: as mensagens continuam guardadas. Um gestor pode trazê-la de volta em Mais › Ocultos.": {
     es: "No se borra nada: los mensajes siguen guardados. Un gestor puede traerla de vuelta en Más › Ocultos.",
   },
-  "Ocultar das Conversas o contato da conversa selecionada?": {
-    es: "¿Ocultar de Conversaciones el contacto de la conversación seleccionada?",
+  "Ocultar o contato da conversa selecionada?": {
+    es: "¿Ocultar el contacto de la conversación seleccionada?",
   },
-  "Ocultar das Conversas os contatos de": { es: "¿Ocultar de Conversaciones los contactos de" },
+  "Ocultar os contatos de": { es: "¿Ocultar los contactos de" },
   "As conversas dessas pessoas saem da lista de Conversas, das contagens e do Início. O automático não responde e nenhuma mensagem automática sai. Nada é apagado: as mensagens continuam guardadas, e um gestor pode trazê-las de volta em Mais › Ocultos.": {
     es: "Las conversaciones de esas personas salen de la lista de Conversaciones, de los conteos y del Inicio. El automático no responde y no sale ningún mensaje automático. No se borra nada: los mensajes siguen guardados, y un gestor puede traerlas de vuelta en Más › Ocultos.",
   },

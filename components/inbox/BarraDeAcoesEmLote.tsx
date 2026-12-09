@@ -208,8 +208,8 @@ export function BarraDeAcoesEmLote({
           <AlertDialogHeader>
             <AlertDialogTitle>
               {quantidade === 1
-                ? t("Ocultar das Conversas o contato da conversa selecionada?")
-                : `${t("Ocultar das Conversas os contatos de")} ${quantidade} ${t("conversas selecionadas")}?`}
+                ? t("Ocultar o contato da conversa selecionada?")
+                : `${t("Ocultar os contatos de")} ${quantidade} ${t("conversas selecionadas")}?`}
             </AlertDialogTitle>
             <AlertDialogDescription>
               {t(

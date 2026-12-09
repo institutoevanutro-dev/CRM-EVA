@@ -104,13 +104,13 @@ export function PainelDoFunilClient({ podeConectar }: { podeConectar: boolean })
   const mudar = (parcial: FiltrosDoPainel) => setRascunho((r) => ({ ...r, ...parcial }));
 
   const caminhoDoAnuncio = podeConectar
-    ? t("Confira em Configurações › Meta Ads.")
+    ? t("Confira em Configurações › Conexão do Meta Ads.")
     : t("Peça a quem administra a organização.");
 
   function estadoDoInvestimento(inv: PainelDoFunil["investimento"]): string {
     if (inv.estado === "nao_conectado") {
       return podeConectar
-        ? t("Nenhuma conta de anúncios conectada. Conecte em Configurações › Meta Ads.")
+        ? t("Nenhuma conta de anúncios conectada. Conecte em Configurações › Conexão do Meta Ads.")
         : t(
             "Nenhuma conta de anúncios conectada. Peça a quem administra a organização para conectar.",
           );
