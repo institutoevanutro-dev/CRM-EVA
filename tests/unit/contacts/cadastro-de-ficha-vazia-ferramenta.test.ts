@@ -75,6 +75,8 @@ describe("crm_propose_contact_field — cadastro de ficha vazia", () => {
     expect(d).toMatch(/nunca é substituído/);
     expect(d).not.toMatch(/alguém da equipe|equipe vai conferir/i);
     // "anotei" só quando anotou: em erro/valor inválido nada foi registrado.
-    expect(d).toMatch(/Nos demais retornos[^.]*nada foi anotado/);
+    expect(d).toMatch(/Nos demais retornos[^.]*NÃO foi anotado/);
+    // A trava é por CAMPO: com proposta pendente, a correção dita agora não entrou.
+    expect(d).not.toMatch(/ou motivo "ja_existe_proposta"/);
   });
 });

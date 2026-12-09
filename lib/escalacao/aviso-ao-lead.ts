@@ -124,7 +124,9 @@ export function motivoDoAviso(reason: string): MotivoDoAviso {
  *      (`settings.routing.handoff_return_after_minutes`, ver
  *      `devolucao-automatica.ts`) devolve a conversa à IA minutos depois, e
  *      lembrete e follow-up de texto fixo continuam saindo (`force_human` só
- *      cala a IA). "Pausei" e "passei" continuam verdadeiros depois disso.
+ *      cala a IA). "Pausei" e "passei" continuam verdadeiros depois disso, e
+ *      o que se pausa são as RESPOSTAS automáticas, nunca "o modo automático"
+ *      inteiro: o lembrete de compromisso continua saindo.
  *   2. A abertura não fala de registro, de espera nem de quem está livre:
  *      isso é do fecho, que é escolhido pelo estado REAL de quem pode assumir.
  *      Assim nenhuma combinação abertura × fecho se contradiz ("continua com a
@@ -150,12 +152,12 @@ export const ABERTURAS: Record<MotivoDoAviso, readonly string[]> = {
   pediu_humano: [
     "Claro! Já te passei para o nosso atendimento.",
     "Sem problema. Já pausei as respostas automáticas.",
-    "Perfeito. Tirei seu atendimento do modo automático.",
+    "Perfeito. Interrompi as respostas automáticas para você.",
   ],
   orcamento_de_ia: [
     "Encaminhei você para o nosso atendimento.",
     "As respostas automáticas ficaram em pausa por aqui.",
-    "O modo automático foi pausado no seu atendimento.",
+    "Suspendi as respostas automáticas no seu atendimento.",
   ],
   outro: [
     "Para cuidar bem disso, sinalizei o assunto por aqui.",

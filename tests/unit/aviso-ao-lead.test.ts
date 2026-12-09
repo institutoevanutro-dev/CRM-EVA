@@ -216,6 +216,13 @@ describe("abertura diz o ato; fecho diz o estado — em toda combinação", () =
     expect(FECHO_DO_OPT_OUT).not.toMatch(DURACAO);
   });
 
+  it("o que se pausa são as RESPOSTAS automáticas, não 'o modo automático'", () => {
+    // `force_human` só cala a IA: o lembrete de compromisso continua saindo.
+    for (const lista of Object.values(ABERTURAS)) {
+      for (const a of lista) expect(a).not.toMatch(/modo autom/i);
+    }
+  });
+
   it("toda abertura × todo fecho de todo estado: sem contradição nem repetição", () => {
     const motivos = MOTIVOS.filter((m) => m !== "suspeita_de_opt_out");
     for (const m of motivos) {
