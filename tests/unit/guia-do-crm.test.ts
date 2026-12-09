@@ -37,7 +37,7 @@ function fontes(): string[] {
   return out;
 }
 
-const negritos = (s: string) => [...s.matchAll(/\*\*(.+?)\*\*/g)].map((m) => m[1]);
+const negritos = (s: string) => [...s.matchAll(/\*\*(.+?)\*\*/g)].map((m) => m[1] ?? "");
 
 function textosDoPasso(p: Passo): string[] {
   return [
@@ -105,13 +105,13 @@ describe("Guia do CRM", () => {
 
   it("cada negrito em espanhol é o rótulo que a tela em espanhol mostra", () => {
     GUIA_PT.capitulos.forEach((c, i) => {
-      const ce = GUIA_ES.capitulos[i];
+      const ce = GUIA_ES.capitulos[i]!; // o teste de ids garante o par
       const pares: [string, string[], string[]][] = [
         [c.id, textosDoCapitulo(c), textosDoCapitulo(ce)],
         ...c.passos.map((p, j): [string, string[], string[]] => [
           `${c.id}/${p.id}`,
           textosDoPasso(p),
-          textosDoPasso(ce.passos[j]),
+          textosDoPasso(ce.passos[j]!),
         ]),
       ];
       for (const [onde, pt, es] of pares) {
