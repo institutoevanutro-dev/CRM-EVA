@@ -13321,7 +13321,7 @@ export const DICIONARIO: Traducoes = {
   "Não deu para carregar os modelos aprovados deste número. Recarregue a página antes de salvar.": { es: "No se pudieron cargar las plantillas aprobadas de este número. Recarga la página antes de guardar." },
   "Modelo aprovado — chega a qualquer pessoa da lista": { es: "Plantilla aprobada — llega a cualquier persona de la lista" },
   "Texto livre — só chega a quem falou com este número nas últimas 24 horas": { es: "Texto libre — solo llega a quien habló con este número en las últimas 24 horas" },
-  "Este número ainda não tem modelo aprovado. Sincronize os modelos dele em Configurações › Conexões e volte quando a Meta aprovar.": { es: "Este número aún no tiene plantilla aprobada. Sincroniza sus plantillas en Configuración › Conexiones y vuelve cuando Meta apruebe una." },
+  "Este número ainda não tem modelo aprovado. Crie um modelo, sincronize em Configurações › Conexões e volte quando a Meta aprovar.": { es: "Este número aún no tiene plantilla aprobada. Crea una plantilla, sincronízala en Configuración › Conexiones y vuelve cuando Meta la apruebe." },
   "ainda não suportado na campanha": { es: "aún no compatible con la campaña" },
   "Fora das 24 horas o número oficial só entrega modelo aprovado pela Meta. O texto é o que a Meta aprovou; você escolhe o que vai em cada campo.": { es: "Fuera de las 24 horas el número oficial solo entrega plantilla aprobada por Meta. El texto es el que Meta aprobó; tú eliges lo que va en cada campo." },
   "Modelo com imagem, vídeo ou documento ainda não é suportado na campanha.": { es: "Las plantillas con imagen, video o documento aún no son compatibles con la campaña." },

@@ -95,15 +95,17 @@ describe("o vocabulário do funil na interface", () => {
     ).toEqual([]);
   });
 
-  it("nenhuma frase passada a t() numa tela usa 'pipeline' ou 'kanban'", () => {
+  it("nenhuma frase escrita direto em t() ou traduzir() numa tela usa 'pipeline' ou 'kanban'", () => {
     const infratores: string[] = [];
     let lidas = 0;
     for (const f of ARQUIVOS) {
-      for (const m of readFileSync(f, "utf8").matchAll(/\bt\(\s*"([^"]+)"/g)) {
+      for (const m of readFileSync(f, "utf8").matchAll(/\b(?:t|traduzir)\(\s*(?:"([^"]+)"|'([^']+)')/g)) {
         lidas++;
-        if (PROIBIDAS.test(m[1] ?? "")) infratores.push(`${f} → ${m[1]}`);
+        const frase = m[1] ?? m[2] ?? "";
+        if (PROIBIDAS.test(frase)) infratores.push(`${f} → ${frase}`);
       }
     }
+    // Não lê t(condição ? "A" : "B") nem t(variável): aí a frase não vem logo depois do parêntese.
     // Controle positivo: varredura que não leu nada também devolve zero.
     expect(lidas).toBeGreaterThan(0);
     expect(infratores).toEqual([]);

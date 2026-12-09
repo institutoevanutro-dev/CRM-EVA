@@ -37,11 +37,14 @@ import { linhasSemComentario } from "./helpers/varrer-codigo";
  *    "Admin › …"): só os quatro da regra 4 são reprovados pelo começo;
  *  - o nome de uma tela citado SEM caminho ("reconecte em Conexões");
  *  - caminho de OUTRO sistema (painel da Meta, Clinicorp, aplicativo do
- *    WhatsApp) que não começa por nome nosso e, no meio, só passa por nome
- *    sempre à vista ("WhatsApp › Configurações › Webhook"). O que começa por
- *    nome nosso, ou passa no meio por tela nossa que não está sempre à vista
- *    ("… → Notificações → …", "… › Histórico › …"), é lido como caminho
- *    nosso: se for reprovado, entra em `DE_OUTRO_SISTEMA`;
+ *    WhatsApp) escrito com "›" que não começa por nome nosso e, no meio, só
+ *    passa por nome sempre à vista ("WhatsApp › Configurações › Webhook"). O
+ *    que começa por nome nosso, ou passa no meio por tela nossa que não está
+ *    sempre à vista ("… › Histórico › …"), é lido como caminho nosso. Essa
+ *    folga só vale depois de " › ": em caminho escrito com "→", todo nome
+ *    nosso seguido de seta é reprovado, sempre à vista ou não
+ *    ("… → Configurações → …", "… → Notificações → …"). O que for reprovado
+ *    e for de outro sistema entra em `DE_OUTRO_SISTEMA`;
  *  - caminho partido em duas linhas do código, ou com marcação entre os nomes;
  *  - texto fora de `.ts`/`.tsx` destas raízes: o que o banco escreve
  *    (`supabase/`) e o instalador (`hostgator-setup-kit/`).
@@ -104,7 +107,7 @@ function conferente(tr: (nome: string) => string, semDono: RegExp) {
 const emPortugues = conferente((nome) => nome, /(?<![\p{L}\p{N}])(?:IA|CRM|Canais|Ajustes)$/u);
 const emEspanhol = conferente((nome) => DICIONARIO[nome]?.es ?? nome, /(?<![\p{L}\p{N}])(?:IA|CRM|Canales|Ajustes)$/u);
 
-/** Caminho de outro sistema que o conferente lê como nosso (começa por nome nosso, ou passa no meio por tela que não está sempre à vista). Cada um com o motivo. */
+/** Caminho de outro sistema que o conferente lê como nosso (começa por nome nosso, passa no meio por tela que não está sempre à vista, ou tem nome nosso seguido de seta). Cada um com o motivo. */
 const DE_OUTRO_SISTEMA = [
   // "Configurações › Ferramentas comerciais" é o menu do aplicativo WhatsApp Business.
   "Ferramentas comerciais",
@@ -121,8 +124,9 @@ describe("o caminho que a frase manda seguir existe no menu", () => {
     expect(emPortugues("campo em Configurações → Organização.")).toHaveLength(1);
     // Seta antes do nome não desliga a conferência.
     expect(emPortugues("Abra o menu → Configurações → Organização.")).toHaveLength(1);
-    // Outro sistema que passa por tela nossa fora do "sempre à vista" é lido como nosso.
-    expect(emPortugues("No celular: WhatsApp → Configurações → Notificações → Sons.")).not.toEqual([]);
+    // Com seta, todo nome nosso no meio é reprovado, sempre à vista ("Configurações →") ou não ("Notificações →"): duas sobras.
+    expect(emPortugues("No celular: WhatsApp → Configurações → Notificações → Sons.")).toHaveLength(2);
+    // Com "›", outro sistema que passa por tela nossa fora do "sempre à vista" é lido como nosso.
     expect(emPortugues("Na Clinicorp: Relatórios › Histórico › Pacientes.")).toHaveLength(1);
     expect(emPortugues("salve em Assistente › Conhecimento › Agentes.")).toHaveLength(1);
     expect(emEspanhol("ajústalo en Configuración › Embudos.")).toHaveLength(1);

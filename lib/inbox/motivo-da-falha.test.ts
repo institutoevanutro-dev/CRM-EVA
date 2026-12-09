@@ -106,8 +106,12 @@ describe("motivoDaFalhaDaMensagem: o prefixo do envio de modelo", () => {
     expect(motivo("meta_error", texto)).toMatch(frase);
   });
 
-  it("a recusa de acesso não cita aba: o mesmo código chega do Instagram", () => {
-    const m = motivo("instagram_erro_de_envio", "instagram_190: A chave deste perfil venceu ou foi revogada. Reconecte o Instagram em Configurações › Conexões.");
+  it.each([
+    "instagram_190: A chave deste perfil venceu ou foi revogada. Reconecte o Instagram em Configurações › Conexões.",
+    "instagram_10: Application does not have permission for this action",
+    "instagram_200: Permissions error",
+  ])("a recusa de acesso não cita aba: o mesmo código chega do Instagram (%s)", (texto) => {
+    const m = motivo("instagram_erro_de_envio", texto);
     expect(m).toMatch(/Configurações › Conexões\.$/);
     expect(m).not.toMatch(/API Oficial/);
   });
