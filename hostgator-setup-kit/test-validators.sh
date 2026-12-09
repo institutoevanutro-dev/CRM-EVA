@@ -2326,8 +2326,11 @@ STUB
   if ! printf '%s' "$rabo" | grep -q 'A IA ainda não atende'; then
     printf '  ✗ a tela final não avisa que a IA ainda não atende\n'; exit 1
   fi
-  if ! printf '%s' "$rabo" | grep -q 'IA › Credenciais'; then
-    printf '  ✗ o aviso da tela final não diz ONDE cadastrar a chave (IA › Credenciais)\n'; exit 1
+  if ! printf '%s' "$rabo" | grep -q 'Configurações › Chaves de acesso à IA'; then
+    printf '  ✗ o aviso da tela final não diz ONDE cadastrar a chave (Configurações › Chaves de acesso à IA)\n'; exit 1
+  fi
+  if ! printf '%s' "$rabo" | grep -q 'Configurações › Segurança'; then
+    printf '  ✗ a tela final não cita a verificação em duas etapas pelo caminho do menu (Configurações › Segurança)\n'; exit 1
   fi
   printf '  ✓ sem chave de IA: instala, .env inteiro, e a tela final dá o caminho de volta\n'
 

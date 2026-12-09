@@ -108,6 +108,30 @@ test.describe("navegação por área (spec 2026-10-07-cores-e-menu)", () => {
     await expect(page.getByRole("heading", { name: "Etapas do funil", level: 1 })).toBeVisible();
   });
 
+  test("a tela aberta tem o nome que o menu deu a ela", async ({ page }) => {
+    // Três telas tinham um nome no menu e outro no título (dezembro de 2026): quem lia
+    // "confira em Credenciais" procurava uma tela que, aberta, se chamava "Chaves de acesso à IA".
+    await loginAdmin(page);
+    for (const [nome, rota] of [
+      ["Chaves de acesso à IA", /\/app\/ai\/credentials/],
+      ["Conexão do Meta Ads", /\/app\/settings\/meta-ads/],
+    ] as const) {
+      await abrirPorConfiguracoes(page, nome);
+      await page.waitForURL(rota);
+      await expect(page.getByRole("heading", { name: nome, level: 1, exact: true })).toBeVisible();
+      await expect(page).toHaveTitle(new RegExp(`^${nome}`));
+    }
+    for (const [familia, aba, rota] of [
+      ["Conhecimento", "Materiais", "/app/ai/knowledge/sources"],
+      ["Assistente em números", "Uso de IA", "/app/ai/usage"],
+    ] as const) {
+      await page.goto(rota);
+      await expect(abasDaTela(page, familia).getByRole("link", { name: aba, exact: true })).toHaveAttribute("aria-current", "page");
+      await expect(page.getByRole("heading", { name: aba, level: 1, exact: true })).toBeVisible();
+    }
+    await page.screenshot({ path: path.join(EVIDENCE, "nav-nome-da-tela.png"), fullPage: true });
+  });
+
   test("Produtos abre por Configurações (o preço vem do PrecificaEva, não se vende por ela)", async ({ page }) => {
     await loginAdmin(page);
     await abrirPorConfiguracoes(page, "Produtos");

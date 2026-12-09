@@ -95,8 +95,8 @@ export function TemplatesClient() {
       <Card className="p-6">
         <h2 className="font-medium">{t("Canal oficial não conectado")}</h2>
         <p className="mt-1 text-sm text-muted-foreground">
-          {t("Os templates vivem na sua conta do WhatsApp Business (Meta) — esta tela é um espelho deles. Conecte o canal oficial em")}{" "}
-          <strong>{t("Conexões WhatsApp")}</strong> {t("para começar a sincronizar.")}
+          {t("Os templates vivem na sua conta do WhatsApp Business (Meta) — esta tela é um espelho deles. Conecte o canal oficial na aba")}{" "}
+          <strong>{t("Conexão")}</strong> {t("para começar a sincronizar.")}
         </p>
       </Card>
     );

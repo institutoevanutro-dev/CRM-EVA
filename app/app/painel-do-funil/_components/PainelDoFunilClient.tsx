@@ -104,13 +104,13 @@ export function PainelDoFunilClient({ podeConectar }: { podeConectar: boolean })
   const mudar = (parcial: FiltrosDoPainel) => setRascunho((r) => ({ ...r, ...parcial }));
 
   const caminhoDoAnuncio = podeConectar
-    ? t("Confira em Configurações › Meta Ads.")
+    ? t("Confira em Configurações › Conexão do Meta Ads.")
     : t("Peça a quem administra a organização.");
 
   function estadoDoInvestimento(inv: PainelDoFunil["investimento"]): string {
     if (inv.estado === "nao_conectado") {
       return podeConectar
-        ? t("Nenhuma conta de anúncios conectada. Conecte em Configurações › Meta Ads.")
+        ? t("Nenhuma conta de anúncios conectada. Conecte em Configurações › Conexão do Meta Ads.")
         : t(
             "Nenhuma conta de anúncios conectada. Peça a quem administra a organização para conectar.",
           );
@@ -313,7 +313,7 @@ export function PainelDoFunilClient({ podeConectar }: { podeConectar: boolean })
           regua={
             n.aviso_interacao
               ? t(
-                  "Nenhuma etapa deste funil está ligada ao passo Primeiro contato do agente. Ligue uma em CRM › Etapas do funil.",
+                  "Nenhuma etapa deste funil está ligada ao passo Primeiro contato do agente. Ligue uma em Configurações › Etapas do funil.",
                 )
               : `${t("Negócios criados no período que chegaram à etapa ligada ao passo Primeiro contato do assistente (IA), ou além.")} (${n.etapa_interacao})`
           }

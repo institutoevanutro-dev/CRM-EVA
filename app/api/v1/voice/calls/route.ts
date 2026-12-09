@@ -73,7 +73,7 @@ export async function POST(req: Request): Promise<Response> {
   if (!session) {
     return fail(
       "wacalls_not_paired",
-      "Chamada de voz ainda não foi pareada para esta organização. Configure em Configurações › Canais.",
+      "Chamada de voz ainda não foi pareada para esta organização. Um administrador pode parear em Configurações › Conexões › Chamada de voz.",
       409,
       { requestId },
     );

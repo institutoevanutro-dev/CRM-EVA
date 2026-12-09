@@ -73,7 +73,7 @@ function statusBadgeLabel(status: AutomationRuleRunRow["status"], t: (texto: str
 const MOTIVO_DA_PARADA: Record<string, string> = {
   no_contact: "Esse lead entrou sem contato vinculado, então não havia para quem escrever.",
   contact_blocked: "O contato pediu para não receber mensagens (opt-out).",
-  contato_oculto: "O contato foi ocultado do Inbox pela equipe: automação não escreve para ele.",
+  contato_oculto: "O contato foi ocultado das Conversas pela equipe: automação não escreve para ele.",
   ai_opt_out: "O contato está marcado como sempre atendimento humano: a IA não escreve para ele.",
   no_phone: "O contato não tem telefone cadastrado.",
   /* #3813 (portado do original): a escolha "não enviar" quando o contato tem
@@ -88,7 +88,7 @@ const MOTIVO_DA_PARADA: Record<string, string> = {
   sem_agente_publicado:
     "O agente escolhido não tem versão publicada. Publique-o em Agentes de IA para a automação poder usá-lo.",
   ia_indisponivel:
-    "A IA não está configurada nesta instalação — cadastre uma chave em Provedores de IA.",
+    "A IA não está configurada nesta instalação. Peça a quem administra o servidor para conferir a configuração.",
   texto_vazio: "A IA não devolveu texto. Revise o contexto que você escreveu para ela.",
   /*
    * Os motivos abaixo chegam à tela pelos mesmos dois canais que os de cima

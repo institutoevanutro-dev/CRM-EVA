@@ -89,7 +89,7 @@ function material(over: Partial<SourceRow> = {}): SourceRow {
 const CHAVE_OK: EstadoDaChave = {
   pode_indexar: true,
   origem: "credencial_da_organizacao",
-  explicacao: "Usando a chave OpenAI cadastrada em Credenciais.",
+  explicacao: "Usando a chave OpenAI cadastrada em Configurações › Chaves de acesso à IA.",
   chave_em_uso: "Chave principal",
   avisos: [],
   credenciais_openai: [],

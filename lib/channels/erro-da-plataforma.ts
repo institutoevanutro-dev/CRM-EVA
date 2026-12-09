@@ -118,12 +118,12 @@ export const FRASES_DA_PLATAFORMA: Record<string, string> = {
   template_not_approved: "O modelo não está aprovado na plataforma neste momento.",
   template_missing_values: "Falta o valor de uma variável do modelo para este contato.",
   // A conferência contra o espelho (`send-template-for-session.ts`), não a plataforma.
-  template_missing: "Este modelo não está na lista de modelos do número. Sincronize em Conexões, na aba Modelos.",
+  template_missing: "Este modelo não está na lista de modelos do número. Sincronize em Configurações › Conexões › API Oficial (Meta) › Templates da Meta.",
   template_stale: "O modelo mudou na plataforma depois de configurado. Configure o envio de novo.",
   // Acesso e limite da aplicação: a recusa do envio (`<canal>_190: …`) traz estes
   // códigos, e aqui a conexão está de fato quebrada — a frase manda a Conexões.
-  "190": "O acesso ao WhatsApp Oficial expirou ou foi revogado. Reconecte o número em Conexões.",
-  "10": "Falta permissão para este envio no WhatsApp Oficial. Revise as permissões do número em Conexões.",
-  "200": "Falta permissão para este envio no WhatsApp Oficial. Revise as permissões do número em Conexões.",
+  "190": "O acesso ao WhatsApp Oficial expirou ou foi revogado. Reconecte o número em Configurações › Conexões.",
+  "10": "Falta permissão para este envio no WhatsApp Oficial. Revise as permissões do número em Configurações › Conexões.",
+  "200": "Falta permissão para este envio no WhatsApp Oficial. Revise as permissões do número em Configurações › Conexões.",
   "4": "A conexão com o WhatsApp Oficial atingiu o limite de pedidos por agora. Tente de novo mais tarde.",
 };

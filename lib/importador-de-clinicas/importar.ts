@@ -532,7 +532,7 @@ export async function importarClinicas(
           if (a.tipo !== "vincular") continue;
           try {
             const saiu = await deps.convidar({ orgId, orgNome: clinica.nome, email: a.email, papel: a.papel, ator });
-            if (!saiu) resultado.avisos.push(`convite de ${a.email} criado, mas o e-mail não saiu (veja Equipe › Convites)`);
+            if (!saiu) resultado.avisos.push(`convite de ${a.email} criado, mas o e-mail não saiu (veja Configurações › Equipe › Convites)`);
           } catch (err) {
             resultado.avisos.push(`convite de ${a.email} falhou: ${mensagem(err)}`);
           }

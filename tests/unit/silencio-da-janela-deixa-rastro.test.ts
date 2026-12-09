@@ -117,7 +117,7 @@ describe("aviso de janela fechada", () => {
     ).not.toMatch(/31\/08/);
     // Com o domingo desligado existe uma AÇÃO concreta, e ela tem de estar dita.
     expect(corpo).toContain("Enviar aos domingos");
-    expect(corpo).toContain("Anti-ban");
+    expect(corpo).toContain("Configurações › Conexões › Proteção de envio");
     // E a garantia que evita o pânico: nada se perdeu.
     expect(corpo).toMatch(/nenhuma mensagem se perde/i);
   });

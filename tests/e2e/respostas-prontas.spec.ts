@@ -115,7 +115,7 @@ test.describe("Perguntas frequentes — o gestor cadastra, liga e revisa", () =>
       await expect(page.getByRole("button", { name: "Calcular agora" })).toBeVisible();
       await page.getByRole("button", { name: "Calcular agora" }).click();
       await expect(
-        page.getByText("Não foi possível calcular agora. Confira a chave da OpenAI em Credenciais."),
+        page.getByText("Não foi possível calcular agora. Confira a chave da OpenAI em Configurações › Chaves de acesso à IA."),
       ).toBeVisible({ timeout: 30_000 });
     }
     // Medição do período: nasce em zero numa clínica que nunca respondeu pronto.

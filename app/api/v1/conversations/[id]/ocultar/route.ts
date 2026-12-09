@@ -48,7 +48,7 @@ export async function POST(_req: NextRequest, ctx: Context): Promise<Response> {
     .eq("organization_id", authz.org.orgId)
     .eq("id", id)
     .maybeSingle();
-  if (error) return fail("internal_error", t("Não foi possível mudar o contato no Inbox."), 500, { requestId });
+  if (error) return fail("internal_error", t("Não foi possível mudar o contato nas Conversas."), 500, { requestId });
   if (!conversa) return fail("not_found", t("Conversa não encontrada."), 404, { requestId });
   if (!conversa.contact_id) {
     return fail("conversa_sem_contato", t("Conversa de grupo não tem contato para ocultar."), 422, { requestId });
@@ -66,7 +66,7 @@ export async function POST(_req: NextRequest, ctx: Context): Promise<Response> {
       conversationId: id,
     });
   } catch {
-    return fail("internal_error", t("Não foi possível mudar o contato no Inbox."), 500, { requestId });
+    return fail("internal_error", t("Não foi possível mudar o contato nas Conversas."), 500, { requestId });
   }
   if (r.tipo === "nao_encontrado") return fail("not_found", t("Contato não encontrado."), 404, { requestId });
   if (r.tipo === "anonimizado") {

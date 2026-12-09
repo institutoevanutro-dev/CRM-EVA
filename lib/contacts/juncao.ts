@@ -90,7 +90,7 @@ export function avisosDaJuncao(fica: FichaParaComparar, absorvida: FichaParaComp
     );
   }
   if (absorvida.inbox_hidden_at && !fica.inbox_hidden_at) {
-    avisos.push(t("{nome} está oculta do Inbox. Quem fica continua no Inbox, e a IA pode responder.").replace("{nome}", () => nome));
+    avisos.push(t("{nome} está oculta das Conversas. Quem fica continua nas Conversas, e a IA pode responder.").replace("{nome}", () => nome));
   }
   if (
     absorvida.phone_number &&

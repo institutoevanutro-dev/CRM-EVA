@@ -24,8 +24,8 @@ describe("motivoDaFalhaDaMensagem: a frase nossa aparece", () => {
   });
 
   it("canal excluído: a frase do envio, sem falar de automação", () => {
-    const m = motivo("channel_archived", "Este número foi excluído da Central de Conexões.");
-    expect(m).toBe("Este número foi excluído da Central de Conexões.");
+    const m = motivo("channel_archived", "Este número foi excluído de Configurações › Conexões.");
+    expect(m).toBe("Este número foi excluído de Configurações › Conexões.");
     expect(m).not.toMatch(/automação/);
   });
 
@@ -37,10 +37,10 @@ describe("motivoDaFalhaDaMensagem: a frase nossa aparece", () => {
     const emMaiusculas = (s: string) => s.toUpperCase();
     expect(
       motivoDaFalhaDaMensagem(
-        { error_code: "instagram_desconectado", error_message: "A conexão deste perfil do Instagram caiu. Reconecte o Instagram em Conexões e envie de novo." },
+        { error_code: "instagram_desconectado", error_message: "A conexão deste perfil do Instagram caiu. Reconecte o Instagram em Configurações › Conexões e envie de novo." },
         emMaiusculas,
       ),
-    ).toBe("A CONEXÃO DESTE PERFIL DO INSTAGRAM CAIU. RECONECTE O INSTAGRAM EM CONEXÕES E ENVIE DE NOVO.");
+    ).toBe("A CONEXÃO DESTE PERFIL DO INSTAGRAM CAIU. RECONECTE O INSTAGRAM EM CONFIGURAÇÕES › CONEXÕES E ENVIE DE NOVO.");
   });
 });
 
@@ -99,11 +99,21 @@ describe("motivoDaFalhaDaMensagem: o prefixo do envio de modelo", () => {
   });
 
   it.each([
-    ["meta_190: Error validating access token: Session has expired", /^O acesso ao WhatsApp Oficial expirou ou foi revogado\. Reconecte o número em Conexões\.$/],
+    ["meta_190: Error validating access token: Session has expired", /^O acesso ao WhatsApp Oficial expirou ou foi revogado\. Reconecte o número em Configurações › Conexões\.$/],
     ["meta_10: Application does not have permission for this action", /^Falta permissão para este envio no WhatsApp Oficial\./],
     ["meta_200: Permissions error", /^Falta permissão para este envio no WhatsApp Oficial\./],
   ])("acesso: %s manda reconectar/rever permissões", (texto, frase) => {
     expect(motivo("meta_error", texto)).toMatch(frase);
+  });
+
+  it.each([
+    "instagram_190: A chave deste perfil venceu ou foi revogada. Reconecte o Instagram em Configurações › Conexões.",
+    "instagram_10: Application does not have permission for this action",
+    "instagram_200: Permissions error",
+  ])("a recusa de acesso não cita aba: o mesmo código chega do Instagram (%s)", (texto) => {
+    const m = motivo("instagram_erro_de_envio", texto);
+    expect(m).toMatch(/Configurações › Conexões\.$/);
+    expect(m).not.toMatch(/API Oficial/);
   });
 
   it("código de UM dígito (4, limite de pedidos): frase própria, não a do canal", () => {

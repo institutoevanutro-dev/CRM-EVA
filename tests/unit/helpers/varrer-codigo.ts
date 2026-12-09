@@ -11,7 +11,7 @@
  * controle positivo (afirmar que ela ENCONTROU algo conhecido) antes de tirar
  * conclusão de uma ausência.
  */
-import { readdirSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 
 import { relativoEmBarraNormal } from "./caminho";
@@ -52,4 +52,30 @@ export function arquivosDeCodigo(raizes: readonly string[]): string[] {
  */
 export function caminhoRelativo(absoluto: string): string {
   return relativoEmBarraNormal(RAIZ_DO_REPO, absoluto);
+}
+
+/**
+ * As linhas de código de produção que NÃO são comentário, cada uma com o seu
+ * `arquivo:linha` — para teste que procura uma frase de tela fora do dicionário.
+ *
+ * Comentário de bloco só abre quando a linha COMEÇA por ele. `/*` no meio da
+ * linha quase nunca é comentário: é texto (`"image/*"`, `/api/v1/bonus/*`), e
+ * tratá-lo como abertura deixava o resto do arquivo sem ser lido. O comentário
+ * no fim da linha (` // …`) sai do texto devolvido.
+ */
+export function linhasSemComentario(raizes: readonly string[]): Array<{ onde: string; texto: string }> {
+  return arquivosDeCodigo(raizes).flatMap((absoluto) => {
+    const arquivo = caminhoRelativo(absoluto);
+    let emBloco = false;
+    return readFileSync(absoluto, "utf8")
+      .split("\n")
+      .flatMap((linha, i) => {
+        const texto = linha.trim();
+        const eraBloco = emBloco;
+        if (/^(?:\/\*|\{\/\*)/.test(texto)) emBloco = !texto.includes("*/");
+        else if (texto.includes("*/")) emBloco = false;
+        if (eraBloco || /^(?:\/\/|\/\*|\*|\{\/\*)/.test(texto)) return [];
+        return [{ onde: `${arquivo}:${i + 1}`, texto: texto.replace(/\s\/\/\s.*$/, "") }];
+      });
+  });
 }

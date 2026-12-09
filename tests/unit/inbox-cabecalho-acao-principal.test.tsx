@@ -153,7 +153,7 @@ describe("cabeçalho — o resto do menu ⋯", () => {
   const NO_MENU = [
     "Buscar nesta conversa",
     "Baixar a conversa em PDF",
-    "Ocultar do Inbox",
+    "Ocultar das Conversas",
     "Arquivar",
     "Aparência da conversa",
     "Ficha",

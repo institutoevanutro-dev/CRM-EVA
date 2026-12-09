@@ -106,7 +106,7 @@ export async function POST(
   if (session.archived_at) {
     return fail(
       "channel_archived",
-      t("Este número foi excluído da Central de Conexões — reconectar não o traz de volta. Conecte um número para voltar a atender."),
+      t("Este número foi excluído de Configurações › Conexões — reconectar não o traz de volta. Conecte um número para voltar a atender."),
       409,
       { requestId },
     );
@@ -120,7 +120,7 @@ export async function POST(
   if (!nomeSessao) {
     return fail(
       "channel_without_session",
-      t("Este canal é o oficial (API da plataforma): ele não tem sessão de WhatsApp para reiniciar. Se parou de entregar, atualize a credencial na tela do canal oficial."),
+      t("Este canal é o oficial (API da plataforma): ele não tem sessão de WhatsApp para reiniciar. Se parou de entregar, troque a credencial em Configurações › Conexões › API Oficial (Meta)."),
       422,
       { requestId },
     );

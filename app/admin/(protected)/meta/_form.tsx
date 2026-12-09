@@ -159,7 +159,7 @@ export function FormularioDaMeta({
       <header>
         <h1 className="titulo-tela">{t("API Oficial da Meta desta instalação")}</h1>
         <p className="mt-1 text-sm text-muted-foreground">
-          {t("É com estas duas informações que o sistema confere que cada mensagem recebida pelo número oficial veio mesmo da Meta. Elas valem para a instalação inteira — cada empresa conecta o próprio número depois, em Conexões.")}
+          {t("É com estas duas informações que o sistema confere que cada mensagem recebida pelo número oficial veio mesmo da Meta. Elas valem para a instalação inteira — cada empresa conecta o próprio número depois, em Configurações › Conexões.")}
         </p>
       </header>
 
@@ -265,7 +265,7 @@ export function FormularioDaMeta({
         <div className="flex flex-col gap-1">
           <h2 className="font-medium">{t("Cadastro Incorporado (conectar WhatsApp pelo botão)")}</h2>
           <p className="text-sm text-muted-foreground">
-            {t("Painel da Meta › seu app › Facebook Login for Business › Configurations. Com os dois valores, a aba Conexões ganha o botão Conectar WhatsApp.")}
+            {t("Painel da Meta › seu app › Facebook Login for Business › Configurations. Com os dois valores, Configurações › Conexões › API Oficial (Meta) ganha o botão Conectar WhatsApp.")}
           </p>
         </div>
         <div className="flex flex-col gap-1.5">
@@ -341,7 +341,7 @@ export function FormularioDaMeta({
         ) : null}
 
         <p className="text-xs text-muted-foreground">
-          {t("No painel da Meta, em WhatsApp › Configuração › Webhook, este token vai no campo “Verificar token”. O outro campo, “URL de callback”, é de cada número: ele aparece em Conexões › API Oficial (Meta), depois que o número é conectado. Abra Conexões em outra aba, para não perder o token desta página.")}{" "}
+          {t("No painel da Meta, em WhatsApp › Configuração › Webhook, este token vai no campo “Verificar token”. O outro campo, “URL de callback”, é de cada número: ele aparece em Configurações › Conexões › API Oficial (Meta), depois que o número é conectado. Abra Conexões em outra aba, para não perder o token desta página.")}{" "}
           {/*
             Outra aba de propósito: o token recém-gerado vive só nesta página, e
             a URL de callback só em Conexões. Na mesma aba a pessoa perde o token

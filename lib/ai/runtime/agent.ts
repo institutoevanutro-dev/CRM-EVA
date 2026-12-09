@@ -316,7 +316,7 @@ export async function runAgent(input: RunAgentInput): Promise<RunAgentResult> {
         return await failRun(
           run,
           "credential_invalid",
-          `sem chave para ${version.provider}: cadastre em IA › Credenciais ou configure a chave desta instalação`,
+          `sem chave para ${version.provider}: cadastre em Configurações › Chaves de acesso à IA ou configure a chave desta instalação`,
           startedAt,
         );
       }

@@ -156,14 +156,14 @@ describe("o aviso de janela fechada respeita o canal SEM template", () => {
     );
   }
 
-  it("Instagram (sete_dias, sem fonte de templates): só o texto do prazo, sem falar em modelo/Templates", () => {
+  it("Instagram (sete_dias, sem fonte de templates): só o texto do prazo, sem oferecer modelo nem apontar para Conexões", () => {
     // fonteDeTemplates("meta_instagram") é null — o Direct não gerencia
-    // definição aprovada nenhuma. Cair no texto "Crie um em Conexões →
-    // Templates" mandaria o operador procurar uma porta que não existe.
-    renderAviso("meta_instagram");
-    expect(screen.getByText("motivo qualquer")).toBeInTheDocument();
-    expect(screen.queryByText(/modelo/i)).not.toBeInTheDocument();
-    expect(screen.queryByText(/Templates/i)).not.toBeInTheDocument();
+    // definição aprovada nenhuma. Cair no texto "Crie ou sincronize um em
+    // Configurações › Conexões…" mandaria o operador procurar um modelo que
+    // o canal não tem.
+    const { container } = renderAviso("meta_instagram");
+    // O texto INTEIRO é o motivo: qualquer frase a mais, com qualquer redação, reprova.
+    expect(container.textContent).toBe("motivo qualquer");
     // Sem fonte, a consulta nem sai — não há o que buscar.
     expect(apiGetMock).not.toHaveBeenCalled();
   });
@@ -178,10 +178,20 @@ describe("o aviso de janela fechada respeita o canal SEM template", () => {
     expect(screen.getByRole("button", { name: /enviar modelo/i })).toBeInTheDocument();
   });
 
-  it("WhatsApp sem NENHUM modelo aprovado ainda: mantém o texto de criar em Conexões", async () => {
+  it("parceiro sem NENHUM modelo aprovado ainda: manda criar ou sincronizar na aba de modelos do parceiro", async () => {
     apiGetMock.mockResolvedValueOnce({ data: { templates: [] } });
     renderAviso("zernio");
-    expect(await screen.findByText(/Nenhum modelo aprovado ainda/i)).toBeInTheDocument();
+    expect(await screen.findByText(/Nenhum modelo aprovado ainda\. Crie ou sincronize um em/)).toBeInTheDocument();
+    expect(screen.getByText("Configurações › Conexões › Provedor parceiro › Modelos do parceiro")).toBeInTheDocument();
+  });
+
+  it("número oficial sem NENHUM modelo aprovado ainda: criar é no Gerenciador do WhatsApp, a aba só sincroniza", async () => {
+    apiGetMock.mockResolvedValueOnce({ data: { templates: [] } });
+    renderAviso("meta_cloud");
+    expect(
+      await screen.findByText(/Nenhum modelo aprovado ainda\. Crie um no Gerenciador do WhatsApp e sincronize em/),
+    ).toBeInTheDocument();
+    expect(screen.getByText("Configurações › Conexões › API Oficial (Meta) › Templates da Meta")).toBeInTheDocument();
   });
 });
 
