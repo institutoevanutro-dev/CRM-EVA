@@ -68,7 +68,7 @@ describe("a frase que o agente recebe ao escalar", () => {
   it("o que mandam DIZER é na voz da casa, sem a equipe como terceiro", () => {
     // Pedido do dono do produto (09/12/2026). A DESCRIÇÃO ao modelo pode falar
     // da equipe ("ninguém da equipe disponível"); o que ele repete ao cliente,
-    // não — era daí que saía "vou verificar isso com a equipe".
+    // não.
     for (const q of [
       { disponiveis: 2, total: 4 },
       { disponiveis: 0, total: 4 },

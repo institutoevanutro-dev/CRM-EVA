@@ -198,6 +198,8 @@ describe("crm_request_human_handoff v2 (INB-12 — roteamento G5 unificado)", ()
     const proximo = String((result as { next_action?: unknown }).next_action);
     expect(proximo).toMatch(/primeira pessoa/);
     expect(proximo).not.toMatch(/atendente humano|em instantes/i);
+    // Só o ato: a devolução automática desmente qualquer duração prometida.
+    expect(proximo).not.toMatch(/daqui em diante|continua por aqui|sem respostas automáticas/i);
     expect(state.rpcCalls).toEqual([{ fn: "fn_request_channel_routing", args: { p_org: ORG_ID, p_conversation: CONV_ID } }]);
     expect(state.updates).toContainEqual({
       table: "conversations",
@@ -205,6 +207,17 @@ describe("crm_request_human_handoff v2 (INB-12 — roteamento G5 unificado)", ()
     });
     expect(state.inserts).toEqual([]);
   });
+  it("passagem não registrada: o modelo não anuncia passagem nenhuma", async () => {
+    vi.mocked(triggerHandoff).mockResolvedValueOnce({ triggered: false, reason: "nao_elegivel:teste" });
+    const result = (await crmRequestHumanHandoff.handler(baseInput, makeCtx(stubState({ attendants: [] })))) as {
+      handoff_recorded: boolean;
+      next_action: string;
+    };
+    expect(result.handoff_recorded).toBe(false);
+    expect(result.next_action).toMatch(/NÃO foi registrada/);
+    expect(result.next_action).not.toMatch(/passei/i);
+  });
+
   it("alvo fora da política não recebe; lista vazia permanece na fila", async () => {
     const state = stubState({ allowed: [] });
     const result = await crmRequestHumanHandoff.handler({ ...baseInput, target_user_id: AGENT_ID }, makeCtx(state));

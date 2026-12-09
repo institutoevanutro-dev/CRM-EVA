@@ -114,43 +114,64 @@ export function motivoDoAviso(reason: string): MotivoDoAviso {
  *
  * Nenhuma frase daqui fala de "a equipe", "o time", "um atendente humano" ou
  * "uma pessoa" como alguém de fora: soava como se a assistente não fizesse
- * parte da empresa (pedido do dono do produto em 09/12/2026, depois de um teste
- * em que ela respondeu a um cancelamento com "vou verificar isso com a
- * equipe"). A fala é a da casa — "seguimos", "registrei", "retornamos".
- * O que continua igual é a VERDADE de cada frase: a passagem já aconteceu
- * quando este texto sai, então "seguimos por aqui, sem respostas automáticas"
- * é fato; e o prazo continua sendo decidido só pelo fecho, pelo estado real de
- * quem pode assumir. `tests/unit/aviso-ao-lead.test.ts` reprova a volta do
- * vocabulário de terceiro.
+ * parte da empresa (pedido do dono do produto em 09/12/2026). A fala é a da
+ * casa — "passei", "pausei", "registrei", "retornamos".
+ *
+ * Três regras, todas presas em `tests/unit/aviso-ao-lead.test.ts`:
+ *
+ *   1. A abertura diz o ATO, nunca a DURAÇÃO. "Daqui em diante, sem respostas
+ *      automáticas" seria falso: a devolução automática
+ *      (`settings.routing.handoff_return_after_minutes`, ver
+ *      `devolucao-automatica.ts`) devolve a conversa à IA minutos depois, e
+ *      lembrete e follow-up de texto fixo continuam saindo (`force_human` só
+ *      cala a IA). "Pausei" e "passei" continuam verdadeiros depois disso.
+ *   2. A abertura não fala de registro, de espera nem de quem está livre:
+ *      isso é do fecho, que é escolhido pelo estado REAL de quem pode assumir.
+ *      Assim nenhuma combinação abertura × fecho se contradiz ("continua com a
+ *      gente" + "não temos ninguém disponível") nem repete ("registrei" +
+ *      "ficou registrado").
+ *   3. Nenhuma promessa da própria assistente ("vou verificar"): quem fala
+ *      aqui se cala logo depois, e sem ninguém configurado ninguém a cumpriria.
+ *
+ * Ordem real: o aviso sai ANTES de a passagem ser gravada
+ * (`lib/ai/handoff/aviso-ao-lead.ts`, `inbound-turn.ts`). As frases de ato
+ * valem porque a passagem é o passo seguinte, como já valia "Passei sua
+ * conversa para um atendente humano agora".
  */
-const ABERTURAS: Record<MotivoDoAviso, readonly string[]> = {
+export const ABERTURAS: Record<MotivoDoAviso, readonly string[]> = {
   // Quem pediu para parar não quer ouvir sobre atendimento. Confirma o que ele
-  // pediu, diz que ficou registrado para conferir, e para. Responder ao pedido
-  // de parada é padrão de mensageria (a confirmação de opt-out), não insistência.
+  // pediu, diz que vamos conferir, e para. Responder ao pedido de parada é
+  // padrão de mensageria (a confirmação de opt-out), não insistência.
   suspeita_de_opt_out: [
     "Entendi. Vou parar de te enviar mensagens automáticas por aqui.",
     "Certo, anotado: não mando mais nada automático para este número.",
     "Ok! Encerro os envios automáticos deste canal agora mesmo.",
   ],
   pediu_humano: [
-    "Claro! Daqui em diante seguimos com você por aqui, sem respostas automáticas.",
-    "Sem problema. Desliguei as respostas automáticas e a conversa continua direto com a gente.",
-    "Perfeito. Tirei esta conversa do atendimento automático agora mesmo.",
+    "Claro! Já te passei para o nosso atendimento.",
+    "Sem problema. Já pausei as respostas automáticas.",
+    "Perfeito. Tirei seu atendimento do modo automático.",
   ],
   orcamento_de_ia: [
-    "A partir daqui, seguimos o seu atendimento sem mensagens automáticas.",
-    "Esta conversa continua diretamente com a gente, sem o assistente automático.",
-    "Encerrei as respostas automáticas desta conversa; seguimos por aqui.",
+    "Encaminhei você para o nosso atendimento.",
+    "As respostas automáticas ficaram em pausa por aqui.",
+    "O modo automático foi pausado no seu atendimento.",
   ],
   outro: [
-    "Vou verificar isso com atenção para você.",
-    "Para seguir com o seu pedido, preciso conferir alguns detalhes aqui.",
-    "Quero cuidar bem disso para você, então vou dar uma olhada aqui.",
+    "Para cuidar bem disso, sinalizei o assunto por aqui.",
+    "Pausei as respostas automáticas para tratar disso com cuidado.",
+    "Passei o assunto para o nosso atendimento olhar com atenção.",
   ],
 };
 
+/**
+ * O fecho do pedido de parar: fixo, sem fecho de expediente. Não repete o
+ * "anotado" de uma das aberturas e não promete mensagem nova.
+ */
+export const FECHO_DO_OPT_OUT = "Vamos só conferir o pedido do nosso lado.";
+
 /** Fechos por estado de quem pode assumir. Mesmo sorteio, mesma razão. */
-const FECHOS = {
+export const FECHOS = {
   /** Ninguém configurado, ou leitura falhou: NADA de prazo. */
   sem_equipe: [
     "Seu pedido ficou registrado e respondemos assim que possível.",
@@ -176,7 +197,7 @@ const FECHOS = {
  * `quandoAEquipeVolta`). Mesmo sorteio; três redações de estrutura diferente
  * pela mesma razão do spinning. Sem travessão: é texto ao paciente.
  */
-const foraDoHorario = (quando: string): readonly string[] => [
+export const foraDoHorario = (quando: string): readonly string[] => [
   `Agora estamos fora do horário; seu pedido ficou registrado e retornamos ${quando}.`,
   `Deixei sua solicitação anotada, e voltamos a atender ${quando}.`,
   `Neste momento não há expediente, mas te respondemos ${quando}.`,
@@ -219,7 +240,7 @@ export function textoDoAviso(
     // Sem fecho de expediente: quem pediu para parar não está esperando
     // atendimento, então "aguarde um instante" seria a resposta errada à
     // pergunta que ele fez.
-    return `${abertura} Deixei seu pedido registrado para conferirmos.`;
+    return `${abertura} ${FECHO_DO_OPT_OUT}`;
   }
 
   const fecho =

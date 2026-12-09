@@ -74,5 +74,7 @@ describe("crm_propose_contact_field — cadastro de ficha vazia", () => {
     expect(d).toContain("VAZIO");
     expect(d).toMatch(/nunca é substituído/);
     expect(d).not.toMatch(/alguém da equipe|equipe vai conferir/i);
+    // "anotei" só quando anotou: em erro/valor inválido nada foi registrado.
+    expect(d).toMatch(/Nos demais retornos[^.]*nada foi anotado/);
   });
 });
