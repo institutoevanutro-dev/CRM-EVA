@@ -648,8 +648,8 @@ export const DICIONARIO: Traducoes = {
   "Enviando resposta aprovada…": { es: "Enviando respuesta aprobada…" },
   "Resposta aprovada enviada": { es: "Respuesta aprobada enviada" },
   "Sugestão rejeitada": { es: "Sugerencia rechazada" },
-  "Nenhum agente publicado atende este canal. Publique uma versão do agente em IA › Agentes.": {
-    es: "Ningún agente publicado atiende este canal. Publica una versión del agente en IA › Agentes.",
+  "Nenhum agente publicado atende este canal. Publique uma versão do agente em Assistente › Agentes.": {
+    es: "Ningún agente publicado atiende este canal. Publica una versión del agente en Asistente › Agentes.",
   },
   "Não dá para sugerir nesta conversa: o contato pediu para não receber mensagens, foi anonimizado, ou o histórico não pôde ser lido.":
     {
@@ -741,11 +741,11 @@ export const DICIONARIO: Traducoes = {
   "Não foi possível salvar. Tente novamente.": { es: "No se pudo guardar. Inténtalo de nuevo." },
   "Atendente sem nome": { es: "Agente sin nombre" },
   "Configurar responsáveis por número": { es: "Configurar responsables por número" },
-  "Consulte os responsáveis em Atendimento.": { es: "Consulta los responsables en Atención." },
+  "Consulte os responsáveis em Configurações › Distribuição de atendimento.": { es: "Consulta los responsables en Configuración › Distribución de atención." },
   "Detalhes para suporte": { es: "Detalles para soporte" },
   "Copiar detalhes": { es: "Copiar detalles" },
   "Conversa aguardando responsável": { es: "Conversación esperando responsable" },
-  "Confira os responsáveis em Configurações → Atendimento.": { es: "Revisa los responsables en Configuración → Atención." },
+  "Confira os responsáveis em Configurações › Distribuição de atendimento.": { es: "Revisa los responsables en Configuración › Distribución de atención." },
 
   "Suas agendas Google": { es: "Tus calendarios de Google" },
   "Escolha quais agendas ocupam seus horários e onde publicar novos compromissos. Os já publicados permanecem na agenda original.": { es: "Elige qué calendarios ocupan tus horarios y dónde publicar nuevas citas. Las ya publicadas permanecen en el calendario original." },
@@ -1843,8 +1843,8 @@ export const DICIONARIO: Traducoes = {
   "funis em que ninguém disse ao assistente o que cada etapa significa — ele vai atender e deixar os negócios parados onde estão.": {
     es: "embudos en los que nadie le dijo al asistente qué significa cada etapa — va a atender y va a dejar los negocios detenidos donde están.",
   },
-  " Isso se configura em Configurações › Funis.": {
-    es: " Esto se configura en Configuración › Embudos.",
+  " Isso se configura em Configurações › Etapas do funil.": {
+    es: " Esto se configura en Configuración › Etapas del embudo.",
   },
   "As conversas novas viram negócio em": {
     es: "Las conversaciones nuevas se convierten en negocio en",
@@ -2418,8 +2418,8 @@ export const DICIONARIO: Traducoes = {
   "Não consegui carregar seus modelos de mensagem. Recarregue a página.": {
     es: "No pude cargar tus plantillas de mensaje. Recarga la página.",
   },
-  "Você ainda não tem modelos de mensagem. Crie um em Ajustes → Modelos e ele aparece aqui.": {
-    es: "Todavía no tienes plantillas de mensaje. Créala en Ajustes → Plantillas y aparecerá aquí.",
+  "Você ainda não tem modelos de mensagem. Crie um em Atendimento e vendas › Respostas rápidas e ele aparece aqui.": {
+    es: "Todavía no tienes plantillas de mensaje. Créala en Atención y ventas › Respuestas rápidas y aparecerá aquí.",
   },
   "Escolha um modelo": { es: "Elige una plantilla" },
   "Se a resposta rápida escolhida tiver imagens, elas vão junto, uma por mensagem. O texto vai como legenda da primeira.": {
@@ -3681,8 +3681,8 @@ export const DICIONARIO: Traducoes = {
   "O modelo escolhido não sabe usar as ferramentas do CRM. Troque por um que saiba, no painel de Provedores.": {
     es: "El modelo elegido no sabe usar las herramientas del CRM. Cámbialo por uno que sepa, en el panel de Proveedores.",
   },
-  "A IA parou porque o gasto do mês atingiu o limite que você definiu. Ajuste o limite (ou desligue a parada) em Uso de IA › Orçamento.": {
-    es: "La IA se detuvo porque el gasto del mes llegó al límite que definiste. Ajusta el límite (o apaga la parada) en Uso de IA › Presupuesto.",
+  "A IA parou porque o gasto do mês atingiu o limite que você definiu. Ajuste o limite (ou desligue a parada) em Análise › Assistente em números › Uso de IA, no cartão “Orçamento mensal de IA”.": {
+    es: "La IA se detuvo porque el gasto del mes llegó al límite que definiste. Ajusta el límite (o apaga la parada) en Análisis › Asistente en números › Uso de IA, en la tarjeta “Presupuesto mensual de IA”.",
   },
   "Não conseguimos classificar esta falha. A mensagem original do provedor está abaixo.": {
     es: "No pudimos clasificar esta falla. El mensaje original del proveedor está abajo.",
@@ -5749,9 +5749,9 @@ export const DICIONARIO: Traducoes = {
   // Mensagens que as rotas de voz devolvem traduzidas (`traduzir(..., idioma)`).
   "Chamada de voz ligada.": { es: "Llamadas de voz activadas." },
   "Chamada de voz desligada.": { es: "Llamadas de voz desactivadas." },
-  "O número de voz está sem conexão com o WhatsApp neste momento. Aguarde alguns segundos e tente de novo; se continuar, desconecte o número e pareie de novo em Configurações › Canais.":
+  "O número de voz está sem conexão com o WhatsApp neste momento. Aguarde alguns segundos e tente de novo; se continuar, desligue e ligue de novo a chamada de voz em Configurações › Segurança (isso desconecta o aparelho) e pareie de novo em Configurações › Conexões › Chamada de voz.":
     {
-      es: "El número de voz está sin conexión con WhatsApp en este momento. Espera unos segundos y vuelve a intentarlo; si continúa, desconecta el número y vuelve a vincularlo en Configuración › Canales.",
+      es: "El número de voz está sin conexión con WhatsApp en este momento. Espera unos segundos y vuelve a intentarlo; si continúa, apaga y vuelve a encender la llamada de voz en Configuración › Seguridad (eso desconecta el dispositivo) y vuelve a vincularlo en Configuración › Conexiones › Llamada de voz.",
     },
   "Chamada de voz desligada e aparelho desconectado.": {
     es: "Llamadas de voz desactivadas y dispositivo desconectado.",
@@ -5806,7 +5806,7 @@ export const DICIONARIO: Traducoes = {
   },
   // ─── Configurações: Funis (etapas + mapeamento do assistente) ───
   "Você ainda não tem nenhum funil. Enquanto for assim, o agente atende normalmente, mas não tem para onde levar o card de ninguém.": { es: "Todavía no tienes ningún embudo. Mientras sea así, el agente atiende normalmente, pero no tiene a dónde llevar la tarjeta de nadie." },
-  "Criar em Funis › Novo funil": { es: "Crear en Embudos › Nuevo embudo" },
+  "Criar em Funis": { es: "Crear en Embudos" },
   "Custom fields: JSON inválido. Esperado um array.": {
     es: "Custom fields: JSON inválido. Se esperaba un array.",
   },
@@ -5943,8 +5943,8 @@ export const DICIONARIO: Traducoes = {
   Ganho: { es: "Ganado" },
   Perdido: { es: "Perdido" },
   // ─── Achados: chamadas com aspas simples (ponto cego do checker por regex) ───
-  "O relatório de LGPD entregue ao cliente traz a RAZÃO SOCIAL da sua empresa, e não o nome aqui de cima — é ela que responde legalmente pelos dados. Confira o campo \"Razão social\" em Configurações → Organização.": {
-    es: "El informe de LGPD entregado al cliente trae la RAZÓN SOCIAL de tu empresa, y no el nombre de aquí arriba — es ella la que responde legalmente por los datos. Revisa el campo \"Razón social\" en Configuración → Organización.",
+  "O relatório de LGPD entregue ao cliente traz a RAZÃO SOCIAL da sua empresa, e não o nome aqui de cima — é ela que responde legalmente pelos dados. Confira o campo \"Razão social\" em Configurações › Organização.": {
+    es: "El informe de LGPD entregado al cliente trae la RAZÓN SOCIAL de tu empresa, y no el nombre de aquí arriba — es ella la que responde legalmente por los datos. Revisa el campo \"Razón social\" en Configuración › Organización.",
   },
   "Use a ação \"Webhooks\" → POST, apontando para o endereço acima.": {
     es: "Usa la acción \"Webhooks\" → POST, apuntando a la dirección de arriba.",
@@ -6151,7 +6151,7 @@ export const DICIONARIO: Traducoes = {
     es: "Modelo enviado — la ventana se reabre cuando el cliente responda.",
   },
   "Não consegui enviar o modelo.": { es: "No pude enviar el modelo." },
-  "Nenhum modelo aprovado ainda. Crie um em": { es: "Todavía no hay ningún modelo aprobado. Crea uno en" },
+  "Nenhum modelo aprovado ainda. Crie ou sincronize um em": { es: "Todavía no hay ningún modelo aprobado. Crea o sincroniza uno en" },
   "link da imagem": { es: "enlace de la imagen" },
   "Salvar este link no modelo": { es: "Guardar este enlace en el modelo" },
   "já há um link salvo": { es: "ya hay un enlace guardado" },
@@ -6165,7 +6165,6 @@ export const DICIONARIO: Traducoes = {
   "A mídia do modelo entra por link público — a plataforma baixa o arquivo na hora do envio.": {
     es: "El archivo multimedia del modelo va por enlace público: la plataforma lo descarga en el momento del envío.",
   },
-  "Conexões → Templates": { es: "Conexiones → Plantillas" },
   "e envie quando a plataforma aprovar.": { es: "y envíalo cuando la plataforma lo apruebe." },
   "Modelo aprovado": { es: "Modelo aprobado" },
   "Este modelo pede": { es: "Este modelo pide" },
@@ -6487,7 +6486,7 @@ export const DICIONARIO: Traducoes = {
   "Ele roda no seu próprio servidor. Dá para seguir sem ele agora e conectar o número depois, em": {
     es: "Corre en tu propio servidor. Se puede seguir sin él ahora y conectar el número después, en",
   },
-  "Canais › Conexões": { es: "Canales › Conexiones" },
+  "Configurações › Conexões": { es: "Configuración › Conexiones" },
   "seu funcionário fica pronto de qualquer jeito, só não terá por onde atender ainda.": {
     es: "tu empleado queda listo de todas formas, solo que aún no tendrá por dónde atender.",
   },
@@ -6562,7 +6561,7 @@ export const DICIONARIO: Traducoes = {
   "não foram gravadas. Copie o que você escreveu antes de sair — e salve de novo em": {
     es: "no se guardaron. Copia lo que escribiste antes de salir — y guárdalo de nuevo en",
   },
-  "IA › Memória": { es: "IA › Memoria" },
+  "Assistente › Conhecimento › Memória": { es: "Asistente › Conocimiento › Memoria" },
   "Erro do banco de dados:": { es: "Error de la base de datos:" },
   "Seu atendente foi criado, mas ficou como": { es: "Tu agente fue creado, pero quedó como" },
   "rascunho": { es: "borrador" },
@@ -6578,14 +6577,14 @@ export const DICIONARIO: Traducoes = {
   "que esta instalação conhece não sabem usar ferramentas — sem isso ele conversaria bem e nunca criaria um cliente nem moveria um negócio no funil. Escolha outra empresa de IA em": {
     es: "que esta instalación conoce no saben usar herramientas — sin eso conversaría bien pero nunca crearía un cliente ni movería un negocio en el embudo. Elige otra empresa de IA en",
   },
-  "IA › Provedores": { es: "IA › Proveedores" },
+  "Configurações › Provedores": { es: "Configuración › Proveedores" },
   "Esta instalação ainda não tem a lista de modelos": {
     es: "Esta instalación todavía no tiene la lista de modelos",
   },
   "Ela é baixada automaticamente uma vez por dia; depois disso, publique em": {
     es: "Se descarga automáticamente una vez al día; después de eso, publica en",
   },
-  "IA › Agentes": { es: "IA › Agentes" },
+  "Assistente › Agentes": { es: "Asistente › Agentes" },
   "Seu agente foi criado, mas ficou como": { es: "Tu agente fue creado, pero quedó como" },
   "não consegui ler os números de WhatsApp desta instalação, então não dá pra dizer em qual número ele atenderia — e rascunho não responde mensagem.": {
     es: "no pude leer los números de WhatsApp de esta instalación, así que no se puede decir en qué número atendería — y un borrador no responde mensajes.",
@@ -6667,13 +6666,13 @@ export const DICIONARIO: Traducoes = {
   "o ensaio terminou como": { es: "el ensayo terminó como" },
   "Ele executou, mas não devolveu texto nenhum.": { es: "Se ejecutó, pero no devolvió ningún texto." },
   "Você ainda não montou seu funcionário.": { es: "Todavía no armaste a tu empleado." },
-  "Sem ninguém treinado, não há o que testar. Dá para voltar ao passo anterior agora ou fazer isso depois, em IA › Agentes.": {
-    es: "Sin nadie entrenado, no hay qué probar. Se puede volver al paso anterior ahora o hacerlo después, en IA › Agentes.",
+  "Sem ninguém treinado, não há o que testar. Dá para voltar ao passo anterior agora ou fazer isso depois, em Assistente › Agentes.": {
+    es: "Sin nadie entrenado, no hay qué probar. Se puede volver al paso anterior ahora o hacerlo después, en Asistente › Agentes.",
   },
   "está como": { es: "está como" },
   "ainda não foi para o ar.": { es: "todavía no salió al aire." },
-  "Rascunho não responde mensagem, então não há o que ensaiar. O passo anterior explicou o que falta; você pode resolver depois em IA › Agentes.": {
-    es: "Un borrador no responde mensajes, así que no hay qué ensayar. El paso anterior explicó lo que falta; puedes resolverlo después en IA › Agentes.",
+  "Rascunho não responde mensagem, então não há o que ensaiar. O passo anterior explicou o que falta; você pode resolver depois em Assistente › Agentes.": {
+    es: "Un borrador no responde mensajes, así que no hay qué ensayar. El paso anterior explicó lo que falta; puedes resolverlo después en Asistente › Agentes.",
   },
   "Escreva como se fosse um cliente": { es: "Escribe como si fueras un cliente" },
   "Ele está pensando...": { es: "Está pensando..." },
@@ -8085,8 +8084,8 @@ export const DICIONARIO: Traducoes = {
   // Sem esta linha, "Outro" com funil configurado é beco sem saída: a tela
   // oferece a opção, recusa todo texto que não seja um motivo já cadastrado, e
   // não diz ONDE se cadastra um motivo novo.
-  "Para usar um motivo que não está aqui, cadastre em Configurações › Funis.": {
-    es: "Para usar un motivo que no está aquí, configúralo en Configuración › Embudos.",
+  "Para usar um motivo que não está aqui, cadastre em Configurações › Etapas do funil.": {
+    es: "Para usar un motivo que no está aquí, configúralo en Configuración › Etapas del embudo.",
   },
   "Ex: Cliente desistiu por X motivo": { es: "Ej: El cliente desistió por X motivo" },
   "Confirmar": { es: "Confirmar" },
@@ -8737,7 +8736,7 @@ export const DICIONARIO: Traducoes = {
   "Seu token de verificação": { es: "Tu token de verificación" },
   "Copie agora.": { es: "Cópialo ahora." },
   "Por segurança, ele não aparece de novo depois que você sair desta página. Se perder, é só gerar outro aqui.": { es: "Por seguridad, no vuelve a aparecer después de que salgas de esta página. Si lo pierdes, basta con generar otro aquí." },
-  "No painel da Meta, em WhatsApp › Configuração › Webhook, este token vai no campo “Verificar token”. O outro campo, “URL de callback”, é de cada número: ele aparece em Conexões › API Oficial (Meta), depois que o número é conectado. Abra Conexões em outra aba, para não perder o token desta página.": { es: "En el panel de Meta, en WhatsApp › Configuración › Webhook, este token va en el campo “Verificar token”. El otro campo, “URL de devolución de llamada”, es de cada número: aparece en Conexiones › API Oficial (Meta), después de conectar el número. Abre Conexiones en otra pestaña, para no perder el token de esta página." },
+  "No painel da Meta, em WhatsApp › Configuração › Webhook, este token vai no campo “Verificar token”. O outro campo, “URL de callback”, é de cada número: ele aparece em Configurações › Conexões › API Oficial (Meta), depois que o número é conectado. Abra Conexões em outra aba, para não perder o token desta página.": { es: "En el panel de Meta, en WhatsApp › Configuración › Webhook, este token va en el campo “Verificar token”. El otro campo, “URL de devolución de llamada”, es de cada número: aparece en Configuración › Conexiones › API Oficial (Meta), después de conectar el número. Abre Conexiones en otra pestaña, para no perder el token de esta página." },
   "Abrir Conexões em outra aba": { es: "Abrir Conexiones en otra pestaña" },
   "Abrir API Oficial (Meta) na administração": { es: "Abrir API Oficial (Meta) en la administración" },
   "Gerar token": { es: "Generar token" },
@@ -8843,7 +8842,7 @@ export const DICIONARIO: Traducoes = {
   "Chave secreta do cliente": { es: "Clave secreta del cliente" },
   "Chave livre (use": { es: "Clave libre (usa" },
   "no laço)": { es: "en el bucle)" },
-  "Crie os campos em Configurações → Funis. A resposta só grava quando o contato responde (não no timeout).": { es: "Crea los campos en Configuración → Embudos. La respuesta solo se guarda cuando el contacto responde (no en el timeout)." },
+  "Crie os campos em Configurações › Etapas do funil. A resposta só grava quando o contato responde (não no timeout).": { es: "Crea los campos en Configuración › Etapas del embudo. La respuesta solo se guarda cuando el contacto responde (no en el timeout)." },
   "No máximo quantas voltas": { es: "Como máximo cuántas vueltas" },
   "A última resposta vira o número de voltas (ex.: 4 filhos). O teto evita um loop sem fim.": { es: "La última respuesta se vuelve el número de vueltas (ej.: 4 hijos). El tope evita un bucle sin fin." },
   "(adaptativo)": { es: "(adaptativo)" },
@@ -11883,7 +11882,7 @@ export const DICIONARIO: Traducoes = {
   "Pronta": { es: "Lista" },
   "Nenhum número desta campanha está conectado agora": { es: "Ningún número de esta campaña está conectado ahora" },
   "Reconecte em Conexões: enquanto nenhum número estiver no ar, a fila não anda.": { es: "Reconecte en Conexiones: mientras ningún número esté en el aire, la fila no avanza." },
-  "Os números estão conectados e o horário de envio está aberto, então o que segura é o ritmo do número: aquecimento ou teto diário. Confira em Conexões › Proteção de envio.": { es: "Los números están conectados y el horario de envío está abierto, así que lo que frena es el ritmo del número: calentamiento o tope diario. Revíselo en Conexiones › Protección de envío." },
+  "Os números estão conectados e o horário de envio está aberto, então o que segura é o ritmo do número: aquecimento ou teto diário. Confira em Configurações › Conexões › Proteção de envio.": { es: "Los números están conectados y el horario de envío está abierto, así que lo que frena es el ritmo del número: calentamiento o tope diario. Revíselo en Configuración › Conexiones › Protección de envío." },
   "Está na lista de exclusão de campanhas": { es: "Está en la lista de exclusión de campañas" },
   "Nenhum contato encontrado.": { es: "Ningún contacto encontrado." },
   "Agendar": { es: "Programar" },
@@ -11912,8 +11911,8 @@ export const DICIONARIO: Traducoes = {
   "Contato do teste": { es: "Contacto de la prueba" },
   "contatos na lista": { es: "contactos en la lista" },
   "criada": { es: "creada" },
-  "Em branco, vale o ritmo do número (Conexões › Proteção de envio). O que você puser aqui só pode deixar mais devagar.": {
-    es: "En blanco, vale el ritmo del número (Conexiones › Protección de envío). Lo que ponga aquí solo puede hacerlo más lento.",
+  "Em branco, vale o ritmo do número (Configurações › Conexões › Proteção de envio). O que você puser aqui só pode deixar mais devagar.": {
+    es: "En blanco, vale el ritmo del número (Configuración › Conexiones › Protección de envío). Lo que ponga aquí solo puede hacerlo más lento.",
   },
   "Entregues": { es: "Entregadas" },
   "Enviadas": { es: "Enviadas" },
@@ -12105,7 +12104,7 @@ export const DICIONARIO: Traducoes = {
   "Campo vazio significa herdar o número. Toda campanha nova nasce com estes valores e pode ficar mais devagar, nunca mais rápida.": {
     es: "Campo vacío significa heredar el número. Toda campaña nueva nace con estos valores y puede ir más lenta, nunca más rápida.",
   },
-  "Conexões › Proteção de envio": { es: "Conexiones › Protección de envío" },
+  "Configurações › Conexões › Proteção de envio": { es: "Configuración › Conexiones › Protección de envío" },
   "Configuração de campanhas": { es: "Configuración de campañas" },
   "Contar como resposta até (horas depois do envio)": {
     es: "Contar como respuesta hasta (horas después del envío)",
@@ -12182,7 +12181,7 @@ export const DICIONARIO: Traducoes = {
   "Negócios criados neste funil no período.": { es: "Negocios creados en este embudo en el período." },
   "Interagiram": { es: "Interactuaron" },
   "Taxa de interação": { es: "Tasa de interacción" },
-  "Nenhuma etapa deste funil está ligada ao passo Primeiro contato do agente. Ligue uma em CRM › Etapas do funil.": { es: "Ninguna etapa de este embudo está vinculada al paso Primer contacto del agente. Vincule una en CRM › Etapas del embudo." },
+  "Nenhuma etapa deste funil está ligada ao passo Primeiro contato do agente. Ligue uma em Configurações › Etapas do funil.": { es: "Ninguna etapa de este embudo está vinculada al paso Primer contacto del agente. Vincule una en Configuración › Etapas del embudo." },
   "Negócios criados no período que chegaram à etapa ligada ao passo Primeiro contato do assistente (IA), ou além.": { es: "Negocios creados en el período que llegaron a la etapa vinculada al paso Primer contacto del asistente (IA), o más allá." },
   "sem valor": { es: "sin valor" },
   "Negócios deste funil ganhos com fechamento no período, inclusive os criados antes. Um negócio que foi de perdido direto para ganho fica com a data da perda.": { es: "Negocios de este embudo ganados con cierre en el período, incluso los creados antes. Un negocio que pasó de perdido directo a ganado queda con la fecha de la pérdida." },
@@ -12482,8 +12481,8 @@ export const DICIONARIO: Traducoes = {
   "As conversas desta pessoa saem da lista de Conversas, das contagens e do Início. O automático não responde, nenhuma mensagem automática sai e ela não vira negócio novo no funil.": {
     es: "Las conversaciones de esta persona salen de la lista de Conversaciones, de los conteos y del Inicio. El automático no responde, no sale ningún mensaje automático y no se convierte en un negocio nuevo en el embudo.",
   },
-  "Nada é apagado: as mensagens continuam guardadas. Um gestor pode trazê-la de volta em Mais › Ocultos.": {
-    es: "No se borra nada: los mensajes siguen guardados. Un gestor puede traerla de vuelta en Más › Ocultos.",
+  "Nada é apagado: as mensagens continuam guardadas. Um gestor pode trazê-la de volta em Conversas › Mais › Ocultos.": {
+    es: "No se borra nada: los mensajes siguen guardados. Un gestor puede traerla de vuelta en Conversaciones › Más › Ocultos.",
   },
   "Ocultar o contato da conversa selecionada?": {
     es: "¿Ocultar el contacto de la conversación seleccionada?",
@@ -12806,9 +12805,9 @@ export const DICIONARIO: Traducoes = {
   },
   // Bônus da equipe: o aviso da Central quando a fila de leads antigos encolhe (`lib/bonus/aviso.ts`).
   "A fila de leads antigos foi reduzida": { es: "La fila de leads antiguos se redujo" },
-  "Os pedidos para parar de receber mensagens passaram do limite em {d} dias seguidos. Hoje cada pessoa recebe {n} leads antigos em vez de {m}. A fila volta ao tamanho normal sozinha quando os pedidos caírem. Confira em Análise › Bônus.":
+  "Os pedidos para parar de receber mensagens passaram do limite em {d} dias seguidos. Hoje cada pessoa recebe {n} leads antigos em vez de {m}. A fila volta ao tamanho normal sozinha quando os pedidos caírem. Confira em Atendimento e vendas › Bônus.":
     {
-      es: "Los pedidos para dejar de recibir mensajes pasaron del límite durante {d} días seguidos. Hoy cada persona recibe {n} leads antiguos en lugar de {m}. La fila vuelve sola a su tamaño normal cuando los pedidos bajen. Revíselo en Análisis › Bono.",
+      es: "Los pedidos para dejar de recibir mensajes pasaron del límite durante {d} días seguidos. Hoy cada persona recibe {n} leads antiguos en lugar de {m}. La fila vuelve sola a su tamaño normal cuando los pedidos bajen. Revíselo en Atención y ventas › Bono.",
     },
   // Bônus da equipe: o ritmo da fila no envio do Inbox (`lib/bonus/ritmo.ts`, POST /api/v1/messages).
   "Aguarde {n} s para mandar a próxima mensagem da fila (proteção do número).": {
@@ -13311,7 +13310,7 @@ export const DICIONARIO: Traducoes = {
   "Não deu para carregar os modelos aprovados deste número. Recarregue a página antes de salvar.": { es: "No se pudieron cargar las plantillas aprobadas de este número. Recarga la página antes de guardar." },
   "Modelo aprovado — chega a qualquer pessoa da lista": { es: "Plantilla aprobada — llega a cualquier persona de la lista" },
   "Texto livre — só chega a quem falou com este número nas últimas 24 horas": { es: "Texto libre — solo llega a quien habló con este número en las últimas 24 horas" },
-  "Este número ainda não tem modelo aprovado. Crie um em Conexões → Templates e volte quando a Meta aprovar.": { es: "Este número aún no tiene plantilla aprobada. Crea una en Conexiones → Plantillas y vuelve cuando Meta la apruebe." },
+  "Este número ainda não tem modelo aprovado. Crie ou sincronize um em Configurações › Conexões e volte quando a Meta aprovar.": { es: "Este número aún no tiene plantilla aprobada. Crea o sincroniza una en Configuración › Conexiones y vuelve cuando Meta la apruebe." },
   "ainda não suportado na campanha": { es: "aún no compatible con la campaña" },
   "Fora das 24 horas o número oficial só entrega modelo aprovado pela Meta. O texto é o que a Meta aprovou; você escolhe o que vai em cada campo.": { es: "Fuera de las 24 horas el número oficial solo entrega plantilla aprobada por Meta. El texto es el que Meta aprobó; tú eliges lo que va en cada campo." },
   "Modelo com imagem, vídeo ou documento ainda não é suportado na campanha.": { es: "Las plantillas con imagen, video o documento aún no son compatibles con la campaña." },

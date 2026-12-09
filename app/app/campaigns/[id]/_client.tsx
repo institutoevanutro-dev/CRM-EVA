@@ -578,7 +578,7 @@ function OQueSeguraOEnvio({
         </>
       ) : (
         t(
-          "Os números estão conectados e o horário de envio está aberto, então o que segura é o ritmo do número: aquecimento ou teto diário. Confira em Conexões › Proteção de envio.",
+          "Os números estão conectados e o horário de envio está aberto, então o que segura é o ritmo do número: aquecimento ou teto diário. Confira em Configurações › Conexões › Proteção de envio.",
         )
       )}
     </p>
@@ -608,7 +608,7 @@ function RitmoDaCampanha({ campanha }: { campanha: CampanhaDetalhada }) {
         <h2 className="font-medium">{t("Ritmo desta campanha")}</h2>
         <p className="text-sm text-muted-foreground">
           {t(
-            "Em branco, vale o ritmo do número (Conexões › Proteção de envio). O que você puser aqui só pode deixar mais devagar.",
+            "Em branco, vale o ritmo do número (Configurações › Conexões › Proteção de envio). O que você puser aqui só pode deixar mais devagar.",
           )}
         </p>
       </div>

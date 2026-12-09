@@ -140,7 +140,7 @@ export function OcultarDoInbox({ contactId, conversationId, nome, oculto, varian
                 </p>
                 <p>
                   {t(
-                    "Nada é apagado: as mensagens continuam guardadas. Um gestor pode trazê-la de volta em Mais › Ocultos.",
+                    "Nada é apagado: as mensagens continuam guardadas. Um gestor pode trazê-la de volta em Conversas › Mais › Ocultos.",
                   )}
                 </p>
               </div>

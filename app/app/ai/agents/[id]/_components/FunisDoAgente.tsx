@@ -135,7 +135,7 @@ export function FunisDoAgente({ funis, value, onChange, cobertura, disabled = fa
           {mudosMarcados.length === 1
             ? `${t("Você marcou")} ${mudosMarcados[0]}${t(", mas ninguém disse ao assistente o que cada etapa desse funil significa — ele vai atender e deixar os negócios parados onde estão.")}`
             : `${t("Você marcou")} ${mudosMarcados.length} ${t("funis em que ninguém disse ao assistente o que cada etapa significa — ele vai atender e deixar os negócios parados onde estão.")}`}{" "}
-          {t(" Isso se configura em Configurações › Funis.")}
+          {t(" Isso se configura em Configurações › Etapas do funil.")}
         </p>
       ) : null}
 

@@ -28,7 +28,7 @@ describe("wacallsFriendlyError", () => {
     expect(texto).not.toBe("Não foi possível completar a chamada. Tente novamente em instantes.");
     expect(texto).toContain("sem conexão com o WhatsApp");
     expect(texto).toContain("Aguarde alguns segundos");
-    expect(texto).toContain("Configurações › Canais");
+    expect(texto).toContain("Configurações › Conexões › Chamada de voz");
   });
 
   it("traduz operator already on a call para mensagem amigável", () => {
@@ -39,7 +39,7 @@ describe("wacallsFriendlyError", () => {
 
   it("traduz not paired para orientação de pareamento", () => {
     expect(wacallsFriendlyError(new Error("session not paired"))).toBe(
-      "O número de chamada de voz ainda não foi pareado. Configure em Configurações › Canais.",
+      "O número de chamada de voz ainda não foi pareado. Configure em Configurações › Conexões › Chamada de voz.",
     );
   });
 

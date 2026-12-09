@@ -193,7 +193,7 @@ export function avisoDaConexao(
         kind: "channel_number_alert",
         severity: "critical",
         title: `${canal} "${apelido}" foi desconectado pelo celular`,
-        body: `Alguém removeu a conexão no WhatsApp Business do aparelho (motivo da Meta: ${motivo || "não informado"}). Nenhuma mensagem entra nem sai até reconectar em Conexões › API Oficial.`,
+        body: `Alguém removeu a conexão no WhatsApp Business do aparelho (motivo da Meta: ${motivo || "não informado"}). Nenhuma mensagem entra nem sai até reconectar em Configurações › Conexões › API Oficial (Meta).`,
         episodio: EPISODIO_DESCONECTADO_NO_APP,
       };
     }

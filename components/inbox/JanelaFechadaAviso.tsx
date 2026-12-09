@@ -292,7 +292,7 @@ export function JanelaFechadaAviso({
         // não existe. O texto dos 7 dias (`motivo`, acima) já é a saída certa:
         // sair do CRM e responder pelo app quando a pessoa escrever de novo.
         <p className="text-xs text-warning-fg">
-          {t("Nenhum modelo aprovado ainda. Crie um em")} <strong>{t("Conexões → Templates")}</strong>{" "}
+          {t("Nenhum modelo aprovado ainda. Crie ou sincronize um em")} <strong>{t("Configurações › Conexões")}</strong>{" "}
           {t("e envie quando a plataforma aprovar.")}
         </p>
       ) : (

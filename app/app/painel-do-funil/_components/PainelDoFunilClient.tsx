@@ -313,7 +313,7 @@ export function PainelDoFunilClient({ podeConectar }: { podeConectar: boolean })
           regua={
             n.aviso_interacao
               ? t(
-                  "Nenhuma etapa deste funil está ligada ao passo Primeiro contato do agente. Ligue uma em CRM › Etapas do funil.",
+                  "Nenhuma etapa deste funil está ligada ao passo Primeiro contato do agente. Ligue uma em Configurações › Etapas do funil.",
                 )
               : `${t("Negócios criados no período que chegaram à etapa ligada ao passo Primeiro contato do assistente (IA), ou além.")} (${n.etapa_interacao})`
           }
