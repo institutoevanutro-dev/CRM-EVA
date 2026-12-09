@@ -102,7 +102,7 @@ const KIND_LABEL: Record<TriggerKind, string> = {
   // esta era a única das três grafias sem sujeito, e as duas specs que
   // cercam o gatilho procuram por ela com `exact: true`.
   case_opened: "Agente pediu ajuda",
-  webhook: "Automação (Webhooks)",
+  webhook: "Automação",
 };
 
 function parseTriggerConfig(raw: Record<string, unknown>): TriggerFormState {
@@ -207,7 +207,7 @@ function summaryLabel(
     return etapa ? `Gatilho: entrou em «${etapa.stageName}» em ${etapa.pipelineName}` : "Gatilho: Etapa do funil";
   }
   if (cfg.kind === "case_opened") return `${t("Gatilho")}: ${t("quando o agente pede ajuda")}`;
-  if (cfg.kind === "webhook") return t("Disparado por uma automação em Webhooks");
+  if (cfg.kind === "webhook") return t("Disparado por uma automação");
   if (cfg.kind === "manual" || cfg.kind === undefined) return `${t("Gatilho")}: ${t("Manual")}`;
   // conversation_end de dados antigos (API crua) — sem UI própria, mas mostrado
   // com transparência em vez de mentir "Manual".
@@ -429,7 +429,7 @@ export function TriggerConfigControl({ flowId, triggerConfig, handoffPolicy }: P
           {form.kind === "webhook" && (
             <p className="text-xs text-muted-foreground">
               {t(
-                "O fluxo começa quando uma regra em Webhooks usa a ação «Iniciar fluxo de mensagem» apontando para este fluxo publicado.",
+                "O fluxo começa quando uma automação em Configurações › Formulários e automações usa a ação «Iniciar fluxo de mensagem» apontando para este fluxo publicado.",
               )}
             </p>
           )}

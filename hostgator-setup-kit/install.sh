@@ -2325,7 +2325,7 @@ $(pendencia_da_ia)
        o próprio CRM tem o botão "Gerar novo QR Code".
 
   4. A verificação em duas etapas é OPCIONAL: quem quiser liga em
-       Configurações → Segurança (guarde os códigos de recuperação).
+       Configurações › Segurança (guarde os códigos de recuperação).
        Perdeu o celular? bash hostgator-setup-kit/reset-mfa.sh ${OWNER_EMAIL}
 
 $(c_grn "  ─── A comunidade ──────────────────────────────────────")

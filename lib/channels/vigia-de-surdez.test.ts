@@ -357,8 +357,8 @@ describe("avisos do vigia", () => {
       maximo: 2,
       relogio,
     });
-    expect(a.body).toMatch(/não conseguiu/);
-    expect(a.body).toMatch(/Conexões/);
+    // O que fazer e o que houve cabem no corte de 140 caracteres do celular.
+    expect(a.body.slice(0, 139)).toMatch(/^Reconecte em Configurações › Conexões: .* não conseguiu\./);
   });
 
   it("volta: aponta a janela em que mensagem pode ter se perdido", () => {

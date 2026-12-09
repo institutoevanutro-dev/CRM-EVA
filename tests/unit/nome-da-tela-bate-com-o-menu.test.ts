@@ -33,9 +33,9 @@ const UM_NOME_SO = [
   { href: "/app/settings/meta-ads", arquivo: "app/app/settings/meta-ads/page.tsx", nome: "Conexão do Meta Ads" },
 ] as const;
 
-/** O nome antigo de cada uma, do jeito que as frases o citavam. */
+/** O nome antigo de cada uma, do jeito que as frases o citavam; e "Webhooks", que Formulários e automações deixou de ser em 18/11. */
 const NOME_ANTIGO =
-  /(?:IA|Agentes IA) › Credenciais|\b(?:em|aba|de) Credenciais\b|\(Credenciais\)|Uso e orçamento|O que o agente sabe|Configurações › Meta Ads/;
+  /(?:IA|Agentes IA) › Credenciais|\b(?:em|aba|de) Credenciais\b|\(Credenciais\)|Uso e orçamento|O que o agente sabe|Configurações › Meta Ads|\bem Webhooks\b|\(Webhooks\)/;
 
 describe("o nome que o menu dá é o nome que a tela tem", () => {
   it.each(UM_NOME_SO)("$href se chama $nome no menu, na aba do navegador e no título", ({ href, arquivo, nome }) => {
@@ -68,7 +68,7 @@ describe("o nome que o menu dá é o nome que a tela tem", () => {
   it("nenhuma frase do dicionário cita o nome antigo", () => {
     // "Credenciales de Google" é senha de OUTRO serviço, e fica: aqui só o nome da tela.
     const ANTIGO_EM_ESPANHOL =
-      /(?:IA|Agentes IA) › Credenciales|\b(?:en|pestaña) Credenciales\b|\(Credenciales\)|Uso y presupuesto|Lo que (?:el agente sabe|sabe el agente)|Configuración › Meta Ads/;
+      /(?:IA|Agentes IA) › Credenciales|\b(?:en|pestaña) Credenciales\b|\(Credenciales\)|Uso y presupuesto|Lo que (?:el agente sabe|sabe el agente)|Configuración › Meta Ads|\ben Webhooks\b|\(Webhooks\)/;
     const sobras = Object.entries(DICIONARIO)
       .filter(([frase, { es }]) => NOME_ANTIGO.test(frase) || ANTIGO_EM_ESPANHOL.test(es ?? ""))
       .map(([frase]) => frase);

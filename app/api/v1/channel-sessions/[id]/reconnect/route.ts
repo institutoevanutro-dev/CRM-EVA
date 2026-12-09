@@ -120,7 +120,7 @@ export async function POST(
   if (!nomeSessao) {
     return fail(
       "channel_without_session",
-      t("Este canal é o oficial (API da plataforma): ele não tem sessão de WhatsApp para reiniciar. Se parou de entregar, atualize a credencial na tela do canal oficial."),
+      t("Este canal é o oficial (API da plataforma): ele não tem sessão de WhatsApp para reiniciar. Se parou de entregar, troque a credencial em Configurações › Conexões › API Oficial (Meta)."),
       422,
       { requestId },
     );

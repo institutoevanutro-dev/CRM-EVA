@@ -350,7 +350,7 @@ export function avisoDeSurdez(a: {
   return {
     title: `WhatsApp "${a.apelido}${TITULO_DO_REINICIO}`,
     body: a.falhou
-      ? `O CRM tentou reiniciar a conexão sozinho ${reinicio} e não conseguiu. Nenhuma mensagem chegou desde a queda, ${queda}. Vá em Configurações › Conexões e reconecte.`
+      ? `Reconecte em Configurações › Conexões: o CRM tentou reiniciar a conexão sozinho ${reinicio} e não conseguiu. Nenhuma mensagem chegou desde a queda, ${queda}.`
       : `O CRM reiniciou a conexão sozinho ${reinicio}, sem deslogar o número. Nenhuma mensagem tinha chegado desde a queda, ${queda}. Tentativa ${a.tentativa} de ${a.maximo}: você recebe outro aviso quando as mensagens voltarem, ou se for preciso reconectar.`,
   };
 }

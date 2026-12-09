@@ -37,7 +37,11 @@ import { linhasSemComentario } from "./helpers/varrer-codigo";
  *    "Admin › …"): só os quatro da regra 4 são reprovados pelo começo;
  *  - o nome de uma tela citado SEM caminho ("reconecte em Conexões");
  *  - caminho de OUTRO sistema (painel da Meta, Clinicorp, aplicativo do
- *    WhatsApp), inclusive quando passa por uma palavra nossa no meio;
+ *    WhatsApp) que não começa por nome nosso e, no meio, só passa por nome
+ *    sempre à vista ("WhatsApp › Configurações › Webhook"). O que começa por
+ *    nome nosso, ou passa no meio por tela nossa que não está sempre à vista
+ *    ("… → Notificações → …", "… › Histórico › …"), é lido como caminho
+ *    nosso: se for reprovado, entra em `DE_OUTRO_SISTEMA`;
  *  - caminho partido em duas linhas do código, ou com marcação entre os nomes;
  *  - texto fora de `.ts`/`.tsx` destas raízes: o que o banco escreve
  *    (`supabase/`) e o instalador (`hostgator-setup-kit/`).
@@ -78,9 +82,8 @@ function conferente(tr: (nome: string) => string, semDono: RegExp) {
         if (semDono.test(antes)) sobras.push(`o menu não tem esse nome: ${trecho}`);
         continue;
       }
-      const noMeio = / [›→] $/.test(antes.slice(0, -nome.length));
-      // "WhatsApp › Configuración › Webhook", "WhatsApp → Configurações → Aparelhos conectados":
-      // o que abre o NOSSO menu não fica no meio de caminho.
+      const noMeio = antes.slice(0, -nome.length).endsWith(" › ");
+      // "WhatsApp › Configuración › Webhook": o que abre o NOSSO menu não fica no meio de caminho.
       if (noMeio && aVista.has(nome)) continue;
       if (m[1] === "→") {
         sobras.push(`caminho de menu com seta: ${trecho}`);
@@ -101,7 +104,7 @@ function conferente(tr: (nome: string) => string, semDono: RegExp) {
 const emPortugues = conferente((nome) => nome, /(?<![\p{L}\p{N}])(?:IA|CRM|Canais|Ajustes)$/u);
 const emEspanhol = conferente((nome) => DICIONARIO[nome]?.es ?? nome, /(?<![\p{L}\p{N}])(?:IA|CRM|Canales|Ajustes)$/u);
 
-/** Caminho de outro sistema que começa com uma palavra nossa. Cada um com o motivo. */
+/** Caminho de outro sistema que o conferente lê como nosso (começa por nome nosso, ou passa no meio por tela que não está sempre à vista). Cada um com o motivo. */
 const DE_OUTRO_SISTEMA = [
   // "Configurações › Ferramentas comerciais" é o menu do aplicativo WhatsApp Business.
   "Ferramentas comerciais",
@@ -116,6 +119,11 @@ describe("o caminho que a frase manda seguir existe no menu", () => {
     expect(emPortugues("Confira em Análise › Bônus.")).toHaveLength(1);
     expect(emPortugues("Confira em Conexões › Proteção de envio.")).toHaveLength(1);
     expect(emPortugues("campo em Configurações → Organização.")).toHaveLength(1);
+    // Seta antes do nome não desliga a conferência.
+    expect(emPortugues("Abra o menu → Configurações → Organização.")).toHaveLength(1);
+    // Outro sistema que passa por tela nossa fora do "sempre à vista" é lido como nosso.
+    expect(emPortugues("No celular: WhatsApp → Configurações → Notificações → Sons.")).not.toEqual([]);
+    expect(emPortugues("Na Clinicorp: Relatórios › Histórico › Pacientes.")).toHaveLength(1);
     expect(emPortugues("salve em Assistente › Conhecimento › Agentes.")).toHaveLength(1);
     expect(emEspanhol("ajústalo en Configuración › Embudos.")).toHaveLength(1);
     // O nome citado é o inteiro: "Histórico de alterações" não é a linha "Histórico", nem "Equipes" é "Equipe".
@@ -136,7 +144,6 @@ describe("o caminho que a frase manda seguir existe no menu", () => {
     expect(emPortugues("veja em Análise › Assistente em números › Uso de IA, no cartão.")).toEqual([]);
     expect(emPortugues("de volta em Conversas › Mais › Ocultos.")).toEqual([]);
     expect(emPortugues("No celular: WhatsApp → Aparelhos conectados → Conectar um aparelho.")).toEqual([]);
-    expect(emPortugues("No celular: WhatsApp → Configurações → Aparelhos conectados.")).toEqual([]);
     expect(emPortugues("Confira em Análise › Histórico › Histórico de alterações.")).toEqual([]);
     expect(emPortugues("escolha em Configurações › Conexão do Meta Ads › Conta de anúncios.")).toEqual([]);
     expect(emEspanhol("ajústalo en Configuración › Etapas del embudo.")).toEqual([]);

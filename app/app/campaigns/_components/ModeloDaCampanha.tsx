@@ -210,7 +210,7 @@ function EscolhaDoModelo({ conteudo }: { conteudo: ConteudoDaCampanha }) {
       <h2 className="font-medium">{t("Mensagem")}</h2>
       {aprovados.length === 0 ? (
         <p className="text-sm text-warning-fg">
-          {t("Este número ainda não tem modelo aprovado. Crie um no Gerenciador do WhatsApp, sincronize em Configurações › Conexões › API Oficial (Meta) › Templates da Meta e volte quando a Meta aprovar.")}
+          {t("Este número ainda não tem modelo aprovado. Sincronize os modelos dele em Configurações › Conexões e volte quando a Meta aprovar.")}
         </p>
       ) : (
         <div className="space-y-2">

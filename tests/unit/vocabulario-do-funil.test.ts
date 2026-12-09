@@ -95,6 +95,20 @@ describe("o vocabulário do funil na interface", () => {
     ).toEqual([]);
   });
 
+  it("nenhuma frase passada a t() numa tela usa 'pipeline' ou 'kanban'", () => {
+    const infratores: string[] = [];
+    let lidas = 0;
+    for (const f of ARQUIVOS) {
+      for (const m of readFileSync(f, "utf8").matchAll(/\bt\(\s*"([^"]+)"/g)) {
+        lidas++;
+        if (PROIBIDAS.test(m[1] ?? "")) infratores.push(`${f} → ${m[1]}`);
+      }
+    }
+    // Controle positivo: varredura que não leu nada também devolve zero.
+    expect(lidas).toBeGreaterThan(0);
+    expect(infratores).toEqual([]);
+  });
+
   it("nenhum item de menu se chama 'Kanban' ou 'Pipelines'", () => {
     const ruins = NAV_DESTINATIONS.filter((d) => PROIBIDAS.test(d.label));
     expect(ruins.map((d) => d.label)).toEqual([]);

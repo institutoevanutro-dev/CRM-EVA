@@ -17,4 +17,15 @@ describe("FRASES_DE_FALHA", () => {
     expect(fraseDaFalhaDeCanal("constructor")).toBeNull();
     expect(fraseDaFalhaDeCanal("send_timeout")).toMatch(/^O WhatsApp não confirmou o envio a tempo/);
   });
+
+  // A aba Atividade das automações traduz o texto GRAVADO na execução
+  // (`detail.explicacao`): a frase de antes da troca do caminho segue no banco.
+  it("a frase já gravada em execuções antigas continua com espanhol", () => {
+    for (const antiga of [
+      "O número escolhido não está conectado no momento. Reconecte em Conexões: a mensagem sai sozinha quando ele voltar.",
+      "A credencial desta conexão não pôde ser lida nesta instalação. Reconecte em Conexões: a mensagem sai sozinha quando ela voltar.",
+    ]) {
+      expect(DICIONARIO[antiga]?.es, antiga).toBeTruthy();
+    }
+  });
 });

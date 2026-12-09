@@ -3669,8 +3669,8 @@ export const DICIONARIO: Traducoes = {
   "O provedor não aceitou a chave. Confira se ela ainda é válida em Configurações › Chaves de acesso à IA — chaves são revogadas ou expiram.": {
     es: "El proveedor no aceptó la clave. Revisa si todavía es válida en Configuración › Claves de acceso a la IA — las claves se revocan o expiran.",
   },
-  "O modelo escolhido não existe mais nesse provedor. Escolha outro no painel de Provedores.": {
-    es: "El modelo elegido ya no existe en ese proveedor. Elige otro en el panel de Proveedores.",
+  "O modelo escolhido não existe mais nesse provedor. Escolha outro em Configurações › Provedores.": {
+    es: "El modelo elegido ya no existe en ese proveedor. Elige otro en Configuración › Proveedores.",
   },
   "O provedor recusou por limite de uso ou saldo. Verifique o faturamento na conta do provedor.": {
     es: "El proveedor rechazó por límite de uso o saldo. Revisa la facturación en la cuenta del proveedor.",
@@ -3678,8 +3678,8 @@ export const DICIONARIO: Traducoes = {
   "O provedor está fora do ar ou demorou demais. Costuma se resolver sozinho; se persistir, troque de provedor nesse ponto.": {
     es: "El proveedor está caído o tardó demasiado. Suele resolverse solo; si persiste, cambia de proveedor en ese punto.",
   },
-  "O modelo escolhido não sabe usar as ferramentas do CRM. Troque por um que saiba, no painel de Provedores.": {
-    es: "El modelo elegido no sabe usar las herramientas del CRM. Cámbialo por uno que sepa, en el panel de Proveedores.",
+  "O modelo escolhido não sabe usar as ferramentas do CRM. Troque por um que saiba, em Configurações › Provedores.": {
+    es: "El modelo elegido no sabe usar las herramientas del CRM. Cámbialo por uno que sepa, en Configuración › Proveedores.",
   },
   "A IA parou porque o gasto do mês atingiu o limite que você definiu. Ajuste o limite (ou desligue a parada) em Análise › Assistente em números › Uso de IA, no cartão “Orçamento mensal de IA”.": {
     es: "La IA se detuvo porque el gasto del mes llegó al límite que definiste. Ajusta el límite (o apaga la parada) en Análisis › Asistente en números › Uso de IA, en la tarjeta “Presupuesto mensual de IA”.",
@@ -4501,7 +4501,7 @@ export const DICIONARIO: Traducoes = {
   },
   "Para desenvolvedores": { es: "Para desarrolladores" },
   "Enviar lead de teste": { es: "Enviar lead de prueba" },
-  "Ver no Kanban": { es: "Ver en el Kanban" },
+  "Ver em Funis": { es: "Ver en Embudos" },
   "Últimos recebimentos": { es: "Últimas recepciones" },
   "Ainda não chegou nada por aqui.": { es: "Todavía no llegó nada por aquí." },
   "assinatura inválida": { es: "firma inválida" },
@@ -4611,6 +4611,14 @@ export const DICIONARIO: Traducoes = {
   "O número escolhido não está conectado no momento. Reconecte em Configurações › Conexões: a mensagem sai sozinha quando ele voltar.": {
     es: "El número elegido no está conectado en este momento. Reconéctalo en Configuración › Conexiones: el mensaje sale solo cuando vuelva.",
   },
+  // Frases que versões até a 6.5.0 gravaram em automation_rule_runs.actions_result[].detail.explicacao.
+  // A aba Atividade traduz o texto gravado (ActivityTab.tsx, explicacaoDe): a chave antiga fica.
+  "O número escolhido não está conectado no momento. Reconecte em Conexões: a mensagem sai sozinha quando ele voltar.": {
+    es: "El número elegido no está conectado en este momento. Reconéctalo en Configuración › Conexiones: el mensaje sale solo cuando vuelva.",
+  },
+  "A credencial desta conexão não pôde ser lida nesta instalação. Reconecte em Conexões: a mensagem sai sozinha quando ela voltar.": {
+    es: "La credencial de esta conexión no se pudo leer en esta instalación. Vuelve a conectar en Configuración › Conexiones: el mensaje sale solo cuando vuelva.",
+  },
   "A conexão de WhatsApp ainda não foi configurada nesta instalação.": {
     es: "La conexión de WhatsApp todavía no fue configurada en esta instalación.",
   },
@@ -4635,8 +4643,8 @@ export const DICIONARIO: Traducoes = {
   "O agente escolhido não tem versão publicada. Publique-o em Agentes de IA para a automação poder usá-lo.": {
     es: "El agente elegido no tiene versión publicada. Publícalo en Agentes de IA para que la automatización pueda usarlo.",
   },
-  "A IA não está configurada nesta instalação — cadastre uma chave em Provedores de IA.": {
-    es: "La IA no está configurada en esta instalación — registra una clave en Proveedores de IA.",
+  "A IA não está configurada nesta instalação. Peça a quem administra o servidor para conferir a configuração.": {
+    es: "La IA no está configurada en esta instalación. Pide a quien administra el servidor que revise la configuración.",
   },
   "A IA não devolveu texto. Revise o contexto que você escreveu para ela.": {
     es: "La IA no devolvió texto. Revisa el contexto que le escribiste.",
@@ -8245,8 +8253,8 @@ export const DICIONARIO: Traducoes = {
   "Desligado: qualquer pessoa pode criar uma conta e abrir a própria empresa. É como o sistema sempre funcionou.": {
     es: "Desactivado: cualquier persona puede crear una cuenta y abrir su propia empresa. Es como el sistema siempre funcionó.",
   },
-  "Com isto ligado, a única porta de entrada é o convite — inclusive para você, se um dia precisar de uma conta nova. Convide pela tela de Equipe antes de precisar.": {
-    es: "Con esto activado, la única puerta de entrada es la invitación — incluso para ti, si algún día necesitas una cuenta nueva. Invita desde la pantalla de Equipo antes de necesitarlo.",
+  "Com isto ligado, a única porta de entrada é o convite — inclusive para você, se um dia precisar de uma conta nova. Convide em Configurações › Equipe antes de precisar.": {
+    es: "Con esto activado, la única puerta de entrada es la invitación — incluso para ti, si algún día necesitas una cuenta nueva. Invita desde Configuración › Equipo antes de necesitarlo.",
   },
   "Não deu para salvar. Tente de novo em instantes.": {
     es: "No se pudo guardar. Inténtalo de nuevo en unos instantes.",
@@ -8797,7 +8805,7 @@ export const DICIONARIO: Traducoes = {
   "Conectar Instagram": { es: "Conectar Instagram" },
   "Falta a credencial do Instagram nesta instalação.": { es: "Falta la credencial de Instagram en esta instalación." },
   "Copie o Instagram App ID e o Instagram App Secret.": { es: "Copia el Instagram App ID y el Instagram App Secret." },
-  "Quem administra a instalação cola os dois na tela Meta do painel do administrador.": { es: "Quien administra la instalación pega los dos en la pantalla Meta del panel del administrador." },
+  "Quem administra a instalação cola os dois em Admin › API Oficial (Meta).": { es: "Quien administra la instalación pega los dos en Admin › API Oficial (Meta)." },
   "Conectar outra conta": { es: "Conectar otra cuenta" },
   "Desconectar esta conta?": { es: "¿Desconectar esta cuenta?" },
   "As mensagens novas do Direct deixam de entrar no CRM. As conversas que já estão aqui continuam.": { es: "Los mensajes nuevos del Direct dejan de entrar al CRM. Las conversaciones que ya están aquí continúan." },
@@ -8815,7 +8823,7 @@ export const DICIONARIO: Traducoes = {
   "material": { es: "material" },
   "materiais": { es: "materiales" },
   "no acervo e este assistente não lê nenhum. Ele vai responder de improviso sobre assuntos que já estão escritos.": { es: "en el acervo y este asistente no lee ninguno. Va a responder de improviso sobre temas que ya están escritos." },
-  "O fluxo começa quando uma regra em Webhooks usa a ação «Iniciar fluxo de mensagem» apontando para este fluxo publicado.": { es: "El flujo empieza cuando una regla en Webhooks usa la acción «Iniciar flujo de mensaje» apuntando a este flujo publicado." },
+  "O fluxo começa quando uma automação em Configurações › Formulários e automações usa a ação «Iniciar fluxo de mensagem» apontando para este fluxo publicado.": { es: "El flujo empieza cuando una automatización en Configuración › Formularios y automatizaciones usa la acción «Iniciar flujo de mensaje» apuntando a este flujo publicado." },
   "Sai exatamente assim, sem IA. No laço,": { es: "Sale exactamente así, sin IA. En el bucle," },
   "{{volta}}": { es: "{{volta}}" },
   "{{voltas}}": { es: "{{voltas}}" },
@@ -8858,7 +8866,7 @@ export const DICIONARIO: Traducoes = {
   "até": { es: "hasta" },
   "voltas": { es: "vueltas" },
   "Inscrições e versões deste fluxo são apagadas junto. Não é possível desfazer.": { es: "Las inscripciones y versiones de este flujo se borran junto. No se puede deshacer." },
-  "Follow-ups reengajam contatos após silêncio, mudança de etapa, uma regra em Webhooks ou a resposta do contato — sem depender de alguém lembrar de mandar mensagem.": { es: "Los seguimientos reenganchan contactos tras silencio, cambio de etapa, una regla en Webhooks o la respuesta del contacto — sin depender de que alguien se acuerde de mandar un mensaje." },
+  "Follow-ups reengajam contatos após silêncio, mudança de etapa, uma automação em Configurações › Formulários e automações ou a resposta do contato — sem depender de alguém lembrar de mandar mensagem.": { es: "Los seguimientos reenganchan contactos tras silencio, cambio de etapa, una automatización en Configuración › Formularios y automatizaciones o la respuesta del contacto — sin depender de que alguien se acuerde de mandar un mensaje." },
   "Fluxos automáticos de reengajamento — silêncio, etapa, webhook ou resposta do contato, sem intervenção em cada mensagem.": { es: "Flujos automáticos de reenganche — silencio, etapa, webhook o respuesta del contacto, sin intervención en cada mensaje." },
   "Nenhum material ainda.": { es: "Ningún material todavía." },
   "O agente ainda não conhece o seu negócio": { es: "El agente todavía no conoce tu negocio" },
@@ -9056,12 +9064,11 @@ export const DICIONARIO: Traducoes = {
   "Assistente retorna": { es: "El asistente vuelve" },
 
   // ─── Merge PR #365 (Web Push, relógio HTTP e follow-up reativo) — i18n ───
-  "Automação (Webhooks)": { es: "Automatización (Webhooks)" },
   "Adicionar campo": { es: "Agregar campo" },
   "Campos do funil": { es: "Campos del embudo" },
   "Chave do campo": { es: "Clave del campo" },
   "Contato excluído.": { es: "Contacto eliminado." },
-  "Disparado por uma automação em Webhooks": { es: "Disparado por una automatización en Webhooks" },
+  "Disparado por uma automação": { es: "Disparado por una automatización" },
   "Email ainda não está disponível. In-app (toast) e Push (Chrome) já funcionam para as cinco categorias.": {
     es: "Email aún no está disponible. In-app (toast) y Push (Chrome) ya funcionan para las cinco categorías.",
   },
@@ -9727,11 +9734,11 @@ export const DICIONARIO: Traducoes = {
   },
   "Os produtos sincronizados da sua loja, com preço, descrição e disponibilidade.": { es: "Los productos sincronizados de tu tienda, con precio, descripción y disponibilidad." },
   "Entra sozinho: os produtos vêm da sincronização com a sua loja, não de conteúdo digitado aqui.": { es: "Entra solo: los productos vienen de la sincronización con tu tienda, no de contenido escrito aquí." },
-  "Escolhida por você no painel de Provedores.": { es: "La elegiste en el panel de Proveedores." },
+  "Escolhida por você em Configurações › Provedores.": { es: "La elegiste en Configuración › Proveedores." },
   "Usando a chave OpenAI cadastrada em Configurações › Chaves de acesso à IA.": { es: "Usando la clave de OpenAI cargada en Configuración › Claves de acceso a la IA." },
   "Usando o gateway de IA configurado nesta instalação.": { es: "Usando el gateway de IA configurado en esta instalación." },
   "Usando a chave que veio na instalação.": { es: "Usando la clave que vino con la instalación." },
-  "A chave escolhida no painel de Provedores para este ponto não está utilizável (desativada, apagada ou ainda não validada). Seguindo com a próxima chave disponível.": { es: "La clave elegida en el panel de Proveedores para este punto no es utilizable (desactivada, borrada o todavía sin validar). Seguimos con la siguiente clave disponible." },
+  "A chave escolhida em Configurações › Provedores para este ponto não está utilizável (desativada, apagada ou ainda não validada). Seguindo com a próxima chave disponível.": { es: "La clave elegida en Configuración › Proveedores para este punto no es utilizable (desactivada, borrada o todavía sin validar). Seguimos con la siguiente clave disponible." },
 
   // ─── Acervo: a listagem (app/app/ai/knowledge/sources/_client.tsx) ───
   //
@@ -10585,7 +10592,7 @@ export const DICIONARIO: Traducoes = {
   "Esta conversa está encerrada — não há atendimento automático a pausar.": { es: "Esta conversación está cerrada — no hay atención automática que pausar." },
   "Esta sugestão já foi decidida.": { es: "Esta sugerencia ya fue decidida." },
   "Esta sugestão venceu pelo prazo.": { es: "Esta sugerencia venció por el plazo." },
-  "Este canal é o oficial (API da plataforma): ele não tem sessão de WhatsApp para reiniciar. Se parou de entregar, atualize a credencial na tela do canal oficial.": { es: "Este canal es el oficial (API de la plataforma): no tiene sesión de WhatsApp para reiniciar. Si dejó de entregar, actualiza la credencial en la pantalla del canal oficial." },
+  "Este canal é o oficial (API da plataforma): ele não tem sessão de WhatsApp para reiniciar. Se parou de entregar, troque a credencial em Configurações › Conexões › API Oficial (Meta).": { es: "Este canal es el oficial (API de la plataforma): no tiene sesión de WhatsApp para reiniciar. Si dejó de entregar, cambia la credencial en Configuración › Conexiones › API Oficial (Meta)." },
   "Este negócio não tem contato, então não há proposta do agente.": { es: "Este negocio no tiene contacto, así que no hay propuesta del agente." },
   "Este número foi excluído de Configurações › Conexões — reconectar não o traz de volta. Conecte um número para voltar a atender.": { es: "Este número fue eliminado de Configuración › Conexiones — reconectar no lo trae de vuelta. Conecta un número para volver a atender." },
   "Falha ao processar o envio do arquivo.": { es: "Falla al procesar el envío del archivo." },
@@ -11277,7 +11284,7 @@ export const DICIONARIO: Traducoes = {
   "Link copiado": { es: "Enlace copiado" },
   "Selecione e copie o link acima.": { es: "Seleccione y copie el enlace de arriba." },
   "Copiar convite": { es: "Copiar invitación" },
-  "Se o convite vencer, abra Equipe na organização para gerar outro.": { es: "Si la invitación caduca, abra Equipo en la organización para generar otra." },
+  "Se o convite vencer, abra Configurações › Equipe na organização para gerar outro.": { es: "Si la invitación caduca, abra Configuración › Equipo en la organización para generar otra." },
   "Voltar ao aplicativo": { es: "Volver a la aplicación" },
   "Ver organização": { es: "Ver organización" },
   "Você terá acesso como administrador e poderá concluir a configuração inicial.": { es: "Tendrá acceso como administrador y podrá completar la configuración inicial." },
@@ -12750,11 +12757,11 @@ export const DICIONARIO: Traducoes = {
   "O modelo mudou na plataforma depois de configurado. Configure o envio de novo.": {
     es: "La plantilla cambió en la plataforma después de configurarse. Configura el envío de nuevo.",
   },
-  "O acesso ao WhatsApp Oficial expirou ou foi revogado. Reconecte o número em Configurações › Conexões › API Oficial (Meta).": {
-    es: "El acceso al WhatsApp Oficial expiró o fue revocado. Vuelve a conectar el número en Configuración › Conexiones › API Oficial (Meta).",
+  "O acesso ao WhatsApp Oficial expirou ou foi revogado. Reconecte o número em Configurações › Conexões.": {
+    es: "El acceso al WhatsApp Oficial expiró o fue revocado. Vuelve a conectar el número en Configuración › Conexiones.",
   },
-  "Falta permissão para este envio no WhatsApp Oficial. Revise as permissões do número em Configurações › Conexões › API Oficial (Meta).": {
-    es: "Falta permiso para este envío en el WhatsApp Oficial. Revisa los permisos del número en Configuración › Conexiones › API Oficial (Meta).",
+  "Falta permissão para este envio no WhatsApp Oficial. Revise as permissões do número em Configurações › Conexões.": {
+    es: "Falta permiso para este envío en el WhatsApp Oficial. Revisa los permisos del número en Configuración › Conexiones.",
   },
   "A conexão com o WhatsApp Oficial atingiu o limite de pedidos por agora. Tente de novo mais tarde.": {
     es: "La conexión con el WhatsApp Oficial alcanzó el límite de solicitudes por ahora. Inténtalo de nuevo más tarde.",
@@ -13314,7 +13321,7 @@ export const DICIONARIO: Traducoes = {
   "Não deu para carregar os modelos aprovados deste número. Recarregue a página antes de salvar.": { es: "No se pudieron cargar las plantillas aprobadas de este número. Recarga la página antes de guardar." },
   "Modelo aprovado — chega a qualquer pessoa da lista": { es: "Plantilla aprobada — llega a cualquier persona de la lista" },
   "Texto livre — só chega a quem falou com este número nas últimas 24 horas": { es: "Texto libre — solo llega a quien habló con este número en las últimas 24 horas" },
-  "Este número ainda não tem modelo aprovado. Crie um no Gerenciador do WhatsApp, sincronize em Configurações › Conexões › API Oficial (Meta) › Templates da Meta e volte quando a Meta aprovar.": { es: "Este número aún no tiene plantilla aprobada. Crea una en el Administrador de WhatsApp, sincronízala en Configuración › Conexiones › API Oficial (Meta) › Plantillas de Meta y vuelve cuando Meta la apruebe." },
+  "Este número ainda não tem modelo aprovado. Sincronize os modelos dele em Configurações › Conexões e volte quando a Meta aprovar.": { es: "Este número aún no tiene plantilla aprobada. Sincroniza sus plantillas en Configuración › Conexiones y vuelve cuando Meta apruebe una." },
   "ainda não suportado na campanha": { es: "aún no compatible con la campaña" },
   "Fora das 24 horas o número oficial só entrega modelo aprovado pela Meta. O texto é o que a Meta aprovou; você escolhe o que vai em cada campo.": { es: "Fuera de las 24 horas el número oficial solo entrega plantilla aprobada por Meta. El texto es el que Meta aprobó; tú eliges lo que va en cada campo." },
   "Modelo com imagem, vídeo ou documento ainda não é suportado na campanha.": { es: "Las plantillas con imagen, video o documento aún no son compatibles con la campaña." },
@@ -13338,9 +13345,9 @@ export const DICIONARIO: Traducoes = {
   // Avisos ao responsável (spec 2026-12-05) — "Avisar a equipe" desativado.
   "Avisar a equipe (desativado)": { es: "Avisar al equipo (desactivado)" },
   "desativado: só avança para o próximo passo": { es: "desactivado: solo avanza al siguiente paso" },
-  "Este passo foi desativado e só avança para o próximo. Os avisos de atendimento agora vão ao responsável de cada assunto, pelo WhatsApp: configure em Distribuição de atendimento.":
+  "Este passo foi desativado e só avança para o próximo. Os avisos de atendimento agora vão ao responsável de cada assunto, pelo WhatsApp: configure em Configurações › Distribuição de atendimento.":
     {
-      es: "Este paso fue desactivado y solo avanza al siguiente. Los avisos de atención ahora van al responsable de cada asunto, por WhatsApp: configúralo en Distribución de atención.",
+      es: "Este paso fue desactivado y solo avanza al siguiente. Los avisos de atención ahora van al responsable de cada asunto, por WhatsApp: configúralo en Configuración › Distribución de atención.",
     },
   // Avisos ao responsável (spec 2026-12-05) — telas de configuração.
   "WhatsApp para avisos": { es: "WhatsApp para avisos" },

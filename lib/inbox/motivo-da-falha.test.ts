@@ -99,11 +99,17 @@ describe("motivoDaFalhaDaMensagem: o prefixo do envio de modelo", () => {
   });
 
   it.each([
-    ["meta_190: Error validating access token: Session has expired", /^O acesso ao WhatsApp Oficial expirou ou foi revogado\. Reconecte o número em Configurações › Conexões › API Oficial \(Meta\)\.$/],
+    ["meta_190: Error validating access token: Session has expired", /^O acesso ao WhatsApp Oficial expirou ou foi revogado\. Reconecte o número em Configurações › Conexões\.$/],
     ["meta_10: Application does not have permission for this action", /^Falta permissão para este envio no WhatsApp Oficial\./],
     ["meta_200: Permissions error", /^Falta permissão para este envio no WhatsApp Oficial\./],
   ])("acesso: %s manda reconectar/rever permissões", (texto, frase) => {
     expect(motivo("meta_error", texto)).toMatch(frase);
+  });
+
+  it("a recusa de acesso não cita aba: o mesmo código chega do Instagram", () => {
+    const m = motivo("instagram_erro_de_envio", "instagram_190: A chave deste perfil venceu ou foi revogada. Reconecte o Instagram em Configurações › Conexões.");
+    expect(m).toMatch(/Configurações › Conexões\.$/);
+    expect(m).not.toMatch(/API Oficial/);
   });
 
   it("código de UM dígito (4, limite de pedidos): frase própria, não a do canal", () => {
