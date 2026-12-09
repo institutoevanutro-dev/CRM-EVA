@@ -48,7 +48,7 @@ export const GUIA_PT: Guia = {
         },
         {
           titulo: "Nasce um card no funil",
-          texto: "O card do paciente aparece no funil marcado como **Padrão** e anda pelas etapas, levado pela assistente ou pela equipe.",
+          texto: "O card do paciente aparece no funil marcado como **Padrão** e anda pelas etapas, levado pela assistente, pela equipe ou pela Agenda.",
           quem: "sistema",
           capitulo: "funis",
         },
@@ -127,7 +127,7 @@ export const GUIA_PT: Guia = {
           passos: [
             "Abra o endereço do CRM no navegador.",
             "Se a sua clínica entra por uma conta única, a tela mostra o botão dela: clique nele.",
-            "Quem entra com senha: clique **Entrar com senha**, preencha **Email** e **Senha** e clique **Entrar**.",
+            "Quem entra com senha: se a tela mostrar **Entrar com senha**, clique nele. Depois preencha **Email** e **Senha** e clique **Entrar**.",
           ],
           depois:
             "abre a tela **Início**. Se a sessão terminou com a tela aberta, entre de novo: você volta à tela onde estava.",
@@ -181,7 +181,7 @@ export const GUIA_PT: Guia = {
             "**Pacientes esperando resposta** leva a Conversas.",
             "**Agenda de hoje da clínica** (recepção e gerência) ou **Minha agenda de hoje** (profissional) leva à Agenda.",
             "**Avisos, separados por assunto** leva à Central de avisos.",
-            "**Minhas tarefas** mostra o que é seu para hoje.",
+            "**Minhas tarefas** mostra o que é seu para hoje. Sem nenhuma, aparece **Nenhuma tarefa sua para hoje.**",
             "Gerente e Administrador veem também **Visão da clínica** e **Gestão**.",
           ],
           depois:
@@ -336,7 +336,7 @@ export const GUIA_PT: Guia = {
           ],
           depois:
             "a transferência é na hora e o colega é avisado. No «Lembrar», se o paciente não responder no prazo, a conversa reabre e aparece o aviso **Lead não respondeu no prazo**; nada é enviado ao paciente. Conversa fechada volta se o paciente escrever de novo, e a assistente pode responder.",
-          cuidado: "**Arquivar** também encerra o atendimento e devolve a conversa ao automático.",
+          cuidado: "**Arquivar** também encerra o atendimento e guarda a conversa no histórico. Se o paciente escrever de novo, ela volta.",
         },
         {
           id: "nota",
@@ -433,7 +433,7 @@ export const GUIA_PT: Guia = {
             "A assistente passa a conversa quando o paciente pede uma pessoa (ou escreve uma palavra que chama pessoa), quando ela acha melhor passar, quando o paciente está chateado, quando o assunto é jurídico ou de reembolso, ou quando o limite de gasto da IA é atingido.",
           ],
           passos: [
-            "Abra o aviso **Conversa que precisa de uma pessoa**.",
+            "Abra o assunto **Conversas que precisam de uma pessoa** e clique no aviso.",
             "Clique **Ver contato** e, na ficha, clique **Conversar**.",
             "Clique ⋯ › **Assumir** e responda o paciente.",
             "Resolvido? Se a assistente deve seguir, use **Devolver ao automático**.",
@@ -534,7 +534,7 @@ export const GUIA_PT: Guia = {
           ],
           depois: "a mudança fica registrada na linha do tempo do card.",
           cuidado:
-            "para levar a outro funil não se arrasta. Use ⋯ › **Levar para outro funil**: o sistema cria uma cópia do card no outro funil.",
+            "para levar a outro funil não se arrasta. Use ⋯ › **Levar para outro funil**: o card nasce no outro funil, na etapa escolhida, e o daqui fecha como perdido, com o motivo «Outro» (conta nas perdas).",
         },
         {
           id: "ganho-perda",
@@ -572,9 +572,10 @@ export const GUIA_PT: Guia = {
           paraQueServe: "entender por que um card mudou de lugar sem ninguém arrastar.",
           ondeClicar: "clique no card › **Linha do tempo** (mostra quem moveu)",
           itens: [
-            { termo: "Conversa nova", texto: "o card nasce no funil marcado **Padrão**, na primeira etapa." },
+            { termo: "Conversa nova", texto: "o card nasce no funil marcado **Padrão**, na primeira etapa. Se a clínica marcou um funil como **Clientes**, o card de quem já é cliente nasce nele." },
             { termo: "A assistente", texto: "move o card conforme o atendimento anda, nos funis em que ela tem permissão. Ela nunca marca perda: isso é decisão de uma pessoa." },
             { termo: "Pedido para parar de receber mensagens", texto: "o card aberto fecha como perdido, com o motivo **Pediu para não receber mensagens**." },
+            { termo: "Agenda", texto: "se o funil tem etapas criadas com os nomes «Agendamento solicitado», «Agendado» ou «Compareceu», o card vai para elas quando a consulta é marcada e quando a recepção registra **Compareceu**. Só para a frente: o card nunca volta de etapa, e card perdido não se mexe." },
             { termo: "Prontuário e Financeiro", texto: "se a sua clínica usa os dois, a decisão da proposta e o primeiro pagamento podem mover o card para as etapas combinadas na instalação." },
           ],
           passos: ["Abra o card e leia a **Linha do tempo**.", "Se o card não andou quando deveria, mova você mesmo."],
@@ -639,7 +640,7 @@ export const GUIA_PT: Guia = {
           ],
           depois: "cancelar deixa o horário livre de novo.",
           cuidado:
-            "remarcar não manda mensagem sozinho. Avise o paciente do novo horário. Remarcar para outro dia apaga o «Chegou».",
+            "remarcar não manda mensagem sozinho. Avise o paciente do novo horário. Remarcar apaga a **Presença confirmada** (o paciente precisa confirmar de novo) e, se for para outro dia, também o «Chegou».",
         },
         {
           id: "confirmar",
@@ -758,12 +759,12 @@ export const GUIA_PT: Guia = {
             "Em **Público deste fluxo (opcional)**, descreva para quem é o fluxo. Quem está fora não recebe nada.",
             "Em **Etiqueta para quem está fora do público (opcional)**, escolha a etiqueta que o contato de fora recebe.",
             "Para retomar só quem a equipe atendeu e deixou parado, ligue **Só quando a última mensagem foi de alguém da equipe**. Esse interruptor só funciona com **Seguir mesmo com a equipe atendendo**.",
-            "Clique **Salvar gatilho** (ou **Salvar e passar a «Seguir mesmo com a equipe atendendo»**, quando a tela oferecer).",
+            "Clique **Salvar gatilho** (ou **Salvar e passar a «Seguir mesmo com a equipe atendendo»**, quando a tela oferecer). Vale na hora, no fluxo que está no ar, sem **Publicar**.",
           ],
           depois:
             "quem não recebeu a mensagem aparece na aba **Fila** com o motivo, na coluna **Nó atual / Motivo**.",
           cuidado:
-            "essa leitura é uma chamada de IA a mais, só no primeiro envio. Se a leitura falhar de vez, a mensagem sai como antes, e o histórico da inscrição diz isso.",
+            "essa leitura é uma chamada de IA a mais no primeiro envio, e mais uma cada vez que a IA espera uma promessa e lê de novo (no máximo 5 esperas). Se a leitura falhar de vez, a mensagem sai como antes, e o histórico da inscrição diz isso.",
         },
         {
           id: "fila",
@@ -804,7 +805,7 @@ export const GUIA_PT: Guia = {
           passos: [
             "Abra o fluxo. Fluxo novo: clique **Novo fluxo** e dê um nome; ele nasce como rascunho.",
             "Ajuste os blocos: **Gatilho**, **Aguardar**, **Ação** («Enviar mensagem») e **Fim**.",
-            "Clique **Salvar**. Salvar não envia nada.",
+            "Clique **Salvar**. Salvar não envia nada. O **Gatilho** é diferente: tem botão próprio (**Salvar gatilho**) e vale na hora, no fluxo que está no ar, sem **Publicar**.",
             "Revise os textos, as variáveis ({{primeiro_nome}}) e o horário.",
             "Clique **Publicar** e confirme. Algo saiu errado: **Desativar** corta na hora; **Voltar à versão anterior** desfaz a troca.",
           ],
@@ -829,7 +830,7 @@ export const GUIA_PT: Guia = {
           paraQueServe: "ver o que a assistente e o sistema passaram para a equipe.",
           ondeClicar: "**Pendências** › **Central de avisos** (ou o sino no topo)",
           passos: [
-            "Fique na aba **Abertos**. Os avisos vêm agrupados por assunto.",
+            "Fique na aba **Abertos**. Os avisos vêm agrupados por assunto: abra o assunto e clique no aviso.",
             "Leia o título e o texto do aviso.",
             "Clique no botão de destino, como **Abrir conversa** ou **Ver contato**.",
             "Resolva o que o aviso pede.",
@@ -845,14 +846,15 @@ export const GUIA_PT: Guia = {
           quem: "Atendente ou acima",
           paraQueServe: "saber a ação certa para cada aviso.",
           ondeClicar: "**Pendências** › **Central de avisos** › aviso",
+          antes: ["Na aba **Abertos**, cada nome abaixo é um assunto: abra o assunto e clique no aviso."],
           itens: [
-            { termo: "**Conversa que precisa de uma pessoa**", texto: "Clique **Ver contato** › **Conversar**, depois **Assumir** e responda." },
+            { termo: "**Conversas que precisam de uma pessoa**", texto: "Clique **Ver contato** › **Conversar**, depois **Assumir** e responda." },
             { termo: "**Um cliente pediu para falar com uma pessoa**", texto: "Aparece quando o pedido veio num áudio que chegou tarde: a assistente já tinha respondido sem ouvir e continua respondendo; se for mesmo um pedido, clique **Assumir**." },
             { termo: "**Um cliente pediu para parar de receber mensagens**", texto: "O contato AINDA NÃO foi bloqueado. Se for mesmo um pedido, assuma a conversa e peça ao paciente que responda PARAR. Se não for, clique **Marcar resolvido**." },
-            { termo: "**Um atendimento espera decisão da equipe**", texto: "Clique **Abrir atendimento** e responda o caso." },
-            { termo: "**Lead não respondeu no prazo**", texto: "Veja se vale retomar a conversa." },
-            { termo: "**Uma resposta não chegou ao cliente**", texto: "Confira no WhatsApp se chegou antes de reenviar (capítulo Quando algo dá errado)." },
-            { termo: "**Confirme a presença no compromisso**", texto: "Abra o compromisso e registre **Compareceu** ou **Faltou**." },
+            { termo: "**Atendimentos parados, esperando decisão**", texto: "Clique **Abrir atendimento** e responda o caso." },
+            { termo: "**O lead não respondeu no prazo que você definiu**", texto: "Veja se vale retomar a conversa." },
+            { termo: "**Uma resposta ficou presa e não chegou ao cliente**", texto: "Confira no WhatsApp se chegou antes de reenviar (capítulo Quando algo dá errado)." },
+            { termo: "**Consultas sem resultado marcado (veio ou faltou)**", texto: "Abra o compromisso e registre **Compareceu** ou **Faltou**." },
             { termo: "**Um cliente informou um dado diferente do cadastro**", texto: "Abra a ficha do contato e confirme ou recuse a mudança." },
             { termo: "**Conexão do WhatsApp caiu — precisa escanear o QR de novo**", texto: "Avise um Administrador na hora (capítulo Quando algo dá errado)." },
           ],
@@ -888,7 +890,7 @@ export const GUIA_PT: Guia = {
             "Para ver só as suas, filtre **Responsável** › **Minhas**.",
           ],
           depois:
-            "a tarefa aparece no Início (**Minhas tarefas**) e na ficha ao lado da conversa. Tarefas também nascem sozinhas quando a assistente abre um caso ou passa uma conversa, com prazo de 24 horas, para o responsável do assunto.",
+            "a tarefa aparece no Início (**Minhas tarefas**) e na ficha ao lado da conversa. Tarefas também nascem sozinhas quando a assistente abre um caso ou passa uma conversa, com prazo de 24 horas, para quem a clínica escolheu em **Quem resolve cada assunto** (passo abaixo). Sem ninguém escolhido, não nasce tarefa.",
           cuidado:
             "reabrir uma tarefa concluída faz ela contar como atrasada no bônus quando for concluída de novo.",
         },
@@ -959,7 +961,7 @@ export const GUIA_PT: Guia = {
             "Abas: **Visão geral**, **Linha do tempo**, **Financeiro** (Gerente ou acima) e **LGPD** (Administrador).",
           ],
           depois:
-            "os selos mostram a situação: **Bloqueado**, **Sempre atendimento humano**, **Anonimizado**, **Cliente**.",
+            "os selos no topo mostram a situação: **Bloqueado**, **Sempre atendimento humano**, **Oculto do Inbox**, **Anonimizado**. Na lista de Contatos, o selo **Cliente** marca quem já é cliente.",
         },
         {
           id: "criar",

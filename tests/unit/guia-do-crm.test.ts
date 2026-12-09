@@ -20,6 +20,18 @@ import { traduzir } from "@/lib/i18n/dicionario";
 const RAIZ = process.cwd();
 const FORA = ["lib/i18n", "app/app/guia", "app/design", "app/vitrine-agenda"];
 
+/**
+ * Rótulos que a tela mostra em português também para quem usa o CRM em espanhol,
+ * porque o código não os passa por `t()`. O guia em espanhol os cita como a tela
+ * mostra. Quando alguém traduzir o botão, o teste abaixo reprova e a entrada sai.
+ */
+const A_TELA_NAO_TRADUZ = new Set([
+  "Criar lead", // components/kanban/NewLeadDialog.tsx
+]);
+
+let cache: string | undefined;
+const codigo = () => (cache ??= fontes().join("\n"));
+
 function fontes(): string[] {
   const out: string[] = [];
   const anda = (dir: string) => {
@@ -79,10 +91,9 @@ function delimitado(codigo: string, r: string): boolean {
 
 describe("Guia do CRM", () => {
   it("todo rótulo em negrito existe no código", () => {
-    const codigo = fontes().join("\n");
     const rotulos = [...new Set(todosOsTextos(GUIA_PT).flatMap(negritos))];
     expect(rotulos.length).toBeGreaterThan(100);
-    expect(rotulos.filter((r) => !delimitado(codigo, r))).toEqual([]);
+    expect(rotulos.filter((r) => !delimitado(codigo(), r))).toEqual([]);
   });
 
   it("todo texto fecha os negritos que abre", () => {
@@ -115,8 +126,14 @@ describe("Guia do CRM", () => {
         ]),
       ];
       for (const [onde, pt, es] of pares) {
-        expect(es.flatMap(negritos), onde).toEqual(pt.flatMap(negritos).map((r) => traduzir(r, "es")));
+        expect(es.flatMap(negritos), onde).toEqual(
+          pt.flatMap(negritos).map((r) => (A_TELA_NAO_TRADUZ.has(r) ? r : traduzir(r, "es"))),
+        );
       }
     });
+  });
+
+  it("o rótulo que a tela não traduz continua sem t()", () => {
+    for (const r of A_TELA_NAO_TRADUZ) expect(codigo(), r).not.toContain(`t("${r}")`);
   });
 });
