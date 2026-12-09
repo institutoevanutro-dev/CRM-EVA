@@ -123,8 +123,10 @@ describe("menu por tarefa", () => {
     for (const h of FAMILIAS.flatMap((f) => f.hrefs)) expect(busca, h).toContain(h);
   });
 
-  it("Minha conta abre Perfil, Segurança e Notificações, e não está em grupo nenhum", () => {
-    expect(telasDaConta(false, "agent").map((d) => d.label)).toEqual(["Perfil", "Segurança", "Notificações"]);
+  it("Minha conta abre Perfil, Segurança, Notificações e o Guia, e não está em grupo nenhum", () => {
+    expect(telasDaConta(false, "agent").map((d) => d.label)).toEqual(["Perfil", "Segurança", "Notificações", "Guia do CRM"]);
+    // O guia vale para todo papel, inclusive quem só lê.
+    expect(telasDaConta(false, "viewer").map((d) => d.href)).toContain("/app/guia");
     expect(ondeNoMenu("/app/settings/security")).toEqual({ grupo: null, entrada: "/app/settings/security" });
   });
 

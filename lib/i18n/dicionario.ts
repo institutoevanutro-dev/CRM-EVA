@@ -1486,6 +1486,10 @@ export const DICIONARIO: Traducoes = {
   "Por onde e sobre o quê você quer ser avisado.": {
     es: "Por dónde y sobre qué quieres recibir avisos.",
   },
+  "Guia do CRM": { es: "Guía del CRM" },
+  "Passo a passo de cada tela, para a recepção, os atendentes, a gerência e os profissionais.": {
+    es: "Paso a paso de cada pantalla, para la recepción, los agentes, la gerencia y los profesionales.",
+  },
   "Quem trabalha aqui, com qual papel e quanta conversa cada um aguenta.": {
     es: "Quién trabaja aquí, con qué rol y cuántas conversaciones puede tomar cada uno.",
   },

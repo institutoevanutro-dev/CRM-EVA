@@ -61,18 +61,28 @@ function todosOsTextos(g: Guia): string[] {
   return g.capitulos.flatMap((c) => [...textosDoCapitulo(c), ...c.passos.flatMap(textosDoPasso)]);
 }
 
+/**
+ * O rótulo aparece como literal ou texto JSX inteiro (aspas ou `>` antes; aspas, `<`, `{` ou
+ * `${` depois), para "Salvar" não casar dentro de "Salvar nome". indexOf, não RegExp: são
+ * 400 rótulos contra o código inteiro.
+ */
+function delimitado(codigo: string, r: string): boolean {
+  for (let i = codigo.indexOf(r); i !== -1; i = codigo.indexOf(r, i + 1)) {
+    let a = i - 1;
+    while (a >= 0 && /\s/.test(codigo.charAt(a))) a--;
+    let b = i + r.length;
+    while (b < codigo.length && /\s/.test(codigo.charAt(b))) b++;
+    if (/["'`>]/.test(codigo.charAt(a)) && /["'`<{$]/.test(codigo.charAt(b))) return true;
+  }
+  return false;
+}
+
 describe("Guia do CRM", () => {
   it("todo rótulo em negrito existe no código", () => {
-    const codigo = fontes();
-    const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    const codigo = fontes().join("\n");
     const rotulos = [...new Set(todosOsTextos(GUIA_PT).flatMap(negritos))];
     expect(rotulos.length).toBeGreaterThan(100);
-    // Delimitado como literal ou texto JSX, para "Salvar" não casar dentro de "Salvar nome".
-    const faltam = rotulos.filter((r) => {
-      const re = new RegExp(`["'\`>]\\s*${esc(r)}\\s*(?:["'\`<]|\\$\\{|\\{)`);
-      return !codigo.some((s) => re.test(s));
-    });
-    expect(faltam).toEqual([]);
+    expect(rotulos.filter((r) => !delimitado(codigo, r))).toEqual([]);
   });
 
   it("todo texto fecha os negritos que abre", () => {

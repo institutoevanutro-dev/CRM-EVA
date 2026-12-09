@@ -26,17 +26,20 @@ const SIMPLIFICADA: readonly NavDestinationId[] = [
   "/app/connections",
 ];
 /** Portas pessoais e recuperação administrativa não são removíveis. Atualização
- * e administração de plataforma têm consumidores próprios com seus gates atuais. */
+ * e administração de plataforma têm consumidores próprios com seus gates atuais.
+ * O Guia do CRM é porta pessoal: quem tem o menu simplificado é quem mais precisa dele. */
 export const PORTAS_ESSENCIAIS = [
   "/app/settings/profile",
   "/app/settings/security",
   "/app/team",
+  "/app/guia",
 ] as const;
 export function essencial(d: NavMetadata, role: Role | null, platform = false): boolean {
   return (
     d.href === PORTAS_ESSENCIAIS[0] ||
     d.href === PORTAS_ESSENCIAIS[1] ||
-    (d.href === PORTAS_ESSENCIAIS[2] && (platform || role === "admin"))
+    (d.href === PORTAS_ESSENCIAIS[2] && (platform || role === "admin")) ||
+    d.href === PORTAS_ESSENCIAIS[3]
   );
 }
 export function canSee(

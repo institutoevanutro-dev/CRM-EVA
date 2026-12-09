@@ -698,6 +698,16 @@ export const NAV_CATALOG = [
     section: "Sua conta",
   },
   {
+    // No cartão "Minha conta" (menu.ts): todo papel o vê e a altura do menu não muda.
+    // O próprio guia manda a pessoa ao cartão para conferir o papel dela.
+    href: "/app/guia",
+    label: "Guia do CRM",
+    description: "Passo a passo de cada tela, para a recepção, os atendentes, a gerência e os profissionais.",
+    icon: "Signpost",
+    group: "organizacao",
+    section: "Sua conta",
+  },
+  {
     href: "/app/team",
     label: "Equipe",
     description: "Quem trabalha aqui, com qual papel e quanta conversa cada um aguenta.",
