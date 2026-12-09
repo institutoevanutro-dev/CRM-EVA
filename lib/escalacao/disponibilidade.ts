@@ -207,6 +207,17 @@ export function quandoAEquipeVolta(
 }
 
 /**
+ * COMO dizer, para as quatro frases de `fraseDeExpectativa`: a assistente fala pela casa, na
+ * primeira pessoa, e não apresenta "a equipe" ou "um atendente" como alguém de
+ * fora (pedido do dono do produto em 09/12/2026). Os exemplos são de propósito
+ * "registrei / respondemos / retornamos": "te retorno" e "te aviso" casam o
+ * `unscheduledFollowUpGate`, que vetaria a frase mesmo com o caso aberto.
+ */
+const VOZ_DA_CASA =
+  'Fale pela empresa, na primeira pessoa ("registrei", "respondemos", "retornamos"), ' +
+  'sem citar equipe, atendente ou "uma pessoa" como alguém de fora.';
+
+/**
  * A frase que vai para o MODELO junto com a confirmação da escalação.
  *
  * Pura e separada da leitura porque é ela que decide o que o cliente ouve — e
@@ -222,25 +233,31 @@ export function fraseDeExpectativa(q: QuemPodeAssumir): string {
     return (
       "ATENÇÃO: esta conta ainda não tem ninguém configurado para receber atendimento. " +
       "NÃO prometa que alguém entra em contato — diga que o pedido ficou registrado e que " +
-      "a equipe responde assim que possível."
+      "vocês respondem assim que possível. " +
+      VOZ_DA_CASA
     );
   }
   if (q.disponiveis === 0 && q.volta) {
     return (
       `ATENÇÃO: a equipe está fora do horário de atendimento e só retorna ${q.volta}. ` +
       "NÃO prometa contato antes disso nem dê outro prazo. Diga que o pedido ficou registrado " +
-      `e que a equipe retorna ${q.volta}.`
+      `e que vocês retornam ${q.volta}. ` +
+      VOZ_DA_CASA
     );
   }
   if (q.disponiveis === 0) {
     return (
       "ATENÇÃO: não há ninguém da equipe disponível neste momento. NÃO prometa contato " +
-      "imediato nem dê prazo curto — diga que o pedido ficou registrado e que a equipe " +
-      "retorna assim que possível."
+      "imediato nem dê prazo curto — diga que o pedido ficou registrado e que vocês " +
+      "retornam assim que possível. " +
+      VOZ_DA_CASA
     );
   }
   const pessoas = q.disponiveis === 1 ? "1 pessoa" : `${q.disponiveis} pessoas`;
-  return `Há ${pessoas} da equipe podendo assumir agora — pode dizer ao cliente que alguém continua o atendimento em seguida.`;
+  return (
+    `Há ${pessoas} da equipe podendo assumir agora — pode dizer ao cliente que o atendimento ` +
+    `continua em seguida, por aqui. ${VOZ_DA_CASA}`
+  );
 }
 
 /**

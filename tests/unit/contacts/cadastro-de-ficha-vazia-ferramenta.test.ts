@@ -62,6 +62,10 @@ describe("crm_propose_contact_field — cadastro de ficha vazia", () => {
     )) as Record<string, unknown>;
     expect(r).toMatchObject({ proposta_criada: true, aguardando: "confirmação de uma pessoa" });
     expect(String(r.mensagem)).toContain("NÃO diga");
+    // Voz da casa (09/12/2026): "anotei para conferir", nunca "a equipe vai
+    // conferir" — e continua sem dizer que o cadastro mudou.
+    expect(String(r.mensagem)).toMatch(/antes de atualizar o cadastro/);
+    expect(String(r.mensagem)).not.toMatch(/alguém da equipe|equipe vai conferir/i);
   });
 
   it("a descrição vista pelo modelo fala dos dois modos", () => {
@@ -69,5 +73,6 @@ describe("crm_propose_contact_field — cadastro de ficha vazia", () => {
     expect(d).toContain("aplicado_automaticamente");
     expect(d).toContain("VAZIO");
     expect(d).toMatch(/nunca é substituído/);
+    expect(d).not.toMatch(/alguém da equipe|equipe vai conferir/i);
   });
 });

@@ -44,7 +44,7 @@ describe("a frase que o agente recebe ao escalar", () => {
     expect(f).toMatch(/registrado/i);
     // A diferença entre "ninguém agora" e "ninguém nunca" importa para o texto
     // que o cliente lê — a primeira ainda promete retorno.
-    expect(f).toMatch(/retorna assim que possível/i);
+    expect(f).toMatch(/retornam assim que possível/i);
   });
 
   it("conta sem ninguém configurado: o caso da VPS recém-instalada", () => {
@@ -63,6 +63,22 @@ describe("a frase que o agente recebe ao escalar", () => {
       fraseDeExpectativa({ disponiveis: 0, total: 0 }),
     ]);
     expect(frases.size).toBe(3);
+  });
+
+  it("o que mandam DIZER é na voz da casa, sem a equipe como terceiro", () => {
+    // Pedido do dono do produto (09/12/2026). A DESCRIÇÃO ao modelo pode falar
+    // da equipe ("ninguém da equipe disponível"); o que ele repete ao cliente,
+    // não — era daí que saía "vou verificar isso com a equipe".
+    for (const q of [
+      { disponiveis: 2, total: 4 },
+      { disponiveis: 0, total: 4 },
+      { disponiveis: 0, total: 4, volta: "amanhã" },
+      { disponiveis: 0, total: 0 },
+    ]) {
+      const f = fraseDeExpectativa(q);
+      expect(f, JSON.stringify(q)).toContain("na primeira pessoa");
+      expect(f, JSON.stringify(q)).not.toMatch(/(?:diga|dizer ao cliente)[^.]*\b(?:equipe|alguém|atendente)\b/i);
+    }
   });
 });
 
@@ -245,7 +261,7 @@ describe("o que o paciente lê com a volta conhecida", () => {
 
   it("instrução ao modelo (open_human_case) carrega a volta e proíbe outro prazo", () => {
     const f = fraseDeExpectativa(fora);
-    expect(f).toContain("retorna na segunda-feira");
+    expect(f).toContain("vocês retornam na segunda-feira");
     expect(f).toMatch(/NÃO prometa contato antes/);
   });
 

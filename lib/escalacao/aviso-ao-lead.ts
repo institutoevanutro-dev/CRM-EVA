@@ -107,51 +107,66 @@ export function motivoDoAviso(reason: string): MotivoDoAviso {
  * que diz se as variantes são de verdade, não a nossa impressão ao lê-las.
  */
 
-/** Aberturas por motivo. O índice sai do hash do lead — ver o bloco acima. */
+/**
+ * Aberturas por motivo. O índice sai do hash do lead — ver o bloco acima.
+ *
+ * ═══ A ASSISTENTE FALA PELA CASA, NA PRIMEIRA PESSOA ═══
+ *
+ * Nenhuma frase daqui fala de "a equipe", "o time", "um atendente humano" ou
+ * "uma pessoa" como alguém de fora: soava como se a assistente não fizesse
+ * parte da empresa (pedido do dono do produto em 09/12/2026, depois de um teste
+ * em que ela respondeu a um cancelamento com "vou verificar isso com a
+ * equipe"). A fala é a da casa — "seguimos", "registrei", "retornamos".
+ * O que continua igual é a VERDADE de cada frase: a passagem já aconteceu
+ * quando este texto sai, então "seguimos por aqui, sem respostas automáticas"
+ * é fato; e o prazo continua sendo decidido só pelo fecho, pelo estado real de
+ * quem pode assumir. `tests/unit/aviso-ao-lead.test.ts` reprova a volta do
+ * vocabulário de terceiro.
+ */
 const ABERTURAS: Record<MotivoDoAviso, readonly string[]> = {
-  // Quem pediu para parar não quer ouvir sobre atendente. Confirma o que ele
-  // pediu, diz que uma pessoa vai conferir, e para. Responder ao pedido de
-  // parada é padrão de mensageria (a confirmação de opt-out), não insistência.
+  // Quem pediu para parar não quer ouvir sobre atendimento. Confirma o que ele
+  // pediu, diz que ficou registrado para conferir, e para. Responder ao pedido
+  // de parada é padrão de mensageria (a confirmação de opt-out), não insistência.
   suspeita_de_opt_out: [
     "Entendi. Vou parar de te enviar mensagens automáticas por aqui.",
     "Certo, anotado: não mando mais nada automático para este número.",
     "Ok! Encerro os envios automáticos deste canal agora mesmo.",
   ],
   pediu_humano: [
-    "Claro! Já estou chamando alguém da equipe para falar com você.",
-    "Sem problema. Acabei de acionar uma pessoa do time para continuar daqui.",
-    "Perfeito. Passei sua conversa para um atendente humano agora.",
+    "Claro! Daqui em diante seguimos com você por aqui, sem respostas automáticas.",
+    "Sem problema. Desliguei as respostas automáticas e a conversa continua direto com a gente.",
+    "Perfeito. Tirei esta conversa do atendimento automático agora mesmo.",
   ],
   orcamento_de_ia: [
-    "Vou passar seu atendimento para uma pessoa da equipe.",
-    "A partir daqui quem continua com você é alguém do time.",
-    "Estou transferindo esta conversa para um atendente humano.",
+    "A partir daqui, seguimos o seu atendimento sem mensagens automáticas.",
+    "Esta conversa continua diretamente com a gente, sem o assistente automático.",
+    "Encerrei as respostas automáticas desta conversa; seguimos por aqui.",
   ],
   outro: [
-    "Esse caso é melhor resolvido por uma pessoa. Já acionei o time.",
-    "Para seguir com o seu pedido, chamei alguém da equipe.",
-    "Vou pedir ajuda de alguém da equipe para cuidar disso com você.",
+    "Vou verificar isso com atenção para você.",
+    "Para seguir com o seu pedido, preciso conferir alguns detalhes aqui.",
+    "Quero cuidar bem disso para você, então vou dar uma olhada aqui.",
   ],
 };
 
-/** Fechos por estado da equipe. Mesmo sorteio, mesma razão. */
+/** Fechos por estado de quem pode assumir. Mesmo sorteio, mesma razão. */
 const FECHOS = {
   /** Ninguém configurado, ou leitura falhou: NADA de prazo. */
   sem_equipe: [
-    "Seu pedido ficou registrado e a equipe responde assim que possível.",
+    "Seu pedido ficou registrado e respondemos assim que possível.",
     "Deixei tudo anotado; retornamos para você assim que der.",
-    "Já registrei aqui, e alguém te responde na primeira oportunidade.",
+    "Já registrei aqui, e te respondemos na primeira oportunidade.",
   ],
   /** Tem equipe, ninguém elegível agora: nada de prazo curto. */
   fora_de_expediente: [
-    "No momento ninguém está disponível, mas seu pedido ficou registrado.",
-    "Agora não tem ninguém livre; deixei sua solicitação anotada para o time.",
-    "Não há atendente disponível neste instante; sua conversa entrou na fila.",
+    "A resposta pode não ser imediata, mas seu pedido ficou registrado.",
+    "Agora não temos ninguém disponível; deixei sua solicitação anotada.",
+    "Sua conversa entrou na nossa fila e respondemos assim que possível.",
   ],
   /** Há gente elegível: pode convidar a aguardar. */
   com_equipe: [
     "É só aguardar um instante aqui na conversa.",
-    "Fica por aqui que já te respondem.",
+    "Fica por aqui que já te respondemos.",
     "Aguarde só um momento nesta conversa, por favor.",
   ],
 } as const;
@@ -162,9 +177,9 @@ const FECHOS = {
  * pela mesma razão do spinning. Sem travessão: é texto ao paciente.
  */
 const foraDoHorario = (quando: string): readonly string[] => [
-  `Agora a equipe está fora do horário; seu pedido ficou registrado e ela retorna ${quando}.`,
-  `Deixei sua solicitação anotada, e o time volta a atender ${quando}.`,
-  `Neste momento não há expediente, mas alguém te responde ${quando}.`,
+  `Agora estamos fora do horário; seu pedido ficou registrado e retornamos ${quando}.`,
+  `Deixei sua solicitação anotada, e voltamos a atender ${quando}.`,
+  `Neste momento não há expediente, mas te respondemos ${quando}.`,
 ];
 
 /**
@@ -204,7 +219,7 @@ export function textoDoAviso(
     // Sem fecho de expediente: quem pediu para parar não está esperando
     // atendimento, então "aguarde um instante" seria a resposta errada à
     // pergunta que ele fez.
-    return `${abertura} Encaminhei seu pedido para uma pessoa da equipe confirmar.`;
+    return `${abertura} Deixei seu pedido registrado para conferirmos.`;
   }
 
   const fecho =

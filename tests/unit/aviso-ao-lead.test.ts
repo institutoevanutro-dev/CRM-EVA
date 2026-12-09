@@ -83,10 +83,12 @@ describe("o texto respeita o estado REAL da equipe", () => {
     expect(semLeitura).toBe(semEquipe);
   });
 
-  it("equipe existe mas ninguém livre: não convida a aguardar", () => {
-    const t = textoDoAviso("pediu_humano", { disponiveis: 0, total: 3 }, LEAD);
-    expect(t).toMatch(/ninguém|não há atendente/i);
-    expect(t).not.toMatch(/aguarde só um momento|é só aguardar/i);
+  it("equipe existe mas ninguém livre: registra e não convida a aguardar", () => {
+    for (let i = 0; i < 30; i++) {
+      const t = textoDoAviso("pediu_humano", { disponiveis: 0, total: 3 }, `lead-${i}`);
+      expect(t).toMatch(/registrad|anotad|fila/i);
+      expect(t).not.toMatch(/aguard|fica por aqui|já te respond/i);
+    }
   });
 
   it("com gente livre: convida a aguardar na conversa", () => {
@@ -136,6 +138,39 @@ describe("o aviso genérico não soa como recusa", () => {
       Array.from({ length: 60 }, () => textoDoAviso("outro", { disponiveis: 1, total: 1 }, randomUUID())),
     );
     for (const t of textos) expect(t).not.toMatch(/arrisc|não (posso|consigo)/i);
+  });
+});
+
+/**
+ * Pedido do dono do produto (09/12/2026): a assistente fala PELA CASA, na
+ * primeira pessoa. "Já acionei o time", "uma pessoa da equipe", "um atendente
+ * humano" faziam parecer que ela não trabalha ali. Este caso varre TODA
+ * combinação (motivo × estado × variante) — inclusive a volta conhecida — e
+ * reprova o vocabulário de terceiro se ele voltar por qualquer frase.
+ */
+describe("a assistente fala pela casa, nunca da equipe como terceiro", () => {
+  const TERCEIRO = /\b(?:equipe|time|atendentes?|humanos?|uma pessoa|algu[eé]m)\b/i;
+  const TODOS: Array<QuemPodeAssumir | null> = [
+    ...ESTADOS.map((e) => e.quem),
+    { disponiveis: 0, total: 2, volta: "amanhã" },
+  ];
+
+  it("nenhuma redação ao paciente cita equipe, time, atendente ou 'alguém'", () => {
+    for (const motivo of MOTIVOS) {
+      for (const quem of TODOS) {
+        for (let i = 0; i < 30; i++) {
+          const t = textoDoAviso(motivo, quem, `lead-${i}`);
+          expect(t, `${motivo} / ${JSON.stringify(quem)}`).not.toMatch(TERCEIRO);
+        }
+      }
+    }
+  });
+
+  it("sabotagem: a régua pega a frase antiga", () => {
+    // Sem este caso, uma regex que nunca casa passaria o de cima calada.
+    expect("Para seguir com o seu pedido, chamei alguém da equipe.").toMatch(TERCEIRO);
+    expect("Passei sua conversa para um atendente humano agora.").toMatch(TERCEIRO);
+    expect("Já acionei o time.").toMatch(TERCEIRO);
   });
 });
 

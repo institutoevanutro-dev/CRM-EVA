@@ -193,6 +193,11 @@ describe("crm_request_human_handoff v2 (INB-12 — roteamento G5 unificado)", ()
     expect(result.assigned_to).toBeNull();
     expect(result.queued).toBe(true);
     expect(result.position).toBe(4);
+    // Na fila, ninguém livre: a instrução ao modelo não promete "em instantes"
+    // e não fala de "atendente humano" (voz da casa, pedido de 09/12/2026).
+    const proximo = String((result as { next_action?: unknown }).next_action);
+    expect(proximo).toMatch(/primeira pessoa/);
+    expect(proximo).not.toMatch(/atendente humano|em instantes/i);
     expect(state.rpcCalls).toEqual([{ fn: "fn_request_channel_routing", args: { p_org: ORG_ID, p_conversation: CONV_ID } }]);
     expect(state.updates).toContainEqual({
       table: "conversations",

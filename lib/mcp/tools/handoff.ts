@@ -181,8 +181,12 @@ export const crmRequestHumanHandoff: McpToolDefinition<typeof inputShape> = {
       // Compat com o contrato anterior (callers que liam assigned_to_user_id).
       assigned_to_user_id: assignedUserId,
       idempotent: !result.triggered && result.reason === "idempotent_5s",
+      // Na voz da casa, sem "atendente humano" (pedido do dono do produto em
+      // 09/12/2026) e sem "em instantes": com `queued` e ninguém livre, o prazo
+      // curto seria falso — o aviso do sistema já mede isso (aviso-ao-lead.ts).
       next_action:
-        "Avise o cliente em tom acolhedor que um atendente humano vai assumir em instantes.",
+        "Avise o cliente em tom acolhedor, na primeira pessoa e pela empresa, que o atendimento " +
+        "dele continua por aqui, sem respostas automáticas. Não cite equipe nem atendente e não prometa prazo.",
     };
   },
 };
