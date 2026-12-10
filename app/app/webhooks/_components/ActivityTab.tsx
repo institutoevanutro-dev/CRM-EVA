@@ -74,6 +74,7 @@ const MOTIVO_DA_PARADA: Record<string, string> = {
   no_contact: "Esse lead entrou sem contato vinculado, então não havia para quem escrever.",
   contact_blocked: "O contato pediu para não receber mensagens (opt-out).",
   contato_oculto: "O contato foi ocultado das Conversas pela equipe: automação não escreve para ele.",
+  negocio_em_etapa_de_perda: "O negócio mais recente do contato está numa etapa de perda (perdido ou desqualificado): automação não escreve para ele.",
   ai_opt_out: "O contato está marcado como sempre atendimento humano: a IA não escreve para ele.",
   no_phone: "O contato não tem telefone cadastrado.",
   /* #3813 (portado do original): a escolha "não enviar" quando o contato tem
