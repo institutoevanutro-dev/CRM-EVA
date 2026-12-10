@@ -55,7 +55,7 @@ describe("interface por vínculo é apresentação", () => {
     expect(searchable(false, "admin", settings).map((d) => d.href)).toContain("/app/products");
     expect(homeDaInterface(settings, false, "admin")).toBe("/app/products");
     expect(hrefs(settings)).toEqual(
-      expect.arrayContaining(["/app/team", "/app/settings/profile", "/app/settings/security"]),
+      expect.arrayContaining(["/app/team", "/app/settings/profile", "/app/settings/security", "/app/guia"]),
     );
   });
   it("escrita recusa arbitrário/vazio; leitura remove obsoleto e degrada sem lançar", () => {

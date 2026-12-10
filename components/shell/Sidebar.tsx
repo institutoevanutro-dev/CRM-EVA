@@ -263,7 +263,7 @@ export function SidebarContent({
           <Gear size={18} weight={atual === "configuracoes" ? "fill" : "light"} aria-hidden />
           {!collapsed && <span className="truncate">{t("Configurações")}</span>}
         </Link>
-        {/* "Minha conta" (Perfil, Segurança, Notificações) saiu dos grupos: abre pelo cartão de quem está logado.
+        {/* "Minha conta" (Perfil, Segurança, Notificações e o Guia do CRM) saiu dos grupos: abre pelo cartão de quem está logado.
             `modal={false}`: o menu modal trava a rolagem da página e a lateral `sticky` saía do lugar. */}
         <DropdownMenu modal={false}>
           <DropdownMenuTrigger
