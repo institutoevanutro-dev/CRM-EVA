@@ -8,6 +8,18 @@ Se você roda o DeskcommCRM numa VPS, **leia a seção da versão para a qual es
 
 ## [Não lançado]
 
+## [6.6.0] — 2026-12-10
+
+### Adicionado
+
+- **Guia do CRM, passo a passo, dentro do próprio CRM** Uma tela nova, "Guia do CRM", abre pelo cartão Minha conta, no rodapé do menu, para todo papel (inclusive Somente leitura) e também com a interface simplificada. São 12 capítulos para a recepção, os atendentes, a gerência e os profissionais: como tudo se liga, primeiros passos, conversas, assistente, funis, agenda, follow-ups, pendências, contatos, gestão, rotina do dia e o que fazer quando algo dá errado. Cada passo diz quem pode, para que serve, onde clicar e o que acontece depois, com os nomes dos botões como a tela mostra. O texto vale para qualquer clínica: os funis, etapas, agentes e assuntos de cada instalação são os que ela cadastrou. Em espanhol para quem usa o CRM em espanhol. Vem na atualização, sem precisar fazer nada.
+
+### Alterado
+
+- **A assistente fala pela empresa, sem citar "a equipe" como alguém de fora** Quando a IA sai de campo, a mensagem automática ao cliente deixou de dizer "chamei alguém da equipe", "passei para um atendente humano" ou "o time volta a atender". Agora ela fala na primeira pessoa, como a própria empresa, e diz só o que aconteceu: "Claro! Já te passei para o nosso atendimento.", "seu pedido ficou registrado e retornamos amanhã". Nenhuma frase promete que as respostas automáticas acabaram de vez, porque a devolução automática pode trazer a IA de volta. O prazo continua o de antes: sem ninguém configurado, nenhum prazo; com ninguém livre, nada de prazo curto; fora do horário, a volta conhecida.
+
+  As instruções que o sistema dá à IA depois de passar a conversa ou de anotar um dado do cliente seguem a mesma voz. O dado anotado continua sem ser dito como atualizado no cadastro ("anotei para conferir antes de atualizar"), e só quando a proposta foi mesmo registrada. Como a frase não cita mais a equipe, anotar um telefone ou e-mail novo não esbarra mais na trava de promessa de humano, que nos agentes com casos ligados podia abrir um caso e passar a conversa para a fila. A passagem pedida por um agente externo não promete mais "em instantes" e, quando não é registrada, não é anunciada. Vem na atualização, sem precisar fazer nada.
+
 ## [6.5.1] — 2026-12-09
 
 ### Alterado
@@ -11008,7 +11020,8 @@ Primeira versão marcada do DeskcommCRM. O projeto vinha sendo desenvolvido publ
 
 - **Node 22 é obrigatório para desenvolvimento.** A suíte de invariantes instancia o cliente do Supabase, que exige o `WebSocket` global — nativo apenas a partir do Node 22. Isso não afeta quem apenas hospeda: a VPS roda a imagem pronta.
 
-[Não lançado]: https://github.com/melgarafael/DeskcommCRM/compare/v6.5.1...HEAD
+[Não lançado]: https://github.com/melgarafael/DeskcommCRM/compare/v6.6.0...HEAD
+[6.6.0]: https://github.com/melgarafael/DeskcommCRM/compare/v6.5.1...v6.6.0
 [6.5.1]: https://github.com/melgarafael/DeskcommCRM/compare/v6.5.0...v6.5.1
 [6.5.0]: https://github.com/melgarafael/DeskcommCRM/compare/v6.4.0...v6.5.0
 [6.4.0]: https://github.com/melgarafael/DeskcommCRM/compare/v6.3.3...v6.4.0
