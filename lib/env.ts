@@ -565,7 +565,7 @@ if (!env.OPENAI_API_KEY) {
   console.warn(
     "[env] OPENAI_API_KEY ausente — ela é o ÚLTIMO degrau da escada de chave da OpenAI " +
       "(preparo de material do acervo e transcrição de áudio). Se alguma organização já " +
-      "cadastrou a chave em IA › Credenciais, os dois seguem funcionando por ela; se não " +
+      "cadastrou a chave em Configurações › Chaves de acesso à IA, os dois seguem funcionando por ela; se não " +
       "cadastrou nenhuma, ambos ficam parados até que alguém cadastre — pela tela ou aqui.",
   );
 }

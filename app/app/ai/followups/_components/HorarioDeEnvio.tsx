@@ -92,7 +92,7 @@ export function HorarioDeEnvio({
               ? t("Fora deste horário a mensagem espera e sai na próxima abertura. Fluxo com horário próprio (botão «Horário» no fluxo) segue o dele.")
               : // O envio já respeita a janela do número (`channel_knobs`, 7h às 22h por
                 // padrão; ver `lib/followup/enviar-texto-fixo.ts`): "de madrugada" era falso.
-                t("Sem limite próprio: vale a janela do número, em Conexões (7h às 22h por padrão).")}
+                t("Sem limite próprio: vale a janela do número, em Configurações › Conexões › Proteção de envio (7h às 22h por padrão).")}
           </p>
         </div>
         <Switch

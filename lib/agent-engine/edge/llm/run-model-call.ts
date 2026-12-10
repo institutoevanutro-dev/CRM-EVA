@@ -69,7 +69,7 @@ export class LlmBudgetExceededError extends Error {
    */
   readonly terminal = true;
   constructor() {
-    super('orçamento mensal de IA da organização atingido — chamada recusada antes de sair byte para o provedor; ajuste o teto em Uso de IA › Orçamento, desligue a proteção, ou aguarde a virada do mês (agent_inbox_items kind=budget_exceeded)');
+    super('orçamento mensal de IA da organização atingido — chamada recusada antes de sair byte para o provedor; ajuste o teto em Análise › Assistente em números › Uso de IA, desligue a proteção, ou aguarde a virada do mês (agent_inbox_items kind=budget_exceeded)');
   }
 }
 

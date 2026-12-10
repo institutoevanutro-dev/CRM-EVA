@@ -545,7 +545,7 @@ export const GATILHOS: Record<TipoDeGatilho, string> = {
   appointment_no_show:"Falta confirmada pela equipe",
   appointment_attended: "Depois que o paciente compareceu",
   manual: "Manual",
-  webhook: "Disparado por uma automação em Webhooks",
+  webhook: "Disparado por uma automação",
   silence: "Silêncio",
   stage_change: "Mudança de etapa no funil",
   // "Caso" é a palavra que a tela de escalação já usa. O rótulo diz o FATO que

@@ -48,7 +48,7 @@ describe("aviso de evento morto, para quem lê a Central", () => {
     expect('O evento "media.persist_requested" falhou').toMatch(IDENTIFICADOR_TECNICO);
     expect("media_persist_v1: fetch failed").toMatch(IDENTIFICADOR_TECNICO);
     expect('insert or update on table "job_queue" violates foreign key').toMatch(INGLES_DE_INFRA);
-    expect("Um cliente escreveu e a IA não respondeu. Abra o Inbox.").not.toMatch(IDENTIFICADOR_TECNICO);
+    expect("Um cliente escreveu e a IA não respondeu. Abra as Conversas.").not.toMatch(IDENTIFICADOR_TECNICO);
   });
 
   for (const { nome, evento } of CASOS) {

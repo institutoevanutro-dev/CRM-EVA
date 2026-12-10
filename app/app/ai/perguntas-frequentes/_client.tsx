@@ -117,7 +117,7 @@ export function PerguntasFrequentesClient() {
     try {
       const r = await calcular.mutateAsync();
       if (r.data.calculadas > 0) toast.success(t("Reconhecimento calculado."));
-      else toast.error(t("Não foi possível calcular agora. Confira a chave da OpenAI em Credenciais."));
+      else toast.error(t("Não foi possível calcular agora. Confira a chave da OpenAI em Configurações › Chaves de acesso à IA."));
     } catch (err) {
       showApiError(err);
     }
@@ -187,7 +187,7 @@ export function PerguntasFrequentesClient() {
       {naoReconhecidas > 0 && (
         <div role="status" className="flex flex-col gap-2 rounded-md border border-warning/40 bg-warning-bg p-3 text-sm text-warning-fg sm:flex-row sm:items-center sm:justify-between">
           <span>
-            {t("Algumas formas de perguntar ainda não são reconhecidas: falta a chave da OpenAI (Credenciais) ou o cálculo falhou.")}
+            {t("Algumas formas de perguntar ainda não são reconhecidas: falta a chave da OpenAI (Configurações › Chaves de acesso à IA) ou o cálculo falhou.")}
           </span>
           <Button variant="outline" size="sm" onClick={() => void calcularAgora()} disabled={calcular.isPending}>
             {t("Calcular agora")}

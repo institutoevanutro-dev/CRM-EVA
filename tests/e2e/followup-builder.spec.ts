@@ -1063,7 +1063,7 @@ test.describe("followup flow builder — controle de gatilho na PublishBar (Task
         "Etapa do funil",
         "Falta confirmada pela equipe",
         "Agente pediu ajuda",
-        "Automação (Webhooks)",
+        "Automação",
         // `appointment_attended` com motor completo: `fn_appointment_change_core`
         // (migration 0373) emite `appointment.attended` quando a equipe registra
         // "compareceu"; `gatilho-presenca.handler.ts` consome e chama

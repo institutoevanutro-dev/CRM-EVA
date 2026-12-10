@@ -50,7 +50,7 @@ async function definir(ctx: Context, ocultar: boolean): Promise<Response> {
       origem: "tela_do_contato",
     });
   } catch {
-    return fail("internal_error", t("Não foi possível mudar o contato no Inbox."), 500, { requestId });
+    return fail("internal_error", t("Não foi possível mudar o contato nas Conversas."), 500, { requestId });
   }
   if (r.tipo === "nao_encontrado") return fail("not_found", t("Contato não encontrado."), 404, { requestId });
   if (r.tipo === "anonimizado") {

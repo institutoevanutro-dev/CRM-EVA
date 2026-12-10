@@ -72,6 +72,8 @@ const FRASE_EXATA: Record<string, string> = {
   "contact.merged": "juntou duas fichas de contato",
   "contact.blocked": "bloqueou um contato",
   "contact.unblocked": "desbloqueou um contato",
+  "contact.inbox_hidden": "ocultou um contato das Conversas",
+  "contact.inbox_unhidden": "trouxe um contato de volta às Conversas",
   "lead.moved": "mudou um negócio de etapa",
   "lead.won": "marcou um negócio como ganho",
   "lead.lost": "marcou um negócio como perdido",

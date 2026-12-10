@@ -25,22 +25,22 @@
 export const FRASES_DE_FALHA: Record<string, string> = {
   // Sessão do canal fora de WORKING — o número está desconectado.
   channel_session_not_working:
-    "O número escolhido não está conectado no momento. Reconecte em Conexões: a mensagem sai sozinha quando ele voltar.",
+    "O número escolhido não está conectado no momento. Reconecte em Configurações › Conexões: a mensagem sai sozinha quando ele voltar.",
   // Credencial do transporte ausente no ambiente da instalação.
   waha_not_configured: "A conexão de WhatsApp ainda não foi configurada nesta instalação.",
   meta_not_configured: "A conexão de WhatsApp ainda não foi configurada nesta instalação.",
   zernio_not_configured: "A conexão de WhatsApp ainda não foi configurada nesta instalação.",
   // Credencial da sessão gravada, mas que não decifra (chave mestra trocada, GUC ausente).
   meta_creds_decrypt_failed:
-    "A credencial desta conexão não pôde ser lida nesta instalação. Reconecte em Conexões: a mensagem sai sozinha quando ela voltar.",
+    "A credencial desta conexão não pôde ser lida nesta instalação. Reconecte em Configurações › Conexões: a mensagem sai sozinha quando ela voltar.",
   // Canal excluído da Central de Conexões (migration 0106).
   channel_archived:
-    "Esse número foi excluído da Central de Conexões. Escolha outro número nesta automação.",
+    "Esse número foi excluído de Configurações › Conexões. Escolha outro número nesta automação.",
   missing_phone_number: "O contato não tem telefone para receber a mensagem.",
   // O transporte não respondeu, ou respondeu erro.
   waha_error: "Não conseguimos falar com o serviço de WhatsApp. Confira se ele está no ar.",
-  meta_error: "O WhatsApp Oficial recusou o envio. Confira a conexão em Conexões.",
-  zernio_error: "O canal recusou o envio. Confira a conexão em Conexões.",
+  meta_error: "O WhatsApp Oficial recusou o envio. Confira a conexão em Configurações › Conexões.",
+  zernio_error: "O canal recusou o envio. Confira a conexão em Configurações › Conexões.",
   // Falha do NOSSO Storage ao preparar a mídia — não é do canal.
   storage_sign_failed: "Não conseguimos preparar o arquivo para envio.",
   // O watchdog desistiu de uma linha parada em `sending`: o canal pode ter

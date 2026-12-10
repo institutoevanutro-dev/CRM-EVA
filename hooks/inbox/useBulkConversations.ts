@@ -64,7 +64,7 @@ export function useBulkConversations() {
 
       const recusados = r.resultados.filter((x) => !x.feito);
       const verbo =
-        args.action === "close" ? t("fechadas") : args.action === "hide" ? t("ocultadas do Inbox") : t("atualizadas");
+        args.action === "close" ? t("fechadas") : args.action === "hide" ? t("ocultadas") : t("atualizadas");
       if (recusados.length === 0) {
         toast.success(`${r.feitos} ${t("conversas")} ${verbo}.`);
         return;

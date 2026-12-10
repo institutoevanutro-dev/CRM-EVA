@@ -83,7 +83,7 @@ export function FormularioDeCadastro({ modoInicial }: { modoInicial: ModoDeCadas
         {modo === "so_convite" && (
           <p className="rounded-md border border-warning-border bg-warning-bg px-4 py-3 text-sm">
             {t(
-              "Com isto ligado, a única porta de entrada é o convite — inclusive para você, se um dia precisar de uma conta nova. Convide pela tela de Equipe antes de precisar.",
+              "Com isto ligado, a única porta de entrada é o convite — inclusive para você, se um dia precisar de uma conta nova. Convide em Configurações › Equipe antes de precisar.",
             )}
           </p>
         )}

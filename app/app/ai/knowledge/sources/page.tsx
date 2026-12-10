@@ -85,7 +85,7 @@ export default async function AcervoPage() {
   return (
     <div className="flex h-full flex-col gap-6">
       <CabecalhoDaPagina
-        titulo={t("O que o agente sabe")}
+        titulo={t("Materiais")}
         descricao={t(
             "O material do seu negócio que os assistentes consultam antes de responder. Cada assistente escolhe, na tela dele, o que pode ler daqui.",
           ) +

@@ -122,7 +122,7 @@ function AccessForm({ channelId, initial, onClose }: { channelId: string; initia
         </p>
       </div>
       <p className="text-sm text-muted-foreground">
-        {t("As mensagens continuam chegando ao Inbox, e sua equipe pode responder manualmente. Os testes são mensagens reais no WhatsApp, com os custos normais de uso.")}
+        {t("As mensagens continuam chegando em Conversas, e sua equipe pode responder manualmente. Os testes são mensagens reais no WhatsApp, com os custos normais de uso.")}
       </p>
       <p className="text-sm text-muted-foreground">
         {t("O agente precisa estar publicado e vinculado a este canal. Bloqueios do contato e atendimento humano continuam sendo respeitados.")}

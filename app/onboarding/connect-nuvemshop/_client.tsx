@@ -39,7 +39,7 @@ export function ConnectNuvemshopClient() {
               if (res && !res.ok) {
                 if (res.error === "not_configured") {
                   toast.message(t("Nuvemshop ainda não configurado neste ambiente."), {
-                    description: t("Pule por enquanto e configure depois em Integrações."),
+                    description: t("Pule por enquanto e configure depois: abra Buscar tela e procure Nuvemshop."),
                   });
                 } else {
                   toast.error(`${t("Erro:")} ${res.error}`);

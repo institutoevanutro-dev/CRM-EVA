@@ -58,7 +58,7 @@ describe("item 37 — o visualizador só lê", () => {
     fireEvent.click(screen.getByRole("button", { name: "Ações da conversa" }));
     const menu = screen.getByTestId("menu-da-conversa");
     expect(menu).toHaveTextContent("Buscar nesta conversa");
-    for (const nome of ["Assumir", "Transferir", "Fechar conversa", "Lembrar", "Arquivar", "Ocultar do Inbox"]) {
+    for (const nome of ["Assumir", "Transferir", "Fechar conversa", "Lembrar", "Arquivar", "Ocultar das Conversas"]) {
       expect(screen.queryByRole("button", { name: nome }), nome).toBeNull();
     }
   });

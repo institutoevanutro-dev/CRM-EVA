@@ -140,7 +140,7 @@ describe('decidirEnvio — sempre valem', () => {
     for (const quando of [QUARTA_MANHA, new Date('2026-09-16T23:00:00.000Z')]) {
       expect(decidirEnvio(f, TUDO_LIGADO, quando)).toEqual({ envia: false, motivo: 'contato_oculto', invalida: true });
     }
-    expect(TEXTO_DO_BLOQUEIO.contato_oculto).toContain('ocultado do Inbox');
+    expect(TEXTO_DO_BLOQUEIO.contato_oculto).toContain('ocultado das Conversas');
   });
 
   describe('humano ativo encerra a sequência, um sinal por vez', () => {

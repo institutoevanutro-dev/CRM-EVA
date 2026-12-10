@@ -24,7 +24,7 @@ const TIPOS_DE_FOTO = new Set(["image/jpeg", "image/png"]);
 
 function erroDoInstagram(codigo: number | string, detalhe: string): Error {
   const frases: Record<string, string> = {
-    "190": "A chave deste perfil venceu ou foi revogada. Reconecte o Instagram em Conexões.",
+    "190": "A chave deste perfil venceu ou foi revogada. Reconecte o Instagram em Configurações › Conexões.",
     "551": "Essa pessoa não pode receber mensagens deste perfil.",
   };
   return new Error(`instagram_${codigo}: ${frases[String(codigo)] ?? detalhe}`);

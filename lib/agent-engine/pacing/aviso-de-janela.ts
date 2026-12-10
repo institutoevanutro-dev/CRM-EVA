@@ -96,7 +96,7 @@ export async function avisarJanelaFechada(
     : `A janela de envio deste número é ${input.janela} (fuso ${input.timezone}), e agora está fechada.`;
 
   const oQueFazer = input.domingoDesligado
-    ? 'Se quiser que o agente responda aos domingos, ligue "Enviar aos domingos" em Conexões › Anti-ban.'
+    ? 'Se quiser que o agente responda aos domingos, ligue "Enviar aos domingos" em Configurações › Conexões › Proteção de envio.'
     : 'Não é preciso fazer nada: as respostas saem sozinhas na abertura.';
 
   const { rowCount } = await db.query(

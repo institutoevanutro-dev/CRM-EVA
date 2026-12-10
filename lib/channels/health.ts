@@ -182,7 +182,7 @@ export function avisoDaConexao(
         kind: "channel_number_alert",
         severity: "critical",
         title: `${apelido} precisa ser reconectado`,
-        body: "A renovação automática da chave falhou. Vá em Conexões para reconectar.",
+        body: "A renovação automática da chave falhou. Vá em Configurações › Conexões para reconectar.",
         episodio: EPISODIO_TOKEN_DE_RENOVACAO,
       };
     }
@@ -193,7 +193,7 @@ export function avisoDaConexao(
         kind: "channel_number_alert",
         severity: "critical",
         title: `${canal} "${apelido}" foi desconectado pelo celular`,
-        body: `Alguém removeu a conexão no WhatsApp Business do aparelho (motivo da Meta: ${motivo || "não informado"}). Nenhuma mensagem entra nem sai até reconectar em Conexões › API Oficial.`,
+        body: `Alguém removeu a conexão no WhatsApp Business do aparelho (motivo da Meta: ${motivo || "não informado"}). Nenhuma mensagem entra nem sai até reconectar em Configurações › Conexões › API Oficial (Meta).`,
         episodio: EPISODIO_DESCONECTADO_NO_APP,
       };
     }
@@ -234,7 +234,7 @@ export function avisoDaConexao(
         kind: "channel_number_alert",
         severity: "critical",
         title: `WhatsApp "${apelido}" não voltou depois das tentativas automáticas de religar`,
-        body: `A conexão está presa em "Conectando…" e as ${limites.limite} tentativas de religar não a trouxeram de volta. Nenhuma mensagem entra nem sai por este número. Abra Conexões e use Reconectar: no modo padrão ele não pede o QR de novo.`,
+        body: `A conexão está presa em "Conectando…" e as ${limites.limite} tentativas de religar não a trouxeram de volta. Nenhuma mensagem entra nem sai por este número. Abra Configurações › Conexões e use Reconectar: no modo padrão ele não pede o QR de novo.`,
         episodio: "STARTING_PRESO_ESGOTADO",
       };
     }
@@ -256,7 +256,7 @@ export function avisoDaConexao(
       return {
         kind: "channel_number_alert",
         severity: "critical",
-        title: `Instagram "${apelido}" desconectado, reconecte em Conexões`,
+        title: `Instagram "${apelido}" desconectado, reconecte em Configurações › Conexões`,
         body: "Enquanto isso não acontecer, nenhuma mensagem entra nem sai por esta conexão.",
         episodio: status,
       };

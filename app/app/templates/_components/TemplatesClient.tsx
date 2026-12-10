@@ -158,7 +158,7 @@ export function TemplatesClient({ canShare, currentUserId }: Props) {
         <EmptyState
           icon={ChatCircle}
           headline="Nenhuma resposta rápida ainda"
-          subcopy="Salve aqui os textos que a equipe manda todo dia. No Inbox, digite / para usar."
+          subcopy="Salve aqui os textos que a equipe manda todo dia. Em Conversas, digite / para usar."
           primary={{ label: "Nova resposta", onClick: openNew }}
         />
       ) : (

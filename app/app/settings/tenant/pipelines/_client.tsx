@@ -174,13 +174,13 @@ export function PipelinesClient({
 }) {
   const t = useT();
   if (pipelines.length === 0) {
-    // O caminho para criar funil é Funis › Novo funil (`app/app/kanban`). O
-    // texto antigo dizia "direto no banco", de quando esse botão não existia.
+    // Funil se cria na tela Funis (`app/app/kanban`). Sem funil nenhum, o botão
+    // de lá é "Criar meu primeiro funil": "Novo funil" só aparece depois do primeiro.
     return (
       <Card className="p-6 text-sm leading-relaxed text-muted-foreground">
         {t("Você ainda não tem nenhum funil. Enquanto for assim, o agente atende normalmente, mas não tem para onde levar o card de ninguém.")}{" "}
         <a href="/app/kanban" className="font-medium text-accent-strong underline">
-          {t("Criar em Funis › Novo funil")}
+          {t("Criar em Funis")}
         </a>
       </Card>
     );

@@ -32,7 +32,7 @@ export function useOcultarDoInbox() {
       for (const chave of ["conversations", "conversation-counts", "conversation", "contact", "contacts", "leads-at-risk", "inicio"]) {
         void qc.invalidateQueries({ queryKey: [chave] });
       }
-      toast.success(p.ocultar ? t("Contato ocultado do Inbox") : t("O contato voltou ao Inbox"));
+      toast.success(p.ocultar ? t("Contato ocultado das Conversas") : t("O contato voltou às Conversas"));
     },
   });
 }
