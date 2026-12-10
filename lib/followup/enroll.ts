@@ -1,3 +1,4 @@
+import { contatosComNegocioEmPerda } from "./negocio-em-perda";
 import type { ServiceBoundary } from "@/lib/atendimento/fronteira";
 import { contatoEstaOculto } from "@/lib/inbox/contato-oculto";
 import { assertServiceBoundarySupabase } from "@/lib/atendimento/origem";
@@ -90,6 +91,23 @@ export async function enrollFollowupFlow(
       ok: false,
       code: "contact_hidden",
       message: "Este contato está oculto das Conversas e não entra em follow-up.",
+      status: 422,
+    };
+  }
+
+  // Negócio mais recente em etapa de perda (perdido/desqualificado) não entra
+  // em follow-up. O envio confere de novo (`negocio_em_etapa_de_perda`).
+  let emPerda: Set<string>;
+  try {
+    emPerda = await contatosComNegocioEmPerda(supabase, organizationId, [contactId]);
+  } catch (err) {
+    return { ok: false, code: "internal_error", message: err instanceof Error ? err.message : String(err), status: 500 };
+  }
+  if (emPerda.has(contactId)) {
+    return {
+      ok: false,
+      code: "contact_lead_lost",
+      message: "O negócio deste contato está numa etapa de perda e ele não entra em follow-up.",
       status: 422,
     };
   }

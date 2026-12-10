@@ -23,7 +23,7 @@ const GRAPH = flowGraphSchema.parse({
 
 type Row = Record<string, unknown>;
 
-function fakeDb(pointer: Row, appointment?: Row, eventType?: Row) {
+function fakeDb(pointer: Row, appointment?: Row, eventType?: Row, leads: Row[] = []) {
   const tables: Record<string, Row[]> = {
     followup_flow_pointers: [pointer],
     contacts: [{ id: CONTACT, organization_id: ORG }],
@@ -33,6 +33,7 @@ function fakeDb(pointer: Row, appointment?: Row, eventType?: Row) {
     ai_agent_versions: [],
     calendar_appointments: appointment ? [appointment] : [],
     calendar_event_types: eventType ? [eventType] : [],
+    crm_leads: leads,
   };
   return {
     rpc: async () => ({ data: { organization_id: ORG, contact_id: CONTACT, conversation_id: "conv-1", service_revision: 1, demanda_id: null, demanda_revision: null, status: "open", demanda_fechada_em: null }, error: null }),
@@ -54,6 +55,20 @@ function fakeDb(pointer: Row, appointment?: Row, eventType?: Row) {
           filters.push([col, val]);
           return b;
         },
+        // Só a leitura do negócio mais recente (`negocio-em-perda.ts`) usa estes;
+        // as linhas de `crm_leads` do teste já vêm na ordem.
+        in() {
+          return b;
+        },
+        neq() {
+          return b;
+        },
+        order() {
+          return b;
+        },
+        then(ok: (r: { data: Row[]; error: null }) => unknown) {
+          return Promise.resolve(ok({ data: (tables[table] ?? []).filter((row) => filters.every(([k, v]) => row[k] === v)), error: null }));
+        },
         async maybeSingle() {
           const list = tables[table]!.filter((row) => filters.every(([k, v]) => row[k] === v));
           return { data: list[0] ?? null, error: null };
@@ -74,6 +89,30 @@ function fakeDb(pointer: Row, appointment?: Row, eventType?: Row) {
 }
 
 describe("enrollFollowupFlow", () => {
+  it("não inscreve contato cujo negócio mais recente está em etapa de perda (is_lost)", async () => {
+    const pointer = { id: POINTER, organization_id: ORG, status: "active", active_version_id: VERSION, trigger_config: { kind: "manual" } };
+    const perdido = { organization_id: ORG, contact_id: CONTACT, crm_stages: { is_lost: true } };
+    const r = await enrollFollowupFlow(fakeDb(pointer, undefined, undefined, [perdido]) as never, {
+      organizationId: ORG,
+      pointerId: POINTER,
+      contactId: CONTACT,
+      actorUserId: null,
+      requestId: "r-1",
+    });
+    expect(r).toMatchObject({ ok: false, code: "contact_lead_lost", status: 422 });
+
+    // Controle: o mesmo contato, com o negócio mais recente aberto, entra.
+    const aberto = { ...perdido, crm_stages: { is_lost: false } };
+    const ok = await enrollFollowupFlow(fakeDb(pointer, undefined, undefined, [aberto, perdido]) as never, {
+      organizationId: ORG,
+      pointerId: POINTER,
+      contactId: CONTACT,
+      actorUserId: null,
+      requestId: "r-2",
+    });
+    expect(ok.ok).toBe(true);
+  });
+
   it("inscreve contato em fluxo ativo publicado", async () => {
     const db = fakeDb({
       id: POINTER,
