@@ -432,7 +432,7 @@ export const GUIA_PT: Guia = {
             "A assistente passa a conversa quando o paciente pede uma pessoa (ou escreve uma palavra que chama pessoa), quando ela acha melhor passar, quando o paciente está chateado, quando o assunto é jurídico ou de reembolso, ou quando o limite de gasto da IA é atingido.",
           ],
           passos: [
-            "Abra o assunto **Conversas que precisam de uma pessoa** e clique no aviso.",
+            "Abra o assunto **Conversas que precisam de uma pessoa**: os avisos aparecem embaixo dele.",
             "Clique **Ver contato** e, na ficha, clique **Conversar**.",
             "Clique ⋯ › **Assumir** e responda o paciente.",
             "Resolvido? Se a assistente deve seguir, use **Devolver ao automático**.",
@@ -533,7 +533,7 @@ export const GUIA_PT: Guia = {
           ],
           depois: "a mudança fica registrada na linha do tempo do card.",
           cuidado:
-            "para levar a outro funil não se arrasta. Use ⋯ › **Levar para outro funil**: o card nasce no outro funil, na etapa escolhida, e o daqui fecha como perdido, com o motivo «Outro» (conta nas perdas).",
+            "para levar a outro funil não se arrasta. Use ⋯ › **Levar para outro funil**: o card nasce no outro funil, na etapa escolhida (sem escolha, na primeira etapa aberta), e o daqui fecha como perdido, com o motivo «Outro» (conta nas perdas).",
         },
         {
           id: "ganho-perda",
@@ -574,7 +574,7 @@ export const GUIA_PT: Guia = {
             { termo: "Conversa nova", texto: "o card nasce no funil marcado **Padrão**, na primeira etapa. Se a clínica marcou um funil como **Clientes**, o card de quem já é cliente nasce nele." },
             { termo: "A assistente", texto: "move o card conforme o atendimento anda, nos funis em que ela tem permissão. Ela nunca marca perda: isso é decisão de uma pessoa." },
             { termo: "Pedido para parar de receber mensagens", texto: "o card aberto fecha como perdido, com o motivo **Pediu para não receber mensagens**." },
-            { termo: "Agenda", texto: "se o funil tem etapas criadas com os nomes «Agendamento solicitado», «Agendado» ou «Compareceu», o card vai para elas quando a consulta é marcada e quando a recepção registra **Compareceu**. Só para a frente: o card nunca volta de etapa, e card perdido não se mexe." },
+            { termo: "Agenda", texto: "se o funil tem etapas criadas com os nomes «Agendamento solicitado», «Agendado» ou «Compareceu», o card vai para elas quando a consulta é marcada (inclusive ao **Confirmar** um pedido de horário) e quando a recepção registra **Compareceu**. Só para a frente: o card nunca volta de etapa, e card perdido não se mexe." },
             { termo: "Prontuário e Financeiro", texto: "se a sua clínica usa os dois, a decisão da proposta e o primeiro pagamento podem mover o card para as etapas combinadas na instalação." },
           ],
           passos: ["Abra o card e leia a **Linha do tempo**.", "Se o card não andou quando deveria, mova você mesmo."],
@@ -829,7 +829,7 @@ export const GUIA_PT: Guia = {
           paraQueServe: "ver o que a assistente e o sistema passaram para a equipe.",
           ondeClicar: "**Pendências** › **Central de avisos** (ou o sino no topo)",
           passos: [
-            "Fique na aba **Abertos**. Os avisos vêm agrupados por assunto: abra o assunto e clique no aviso.",
+            "Fique na aba **Abertos**. Os avisos vêm agrupados por assunto: abra o assunto: os avisos aparecem embaixo dele.",
             "Leia o título e o texto do aviso.",
             "Clique no botão de destino, como **Abrir conversa** ou **Ver contato**.",
             "Resolva o que o aviso pede.",
@@ -845,7 +845,7 @@ export const GUIA_PT: Guia = {
           quem: "Atendente ou acima",
           paraQueServe: "saber a ação certa para cada aviso.",
           ondeClicar: "**Pendências** › **Central de avisos** › aviso",
-          antes: ["Na aba **Abertos**, cada nome abaixo é um assunto: abra o assunto e clique no aviso."],
+          antes: ["Na aba **Abertos**, cada nome abaixo é um assunto: abra o assunto: os avisos aparecem embaixo dele."],
           itens: [
             { termo: "**Conversas que precisam de uma pessoa**", texto: "Clique **Ver contato** › **Conversar**, depois **Assumir** e responda." },
             { termo: "**Um cliente pediu para falar com uma pessoa**", texto: "Aparece quando o pedido veio num áudio que chegou tarde: a assistente já tinha respondido sem ouvir e continua respondendo; se for mesmo um pedido, clique **Assumir**." },

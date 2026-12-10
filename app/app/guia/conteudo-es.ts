@@ -436,7 +436,7 @@ export const GUIA_ES: Guia = {
             "La asistente pasa la conversación cuando el paciente pide una persona (o escribe una palabra que llama a una persona), cuando ella cree que es mejor pasarla, cuando el paciente está molesto, cuando el asunto es jurídico o de reembolso, o cuando se alcanza el límite de gasto de la IA.",
           ],
           passos: [
-            "Abre el asunto **Conversaciones que necesitan a una persona** y haz clic en el aviso.",
+            "Abre el asunto **Conversaciones que necesitan a una persona**: los avisos aparecen debajo de él.",
             "Haz clic en **Ver contacto** y, en la ficha, haz clic en **Conversar**.",
             "Haz clic en ⋯ › **Asumir** y responde al paciente.",
             "¿Resuelto? Si la asistente debe seguir, usa **Devolver al automático**.",
@@ -537,7 +537,7 @@ export const GUIA_ES: Guia = {
           ],
           depois: "el cambio queda registrado en la línea de tiempo de la tarjeta.",
           cuidado:
-            "para llevarla a otro embudo no se arrastra. Usa ⋯ › **Llevar a otro embudo**: la tarjeta nace en el otro embudo, en la etapa elegida, y la de aquí se cierra como perdida, con el motivo «Otro» (cuenta en las pérdidas).",
+            "para llevarla a otro embudo no se arrastra. Usa ⋯ › **Llevar a otro embudo**: la tarjeta nace en el otro embudo, en la etapa elegida (sin elección, en la primera etapa abierta), y la de aquí se cierra como perdida, con el motivo «Otro» (cuenta en las pérdidas).",
         },
         {
           id: "ganho-perda",
@@ -578,7 +578,7 @@ export const GUIA_ES: Guia = {
             { termo: "Conversación nueva", texto: "la tarjeta nace en el embudo marcado **Predeterminado**, en la primera etapa. Si la clínica marcó un embudo como **Clientes**, la tarjeta de quien ya es cliente nace en él." },
             { termo: "La asistente", texto: "mueve la tarjeta a medida que avanza la atención, en los embudos en que tiene permiso. Nunca marca pérdida: esa es una decisión de una persona." },
             { termo: "Pedido para dejar de recibir mensajes", texto: "la tarjeta abierta se cierra como perdida, con el motivo **Pidió no recibir mensajes**." },
-            { termo: "Agenda", texto: "si el embudo tiene etapas creadas con los nombres «Agendamento solicitado», «Agendado» o «Compareceu» (así, en portugués), la tarjeta va a ellas cuando se agenda la consulta y cuando la recepción registra **Asistió**. Solo hacia adelante: la tarjeta nunca vuelve de etapa, y una tarjeta perdida no se mueve." },
+            { termo: "Agenda", texto: "si el embudo tiene etapas creadas con los nombres «Agendamento solicitado», «Agendado» o «Compareceu» (así, en portugués), la tarjeta va a ellas cuando se agenda la consulta (incluso al **Confirmar** una solicitud de horario) y cuando la recepción registra **Asistió**. Solo hacia adelante: la tarjeta nunca vuelve de etapa, y una tarjeta perdida no se mueve." },
             { termo: "Historia clínica y Finanzas", texto: "si tu clínica usa los dos, la decisión sobre la propuesta y el primer pago pueden mover la tarjeta a las etapas acordadas en la instalación." },
           ],
           passos: ["Abre la tarjeta y lee la **Línea de tiempo**.", "Si la tarjeta no avanzó cuando debía, muévela tú."],
@@ -833,7 +833,7 @@ export const GUIA_ES: Guia = {
           paraQueServe: "ver lo que la asistente y el sistema le pasaron al equipo.",
           ondeClicar: "**Pendientes** › **Central de avisos** (o la campana de arriba)",
           passos: [
-            "Quédate en la pestaña **Abiertos**. Los avisos vienen agrupados por asunto: abre el asunto y haz clic en el aviso.",
+            "Quédate en la pestaña **Abiertos**. Los avisos vienen agrupados por asunto: abre el asunto: los avisos aparecen debajo de él.",
             "Lee el título y el texto del aviso.",
             "Haz clic en el botón de destino, como **Abrir conversación** o **Ver contacto**.",
             "Resuelve lo que pide el aviso.",
@@ -849,7 +849,7 @@ export const GUIA_ES: Guia = {
           quem: "Agente o superior",
           paraQueServe: "saber la acción correcta para cada aviso.",
           ondeClicar: "**Pendientes** › **Central de avisos** › aviso",
-          antes: ["En la pestaña **Abiertos**, cada nombre de abajo es un asunto: abre el asunto y haz clic en el aviso."],
+          antes: ["En la pestaña **Abiertos**, cada nombre de abajo es un asunto: abre el asunto: los avisos aparecen debajo de él."],
           itens: [
             { termo: "**Conversaciones que necesitan a una persona**", texto: "Haz clic en **Ver contacto** › **Conversar**, después en **Asumir** y responde." },
             { termo: "**Un cliente pidió hablar con una persona**", texto: "Aparece cuando el pedido vino en un audio que llegó tarde: la asistente ya había respondido sin escucharlo y sigue respondiendo; si de verdad es un pedido, haz clic en **Asumir**." },
