@@ -12,6 +12,7 @@ import { useMoveCard } from "@/hooks/kanban/useMoveCard";
 import { useAssignableMembers } from "@/hooks/inbox/useAssignableMembers";
 import { useAtRiskLeads } from "@/hooks/leads/useAtRiskLeads";
 import { useReactivations } from "@/hooks/leads/useReactivations";
+import { ordenaPorDataDoCartao } from "@/lib/kanban/card-state";
 import { posicaoAoSoltar, proximoNaEtapaInteira } from "@/lib/kanban/vizinho-na-etapa";
 import type { Lead } from "@/lib/types/leads";
 import type { BoardData, Pipeline, Stage } from "@/lib/kanban/types";
@@ -47,9 +48,10 @@ function groupLeadsByStage(stages: Stage[], leads: Lead[]): Map<string, Lead[]> 
     const bucket = map.get(lead.stage_id);
     if (bucket) bucket.push(lead);
   }
-  // Already ordered by position_in_stage at fetch time, but be defensive.
+  // Mais recente em cima, pela MESMA data do "há X dias" do card. A ordem
+  // manual (`position_in_stage`) deixou de valer na tela.
   for (const list of map.values()) {
-    list.sort((a, b) => a.position_in_stage - b.position_in_stage);
+    list.sort(ordenaPorDataDoCartao);
   }
   return map;
 }
@@ -206,12 +208,9 @@ export function KanbanBoard({
       if (!data || !grouped) return;
       const { source, destination, draggableId } = result;
       if (!destination) return;
-      if (
-        source.droppableId === destination.droppableId &&
-        source.index === destination.index
-      ) {
-        return;
-      }
+      // Dentro da mesma etapa não há o que gravar: a coluna é ordenada por data,
+      // e o card voltaria ao mesmo lugar.
+      if (source.droppableId === destination.droppableId) return;
 
       const lead = data.leads.find((l) => l.id === draggableId);
       if (!lead) return;
