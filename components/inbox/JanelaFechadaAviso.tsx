@@ -297,14 +297,15 @@ export function JanelaFechadaAviso({
         // SINCRONIZA (criar é no Gerenciador do WhatsApp); a do parceiro cria.
         <p className="text-xs text-warning-fg">
           {fonte === "oficial"
-            ? t("Nenhum modelo aprovado ainda. Crie um no Gerenciador do WhatsApp e sincronize em")
-            : t("Nenhum modelo aprovado ainda. Crie ou sincronize um em")}{" "}
+            ? t("Nenhum modelo aprovado ainda. Um administrador pode criar um no Gerenciador do WhatsApp e sincronizar em")
+            : t("Nenhum modelo aprovado ainda. Um administrador pode criar ou sincronizar um em")}{" "}
           <strong>
             {fonte === "oficial"
               ? t("Configurações › Conexões › API Oficial (Meta) › Templates da Meta")
               : t("Configurações › Conexões › Provedor parceiro › Modelos do parceiro")}
-          </strong>{" "}
-          {t("e envie quando a plataforma aprovar.")}
+          </strong>
+          {". "}
+          {t("Depois que a plataforma aprovar, envie o modelo por aqui.")}
         </p>
       ) : (
         <div className="flex flex-wrap items-center gap-2">

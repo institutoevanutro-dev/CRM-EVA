@@ -322,7 +322,7 @@ describe("worker de mídia: base_url do binding de visão (#855)", () => {
     const corpos = inboxInsertMock.mock.calls.map((c) =>
       String((c[0] as { body?: string } | undefined)?.body ?? ""),
     );
-    expect(corpos.some((b) => b.includes("cadastre a chave da empresa"))).toBe(true);
+    expect(corpos.some((b) => b.includes("um administrador pode cadastrar a chave da empresa"))).toBe(true);
   });
 
   it("com endereço da organização e credencial DELA, segue enviando", async () => {

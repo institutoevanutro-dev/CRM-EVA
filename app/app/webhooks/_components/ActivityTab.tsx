@@ -86,7 +86,7 @@ const MOTIVO_DA_PARADA: Record<string, string> = {
     "Está fora da janela de envio configurada para esse número. A mensagem sai sozinha quando ela reabrir.",
   aguardando_o_canal: "A mensagem está na fila e sai assim que o canal aceitar.",
   sem_agente_publicado:
-    "O agente escolhido não tem versão publicada. Publique-o em Agentes de IA para a automação poder usá-lo.",
+    "O agente escolhido não tem versão publicada. Um administrador pode publicá-lo em Assistente › Agentes para a automação poder usá-lo.",
   ia_indisponivel:
     "A IA não está configurada nesta instalação. Peça a quem administra o servidor para conferir a configuração.",
   texto_vazio: "A IA não devolveu texto. Revise o contexto que você escreveu para ela.",

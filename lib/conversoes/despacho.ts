@@ -164,7 +164,7 @@ async function abrirAviso(
     title: `O aviso ${qual} para o ${nome} não está saindo`,
     body:
       `A plataforma recusou ou não respondeu depois de várias tentativas (código ${codigo}). ` +
-      "Confira a conexão em Configurações › Conversões. Nenhum dado do paciente aparece neste aviso.",
+      "Um administrador pode conferir a conexão em Configurações › Conversões. Nenhum dado do paciente aparece neste aviso.",
   });
   // 23505: já há um aberto para a organização (índice parcial da 0391).
   if (error && error.code !== "23505") {

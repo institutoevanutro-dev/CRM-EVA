@@ -749,7 +749,7 @@ export { HANDOFF_REASON_ORCAMENTO };
 export const RESUMO_DO_HANDOFF_POR_ORCAMENTO =
   'A IA parou de responder porque o teto de gasto mensal com IA desta organização foi ' +
   'atingido — o lead NÃO pediu atendimento humano. Assuma a conversa; para devolvê-la ao ' +
-  'atendimento automático, ajuste o teto em Análise › Assistente em números › Uso de IA, no cartão “Orçamento mensal de IA”, e use "Devolver ao ' +
+  'atendimento automático, um administrador precisa ajustar o teto em Análise › Assistente em números › Uso de IA, no cartão “Orçamento mensal de IA”; depois, use "Devolver ao ' +
   'automático" no cabeçalho da conversa.';
 
 /** Título do item da Central que este handoff abre — rótulo visível, logo constante. */

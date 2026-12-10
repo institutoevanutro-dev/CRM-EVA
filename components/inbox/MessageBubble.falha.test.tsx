@@ -95,7 +95,7 @@ describe("MessageBubble — mensagem que falhou", () => {
 
   it.each([
     ["pre_go_live", "Envio automático bloqueado pelo modo de teste do canal."],
-    ["channel_archived", "Este número foi excluído de Configurações › Conexões."],
+    ["channel_archived", "Esta conexão foi excluída, e a mensagem não vai sair. Um administrador pode conectar outra em Configurações › Conexões."],
   ])("frase nossa gravada no envio (%s) aparece na linha", (error_code, frase) => {
     render(<MessageBubble message={msg({ status: "failed", error_code, error_message: frase })} />);
     expect(screen.getByTestId("motivo-da-falha")).toHaveTextContent(frase);

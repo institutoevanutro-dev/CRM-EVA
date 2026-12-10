@@ -240,7 +240,7 @@ export function HorarioDoFluxoControl({
             {update.isPending ? t("Salvando…") : t("Salvar horário")}
           </Button>
           <p className="text-xs text-muted-foreground">
-            {t("Vale na hora para os próximos envios do fluxo que está no ar; mensagem que já estava esperando sai no horário em que foi marcada. Fora destes horários a mensagem espera a próxima abertura, e a janela do número, em Configurações › Conexões › Proteção de envio, continua valendo.")}
+            {t("Vale na hora para os próximos envios do fluxo que está no ar; mensagem que já estava esperando sai no horário em que foi marcada. Fora destes horários a mensagem espera a próxima abertura, e a janela do número, que um administrador ajusta em Configurações › Conexões › Proteção de envio, continua valendo.")}
           </p>
         </div>
       </PopoverContent>

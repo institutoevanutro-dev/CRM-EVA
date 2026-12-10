@@ -66,7 +66,7 @@ export type OrigemDaChave =
   | "chave_da_instalacao";
 
 export const EXPLICACAO_DA_ORIGEM: Record<OrigemDaChave, string> = {
-  binding_do_ponto: "Escolhida por você em Configurações › Provedores.",
+  binding_do_ponto: "Escolhida por um administrador em Configurações › Provedores.",
   credencial_da_organizacao: "Usando a chave OpenAI cadastrada em Configurações › Chaves de acesso à IA.",
   gateway_da_instalacao: "Usando o gateway de IA configurado nesta instalação.",
   chave_da_instalacao: "Usando a chave que veio na instalação.",
@@ -133,7 +133,7 @@ export async function resolverChaveDeEmbedding(
     if (daOrg.quantas > 1) {
       avisos.push(
         `Esta organização tem ${daOrg.quantas} chaves OpenAI cadastradas e nenhuma escolhida para ` +
-          `a base de conhecimento. Usando "${daOrg.rotulo}" — escolha uma em Configurações › Provedores para não depender disso.`,
+          `a base de conhecimento. Usando "${daOrg.rotulo}" — um administrador pode escolher uma em Configurações › Provedores para não depender disso.`,
       );
     }
     return {
