@@ -10,7 +10,7 @@ import { traduzir } from "@/lib/i18n/dicionario";
 import { contarUsoQueBloqueia, type VersaoVinculada } from "@/lib/ai/credenciais/uso";
 import { CredentialsList } from "./_components/CredentialsList";
 
-export const metadata = { title: "Credenciais" };
+export const metadata = { title: "Chaves de acesso à IA" };
 
 export const dynamic = "force-dynamic";
 

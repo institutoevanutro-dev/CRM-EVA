@@ -210,7 +210,7 @@ export function SetupAiForm({ capacidades, conferencias }: Props) {
           <p className="text-sm font-medium">
             {t("O atendente foi criado, mas as")} <strong>{t("regras da casa")}</strong>{" "}
             {t("não foram gravadas. Copie o que você escreveu antes de sair — e salve de novo em")}{" "}
-            <strong>{t("IA › Memória")}</strong>.
+            <strong>{t("Assistente › Conhecimento › Memória")}</strong>.
           </p>
           <p className="text-xs text-muted-foreground">
             {t("Erro do banco de dados:")} <code className="break-all">{regrasNaoSalvas}</code>
@@ -230,7 +230,7 @@ export function SetupAiForm({ capacidades, conferencias }: Props) {
           <p className="text-sm">
             {t("Não achei chave de")} {provedorLegivel(provedor, t)}{" "}
             {t("nem cadastrada aqui, nem vinda da instalação. Cole a chave no campo acima («o cérebro dele») e crie o atendente de novo — ou cadastre em")}{" "}
-            <strong>{t("IA › Credenciais")}</strong>.
+            <strong>{t("Configurações › Chaves de acesso à IA")}</strong>.
           </p>
           {/*
             ⚠️ SEM ESTA SAÍDA O PASSO É UM BECO. O aviso irmão (o de modelo) já
@@ -276,13 +276,13 @@ export function SetupAiForm({ capacidades, conferencias }: Props) {
               {t(
                 "que esta instalação conhece não sabem usar ferramentas — sem isso ele conversaria bem e nunca criaria um cliente nem moveria um negócio no funil. Escolha outra empresa de IA em",
               )}{" "}
-              <strong>{t("IA › Provedores")}</strong>.
+              <strong>{t("Configurações › Provedores")}</strong>.
             </p>
           ) : (
             <p className="text-sm">
               {t("Esta instalação ainda não tem a lista de modelos")} {provedorLegivel(provedor, t)}.{" "}
               {t("Ela é baixada automaticamente uma vez por dia; depois disso, publique em")}{" "}
-              <strong>{t("IA › Agentes")}</strong>.
+              <strong>{t("Assistente › Agentes")}</strong>.
             </p>
           )}
           <div className="flex sm:justify-end">
@@ -316,7 +316,7 @@ export function SetupAiForm({ capacidades, conferencias }: Props) {
           </p>
           <p className="text-sm">
             {t("Tente de novo no botão abaixo (clicar de novo não cria um segundo agente) ou siga agora e publique depois em")}{" "}
-            <strong>{t("IA › Agentes")}</strong>.
+            <strong>{t("Assistente › Agentes")}</strong>.
           </p>
           <div className="flex sm:justify-end">
             <Button

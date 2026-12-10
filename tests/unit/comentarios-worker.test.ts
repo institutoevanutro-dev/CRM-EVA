@@ -199,7 +199,7 @@ it("autor oculto do Inbox (migration 0372): nem regra nem IA respondem, e o come
   await processarComentariosNovos(comOculto, agora);
   expect(perguntas).toEqual(["IGSID-1"]);
   expect(linha().situacao).toBe("ignorado");
-  expect(linha().motivo_do_toque).toContain("oculto do Inbox");
+  expect(linha().motivo_do_toque).toContain("oculto das Conversas");
   expect(fake.acoesAplicadas).toHaveLength(0);
   expect(fake.publicacoes).toHaveLength(0);
 });

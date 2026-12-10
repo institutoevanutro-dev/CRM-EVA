@@ -51,7 +51,7 @@ describe("NavHub", () => {
     render(<NavHub group="ia" isPlatformAdmin role={null} title="Agente de IA" subtitle="" />);
     const ensinar = screen.getByRole("region", { name: "Ensinar o agente" });
     expect(within(ensinar).getByRole("link", { name: /Memória/ })).toBeTruthy();
-    expect(within(ensinar).queryByRole("link", { name: /Credenciais/ })).toBeNull();
+    expect(within(ensinar).queryByRole("link", { name: /Chaves de acesso à IA/ })).toBeNull();
   });
 
   it("traduz o conteúdo do hub quando a página entrega o idioma", () => {
@@ -75,7 +75,7 @@ describe("NavHub", () => {
       "Acompañar al agente",
     ]);
     expect(
-      screen.getByRole("link", { name: /Credenciales.*La clave del proveedor de IA/ }),
+      screen.getByRole("link", { name: /Claves de acceso a la IA.*La clave del proveedor de IA/ }),
     ).toBeTruthy();
   });
 

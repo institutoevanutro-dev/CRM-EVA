@@ -86,7 +86,7 @@ export const TEXTO_DA_EXCLUSAO: Record<MotivoDeExclusao, string> = {
   telefone_invalido: "Telefone fora do formato de envio",
   opt_out: "Pediu para não receber mensagens",
   anonimizado: "Contato anonimizado (LGPD)",
-  contato_oculto: "Oculto do Inbox pela equipe",
+  contato_oculto: "Oculto das Conversas pela equipe",
   recusou_marketing: "Recusou receber contato comercial",
   excluido_manualmente: "Excluído à mão desta campanha",
   duplicado: "Mesmo telefone de outro contato da lista",

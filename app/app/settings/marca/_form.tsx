@@ -508,7 +508,7 @@ export function FormularioDaMarcaDaOrganizacao({
             </li>
             <li>
               {t(
-                'O relatório de LGPD entregue ao cliente traz a RAZÃO SOCIAL da sua empresa, e não o nome aqui de cima — é ela que responde legalmente pelos dados. Confira o campo "Razão social" em Configurações → Organização.',
+                'O relatório de LGPD entregue ao cliente traz a RAZÃO SOCIAL da sua empresa, e não o nome aqui de cima — é ela que responde legalmente pelos dados. Confira o campo "Razão social" em Configurações › Organização.',
               )}
             </li>
             <li>

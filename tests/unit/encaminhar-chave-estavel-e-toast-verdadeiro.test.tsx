@@ -189,7 +189,7 @@ describe("encaminhar: o toast diz a verdade sobre o desfecho", () => {
 
     expect(toastError).toHaveBeenCalledTimes(1);
     expect(toastError.mock.calls[0]![0]).toBe(
-      "Não foi possível encaminhar: Este número foi excluído da Central de Conexões.",
+      "Não foi possível encaminhar: Este número foi excluído de Configurações › Conexões.",
     );
     expect(toastError.mock.calls[0]![0]).not.toContain("automação");
   });

@@ -343,7 +343,7 @@ async function processarUmComentario(
   // comentário sai da fila como ignorado, com o motivo escrito.
   if (admin.autorOcultoDoInbox && admin.marcarIgnorado) {
     if (await admin.autorOcultoDoInbox(c.organizationId, c.autorIgsid).catch(() => false)) {
-      await admin.marcarIgnorado(c.id, "o autor é um contato oculto do Inbox pela equipe");
+      await admin.marcarIgnorado(c.id, "o autor é um contato oculto das Conversas pela equipe");
       return "pulado";
     }
   }

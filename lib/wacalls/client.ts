@@ -251,7 +251,7 @@ export function wacallsSemConexao(err: unknown): boolean {
 export function wacallsFriendlyError(err: unknown): string {
   const msg = err instanceof Error ? err.message : String(err);
   if (wacallsSemConexao(err)) {
-    return "O número de voz está sem conexão com o WhatsApp neste momento. Aguarde alguns segundos e tente de novo; se continuar, desconecte o número e pareie de novo em Configurações › Canais.";
+    return "O número de voz está sem conexão com o WhatsApp neste momento. Aguarde alguns segundos e tente de novo; se continuar, um administrador pode desligar e ligar de novo a chamada de voz em Configurações › Segurança (isso desconecta o aparelho) e parear de novo em Configurações › Conexões › Chamada de voz.";
   }
   if (msg.includes("wacalls_401") || msg.includes("wacalls_403")) {
     return "O serviço de chamada de voz recusou a credencial deste servidor. Confira WACALLS_API_TOKEN.";
@@ -260,7 +260,7 @@ export function wacallsFriendlyError(err: unknown): string {
     return "Você já está em outra chamada. Encerre-a antes de iniciar uma nova.";
   }
   if (msg.includes("not paired")) {
-    return "O número de chamada de voz ainda não foi pareado. Configure em Configurações › Canais.";
+    return "O número de chamada de voz ainda não foi pareado. Um administrador pode parear em Configurações › Conexões › Chamada de voz.";
   }
   // O upstream escreve `no session <id>` (`Manager.Get` falhando); a versão
   // anterior só procurava "no such session", que ele nunca emite.

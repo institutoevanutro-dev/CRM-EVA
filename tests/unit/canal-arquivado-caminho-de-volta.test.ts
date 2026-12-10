@@ -521,7 +521,10 @@ describe("POST /api/v1/channel-sessions/[id]/reconnect — canal excluído não 
     const res = await POST(req(), ctx());
 
     expect(res.status).toBe(422);
-    expect((await res.json()).error.code).toBe("channel_without_session");
+    const corpo = await res.json();
+    expect(corpo.error.code).toBe("channel_without_session");
+    // A frase diz onde trocar a credencial, pelo caminho que o menu mostra.
+    expect(corpo.error.message).toContain("Configurações › Conexões › API Oficial (Meta)");
     expect(waha.stopSession).not.toHaveBeenCalled();
     expect(waha.startSession).not.toHaveBeenCalled();
     expect(db.escritas).toEqual([]);

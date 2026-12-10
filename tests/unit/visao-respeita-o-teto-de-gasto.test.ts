@@ -246,8 +246,8 @@ describe("a visão de imagem respeita o teto de gasto", () => {
     const aviso = avisoInsertMock.mock.calls[0]![0] as Record<string, string>;
     expect(aviso.kind).toBe("midia_nao_lida");
     expect(aviso.body).toContain("limite de gasto com IA");
-    expect(aviso.body).toContain("Uso de IA › Orçamento");
-    expect(aviso.body).not.toContain("Agente de IA → Provedores");
+    expect(aviso.body).toContain("Análise › Assistente em números › Uso de IA");
+    expect(aviso.body).not.toContain("Configurações › Provedores");
   });
 
   it("a recusa deixa o mesmo rastro do seam: budget_exceeded na Central e orcamento_esgotado em Execuções", async () => {

@@ -102,7 +102,7 @@ export function TestarClient({ nome, agenteId, versaoId }: Props) {
           <p className="text-sm font-medium">{t("Você ainda não montou seu funcionário.")}</p>
           <p className="mt-1 text-sm text-muted-foreground">
             {t(
-              "Sem ninguém treinado, não há o que testar. Dá para voltar ao passo anterior agora ou fazer isso depois, em IA › Agentes.",
+              "Sem ninguém treinado, não há o que testar. Dá para voltar ao passo anterior agora ou fazer isso depois, em Assistente › Agentes.",
             )}
           </p>
           <Button asChild variant="outline" size="sm" className="mt-3">
@@ -118,7 +118,7 @@ export function TestarClient({ nome, agenteId, versaoId }: Props) {
           </p>
           <p className="mt-1 text-sm text-muted-foreground">
             {t(
-              "Rascunho não responde mensagem, então não há o que ensaiar. O passo anterior explicou o que falta; você pode resolver depois em IA › Agentes.",
+              "Rascunho não responde mensagem, então não há o que ensaiar. O passo anterior explicou o que falta; você pode resolver depois em Assistente › Agentes.",
             )}
           </p>
         </div>
@@ -154,7 +154,7 @@ export function TestarClient({ nome, agenteId, versaoId }: Props) {
               </p>
               <p className="whitespace-pre-wrap text-sm">{desfecho.texto}</p>
               <p className="text-xs text-muted-foreground">
-                {t("Esta conversa não foi enviada a ninguém e não aparece no seu inbox.")}
+                {t("Esta conversa não foi enviada a ninguém e não aparece nas suas Conversas.")}
               </p>
             </div>
           )}
@@ -176,7 +176,7 @@ export function TestarClient({ nome, agenteId, versaoId }: Props) {
                 {t(
                   "As causas mais comuns são a chave da empresa de IA sem saldo ou o modelo indisponível. Dá para conferir em",
                 )}{" "}
-                <strong>{t("IA › Credenciais")}</strong>{" "}
+                <strong>{t("Configurações › Chaves de acesso à IA")}</strong>{" "}
                 {t("e seguir daqui mesmo — o que você montou está salvo.")}
               </p>
             </div>

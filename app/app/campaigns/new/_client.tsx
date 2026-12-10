@@ -148,7 +148,7 @@ export function NovaCampanha() {
           </select>
           {canais.data?.length === 0 && (
             <p className="text-sm text-warning-fg">
-              {t("Nenhum número conectado. Conecte um em Conexões antes de criar a campanha.")}
+              {t("Nenhum número conectado. Conecte um em Configurações › Conexões antes de criar a campanha.")}
             </p>
           )}
         </div>
@@ -311,7 +311,7 @@ export function NovaCampanha() {
         <h2 className="font-medium">{t("Ritmo desta campanha")}</h2>
         <p className="text-sm text-muted-foreground">
           {t(
-            "Em branco, vale o ritmo do número (Conexões › Proteção de envio). O que você puser aqui só pode deixar mais devagar.",
+            "Em branco, vale o ritmo do número (Configurações › Conexões › Proteção de envio). O que você puser aqui só pode deixar mais devagar.",
           )}
         </p>
         <CamposDeRitmo prefixo="nova" valores={ritmo} onChange={setRitmo} />

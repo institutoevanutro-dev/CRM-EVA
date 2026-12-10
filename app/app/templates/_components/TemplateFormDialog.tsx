@@ -39,7 +39,7 @@ interface CreateInput {
   shortcut?: string;
   shared?: boolean;
   media_item_ids?: string[];
-  /** "Mostrar na barra do Inbox" (migration 0398) — ausente é ligado. */
+  /** "Mostrar na barra das Conversas" (migration 0398) — ausente é ligado. */
   mostrar_na_barra?: boolean;
 }
 
@@ -59,7 +59,7 @@ export function TemplateFormDialog({ open, onOpenChange, canShare, template }: P
   const [body, setBody] = React.useState("");
   const [shortcut, setShortcut] = React.useState("");
   const [shared, setShared] = React.useState(false);
-  /** "Mostrar na barra do Inbox" (migration 0398). Nasce LIGADO, como a coluna. */
+  /** "Mostrar na barra das Conversas" (migration 0398). Nasce LIGADO, como a coluna. */
   const [mostrarNaBarra, setMostrarNaBarra] = React.useState(true);
   /** Itens da Biblioteca de mídia, na ordem (migration 0383). */
   const [imagens, setImagens] = React.useState<string[]>([]);
@@ -174,7 +174,7 @@ export function TemplateFormDialog({ open, onOpenChange, canShare, template }: P
               maxLength={40}
             />
             <p className="text-xs text-muted-foreground">
-              {t("No Inbox, digite / e o atalho para achar esta resposta (ex.: /oi).")}
+              {t("Em Conversas, digite / e o atalho para achar esta resposta (ex.: /oi).")}
             </p>
           </div>
           {canShare && <ImagensDaBiblioteca valor={imagens} onChange={setImagens} disabled={pending} />}
@@ -195,10 +195,10 @@ export function TemplateFormDialog({ open, onOpenChange, canShare, template }: P
           <div className="space-y-1">
             <div className="flex items-center gap-2">
               <Switch id="tpl-na-barra" checked={mostrarNaBarra} onCheckedChange={setMostrarNaBarra} />
-              <Label htmlFor="tpl-na-barra">{t("Mostrar na barra do Inbox")}</Label>
+              <Label htmlFor="tpl-na-barra">{t("Mostrar na barra das Conversas")}</Label>
             </div>
             <p className="text-xs text-muted-foreground">
-              {t("Desmarcado, a resposta sai da barra do Inbox e continua no atalho /.")}
+              {t("Desmarcado, a resposta sai da barra das Conversas e continua no atalho /.")}
             </p>
           </div>
           <DialogFooter>

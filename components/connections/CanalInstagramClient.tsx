@@ -221,7 +221,7 @@ export function CanalInstagramClient() {
                 {t("Instagram")}
               </h3>
               <p className="text-xs text-muted-foreground">
-                {t("As mensagens do Direct das contas conectadas entram no Inbox e viram lead no funil.")}
+                {t("As mensagens do Direct das contas conectadas entram em Conversas e viram lead no funil.")}
               </p>
             </div>
             {contas.length > 0 ? (
@@ -272,7 +272,7 @@ export function CanalInstagramClient() {
                 <ol className="mt-1 list-decimal pl-4 text-muted-foreground">
                   <li>{t("Painel da Meta › seu app › Instagram › Configuração da API com login do Instagram")}</li>
                   <li>{t("Copie o Instagram App ID e o Instagram App Secret.")}</li>
-                  <li>{t("Quem administra a instalação cola os dois na tela Meta do painel do administrador.")}</li>
+                  <li>{t("Quem administra a instalação cola os dois em Admin › API Oficial (Meta).")}</li>
                 </ol>
               </div>
             </div>

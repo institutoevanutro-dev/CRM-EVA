@@ -423,7 +423,7 @@ export function ConnectionsClient({
                     tem o interruptor, e não há nada disso nas configurações da
                     organização, onde só caberia desligar para todo mundo. */}
                 <NegocioDaConversa channelId={c.id} />
-                <p className="text-xs text-muted-foreground">{t(!policy ? "Consulte os responsáveis em Atendimento." : policy.mode === "legacy_unconfigured" ? "Usa todos os atendentes elegíveis da organização." : policy.mode === "restricted_empty" ? "Ninguém configurado — as conversas ficarão na fila." : "Somente as pessoas selecionadas recebem este número.")}</p>
+                <p className="text-xs text-muted-foreground">{t(!policy ? "Consulte os responsáveis em Configurações › Distribuição de atendimento." : policy.mode === "legacy_unconfigured" ? "Usa todos os atendentes elegíveis da organização." : policy.mode === "restricted_empty" ? "Ninguém configurado — as conversas ficarão na fila." : "Somente as pessoas selecionadas recebem este número.")}</p>
                 <div className="mt-auto flex flex-wrap gap-2">
                   <RenomearConexao
                     channelId={c.id}
@@ -551,7 +551,7 @@ export function frasesDoImpacto(
   );
 
   const frases: string[] = [];
-  if (noInbox) frases.push(`${t("Continua no inbox:")} ${noInbox}.`);
+  if (noInbox) frases.push(`${t("Continua na tela de Conversas:")} ${noInbox}.`);
   if (semNumero)
     frases.push(`${t("Fica salvo, mas sem número — para de atender:")} ${semNumero}.`);
   // Sobra o caso em que só há registro interno (auditoria de envio): nada a
@@ -615,7 +615,7 @@ function ExcluirCanalDialog({
         !res.data.archived
           ? t("Canal excluído.")
           : conversas > 0
-            ? `${t("Canal removido.")} ${contar(conversas, "conversa continua", "conversas continuam", t)} ${t("no inbox.")}`
+            ? `${t("Canal removido.")} ${contar(conversas, "conversa continua", "conversas continuam", t)} ${t("na tela de Conversas.")}`
             : t("Canal removido. O que estava ligado a ele continua guardado."),
       );
       onDeleted();

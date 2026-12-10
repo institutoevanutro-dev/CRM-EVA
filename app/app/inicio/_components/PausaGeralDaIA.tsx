@@ -67,7 +67,7 @@ export function PausaGeralDaIA({
           onAbertoChange={setConfirmando}
           titulo={t("Pausar a IA em todas as conversas?")}
           descricao={t(
-            "Nenhum agente responde e nenhum follow-up sai até você religar. As mensagens ficam na Caixa de entrada para a equipe, e os lembretes da agenda continuam saindo.",
+            "Nenhum agente responde e nenhum follow-up sai até você religar. As mensagens ficam em Conversas para a equipe, e os lembretes da agenda continuam saindo.",
           )}
           acao={t("Pausar a IA")}
           destrutiva
@@ -92,7 +92,7 @@ export function PausaGeralDaIA({
           {quando ? `${t("A IA está pausada desde")} ${quando}${quem}.` : `${t("A IA está pausada")}${quem}.`}
         </p>
         <p className="text-sm">
-          {t("Nenhum agente responde e os follow-ups esperam. As mensagens que chegarem ficam na Caixa de entrada para a equipe.")}
+          {t("Nenhum agente responde e os follow-ups esperam. As mensagens que chegarem ficam em Conversas para a equipe.")}
         </p>
       </div>
       {podeMudar && (

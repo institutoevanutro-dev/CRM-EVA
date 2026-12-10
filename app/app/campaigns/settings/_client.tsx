@@ -126,7 +126,7 @@ function Padroes() {
       <p className="text-sm text-muted-foreground">
         {t("A proteção do número — ritmo, janela e aquecimento que valem para tudo que sai por ele — fica em")}{" "}
         <Link href="/app/connections" className="underline">
-          {t("Conexões › Proteção de envio")}
+          {t("Configurações › Conexões › Proteção de envio")}
         </Link>
         .
       </p>

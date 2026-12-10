@@ -51,7 +51,7 @@ interface Props {
   onArquivar: () => void;
   onMarcarComoLida: () => void;
   onPausarIa: () => void;
-  /** Ocultar do Inbox os contatos das conversas marcadas (migration 0372). */
+  /** Ocultar das Conversas os contatos das conversas marcadas (migration 0372). */
   onOcultar: () => void;
   /** Abre o diálogo de destino e devolve `(to_user_id, reason)`. */
   onTransferir: (toUserId: string, reason?: string) => void;
@@ -159,7 +159,7 @@ export function BarraDeAcoesEmLote({
           </DropdownMenuItem>
           <DropdownMenuItem onSelect={() => setOcultarAberto(true)} data-testid="lote-ocultar">
             <EyeSlash size={14} className="mr-2" aria-hidden />
-            {t("Ocultar do Inbox")}
+            {t("Ocultar das Conversas")}
           </DropdownMenuItem>
           <DropdownMenuSeparator />
           <DropdownMenuItem
@@ -208,12 +208,12 @@ export function BarraDeAcoesEmLote({
           <AlertDialogHeader>
             <AlertDialogTitle>
               {quantidade === 1
-                ? t("Ocultar do Inbox o contato da conversa selecionada?")
-                : `${t("Ocultar do Inbox os contatos de")} ${quantidade} ${t("conversas selecionadas")}?`}
+                ? t("Ocultar o contato da conversa selecionada?")
+                : `${t("Ocultar os contatos de")} ${quantidade} ${t("conversas selecionadas")}?`}
             </AlertDialogTitle>
             <AlertDialogDescription>
               {t(
-                "As conversas dessas pessoas saem da lista de Conversas, das contagens e do Início. O automático não responde e nenhuma mensagem automática sai. Nada é apagado: as mensagens continuam guardadas, e um gestor pode trazê-las de volta em Mais › Ocultos.",
+                "As conversas dessas pessoas saem da lista de Conversas, das contagens e do Início. O automático não responde e nenhuma mensagem automática sai. Nada é apagado: as mensagens continuam guardadas, e um gestor pode trazê-las de volta em Conversas › Mais › Ocultos.",
               )}
             </AlertDialogDescription>
           </AlertDialogHeader>
@@ -226,7 +226,7 @@ export function BarraDeAcoesEmLote({
                 setOcultarAberto(false);
               }}
             >
-              {t("Ocultar do Inbox")}
+              {t("Ocultar das Conversas")}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

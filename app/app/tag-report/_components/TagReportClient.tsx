@@ -54,7 +54,7 @@ export function TagReportClient() {
         icon={Tag}
         headline={t("Nenhuma conversa com etiqueta no período")}
         subcopy={t(
-          "Etiquete as conversas na Inbox para ver aqui qual assunto ocupou a operação — ou aumente o período.",
+          "Etiquete as conversas para ver aqui qual assunto ocupou a operação — ou aumente o período.",
         )}
         primary={{ label: t("Ver conversas"), href: "/app/inbox" }}
       />

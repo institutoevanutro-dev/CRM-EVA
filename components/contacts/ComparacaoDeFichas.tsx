@@ -112,7 +112,7 @@ function linhasDaComparacao(
           : f.force_human
             ? t("Com a equipe (IA pausada)")
             : f.inbox_hidden_at
-              ? t("Oculto do Inbox")
+              ? t("Oculto das Conversas")
               : t("Ativa"),
       ),
       comparaTexto: false,

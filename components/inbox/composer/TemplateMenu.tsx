@@ -56,7 +56,7 @@ export function TemplateMenu({ open, query, templates, onPick, onClose: _onClose
     >
       {filtered.length === 0 ? (
         <div className="px-3 py-2 text-xs text-muted-foreground">
-          {t("Nenhuma resposta rápida. Crie em Configurações.")}
+          {t("Nenhuma resposta rápida. Crie em Atendimento e vendas › Respostas rápidas.")}
         </div>
       ) : (
         filtered.map((tpl, i) => (

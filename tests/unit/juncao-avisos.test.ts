@@ -127,7 +127,7 @@ describe("avisosDaJuncao", () => {
 
   it("oculto do Inbox: avisa que quem fica continua no Inbox", () => {
     expect(avisosDaJuncao(ficha("fica"), ficha("sai", { inbox_hidden_at: "2026-10-01T00:00:00.000Z" }), t)).toEqual([
-      "Ficha sai está oculta do Inbox. Quem fica continua no Inbox, e a IA pode responder.",
+      "Ficha sai está oculta das Conversas. Quem fica continua nas Conversas, e a IA pode responder.",
     ]);
   });
 

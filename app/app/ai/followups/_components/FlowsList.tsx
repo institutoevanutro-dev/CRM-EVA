@@ -51,7 +51,7 @@ export function FlowsList({ initialData, canWrite }: Props) {
           <h2 className="font-medium">{t("Nenhum fluxo de follow-up ainda")}</h2>
           <p className="max-w-sm text-sm text-text-muted">
             {t(
-              "Follow-ups reengajam contatos após silêncio, mudança de etapa, uma regra em Webhooks ou a resposta do contato — sem depender de alguém lembrar de mandar mensagem.",
+              "Follow-ups reengajam contatos após silêncio, mudança de etapa, uma automação em Configurações › Formulários e automações ou a resposta do contato — sem depender de alguém lembrar de mandar mensagem.",
             )}
           </p>
         </Card>

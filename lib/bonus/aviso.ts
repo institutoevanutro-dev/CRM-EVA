@@ -19,7 +19,7 @@ const TITULO = "A fila de leads antigos foi reduzida";
 const CORPO =
   "Os pedidos para parar de receber mensagens passaram do limite em {d} dias seguidos. " +
   "Hoje cada pessoa recebe {n} leads antigos em vez de {m}. " +
-  "A fila volta ao tamanho normal sozinha quando os pedidos caírem. Confira em Análise › Bônus.";
+  "A fila volta ao tamanho normal sozinha quando os pedidos caírem. Confira em Atendimento e vendas › Bônus.";
 
 export async function avisarFilaReduzida(
   admin: SupabaseClient,

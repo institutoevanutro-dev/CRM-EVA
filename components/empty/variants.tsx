@@ -46,7 +46,7 @@ export function EmptyOcultos() {
       icon={EyeSlash}
       headline={t("Nenhum contato oculto")}
       subcopy={t(
-        "Quem a equipe tirar do Inbox aparece aqui. As mensagens dessas pessoas continuam guardadas, e um gerente pode trazê-las de volta.",
+        "Quem a equipe tirar das Conversas aparece aqui. As mensagens dessas pessoas continuam guardadas, e um gerente pode trazê-las de volta.",
       )}
     />
   );

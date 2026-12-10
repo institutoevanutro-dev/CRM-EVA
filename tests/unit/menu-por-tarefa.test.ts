@@ -82,7 +82,7 @@ describe("menu por tarefa", () => {
     expect(abas("/app/radar")!.abas.map((a) => a.label)).toEqual(["Central de avisos", "Casos", "Radar", "Tarefas", "Propostas"]);
     expect(abas("/app/radar", "viewer")!.abas.map((a) => a.label)).toEqual(["Central de avisos", "Radar", "Tarefas", "Propostas"]);
     expect(abas("/app/tag-report")!.abas.map((a) => a.href)).toEqual(["/app/metrics", "/app/painel-do-funil", "/app/ads/meta", "/app/tag-report"]);
-    expect(abas("/app/ai/usage")!.abas.map((a) => a.label)).toEqual(["Evolução da IA", "Execuções", "Uso e orçamento"]);
+    expect(abas("/app/ai/usage")!.abas.map((a) => a.label)).toEqual(["Evolução da IA", "Execuções", "Uso de IA"]);
     expect(abas("/app/audit")!.abas.map((a) => a.label)).toEqual(["Atividades", "Histórico de alterações"]);
   });
 

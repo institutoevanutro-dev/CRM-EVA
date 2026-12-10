@@ -357,8 +357,8 @@ describe("avisos do vigia", () => {
       maximo: 2,
       relogio,
     });
-    expect(a.body).toMatch(/não conseguiu/);
-    expect(a.body).toMatch(/Conexões/);
+    // O que fazer e o que houve cabem no corte de 140 caracteres do celular.
+    expect(a.body.slice(0, 139)).toMatch(/^Reconecte em Configurações › Conexões: .* não conseguiu\./);
   });
 
   it("volta: aponta a janela em que mensagem pode ter se perdido", () => {
@@ -387,7 +387,7 @@ describe("avisos do vigia", () => {
       relogio,
     });
     expect(a.title).toBe('WhatsApp "Recepção" continua sem receber mensagens');
-    expect(a.body.slice(0, 140)).toMatch(/reconecte em Conexões/i);
+    expect(a.body.slice(0, 140)).toMatch(/reconecte em Configurações › Conexões/i);
     expect(a.body).toMatch(/2 reinícios automáticos/);
     expect(a.body).toMatch(/falta de movimento/);
 

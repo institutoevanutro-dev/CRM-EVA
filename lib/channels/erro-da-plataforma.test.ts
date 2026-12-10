@@ -92,6 +92,6 @@ describe("a tela da conversa: desfecho do parceiro com código sem frase nossa",
 
   it("sem o formato do desfecho, a frase do canal segue (500 do serviço)", () => {
     expect(motivoDaFalhaDaMensagem({ error_code: "zernio_error", error_message: "500 Internal Server Error" }, t))
-      .toBe("O canal recusou o envio. Confira a conexão em Conexões.");
+      .toBe("O canal recusou o envio. Confira a conexão em Configurações › Conexões.");
   });
 });

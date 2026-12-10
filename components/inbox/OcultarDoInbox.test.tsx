@@ -38,14 +38,14 @@ afterEach(() => {
 });
 
 /**
- * Ocultar do Inbox (migration 0372): quem atende oculta, com a pergunta que diz
+ * Ocultar das Conversas (migration 0372): quem atende oculta, com a pergunta que diz
  * tudo o que muda; quem gerencia traz de volta. Viewer não vê botão nenhum.
  */
 describe("OcultarDoInbox", () => {
   it("o atendente oculta pela conversa só depois de confirmar", async () => {
     const fetch = dublarFetch();
     montar({ conversationId: CONVERSA, variante: "icone" });
-    fireEvent.click(screen.getByRole("button", { name: "Ocultar do Inbox" }));
+    fireEvent.click(screen.getByRole("button", { name: "Ocultar das Conversas" }));
     const dialogo = await screen.findByTestId("ocultar-do-inbox-dialogo");
     expect(dialogo).toHaveTextContent("O automático não responde");
     expect(dialogo).toHaveTextContent("as mensagens continuam guardadas");

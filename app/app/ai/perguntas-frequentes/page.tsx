@@ -32,7 +32,7 @@ export default async function PerguntasFrequentesPage() {
             {/* Resposta 17 do André (18/11): não juntar as duas FAQs, só explicar. */}
             <span className="mt-1 block">
               {traduzir(
-                "Diferente de “Perguntas e respostas” em O que o agente sabe: lá a IA lê o conteúdo e responde com as palavras dela; aqui sai o seu texto, igual, sem IA.",
+                "Diferente de “Perguntas e respostas” em Materiais: lá a IA lê o conteúdo e responde com as palavras dela; aqui sai o seu texto, igual, sem IA.",
                 idioma,
               )}
             </span>
