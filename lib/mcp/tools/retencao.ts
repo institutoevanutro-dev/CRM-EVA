@@ -121,7 +121,7 @@ export const crmScheduleFollowup: McpToolDefinition<typeof agendarShape> = {
     "ISTO NÃO É COMPROMISSO COM HORA MARCADA: é decisão interna nossa de voltar a falar. O cliente " +
     "não fica sabendo, e nada é reservado na agenda de ninguém. Se ele ESCOLHEU um horário para ser " +
     "atendido, é outra coisa — use a ferramenta de marcar compromisso, se você tiver uma; se não " +
-    "tiver, diga que alguém da equipe confirma o horário e NÃO registre isso como retorno.",
+    "tiver, diga que vai confirmar o horário e retorna, e NÃO registre isso como retorno.",
   inputSchema: agendarShape,
   category: "write",
   requiresRole: "ai_operator",

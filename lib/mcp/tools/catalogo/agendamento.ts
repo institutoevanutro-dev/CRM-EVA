@@ -49,7 +49,9 @@
  *         "quinta às 14h, pode ser?"                 -> ambos false               (controle-)
  *
  *       `human-promise` exige ALVO HUMANO (verificar COM alguém) e `promise/engine` só
- *       conhece preço/desconto/parcelas. O semântico também não é a rede: a instrução dele
+ *       conhece preço/desconto/parcelas. (Desde 10/12/2026 a frase da 1ª linha é pega
+ *       por `detectarPromessaDeConferirEVoltar`, que o `casePromiseGate` lê; o gate cede
+ *       ao `agendaStallGate` quando a ferramenta de agenda existe e não foi chamada.) O semântico também não é a rede: a instrução dele
  *       exclui em letra "próximos passos vagos SEM compromisso concreto".
  *
  *       A rede que existe é a do OPERADOR, e ela é DECLARATIVA — não detectiva. A instrução

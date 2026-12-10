@@ -148,7 +148,7 @@ export const crmSearchProducts: McpToolDefinition<typeof produtosInputShape> = {
     "casam igualmente o que ela disse, e a diferença entre eles é de preço. Pergunte qual é. " +
     "Lista vazia só significa que a loja não tem esse item quando a busca conseguiu varrer o " +
     "catálogo INTEIRO: se a resposta disser que a varredura foi parcial, não afirme que a loja não " +
-    "tem — diga que vai confirmar com a equipe. Em qualquer caso, não invente preço e nunca " +
+    "tem — diga que vai confirmar e retorna. Em qualquer caso, não invente preço e nunca " +
     "invente um valor que você lembra.",
   inputSchema: produtosInputShape,
   category: "read",
@@ -275,9 +275,9 @@ export const crmSearchProducts: McpToolDefinition<typeof produtosInputShape> = {
               ? "o servidor não informou quantos produtos o catálogo desta loja tem ao todo: " +
                 "eu não sei. "
               : `o catálogo desta loja tem ${total}. `) +
-            "NÃO diga que a loja não tem — diga que vai confirmar com a equipe. Se a pessoa souber " +
+            "NÃO diga que a loja não tem — diga que vai confirmar e retorna. Se a pessoa souber " +
             "o código ou o nome exato, peça: com ele a busca acha."
-          : "não há nada com esse nome no catálogo da loja. Não invente preço — diga que vai confirmar com a equipe.",
+          : "não há nada com esse nome no catálogo da loja. Não invente preço — diga que vai confirmar e retorna.",
       };
     }
 
