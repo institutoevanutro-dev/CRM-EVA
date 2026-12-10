@@ -1292,6 +1292,17 @@ Provas: `tests/unit/contato-delete.test.ts` (handler), `tests/unit/contato-delet
 
 Não executado em tela local nesta rodada (ambiente fresco + Safari): fica para a prova antes do deploy.
 
+## J48 — Aprender a usar o CRM pelo Guia, dentro do próprio CRM `[P1]` (2026-12-09)
+
+Página estática em `/app/guia` (só leitura, sem banco nem API), aberta pelo cartão **Minha conta** no rodapé do menu. Conteúdo em `app/app/guia/conteudo-pt.ts` e `conteudo-es.ts`; a página escolhe pelo idioma do usuário.
+
+- `[P1]` Todo papel abre o guia, inclusive Somente leitura, e a interface simplificada não o esconde (`PORTAS_ESSENCIAIS`). Prova: `tests/unit/menu-por-tarefa.test.ts`, `tests/unit/interface-por-vinculo.test.ts`.
+- `[P1]` Capítulos em lista no topo, conteúdo embaixo; passos em sanfona, um aberto por vez. O capítulo vai no endereço (`?cap=`), então o link de um capítulo pode ser mandado a quem está aprendendo.
+- `[P1]` Todo **rótulo** citado existe no código, e o espanhol cita o rótulo que a tela em espanhol mostra. Prova: `tests/unit/guia-do-crm.test.ts` (mutação conferida: trocar um rótulo reprova).
+- `[P1]` 375 px: a página não rola na horizontal (a lista de capítulos rola dentro dela); capítulos e passos com 44 px de altura. Medido com Playwright sobre a página renderizada em HTML estático com o CSS do build (`.superpowers/evidence/guia/medidas.json`).
+
+Não executado em ambiente fresco estilo VPS nem no Safari: a evidência é a página renderizada fora da casca (sem menu lateral). Fica para a prova antes do deploy: abrir pelo cartão Minha conta, trocar de capítulo e abrir um passo, em português e em espanhol.
+
 ## J7 — Exploração completa `[P2]`
 
 Andar por TODAS as rotas navegáveis logado como admin e como agent: settings, contacts,

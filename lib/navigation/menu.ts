@@ -76,7 +76,7 @@ export const MENU: ReadonlyArray<{ id: string; label: string; entradas: readonly
 ];
 
 /** Abrem pelo cartão de quem está logado, no rodapé do menu. */
-export const MINHA_CONTA: readonly string[] = ["/app/settings/profile", "/app/settings/security", "/app/settings/notifications"];
+export const MINHA_CONTA: readonly string[] = ["/app/settings/profile", "/app/settings/security", "/app/settings/notifications", "/app/guia"];
 
 /** Telas que saem do menu e da página de área; a lista mora no registro (o hub também a lê). */
 export { FORA_DO_MENU };
