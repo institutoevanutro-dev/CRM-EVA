@@ -185,8 +185,11 @@ export const crmProposeContactField: McpToolDefinition<typeof propostaShape> = {
     "uma pessoa confirmar; a proposta vence sozinha se ninguém decidir. EXCEÇÃO: quando o campo está VAZIO no cadastro, o valor " +
     "pode ser gravado NA HORA (telefone em formato internacional E.164; nome só se for o nome COMPLETO) — mas só quando a " +
     "organização liga essa opção (vem desligada). Quem diz se a gravação aconteceu é o RETORNO desta chamada: só com " +
-    "motivo \"aplicado_automaticamente\" diga ao cliente que anotou no cadastro; em qualquer outro retorno, diga que alguém da " +
-    "equipe vai conferir e nunca que o cadastro foi atualizado. Um valor que JÁ existe no cadastro nunca é substituído " +
+    "motivo \"aplicado_automaticamente\" diga ao cliente que anotou no cadastro. Com proposta_criada true, diga, na " +
+    "primeira pessoa e sem citar equipe, que anotou para conferir antes de atualizar o cadastro. Nos demais retornos (erro, " +
+    "valor inválido, contato anonimizado, proposta do mesmo campo já pendente…) o que a pessoa disse agora NÃO foi anotado: siga a `mensagem` do " +
+    "retorno e não diga que anotou. Nunca diga que o cadastro foi atualizado sem o motivo \"aplicado_automaticamente\". " +
+    "Um valor que JÁ existe no cadastro nunca é substituído " +
     "(trocar exige decisão humana). Chame uma vez por campo. Recusa se já houver proposta do mesmo campo aguardando decisão, " +
     "se o valor for igual ao que já está gravado, ou se o contato foi anonimizado.",
   inputSchema: propostaShape,
@@ -323,9 +326,13 @@ export const crmProposeContactField: McpToolDefinition<typeof propostaShape> = {
       proposta_id: r.id,
       campo: input.campo,
       aguardando: "confirmação de uma pessoa",
+      // Na voz da casa (pedido do dono do produto em 09/12/2026): "anotei para
+      // conferir" é o que aconteceu — a proposta existe e espera decisão —, e
+      // "antes de atualizar" mantém dito que o cadastro NÃO mudou.
       mensagem:
-        "ficou registrado para alguém da equipe conferir; NÃO diga ao cliente que o cadastro foi atualizado — " +
-        "diga que a equipe vai conferir.",
+        "ficou registrado como proposta, fora do cadastro, até ser confirmado; NÃO diga ao cliente que o " +
+        "cadastro foi atualizado — diga, na primeira pessoa e sem citar equipe, que anotou para conferir " +
+        "antes de atualizar o cadastro.",
     };
   },
 };

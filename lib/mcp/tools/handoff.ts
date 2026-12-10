@@ -181,8 +181,17 @@ export const crmRequestHumanHandoff: McpToolDefinition<typeof inputShape> = {
       // Compat com o contrato anterior (callers que liam assigned_to_user_id).
       assigned_to_user_id: assignedUserId,
       idempotent: !result.triggered && result.reason === "idempotent_5s",
+      // Na voz da casa, sem "atendente humano" (pedido do dono do produto em
+      // 09/12/2026). Só o ATO, sem prazo e sem duração: com `queued` e ninguém
+      // livre "em instantes" seria falso, e a devolução automática
+      // (`handoff_return_after_minutes`) desmente "sem respostas automáticas".
+      // Sem passagem registrada, não há ato a anunciar.
       next_action:
-        "Avise o cliente em tom acolhedor que um atendente humano vai assumir em instantes.",
+        result.triggered || result.reason === "idempotent_5s"
+          ? "Se ainda for falar com o cliente, diga na primeira pessoa e pela empresa só o que aconteceu " +
+            "(ex.: \"passei sua conversa para o nosso atendimento\"). Não cite equipe nem atendente, não " +
+            "prometa prazo e não diga que as respostas automáticas acabaram."
+          : "A passagem NÃO foi registrada: não diga ao cliente que a conversa foi passada.",
     };
   },
 };

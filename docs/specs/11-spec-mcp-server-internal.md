@@ -307,7 +307,7 @@ outputSchema: z.object({
 3. Insert `event_log` `ai_agent.handoff_triggered`
 4. Audit log entry `conversation.handoff` com `actor_type='ai_agent'`
 5. **Marcar o run com `status='handoff'`** (em vez de 'completed') — runtime do Spec 10 §6.2 detecta e finaliza apropriadamente
-6. Resposta `next_action` é uma string sugerindo ao agente o que dizer ao usuário ("Vou conectar você com um atendente humano agora") — agente integra na resposta final
+6. Resposta `next_action` é uma string sugerindo ao agente o que dizer ao usuário — na voz da empresa, só o ato e sem prazo ("passei sua conversa para o nosso atendimento"); sem passagem registrada, a instrução é não anunciar passagem. O texto em vigor: `grep -n "next_action" -A8 lib/mcp/tools/handoff.ts`
 
 ---
 

@@ -24,6 +24,10 @@ import { createHash, randomUUID } from "node:crypto";
 import { describe, expect, it } from "vitest";
 
 import {
+  ABERTURAS,
+  FECHO_DO_OPT_OUT,
+  FECHOS,
+  foraDoHorario,
   motivoDoAviso,
   textoDoAviso,
   type MotivoDoAviso,
@@ -83,10 +87,12 @@ describe("o texto respeita o estado REAL da equipe", () => {
     expect(semLeitura).toBe(semEquipe);
   });
 
-  it("equipe existe mas ninguém livre: não convida a aguardar", () => {
-    const t = textoDoAviso("pediu_humano", { disponiveis: 0, total: 3 }, LEAD);
-    expect(t).toMatch(/ninguém|não há atendente/i);
-    expect(t).not.toMatch(/aguarde só um momento|é só aguardar/i);
+  it("equipe existe mas ninguém livre: registra e não convida a aguardar", () => {
+    for (let i = 0; i < 30; i++) {
+      const t = textoDoAviso("pediu_humano", { disponiveis: 0, total: 3 }, `lead-${i}`);
+      expect(t).toMatch(/registrad|anotad|fila/i);
+      expect(t).not.toMatch(/aguard|fica por aqui|já te respond/i);
+    }
   });
 
   it("com gente livre: convida a aguardar na conversa", () => {
@@ -136,6 +142,115 @@ describe("o aviso genérico não soa como recusa", () => {
       Array.from({ length: 60 }, () => textoDoAviso("outro", { disponiveis: 1, total: 1 }, randomUUID())),
     );
     for (const t of textos) expect(t).not.toMatch(/arrisc|não (posso|consigo)/i);
+  });
+});
+
+/**
+ * Pedido do dono do produto (09/12/2026): a assistente fala PELA CASA, na
+ * primeira pessoa. "Já acionei o time", "uma pessoa da equipe", "um atendente
+ * humano" faziam parecer que ela não trabalha ali. Este caso varre TODA
+ * combinação (motivo × estado × variante) — inclusive a volta conhecida — e
+ * reprova o vocabulário de terceiro se ele voltar por qualquer frase.
+ */
+describe("a assistente fala pela casa, nunca da equipe como terceiro", () => {
+  const TERCEIRO = /\b(?:equipe|time|atendentes?|humanos?|uma pessoa|algu[eé]m)\b/i;
+  const TODOS: Array<QuemPodeAssumir | null> = [
+    ...ESTADOS.map((e) => e.quem),
+    { disponiveis: 0, total: 2, volta: "amanhã" },
+  ];
+
+  it("nenhuma redação ao paciente cita equipe, time, atendente ou 'alguém'", () => {
+    for (const motivo of MOTIVOS) {
+      for (const quem of TODOS) {
+        for (let i = 0; i < 30; i++) {
+          const t = textoDoAviso(motivo, quem, `lead-${i}`);
+          expect(t, `${motivo} / ${JSON.stringify(quem)}`).not.toMatch(TERCEIRO);
+        }
+      }
+    }
+  });
+
+  it("sabotagem: a régua pega a frase antiga", () => {
+    // Sem este caso, uma regex que nunca casa passaria o de cima calada.
+    expect("Para seguir com o seu pedido, chamei alguém da equipe.").toMatch(TERCEIRO);
+    expect("Passei sua conversa para um atendente humano agora.").toMatch(TERCEIRO);
+    expect("Já acionei o time.").toMatch(TERCEIRO);
+  });
+});
+
+/**
+ * Revisão de 09/12/2026. Duas classes de defeito que a régua de vocabulário
+ * acima não vê, porque olham a frase INTEIRA e não uma palavra:
+ *
+ *   - DURAÇÃO prometida ("daqui em diante, sem respostas automáticas"). É falsa
+ *     onde a devolução automática está ligada (`handoff_return_after_minutes`
+ *     devolve a conversa à IA) e para lembrete/follow-up de texto fixo, que o
+ *     `force_human` não cala.
+ *   - abertura × fecho que se CONTRADIZEM ou se REPETEM. Abertura e fecho
+ *     saem do mesmo hash, então o par sorteado é fixo por índice — mas o
+ *     teste percorre TODAS as combinações, para não depender do alinhamento.
+ */
+describe("abertura diz o ato; fecho diz o estado — em toda combinação", () => {
+  const DURACAO = /daqui em diante|a partir (?:daqui|de agora)|sem (?:respostas|mensagens) autom|sem o assistente|continua/i;
+  /** O que só o FECHO pode dizer: registro, espera, quem está livre, e promessa da assistente. */
+  const SO_DO_FECHO = /registr|anot|aguard|fila|ningu[eé]m|dispon[ií]v|seguimos|direto com a gente|j[aá] te respond|\bvou\b/i;
+  const FECHOS_DE_ATENDIMENTO = [
+    ...FECHOS.sem_equipe,
+    ...FECHOS.fora_de_expediente,
+    ...FECHOS.com_equipe,
+    ...foraDoHorario("amanhã"),
+  ];
+  const semAcento = (t: string) => t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+  const palavras = (t: string) => new Set(semAcento(t).match(/[a-z]{5,}/g) ?? []);
+  /** Motivo do conflito entre as duas metades, ou null. */
+  function conflito(abertura: string, fecho: string): string | null {
+    if (SO_DO_FECHO.test(abertura)) return `abertura invade o fecho: ${abertura}`;
+    const repetidas = [...palavras(abertura)].filter((p) => palavras(fecho).has(p));
+    return repetidas.length > 0 ? `repete "${repetidas.join(", ")}": ${abertura} | ${fecho}` : null;
+  }
+
+  it("nenhuma abertura nem o fecho do opt-out promete duração", () => {
+    for (const [motivo, lista] of Object.entries(ABERTURAS)) {
+      for (const a of lista) expect(a, motivo).not.toMatch(DURACAO);
+    }
+    expect(FECHO_DO_OPT_OUT).not.toMatch(DURACAO);
+  });
+
+  it("o que se pausa são as RESPOSTAS automáticas, não 'o modo automático'", () => {
+    // `force_human` só cala a IA: o lembrete de compromisso continua saindo.
+    for (const lista of Object.values(ABERTURAS)) {
+      for (const a of lista) expect(a).not.toMatch(/modo autom/i);
+    }
+  });
+
+  it("toda abertura × todo fecho de todo estado: sem contradição nem repetição", () => {
+    const motivos = MOTIVOS.filter((m) => m !== "suspeita_de_opt_out");
+    for (const m of motivos) {
+      for (const a of ABERTURAS[m]) {
+        for (const f of FECHOS_DE_ATENDIMENTO) expect(conflito(a, f)).toBeNull();
+      }
+    }
+    for (const a of ABERTURAS.suspeita_de_opt_out) {
+      // As aberturas de opt-out dizem "anotado" de propósito (confirmam o
+      // pedido); o que não pode é o fecho repetir palavra delas.
+      const repetidas = [...palavras(a)].filter((p) => palavras(FECHO_DO_OPT_OUT).has(p));
+      expect(repetidas, a).toEqual([]);
+      expect(FECHO_DO_OPT_OUT).not.toMatch(/registr|anot/i);
+    }
+  });
+
+  it("sabotagem: a régua pega as frases da primeira rodada", () => {
+    expect("Daqui em diante seguimos com você por aqui, sem respostas automáticas.").toMatch(DURACAO);
+    expect(
+      conflito(
+        "Sem problema. Desliguei as respostas automáticas e a conversa continua direto com a gente.",
+        "Agora não temos ninguém disponível; deixei sua solicitação anotada.",
+      ),
+    ).not.toBeNull();
+    expect(conflito("Vou verificar isso com atenção para você.", "Fica por aqui que já te respondemos.")).not.toBeNull();
+    expect(
+      conflito("Claro! Já passei sua conversa para o nosso atendimento.", "É só aguardar um instante aqui na conversa."),
+    ).not.toBeNull();
   });
 });
 
