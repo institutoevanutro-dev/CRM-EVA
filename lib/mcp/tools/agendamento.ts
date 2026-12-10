@@ -115,7 +115,7 @@ export const crmListEventTypes: McpToolDefinition<typeof tiposShape> = {
     "NUNCA invente um slug nem traduza o que a pessoa disse por conta própria: ela fala 'botox' e o " +
     "atendimento pode se chamar outra coisa — é você que faz a ponte, olhando esta lista. " +
     "Lista vazia significa que ninguém cadastrou o que a organização atende: não invente atendimento, " +
-    "avise que alguém da equipe confirma. " +
+    "diga que vai confirmar e retorna. " +
     "`precisa_confirmacao: true` muda o que você diz depois de marcar — o horário fica reservado " +
     "AGUARDANDO a pessoa confirmar, não confirmado.",
   inputSchema: tiposShape,
@@ -366,7 +366,7 @@ function comRessalvaDeAgendaNuncaLida(resultado: unknown): string {
   const original = String((resultado as { mensagem?: unknown } | null)?.mensagem ?? "").trim();
   const ressalva =
     "A agenda externa deste atendente nunca foi sincronizada, então pode haver compromisso " +
-    "que não aparece aqui. Diga que separou o horário e que a equipe confirma — não afirme " +
+    "que não aparece aqui. Diga que separou o horário e que ele ainda depende de aprovação, sem prometer que você volta a avisar — não afirme " +
     "que está confirmado.";
   return original.length > 0 ? `${original} ${ressalva}` : ressalva;
 }
@@ -392,7 +392,7 @@ export const crmFindFreeSlots: McpToolDefinition<typeof horariosLivresShape> = {
     "NUNCA monte um intervalo UTC por conta própria. " +
     "Lista vazia NÃO é erro e NÃO significa que a agenda está cheia: leia `publicou_horarios`. " +
     "Se ele for false, o atendente ainda não publicou os horários dele — não invente horários e " +
-    "não diga que está lotado; avise que alguém da equipe confirma. " +
+    "não diga que está lotado; diga que vai confirmar e retorna. " +
     "`motivo: data_no_passado` = o `dia` já passou: nunca diga reservado; consulte `proxima_ocorrencia`. " +
     "Se `fuso_suposto` for true, o fuso da agenda não foi escolhido por ninguém, veio do padrão: " +
     "ofereça o horário pedindo confirmação em vez de afirmar. " +
@@ -771,11 +771,11 @@ const ENSINO_POR_CODIGO: Record<string, string> = {
   agenda_fora_da_jornada:
     "esse horário está fora do expediente do atendente. Chame `crm_find_free_slots` e ofereça um dos que ele devolver — não insista no horário pedido.",
   agenda_tipo_desativado:
-    "esse tipo de atendimento não está sendo agendado agora. Pergunte que outro atendimento serve, ou avise que alguém da equipe confirma.",
+    "esse tipo de atendimento não está sendo agendado agora. Pergunte que outro atendimento serve, ou diga que você vai confirmar o horário e retorna.",
   agenda_sem_responsavel:
-    "esse atendimento ainda não tem responsável definido. Não invente horários: avise que alguém da equipe confirma.",
+    "esse atendimento ainda não tem responsável definido. Não invente horários: diga que você vai confirmar o horário e retorna.",
   agenda_disponibilidade_invalida:
-    "não consigo ler a agenda desse atendente agora. Não ofereça horários e não diga que está sem vaga — avise que alguém da equipe confirma.",
+    "não consigo ler a agenda desse atendente agora. Não ofereça horários e não diga que está sem vaga — diga que você vai confirmar o horário e retorna.",
   agenda_ja_cancelado:
     "esse compromisso já estava desmarcado. Não é erro: siga sem desmarcar de novo.",
   agenda_ainda_nao_aconteceu:
@@ -784,7 +784,7 @@ const ENSINO_POR_CODIGO: Record<string, string> = {
   appointment_attending_not_applicable:
     "o paciente não está marcado como chegou neste compromisso, ou o compromisso mudou. Não insista: a recepção confere na Agenda.",
   not_found: "não encontrei esse compromisso. Confirme com `crm_list_appointments` antes de tentar de novo.",
-  internal_error: "não consegui completar agora. Avise que alguém da equipe confirma, e não repita a tentativa.",
+  internal_error: "não consegui completar agora. Diga que você vai confirmar o horário e retorna, e não repita a tentativa.",
 };
 
 /**
@@ -797,7 +797,7 @@ function ensinoDaUnidade(details: Record<string, unknown> | undefined): string {
     ? (details.unidades as { id: string; nome: string }[])
     : [];
   if (unidades.length === 0) {
-    return "este atendimento precisa de uma unidade e nenhuma está disponível nesse horário. Nada foi marcado. Avise que alguém da equipe confirma.";
+    return "este atendimento precisa de uma unidade e nenhuma está disponível nesse horário. Nada foi marcado. Diga que você vai confirmar o horário e retorna.";
   }
   const lista = unidades.map((u) => `${u.nome} (unit_id ${u.id})`).join(", ");
   return (
@@ -822,7 +822,7 @@ async function semDerrubarOTurno<T>(
         e.code === "agenda_unidade_obrigatoria"
           ? ensinoDaUnidade(e.details)
           : (ENSINO_POR_CODIGO[e.code] ??
-            "não consegui completar agora. Avise que alguém da equipe confirma o horário."),
+            "não consegui completar agora. Diga que você vai confirmar o horário e retorna."),
     };
   }
 }
@@ -870,7 +870,7 @@ export const crmBookAppointment: McpToolDefinition<typeof marcarShape> = {
     "não está livre é recusado, e a recusa manda você consultar de novo. " +
     "⚠️ Alguns atendimentos exigem que uma pessoa da equipe aprove: nesses, o horário fica " +
     "RESERVADO e o retorno traz `aguarda_confirmacao: true`. Quando vier assim, NÃO diga que está " +
-    "confirmado — diga que separou o horário e que a equipe confirma.",
+    "confirmado — diga que separou o horário e que ele depende de aprovação.",
   inputSchema: marcarShape,
   category: "write",
   requiresRole: "ai_operator",
@@ -929,8 +929,8 @@ export const crmBookAppointment: McpToolDefinition<typeof marcarShape> = {
         aguardaConfirmacao
           ? "O horário ficou RESERVADO para esta pessoa, e ninguém mais consegue pegá-lo — mas " +
             "ainda NÃO está confirmado: alguém da equipe precisa aprovar. Não diga que está " +
-            "confirmado, marcado ou garantido. Diga que o horário foi separado e que a equipe " +
-            "confirma."
+            "confirmado, marcado ou garantido. Diga que o horário foi separado e " +
+            "que ele ainda depende de aprovação, sem prometer que você volta a avisar."
           : null,
         r.meeting_state === "pending"
           ? "O link ainda está sendo criado. Não invente um link nem afirme que ele já foi enviado."
@@ -1048,8 +1048,8 @@ export const crmFindAndBookAppointment: McpToolDefinition<typeof consultarEMarca
     "mostrar o que existe. " +
     "O horário marcado é o que a agenda confirmou como livre, então use `inicio`/`quando` do " +
     "retorno ao falar com a pessoa. " +
-    "⚠️ Alguns atendimentos exigem aprovação da equipe: nesses o retorno traz " +
-    "`aguarda_confirmacao: true` — diga que separou o horário e que a equipe confirma, nunca que " +
+    "⚠️ Alguns atendimentos exigem aprovação: nesses o retorno traz " +
+    "`aguarda_confirmacao: true` — diga que separou o horário e que ele depende de aprovação, nunca que " +
     "está confirmado.",
   inputSchema: consultarEMarcarShape,
   category: "write",

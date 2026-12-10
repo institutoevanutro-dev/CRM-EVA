@@ -60,7 +60,7 @@ import type { JornadaDaAgenda } from "./horarios-livres";
  */
 export const RECUSA_PARA_O_CLIENTE =
   "Os horários de atendimento ainda não estão disponíveis. Não ofereça horários " +
-  "e não diga que está lotado — avise que alguém da equipe confirma o horário.";
+  "e não diga que está lotado — diga que você vai confirmar o horário e retorna.";
 
 export type LeituraDaJornada =
   | {

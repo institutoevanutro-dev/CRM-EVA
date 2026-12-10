@@ -66,7 +66,7 @@ describe("o bloco residente de autoria", () => {
     expect(AUTORIA_SYSTEM_BLOCK).toContain("Está lá: confirme.");
     expect(AUTORIA_SYSTEM_BLOCK).toContain("não calcule com o valor");
     expect(AUTORIA_SYSTEM_BLOCK).toContain("sem acusar");
-    expect(AUTORIA_SYSTEM_BLOCK).toContain("ofereça confirmar com a equipe");
+    expect(AUTORIA_SYSTEM_BLOCK).toContain("ofereça conferir e retornar");
   });
 
   it("entra no system de todo agente, fora de qualquer condição", () => {

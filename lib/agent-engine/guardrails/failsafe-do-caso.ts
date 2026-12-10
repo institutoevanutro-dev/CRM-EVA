@@ -18,7 +18,9 @@
  *      ("atendente", "recepção", "doutora"...), pedido de ajuda, reclamação, ou
  *      URGÊNCIA/SINTOMA (`detectUrgencySignal` + vocabulário clínico abaixo);
  *   2. a candidata promete ENVOLVER alguém da equipe (`detectHumanHandoffPromise`,
- *      família da AÇÃO). Só "a equipe vai te responder depois" fica de fora.
+ *      família da AÇÃO). Só "a equipe vai te responder depois" fica de fora;
+ *   3. a candidata promete, na 1ª pessoa, CONFERIR e voltar ("vou confirmar o horário e
+ *      te retorno", `detectarPromessaDeConferirEVoltar`): quem confere é uma pessoa.
  *
  * Conservador de propósito (clínica médica): o item 1 é mais largo que o upstream
  * (urgência, sintoma, reclamação, ajuda). Os dois erros não custam o mesmo: um aviso
@@ -30,7 +32,7 @@ import { detectHumanHandoffRequest } from '../agent/human-handoff';
 import { matchesHandoffKeyword } from '../agent/agent-config';
 import { semACitacao } from '../agent/citacao-da-bolha';
 
-import { detectHumanHandoffPromise } from './human-promise';
+import { detectHumanHandoffPromise, detectarPromessaDeConferirEVoltar } from './human-promise';
 import { detectUrgencySignal } from './sinal-de-urgencia';
 
 export interface MensagemDaConversaParaFailsafe {
@@ -95,7 +97,7 @@ export function deveAbrirCasoDoFailsafe(entrada: EntradaDoFailsafeDoCaso): boole
   ) {
     return true;
   }
-  return detectHumanHandoffPromise(entrada.corpo, alvos);
+  return detectHumanHandoffPromise(entrada.corpo, alvos) || detectarPromessaDeConferirEVoltar(entrada.corpo);
 }
 
 /**

@@ -313,10 +313,10 @@ export async function openCase(
         row?.existing_status === 'awaiting_lead'
           ? `já existe um caso deste assunto (case_id: ${row.existing_id}) esperando uma informação do cliente; ` +
             'nenhum caso novo foi aberto. Se a mensagem do cliente traz essa informação, chame provide_case_update ' +
-            'com este case_id. Não prometa ao cliente que a equipe vai verificar sem isso. Se a pendência não pode ' +
+            'com este case_id. Não prometa ao cliente que você ou a equipe vai verificar sem isso. Se a pendência não pode ' +
             'ficar sem dono, chame request_human_handoff (se disponível) ANTES de escrever ao cliente: o sistema ' +
             'avisa o cliente sozinho.'
-          : 'o caso não foi aberto. Não prometa ao cliente que a equipe vai verificar. Se a pendência não pode ' +
+          : 'o caso não foi aberto. Não prometa ao cliente que você ou a equipe vai verificar. Se a pendência não pode ' +
             'ficar sem dono, chame request_human_handoff (se disponível) ANTES de escrever ao cliente: o sistema ' +
             'avisa o cliente sozinho.',
     },
