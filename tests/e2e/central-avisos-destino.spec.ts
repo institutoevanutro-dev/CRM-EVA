@@ -77,6 +77,9 @@ test.beforeAll(async () => {
     ["Orçamento para revisar", "budget_warning", "ai_budget", orgs[0]],
     ["Modelo do canal mudou", "channel_template_review", null, null],
   ]) await insert("agent_inbox_items", { organization_id: orgs[0], kind, severity: "warn", title, ref_kind, ref_id });
+  // O aviso que o BANCO escreve, pela função que o roteador chama: a Central mostra o corpo como foi gravado.
+  const aviso = await db.rpc("fn_routing_unassigned_notice", { p_org: orgs[0], p_conversation: conversations[1], p_reason: "no_eligible" });
+  if (aviso.error) throw aviso.error;
 });
 test.afterAll(async () => {
   // As páginas/contextos de cada teste já foram fechados pelo runner.
@@ -146,6 +149,7 @@ test("agent abre contexto, volta ainda aberto, resolve e reabre; RLS e menu ocul
 
 for (const role of ["manager", "admin"]) test(`${role}: destinos conforme papel efetivo`, async ({ page }) => {
   test.setTimeout(120_000); await login(page, role); await central(page);
+  await expect(row(page, "Uma conversa aguarda um responsável")).toContainText("Configurações › Distribuição de atendimento e a disponibilidade da equipe");
   await expect(row(page, "Conversa outro atendente").getByRole("link")).toBeVisible();
   await expect(row(page, "Conversa outra organização").getByRole("link")).toHaveCount(0);
   await row(page, "Orçamento para revisar").getByRole("link", { name: "Abrir uso de IA" }).click();

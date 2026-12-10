@@ -109,7 +109,7 @@ export function corpoDoBloqueio(gastoCents: number, tetoCents: number): string {
     'e você escolheu que a IA parasse ao chegar nele. ' +
     'As conversas que estavam sendo atendidas foram para a FILA DE ATENDIMENTO HUMANO — ' +
     'ninguém ficou sem próximo passo, mas alguém precisa responder. ' +
-    'Aumentar o limite ou desligar a parada em Análise › Assistente em números › Uso de IA (cartão "Orçamento mensal de IA") evita paradas NOVAS; ' +
+    'Aumentar o limite ou desligar a parada em Análise › Assistente em números › Uso de IA, no cartão “Orçamento mensal de IA”, evita paradas NOVAS; ' +
     'cada conversa já parada volta ao automático pelo botão "Devolver ao automático" ' +
     'no cabeçalho dela.'
   );
