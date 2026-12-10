@@ -1,11 +1,11 @@
-import fs from "node:fs";
-import path from "node:path";
 import { describe, expect, it } from "vitest";
 
 import type { Capitulo, Guia, Passo } from "@/app/app/guia/conteudo";
 import { GUIA_ES } from "@/app/app/guia/conteudo-es";
 import { GUIA_PT } from "@/app/app/guia/conteudo-pt";
 import { traduzir } from "@/lib/i18n/dicionario";
+
+import { linhasSemComentario } from "./helpers/varrer-codigo";
 
 /**
  * O Guia do CRM (/app/guia) cita rótulos da tela em `**negrito**`. Quando um
@@ -17,8 +17,8 @@ import { traduzir } from "@/lib/i18n/dicionario";
  * Texto entre «aspas» não é conferido: é citação livre.
  */
 
-const RAIZ = process.cwd();
-const FORA = ["lib/i18n", "app/app/guia", "app/design", "app/vitrine-agenda"];
+/** Fora da conta: o dicionário (provaria qualquer rótulo), o próprio guia e as vitrines. */
+const FORA = /^(?:lib\/i18n\/|app\/app\/guia\/|app\/design\/|app\/vitrine-agenda\/)/;
 
 /**
  * Rótulos que a tela mostra em português também para quem usa o CRM em espanhol,
@@ -29,24 +29,19 @@ const A_TELA_NAO_TRADUZ = new Set([
   "Criar lead", // components/kanban/NewLeadDialog.tsx
 ]);
 
+/**
+ * O código de produção sem comentários (`linhasSemComentario`): rótulo que só
+ * sobrou num comentário depois de um rename não conta como "existe na tela".
+ */
 let cache: string | undefined;
-const codigo = () => (cache ??= fontes().join("\n"));
-
-function fontes(): string[] {
-  const out: string[] = [];
-  const anda = (dir: string) => {
-    for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
-      if (e.name === "node_modules" || e.name.startsWith(".")) continue;
-      const p = path.join(dir, e.name);
-      if (e.isDirectory()) {
-        if (!FORA.includes(path.relative(RAIZ, p))) anda(p);
-      } else if (/\.tsx?$/.test(e.name) && !/\.test\.tsx?$/.test(e.name)) {
-        out.push(fs.readFileSync(p, "utf8"));
-      }
-    }
-  };
-  for (const d of ["app", "components", "lib", "hooks"]) anda(path.join(RAIZ, d));
-  return out;
+function codigo(): string {
+  if (cache === undefined) {
+    const linhas = linhasSemComentario(["app", "components", "lib", "hooks"]);
+    // Controle positivo: varredura vazia também não acharia rótulo nenhum.
+    expect(linhas.some((l) => l.onde.startsWith("lib/navigation/catalogo.ts:"))).toBe(true);
+    cache = linhas.filter((l) => !FORA.test(l.onde)).map((l) => l.texto).join("\n");
+  }
+  return cache;
 }
 
 const negritos = (s: string) => [...s.matchAll(/\*\*(.+?)\*\*/g)].map((m) => m[1] ?? "");

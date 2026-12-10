@@ -19,7 +19,7 @@ export const GUIA_PT: Guia = {
     quemPode: "Quem pode",
     quemFaz: { sistema: "O sistema faz sozinho", equipe: "Alguém da equipe faz", paciente: "O paciente faz" },
     verCapitulo: "Capítulo",
-    conferido: "Conferido com a versão 6.5.0 do CRM. Os nomes de funis, etapas, agentes e assuntos que aparecem na sua tela são os que a sua clínica cadastrou.",
+    conferido: "Conferido com a versão 6.5.1 do CRM. Os nomes de funis, etapas, agentes e assuntos que aparecem na sua tela são os que a sua clínica cadastrou.",
   },
   capitulos: [
     {
@@ -104,7 +104,6 @@ export const GUIA_PT: Guia = {
             { termo: "Caso", texto: "Pedido da assistente para alguém da equipe resolver algo, enquanto ela continua conversando." },
             { termo: "Central de avisos", texto: "A lista do que precisa de uma pessoa. Fica em **Pendências** e no sino do topo." },
             { termo: "Assumir / Devolver ao automático", texto: "Tirar a assistente de uma conversa para uma pessoa atender / deixar a assistente voltar." },
-            { termo: "Inbox", texto: "Outro nome da lista de Conversas. **Ocultar do Inbox** tira a pessoa dessa lista." },
             { termo: "Rascunho e Publicar", texto: "Rascunho é uma mudança guardada que ainda não vale. Publicar faz a mudança valer para os pacientes." },
             { termo: "QR code", texto: "O quadrado de pontos que a câmera do celular da clínica lê para ligar o WhatsApp ao CRM." },
             { termo: "LGPD", texto: "A lei de proteção de dados. O paciente pode pedir uma cópia dos dados dele ou que sejam apagados." },
@@ -374,11 +373,11 @@ export const GUIA_PT: Guia = {
           titulo: "Tirar da lista quem não é paciente",
           quem: "Atendente ou acima. Trazer de volta: Gerente ou acima.",
           paraQueServe: "esconder contatos pessoais ou de fornecedores das conversas e das contagens.",
-          ondeClicar: "⋯ › **Ocultar do Inbox**",
-          passos: ["Abra a conversa da pessoa.", "Clique ⋯ › **Ocultar do Inbox** e confirme."],
+          ondeClicar: "⋯ › **Ocultar das Conversas**",
+          passos: ["Abra a conversa da pessoa.", "Clique ⋯ › **Ocultar das Conversas** e confirme."],
           depois:
             "a pessoa sai da lista, a assistente não responde e nenhuma mensagem automática sai para ela. Nada é apagado.",
-          cuidado: "só um gerente traz de volta, em **Mais** › **Ocultos** › **Mostrar no Inbox**.",
+          cuidado: "só um gerente traz de volta, em **Conversas** › **Mais** › **Ocultos** › **Mostrar nas Conversas**.",
         },
       ],
     },
@@ -557,7 +556,7 @@ export const GUIA_PT: Guia = {
           paraQueServe: "ver o histórico do paciente no funil, anotar o próximo passo ou criar um card à mão.",
           ondeClicar: "clique no card (abre a ficha à direita). Para criar: botão de novo card no topo do quadro",
           passos: [
-            "Abrir: clique no card. A ficha mostra **Abrir conversa no Inbox**, **Dados do negócio**, **Tarefas** e **Linha do tempo**.",
+            "Abrir: clique no card. A ficha mostra **Abrir na tela de Conversas**, **Dados do negócio**, **Tarefas** e **Linha do tempo**.",
             "Editar: mude valor, etiquetas ou campos em **Dados do negócio** e clique **Salvar**.",
             "Trocar o dono: ⋯ › **Responsável** › pessoa, agente ou **Sem responsável**.",
             "Criar: clique no botão de novo card (o nome muda conforme o funil), escolha o contato, a etapa e clique **Criar lead**.",
@@ -961,7 +960,7 @@ export const GUIA_PT: Guia = {
             "Abas: **Visão geral**, **Linha do tempo**, **Financeiro** (Gerente ou acima) e **LGPD** (Administrador).",
           ],
           depois:
-            "os selos no topo mostram a situação: **Bloqueado**, **Sempre atendimento humano**, **Oculto do Inbox**, **Anonimizado**. Na lista de Contatos, o selo **Cliente** marca quem já é cliente.",
+            "os selos no topo mostram a situação: **Bloqueado**, **Sempre atendimento humano**, **Oculto das Conversas**, **Anonimizado**. Na lista de Contatos, o selo **Cliente** marca quem já é cliente.",
         },
         {
           id: "criar",
@@ -1104,9 +1103,9 @@ export const GUIA_PT: Guia = {
           titulo: "Acompanhar o gasto da IA",
           quem: "Ver: Gerente ou acima. Mudar o limite: Administrador.",
           paraQueServe: "saber quanto a IA custou no mês e o que acontece no limite.",
-          ondeClicar: "**Análise** › **Assistente em números** › aba **Uso e orçamento**",
+          ondeClicar: "**Análise** › **Assistente em números** › aba **Uso de IA**",
           passos: [
-            "Veja o cartão de orçamento: quanto já foi gasto no mês (em dólar) e o percentual do limite.",
+            "Veja o cartão **Orçamento mensal de IA**: quanto já foi gasto no mês (em dólar) e o percentual do limite.",
             "Veja **Passaram para uma pessoa**: quanto mais alto, mais a IA precisou de ajuda.",
             "Administrador: clique **Editar limite** e escolha **Só acompanhar**, avisar ao passar de um percentual, ou parar a IA ao chegar no limite. A parada só vale 72 horas depois de salvar; para valer já, marque **Começar a valer agora, sem esperar as 72 horas**.",
           ],
