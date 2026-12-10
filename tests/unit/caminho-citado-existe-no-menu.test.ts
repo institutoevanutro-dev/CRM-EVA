@@ -133,10 +133,11 @@ describe("o caminho que a frase manda seguir existe no menu", () => {
     expect(sobras).toEqual([]);
   });
 
-  // O cartão não está em registro nenhum (ver "O que este arquivo NÃO confere"): o que se cobra é a forma única.
+  // O cartão não está em registro nenhum (ver "O que este arquivo NÃO confere"): o que se cobra é a forma única
+  // na frase que chega a ele pelo caminho. Citar o cartão sozinho ("Veja o cartão …", no guia) fica livre.
   it("o cartão do orçamento de IA é citado de um jeito só", () => {
     const citacoes = linhasSemComentario(["app", "components", "lib", "hooks", "workers", "scripts"]).filter((l) =>
-      /cartão\P{L}{1,3}Orçamento mensal de IA/u.test(l.texto),
+      /Uso de IA\P{L}{1,3}(?:no )?cartão\P{L}{1,3}Orçamento mensal de IA/u.test(l.texto),
     );
     expect(citacoes.length).toBeGreaterThan(2);
     expect(citacoes.filter((l) => !l.texto.includes(", no cartão “Orçamento mensal de IA”")).map((l) => l.onde)).toEqual([]);
