@@ -284,6 +284,56 @@ function avaliar(
   return escolher(buildPatterns(extendedTarget)).some((re) => re.test(text));
 }
 
+/**
+ * PROMESSA DE CONFERIR E VOLTAR, na 1ª pessoa: "Vou confirmar o horário e te retorno",
+ * "Vou verificar aqui e já te confirmo", "Deixa eu dar uma olhada e te falo".
+ *
+ * A assistente fala como a clínica (pedido do dono, 07/12/2026: nada de "a equipe" como
+ * terceiro). Mas quando a agenda falha ou o pedido não é dela, quem confere de verdade é
+ * uma pessoa — e sem alvo humano na frase o `detectHumanPromise` não vê nada: a promessa
+ * saía sem caso e o paciente esperava um retorno que ninguém ia dar. Quem lê este sinal é o
+ * `casePromiseGate` (como o léxico de humano) e o fail-safe do caso.
+ *
+ * Estreita de propósito, porque o fail-safe abre caso na 2ª insistência:
+ *   - o verbo de conferir é INFINITIVO na 1ª pessoa do futuro ("vou/vamos/deixa eu ...
+ *     confirmar"): "vou reservar a consulta" e "vou fazer seu check-in" não casam;
+ *   - verbo e retorno ficam na MESMA frase, ou o retorno abre a frase seguinte ("Vou
+ *     verificar aqui. Já te retorno."). "Vou confirmar sua consulta. Qualquer coisa, te
+ *     aviso!" não casa;
+ *   - o retorno vem colado ao conector ("e (já) te retorno/confirmo/aviso/falo/digo",
+ *     "e retorno", "e te dou um retorno");
+ *   - o retorno CONDICIONAL ("te aviso se surgir vaga") e o lembrete ("te aviso na
+ *     véspera") ficam de fora: são do follow-up, não de uma pessoa; a resposta que vem na
+ *     própria mensagem ("e te confirmo: é quinta às 14h", "e te confirmo que sim") também;
+ *   - "consulta e retorno" é o substantivo, e "ver você na consulta" é o paciente.
+ * A promessa de conferir a AGENDA sem ter chamado a ferramenta é do `agendaStallGate`; o
+ * `casePromiseGate` cede a ele (ver lá).
+ */
+const PROMESSA_DE_CONFERIR_E_VOLTAR = new RegExp(
+  String.raw`\b(?:vou|vamos|irei|iremos|deixa eu|deixe eu|deixa-me|deixe-me)\b[^.!?\n]{0,12}?` +
+    String.raw`\b(?:verificar|confirmar|conferir|checar|consultar|olhar|ver|dar uma (?:olhada|conferida|checada|verificada))\b` +
+    // Quem se vê é o paciente, na consulta: não é conferir nada por ele.
+    String.raw`(?!\s+(?:voce|vc|te)\b)` +
+    String.raw`(?:(?!\bna consulta\b|\bno consultorio\b|\bpessoalmente\b)[^.!?\n]){0,60}?(?:\be\b|[,;.!])\s*` +
+    String.raw`(?:(?:ja ja|ja|logo)\s+)?` +
+    String.raw`(?:(?:te|lhe)\s+(?:retorno|retornamos|confirmo|confirmamos|aviso|avisamos|falo|falamos|digo|respondo|respondemos|dou (?:um )?retorno|damos (?:um )?retorno)` +
+    // "retorno" sem pronome é também o substantivo ("consulta e retorno"): só vale fechando
+    // a frase ou seguido de um quando curto.
+    String.raw`|(?<!consultas? e )retorno(?=\s*(?:$|[.!?\n,;]|em seguida|em breve|para voce|pra voce|aqui|hoje|ja\b|logo\b))` +
+    String.raw`|retornamos|dou (?:um )?retorno|damos (?:um )?retorno)\b` +
+    String.raw`(?!\s*,?\s*(?:se|caso|que)\b)` +
+    // A resposta vem na própria mensagem ("Deixa eu ver e te confirmo: é quinta às 14h").
+    String.raw`(?![^.!?\n]*:)` +
+    String.raw`(?![^.!?\n]*\b(?:na vespera|no dia d[ao]|um dia antes|qualquer (?:coisa|mudanca|novidade|imprevisto))\b)`,
+);
+
+export function detectarPromessaDeConferirEVoltar(body: string): boolean {
+  if (body.trim() === "") return false;
+  const text = normalize(body);
+  if (soPedeConsentimento(text)) return false;
+  return PROMESSA_DE_CONFERIR_E_VOLTAR.test(text);
+}
+
 /** Detecta promessa da IA de agir depois sem execução agendada que sustente a fala. */
 export function detectUnscheduledFollowUpPromise(body: string): boolean {
   if (body.trim() === '') return false;

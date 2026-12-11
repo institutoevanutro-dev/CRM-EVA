@@ -202,7 +202,7 @@ const DIA = 86_400_000;
 const MINUTO = 60_000;
 
 const NAO_OFERECA =
-  "Não ofereça horários e não diga que está sem vaga — avise que alguém da equipe confirma o horário.";
+  "Não ofereça horários e não diga que está sem vaga — diga que você vai confirmar o horário e retorna.";
 
 export async function horariosLivresDaOrg(
   supabase: SupabaseClient,
@@ -808,7 +808,7 @@ export async function listaAgendamentos(
         ok: false,
         codigo: "erro_interno",
         motivoParaOperador: error.message,
-        motivoParaCliente: "Não consegui consultar os compromissos agora. Avise que alguém da equipe confirma.",
+        motivoParaCliente: "Não consegui consultar os compromissos agora. Diga que você vai conferir e retorna.",
       };
     }
     idsPorLead = (data ?? []).map((l) => String(l.target_id));
@@ -844,7 +844,7 @@ export async function listaAgendamentos(
             "use `contact_id`.",
           motivoParaCliente:
             "Não consegui confirmar a agenda dessa pessoa agora. NÃO diga que ela não tem nada " +
-            "marcado — diga que vai confirmar com a equipe.",
+            "marcado — diga que vai confirmar e retorna.",
         };
       }
       // Lead de verdade, sem nenhum vínculo: "nada marcado" é a resposta certa.
@@ -908,7 +908,7 @@ export async function listaAgendamentos(
       ok: false,
       codigo: "erro_interno",
       motivoParaOperador: error.message,
-      motivoParaCliente: "Não consegui consultar os compromissos agora. Avise que alguém da equipe confirma.",
+      motivoParaCliente: "Não consegui consultar os compromissos agora. Diga que você vai conferir e retorna.",
     };
   }
 
