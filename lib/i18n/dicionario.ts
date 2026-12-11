@@ -4598,6 +4598,9 @@ export const DICIONARIO: Traducoes = {
   "O contato foi ocultado das Conversas pela equipe: automação não escreve para ele.": {
     es: "El contacto fue ocultado de Conversaciones por el equipo: la automatización no le escribe.",
   },
+  "O negócio mais recente do contato está numa etapa de perda (perdido ou desqualificado): automação não escreve para ele.": {
+    es: "El negocio más reciente del contacto está en una etapa de pérdida (perdido o descalificado): la automatización no le escribe.",
+  },
   "O contato não tem telefone cadastrado.": { es: "El contacto no tiene teléfono registrado." },
   "O contato tem horário marcado na agenda; esta automação foi configurada para não enviar quando isso acontece.": {
     es: "El contacto tiene horario reservado en la agenda; esta automatización está configurada para no enviar cuando ocurre.",
