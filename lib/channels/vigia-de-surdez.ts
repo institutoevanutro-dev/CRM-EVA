@@ -350,7 +350,7 @@ export function avisoDeSurdez(a: {
   return {
     title: `WhatsApp "${a.apelido}${TITULO_DO_REINICIO}`,
     body: a.falhou
-      ? `Reconecte em Configurações › Conexões: o CRM tentou reiniciar a conexão sozinho ${reinicio} e não conseguiu. Nenhuma mensagem chegou desde a queda, ${queda}.`
+      ? `Um administrador pode reconectar em Configurações › Conexões: o CRM tentou reiniciar a conexão sozinho ${reinicio} e não conseguiu. Nenhuma mensagem chegou desde a queda, ${queda}.`
       : `O CRM reiniciou a conexão sozinho ${reinicio}, sem deslogar o número. Nenhuma mensagem tinha chegado desde a queda, ${queda}. Tentativa ${a.tentativa} de ${a.maximo}: você recebe outro aviso quando as mensagens voltarem, ou se for preciso reconectar.`,
   };
 }
@@ -387,6 +387,6 @@ export function avisoDeSurdezSemEfeito(a: {
         : `Nada chegou desde a queda, ${queda}, e o CRM não reiniciou desta vez porque já fez ${reinicios(a.recentes)} nas últimas ${Math.round(a.teto.janelaMs / HORA_MS)} h.`;
   return {
     title: `WhatsApp "${a.apelido}${TITULO_SEM_EFEITO}`,
-    body: `Se alguém mandou mensagem e ela não apareceu no CRM, reconecte em Configurações › Conexões: pode ser preciso ler o QR de novo no celular. ${porque} Se for só falta de movimento, pode fechar este aviso.`,
+    body: `Se uma mensagem não apareceu no CRM, um administrador pode reconectar em Configurações › Conexões, talvez lendo o QR de novo no celular. ${porque} Se for só falta de movimento, pode fechar este aviso.`,
   };
 }

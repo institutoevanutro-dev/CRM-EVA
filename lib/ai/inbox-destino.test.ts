@@ -79,6 +79,16 @@ describe("destinos da Central", () => {
       expect(items.map(i => i.destination.estado)).toEqual(Array(2).fill(role === "agent" ? "sem_permissao" : "disponivel"));
     }
   });
+  // O corpo do aviso diz "um administrador pode aumentar o limite": o gerente abre Uso de IA, mas não muda o teto.
+  it("agent sem acesso ao orçamento é mandado a quem administra, não ao gestor", async () => {
+    const [item] = await resolverDestinosDosAvisos(leitor().client, ORG, "agent", [aviso("budget_warning", "ai_budget", ORG)]);
+    expect(item?.destination).toMatchObject({ estado: "sem_permissao", orientacao: "Peça a quem administra para revisar este contexto." });
+  });
+  // O gerente abre Provedores, mas trocar provedor e credencial é do administrador (achado na prova de tela).
+  it("agent sem acesso a Provedores é mandado a quem administra, não ao gestor (mídia não lida)", async () => {
+    const [item] = await resolverDestinosDosAvisos(leitor().client, ORG, "agent", [aviso("midia_nao_lida", null, null)]);
+    expect(item?.destination).toMatchObject({ estado: "sem_permissao", orientacao: "Peça a quem administra para revisar este contexto." });
+  });
   it.each([null, "not-a-uuid", missing])("ref %s não vira URL", async id => {
     const [item] = await resolverDestinosDosAvisos(leitor().client, ORG, "agent", [aviso("handoff", "conversation", id)]);
     expect(item?.destination.estado).toBe("indisponivel"); expect(item?.destination).not.toHaveProperty("href");

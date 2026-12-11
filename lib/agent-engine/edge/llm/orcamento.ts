@@ -66,10 +66,10 @@ export type ModoDeOrcamento = 'off' | 'avisar' | 'bloquear';
  * `warn` vs `critical` é deliberado: o aviso diz que o gasto passou do ponto que
  * a pessoa escolheu e a IA CONTINUA respondendo; a parada diz que algo parou.
  */
-export const AVISO_TITULO = 'O gasto de IA passou do aviso que você definiu';
+export const AVISO_TITULO = 'O gasto de IA passou do aviso definido';
 export const AVISO_CORPO =
   'A IA continua respondendo normalmente — isto é o aviso, não a parada. ' +
-  'Veja quanto já foi gasto e ajuste o limite em Análise › Assistente em números › Uso de IA, no cartão “Orçamento mensal de IA”.';
+  'O gasto aparece em Análise › Assistente em números › Uso de IA, no cartão “Orçamento mensal de IA”, onde um administrador pode ajustar o limite.';
 export const BLOQUEIO_TITULO = 'O limite de gasto com IA foi atingido';
 
 /**
@@ -106,10 +106,10 @@ export function corpoDoBloqueio(gastoCents: number, tetoCents: number): string {
   const pct = tetoCents > 0 ? Math.round((gastoCents / tetoCents) * 100) : 0;
   return (
     `O gasto de IA deste mês chegou a ${emDolares(gastoCents)} de um limite de ${emDolares(tetoCents)} (${pct}%), ` +
-    'e você escolheu que a IA parasse ao chegar nele. ' +
+    'e a IA estava configurada para parar ao chegar nele. ' +
     'As conversas que estavam sendo atendidas foram para a FILA DE ATENDIMENTO HUMANO — ' +
     'ninguém ficou sem próximo passo, mas alguém precisa responder. ' +
-    'Aumentar o limite ou desligar a parada em Análise › Assistente em números › Uso de IA, no cartão “Orçamento mensal de IA”, evita paradas NOVAS; ' +
+    'Um administrador pode aumentar o limite ou desligar a parada em Análise › Assistente em números › Uso de IA, no cartão “Orçamento mensal de IA”: isso evita paradas NOVAS; ' +
     'cada conversa já parada volta ao automático pelo botão "Devolver ao automático" ' +
     'no cabeçalho dela.'
   );

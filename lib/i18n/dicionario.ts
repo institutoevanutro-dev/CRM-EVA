@@ -648,8 +648,8 @@ export const DICIONARIO: Traducoes = {
   "Enviando resposta aprovada…": { es: "Enviando respuesta aprobada…" },
   "Resposta aprovada enviada": { es: "Respuesta aprobada enviada" },
   "Sugestão rejeitada": { es: "Sugerencia rechazada" },
-  "Nenhum agente publicado atende este canal. Publique uma versão do agente em Assistente › Agentes.": {
-    es: "Ningún agente publicado atiende este canal. Publica una versión del agente en Asistente › Agentes.",
+  "Nenhum agente publicado atende este canal. Um administrador pode publicar uma versão do agente em Assistente › Agentes.": {
+    es: "Ningún agente publicado atiende este canal. Un administrador puede publicar una versión del agente en Asistente › Agentes.",
   },
   "Não dá para sugerir nesta conversa: o contato pediu para não receber mensagens, foi anonimizado, ou o histórico não pôde ser lido.":
     {
@@ -745,7 +745,7 @@ export const DICIONARIO: Traducoes = {
   "Detalhes para suporte": { es: "Detalles para soporte" },
   "Copiar detalhes": { es: "Copiar detalles" },
   "Conversa aguardando responsável": { es: "Conversación esperando responsable" },
-  "Confira os responsáveis em Configurações › Distribuição de atendimento.": { es: "Revisa los responsables en Configuración › Distribución de atención." },
+  "Um gerente pode conferir os responsáveis em Configurações › Distribuição de atendimento.": { es: "Un gerente puede revisar los responsables en Configuración › Distribución de atención." },
 
   "Suas agendas Google": { es: "Tus calendarios de Google" },
   "Escolha quais agendas ocupam seus horários e onde publicar novos compromissos. Os já publicados permanecem na agenda original.": { es: "Elige qué calendarios ocupan tus horarios y dónde publicar nuevas citas. Las ya publicadas permanecen en el calendario original." },
@@ -927,7 +927,7 @@ export const DICIONARIO: Traducoes = {
   "Peça a quem administra para revisar a conexão do WhatsApp.": { es: "Pide a quien administra que revise la conexión de WhatsApp." },
   "Confira o motivo deste aviso com quem administra antes de tentar a operação novamente.": { es: "Revisa el motivo de este aviso con quien administra antes de intentar la operación de nuevo." },
   "Peça a quem administra para conferir o processamento descrito neste aviso.": { es: "Pide a quien administra que revise el procesamiento descrito en este aviso." },
-  "Peça ao gestor para revisar o limite e o uso de IA.": { es: "Pide al responsable que revise el límite y el uso de IA." },
+  "Peça a quem administra para revisar o limite e o uso de IA.": { es: "Pide a quien administra que revise el límite y el uso de IA." },
   "Confira o atendimento descrito e combine quem assume o próximo passo.": { es: "Revisa la atención descrita y acuerda quién asume el siguiente paso." },
   "Na evolução do assistente, confira as propostas disponíveis. Este aviso não identifica uma proposta específica.": { es: "En la evolución del asistente, revisa las propuestas disponibles. Este aviso no identifica una propuesta específica." },
   "Na evolução do assistente, confira a avaliação de qualidade. Este aviso não identifica uma avaliação específica.": { es: "En la evolución del asistente, revisa la evaluación de calidad. Este aviso no identifica una evaluación específica." },
@@ -938,7 +938,7 @@ export const DICIONARIO: Traducoes = {
   "Revise no Radar se ainda cabe retomar os negócios indicados.": { es: "Revisa en el Radar si todavía corresponde retomar los negocios indicados." },
   "Peça ao gestor para revisar as ferramentas habilitadas para o assistente deste atendimento.": { es: "Pide al responsable que revise las herramientas habilitadas para el asistente de esta atención." },
   "Confira a resposta que não chegou antes de decidir se precisa enviar novamente.": { es: "Revisa la respuesta que no llegó antes de decidir si debes enviarla de nuevo." },
-  "Peça ao gestor para revisar o provedor e as credenciais de leitura de fotos e áudios.": { es: "Pide al responsable que revise el proveedor y las credenciales para leer fotos y audios." },
+  "Peça a quem administra para revisar o provedor e as credenciais de leitura de fotos e áudios.": { es: "Pide a quien administra que revise el proveedor y las credenciales para leer fotos y audios." },
   "Confira os modelos na conexão WhatsApp via Parceiro. Este aviso não identifica um modelo específico.": { es: "Revisa las plantillas en la conexión de WhatsApp vía Socio. Este aviso no identifica una plantilla específica." },
   "Peça a quem administra para revisar a situação do número nas conexões.": { es: "Pide a quien administra que revise la situación del número en las conexiones." },
   "Confira o compromisso descrito e defina quem fica responsável.": { es: "Revisa el compromiso descrito y define quién se hace responsable." },
@@ -1642,9 +1642,9 @@ export const DICIONARIO: Traducoes = {
   "Escolha por qual número de WhatsApp ele atende.": {
     es: "Elige por cuál número de WhatsApp atiende.",
   },
-  "Escolha por qual número de WhatsApp ele atende. O rascunho está salvo; conecte um número em Configurações › Conexões e volte aqui para publicar.":
+  "Escolha por qual número de WhatsApp ele atende. O rascunho está salvo; um administrador pode conectar um número em Configurações › Conexões. Depois, volte aqui para publicar.":
     {
-      es: "Elige por cuál número de WhatsApp atiende. El borrador está guardado; conecta un número en Configuración › Conexiones y vuelve aquí para publicar.",
+      es: "Elige por cuál número de WhatsApp atiende. El borrador está guardado; un administrador puede conectar un número en Configuración › Conexiones. Después, vuelve aquí para publicar.",
     },
   "Nenhum número conectado ainda — o rascunho salva sem ele.": {
     es: "Ningún número conectado todavía — el borrador se guarda sin él.",
@@ -2900,9 +2900,9 @@ export const DICIONARIO: Traducoes = {
   "Modelo do classificador": { es: "Modelo del clasificador" },
   "Automático — usa o provedor da organização": { es: "Automático — usa el proveedor de la organización" },
   "chave desta instalação": { es: "clave de esta instalación" },
-  "Nenhuma chave de IA utilizável nesta organização — cadastre uma em Configurações › Chaves de acesso à IA para poder escolher o modelo.":
+  "Nenhuma chave de IA utilizável nesta organização — um administrador pode cadastrar uma em Configurações › Chaves de acesso à IA para o modelo poder ser escolhido.":
     {
-      es: "No hay ninguna clave de IA utilizable en esta organización — registra una en Configuración › Claves de acceso a la IA para poder elegir el modelo.",
+      es: "No hay ninguna clave de IA utilizable en esta organización — un administrador puede registrar una en Configuración › Claves de acceso a la IA para que se pueda elegir el modelo.",
     },
   "Só aparecem modelos de provedores com chave cadastrada aqui. Se a conta do provedor estiver sem crédito, a identificação falha e tudo cai no fallback.":
     {
@@ -3673,20 +3673,20 @@ export const DICIONARIO: Traducoes = {
   "O provedor não aceitou a chave. Confira se ela ainda é válida em Configurações › Chaves de acesso à IA — chaves são revogadas ou expiram.": {
     es: "El proveedor no aceptó la clave. Revisa si todavía es válida en Configuración › Claves de acceso a la IA — las claves se revocan o expiran.",
   },
-  "O modelo escolhido não existe mais nesse provedor. Escolha outro em Configurações › Provedores.": {
-    es: "El modelo elegido ya no existe en ese proveedor. Elige otro en Configuración › Proveedores.",
+  "O modelo escolhido não existe mais nesse provedor. Um administrador pode escolher outro em Configurações › Provedores.": {
+    es: "El modelo elegido ya no existe en ese proveedor. Un administrador puede elegir otro en Configuración › Proveedores.",
   },
   "O provedor recusou por limite de uso ou saldo. Verifique o faturamento na conta do provedor.": {
     es: "El proveedor rechazó por límite de uso o saldo. Revisa la facturación en la cuenta del proveedor.",
   },
-  "O provedor está fora do ar ou demorou demais. Costuma se resolver sozinho; se persistir, troque de provedor nesse ponto.": {
-    es: "El proveedor está caído o tardó demasiado. Suele resolverse solo; si persiste, cambia de proveedor en ese punto.",
+  "O provedor está fora do ar ou demorou demais. Costuma se resolver sozinho; se persistir, um administrador pode trocar o provedor desse ponto em Configurações › Provedores.": {
+    es: "El proveedor está caído o tardó demasiado. Suele resolverse solo; si persiste, un administrador puede cambiar el proveedor de ese punto en Configuración › Proveedores.",
   },
-  "O modelo escolhido não sabe usar as ferramentas do CRM. Troque por um que saiba, em Configurações › Provedores.": {
-    es: "El modelo elegido no sabe usar las herramientas del CRM. Cámbialo por uno que sepa, en Configuración › Proveedores.",
+  "O modelo escolhido não sabe usar as ferramentas do CRM. Um administrador pode trocar por um que saiba, em Configurações › Provedores.": {
+    es: "El modelo elegido no sabe usar las herramientas del CRM. Un administrador puede cambiarlo por uno que sepa, en Configuración › Proveedores.",
   },
-  "A IA parou porque o gasto do mês atingiu o limite que você definiu. Ajuste o limite (ou desligue a parada) em Análise › Assistente em números › Uso de IA, no cartão “Orçamento mensal de IA”.": {
-    es: "La IA se detuvo porque el gasto del mes llegó al límite que definiste. Ajusta el límite (o apaga la parada) en Análisis › Asistente en números › Uso de IA, en la tarjeta “Presupuesto mensual de IA”.",
+  "A IA parou porque o gasto do mês atingiu o limite definido. Um administrador pode ajustar o limite (ou desligar a parada) em Análise › Assistente em números › Uso de IA, no cartão “Orçamento mensal de IA”.": {
+    es: "La IA se detuvo porque el gasto del mes llegó al límite definido. Un administrador puede ajustar el límite (o apagar la parada) en Análisis › Asistente en números › Uso de IA, en la tarjeta “Presupuesto mensual de IA”.",
   },
   "Não conseguimos classificar esta falha. A mensagem original do provedor está abaixo.": {
     es: "No pudimos clasificar esta falla. El mensaje original del proveedor está abajo.",
@@ -4337,17 +4337,17 @@ export const DICIONARIO: Traducoes = {
   "Escolha o funil": { es: "Elige el embudo" },
   "Escolha o funil primeiro": { es: "Elige primero el embudo" },
   desconectado: { es: "desconectado" },
-  "Números desconectados aparecem desabilitados — reconecte em Configurações › Conexões antes de usar.": {
-    es: "Los números desconectados aparecen deshabilitados — reconéctalos en Configuración › Conexiones antes de usarlos.",
+  "Números desconectados aparecem desabilitados — um administrador pode reconectar em Configurações › Conexões.": {
+    es: "Los números desconectados aparecen deshabilitados — un administrador puede reconectarlos en Configuración › Conexiones.",
   },
   "Oi {{nome}}, tudo bem?": { es: "Hola {{nome}}, ¿todo bien?" },
-  "Respeitamos a janela de envio e o limite diário configurados para esse número em Configurações › Conexões › Proteção de envio — fora da janela, a mensagem espera a próxima.": {
-    es: "Respetamos la ventana de envío y el límite diario configurados para ese número en Configuración › Conexiones › Protección de envío — fuera de la ventana, el mensaje espera a la próxima.",
+  "Respeitamos a janela de envio e o limite diário que um administrador configura para esse número em Configurações › Conexões › Proteção de envio — fora da janela, a mensagem espera a próxima.": {
+    es: "Respetamos la ventana de envío y el límite diario que un administrador configura para ese número en Configuración › Conexiones › Protección de envío — fuera de la ventana, el mensaje espera a la próxima.",
   },
   "Qual agente escreve": { es: "Qué agente escribe" },
   "não publicado": { es: "no publicado" },
-  "Nenhum agente está publicado. Publique um em Agentes de IA para poder usá-lo aqui.": {
-    es: "Ningún agente está publicado. Publica uno en Agentes de IA para poder usarlo aquí.",
+  "Nenhum agente está publicado. Um administrador pode publicar um em Assistente › Agentes; depois, ele aparece aqui.": {
+    es: "Ningún agente está publicado. Un administrador puede publicar uno en Asistente › Agentes; después, aparece aquí.",
   },
   "Ele escreve com o mesmo tom e o mesmo conhecimento que usa no atendimento.": {
     es: "Escribe con el mismo tono y el mismo conocimiento que usa en la atención.",
@@ -4612,22 +4612,48 @@ export const DICIONARIO: Traducoes = {
     es: "El mensaje está en la cola y sale en cuanto el canal lo acepte.",
   },
   // ─── lib/channels/frases-de-falha.ts (texto de tela por código do adapter) ───
-  "O número escolhido não está conectado no momento. Reconecte em Configurações › Conexões: a mensagem sai sozinha quando ele voltar.": {
-    es: "El número elegido no está conectado en este momento. Reconéctalo en Configuración › Conexiones: el mensaje sale solo cuando vuelva.",
+  "O número escolhido não está conectado no momento. A mensagem sai sozinha quando ele voltar; um administrador pode reconectá-lo em Configurações › Conexões.": {
+    es: "El número elegido no está conectado en este momento. El mensaje sale solo cuando vuelva; un administrador puede reconectarlo en Configuración › Conexiones.",
   },
-  // Frases que versões até a 6.5.0 gravaram em automation_rule_runs.actions_result[].detail.explicacao.
-  // A aba Atividade traduz o texto gravado (ActivityTab.tsx, explicacaoDe): a chave antiga fica.
+  "A credencial desta conexão não pôde ser lida nesta instalação. A mensagem sai sozinha quando a conexão voltar; um administrador pode reconectá-la em Configurações › Conexões.": {
+    es: "La credencial de esta conexión no se pudo leer en esta instalación. El mensaje sale solo cuando la conexión vuelva; un administrador puede volver a conectarla en Configuración › Conexiones.",
+  },
+  "Esse número foi excluído. Escolha outro número nesta automação.": {
+    es: "Ese número fue eliminado. Elige otro número en esta automatización.",
+  },
+  "O WhatsApp Oficial recusou o envio. Um administrador pode conferir a conexão em Configurações › Conexões.": {
+    es: "El WhatsApp Oficial rechazó el envío. Un administrador puede verificar la conexión en Configuración › Conexiones.",
+  },
+  "O canal recusou o envio. Um administrador pode conferir a conexão em Configurações › Conexões.": {
+    es: "El canal rechazó el envío. Un administrador puede verificar la conexión en Configuración › Conexiones.",
+  },
+  // Frases que versões anteriores gravaram em automation_rule_runs.actions_result[].detail.explicacao:
+  // as de até a 6.5.0 ("Reconecte em Conexões") e as de até a 6.6.1 (que não diziam quem pode abrir
+  // Conexões). A aba Atividade traduz o texto gravado (ActivityTab.tsx, explicacaoDe): a chave antiga fica.
   "O número escolhido não está conectado no momento. Reconecte em Conexões: a mensagem sai sozinha quando ele voltar.": {
-    es: "El número elegido no está conectado en este momento. Reconéctalo en Configuración › Conexiones: el mensaje sale solo cuando vuelva.",
+    es: "El número elegido no está conectado en este momento. El mensaje sale solo cuando vuelva; un administrador puede reconectarlo en Configuración › Conexiones.",
   },
   "A credencial desta conexão não pôde ser lida nesta instalação. Reconecte em Conexões: a mensagem sai sozinha quando ela voltar.": {
-    es: "La credencial de esta conexión no se pudo leer en esta instalación. Vuelve a conectar en Configuración › Conexiones: el mensaje sale solo cuando vuelva.",
+    es: "La credencial de esta conexión no se pudo leer en esta instalación. El mensaje sale solo cuando la conexión vuelva; un administrador puede volver a conectarla en Configuración › Conexiones.",
   },
-  "A conexão de WhatsApp ainda não foi configurada nesta instalação.": {
-    es: "La conexión de WhatsApp todavía no fue configurada en esta instalación.",
+  "O número escolhido não está conectado no momento. Reconecte em Configurações › Conexões: a mensagem sai sozinha quando ele voltar.": {
+    es: "El número elegido no está conectado en este momento. El mensaje sale solo cuando vuelva; un administrador puede reconectarlo en Configuración › Conexiones.",
+  },
+  "A credencial desta conexão não pôde ser lida nesta instalação. Reconecte em Configurações › Conexões: a mensagem sai sozinha quando ela voltar.": {
+    es: "La credencial de esta conexión no se pudo leer en esta instalación. El mensaje sale solo cuando la conexión vuelva; un administrador puede volver a conectarla en Configuración › Conexiones.",
   },
   "Esse número foi excluído de Configurações › Conexões. Escolha outro número nesta automação.": {
-    es: "Ese número fue eliminado de Configuración › Conexiones. Elige otro número en esta automatización.",
+    es: "Ese número fue eliminado. Elige otro número en esta automatización.",
+  },
+  "O WhatsApp Oficial recusou o envio. Confira a conexão em Configurações › Conexões.": {
+    es: "El WhatsApp Oficial rechazó el envío. Un administrador puede verificar la conexión en Configuración › Conexiones.",
+  },
+  "O canal recusou o envio. Confira a conexão em Configurações › Conexões.": {
+    es: "El canal rechazó el envío. Un administrador puede verificar la conexión en Configuración › Conexiones.",
+  },
+  // (fim das frases já gravadas; daqui em diante, as que frases-de-falha.ts usa hoje)
+  "A conexão de WhatsApp ainda não foi configurada nesta instalação.": {
+    es: "La conexión de WhatsApp todavía no fue configurada en esta instalación.",
   },
   "O contato não tem telefone para receber a mensagem.": {
     es: "El contacto no tiene teléfono para recibir el mensaje.",
@@ -4635,17 +4661,11 @@ export const DICIONARIO: Traducoes = {
   "Não conseguimos falar com o serviço de WhatsApp. Confira se ele está no ar.": {
     es: "No pudimos comunicarnos con el servicio de WhatsApp. Verifica que esté funcionando.",
   },
-  "O WhatsApp Oficial recusou o envio. Confira a conexão em Configurações › Conexões.": {
-    es: "El WhatsApp Oficial rechazó el envío. Verifica la conexión en Configuración › Conexiones.",
-  },
-  "O canal recusou o envio. Confira a conexão em Configurações › Conexões.": {
-    es: "El canal rechazó el envío. Verifica la conexión en Configuración › Conexiones.",
-  },
   "Não conseguimos preparar o arquivo para envio.": {
     es: "No pudimos preparar el archivo para el envío.",
   },
-  "O agente escolhido não tem versão publicada. Publique-o em Agentes de IA para a automação poder usá-lo.": {
-    es: "El agente elegido no tiene versión publicada. Publícalo en Agentes de IA para que la automatización pueda usarlo.",
+  "O agente escolhido não tem versão publicada. Um administrador pode publicá-lo em Assistente › Agentes para a automação poder usá-lo.": {
+    es: "El agente elegido no tiene versión publicada. Un administrador puede publicarlo en Asistente › Agentes para que la automatización pueda usarlo.",
   },
   "A IA não está configurada nesta instalação. Peça a quem administra o servidor para conferir a configuração.": {
     es: "La IA no está configurada en esta instalación. Pide a quien administra el servidor que revise la configuración.",
@@ -6162,9 +6182,9 @@ export const DICIONARIO: Traducoes = {
     es: "Modelo enviado — la ventana se reabre cuando el cliente responda.",
   },
   "Não consegui enviar o modelo.": { es: "No pude enviar el modelo." },
-  "Nenhum modelo aprovado ainda. Crie ou sincronize um em": { es: "Todavía no hay ningún modelo aprobado. Crea o sincroniza uno en" },
-  "Nenhum modelo aprovado ainda. Crie um no Gerenciador do WhatsApp e sincronize em": {
-    es: "Todavía no hay ningún modelo aprobado. Crea uno en el Administrador de WhatsApp y sincronízalo en",
+  "Nenhum modelo aprovado ainda. Um administrador pode criar ou sincronizar um em": { es: "Todavía no hay ningún modelo aprobado. Un administrador puede crear o sincronizar uno en" },
+  "Nenhum modelo aprovado ainda. Um administrador pode criar um no Gerenciador do WhatsApp e sincronizar em": {
+    es: "Todavía no hay ningún modelo aprobado. Un administrador puede crear uno en el Administrador de WhatsApp y sincronizarlo en",
   },
   "Configurações › Conexões › API Oficial (Meta) › Templates da Meta": { es: "Configuración › Conexiones › API Oficial (Meta) › Plantillas de Meta" },
   "Configurações › Conexões › Provedor parceiro › Modelos do parceiro": { es: "Configuración › Conexiones › Proveedor asociado › Plantillas del asociado" },
@@ -6181,7 +6201,7 @@ export const DICIONARIO: Traducoes = {
   "A mídia do modelo entra por link público — a plataforma baixa o arquivo na hora do envio.": {
     es: "El archivo multimedia del modelo va por enlace público: la plataforma lo descarga en el momento del envío.",
   },
-  "e envie quando a plataforma aprovar.": { es: "y envíalo cuando la plataforma lo apruebe." },
+  "Depois que a plataforma aprovar, envie o modelo por aqui.": { es: "Cuando la plataforma lo apruebe, envíalo desde aquí." },
   "Modelo aprovado": { es: "Modelo aprobado" },
   "Este modelo pede": { es: "Este modelo pide" },
   "valor(es) e ainda não dá para preenchê-los aqui — envie por": {
@@ -7987,7 +8007,7 @@ export const DICIONARIO: Traducoes = {
   "Nenhum contato virou cliente: os horários que existem estão cancelados ou marcados como falta.": { es: "Ningún contacto pasó a ser cliente: las citas que existen están canceladas o marcadas como ausencia." },
   "{m} contatos perderam a etiqueta “cliente”: enquanto a regra estava desligada, os horários deles foram cancelados, marcados como falta ou apagados.": { es: "{m} contactos perdieron la etiqueta “cliente”: mientras la regla estaba desactivada, sus citas se cancelaron, se marcaron como ausencia o se eliminaron." },
   "1 contato perdeu a etiqueta “cliente”: enquanto a regra estava desligada, os horários dele foram cancelados, marcados como falta ou apagados.": { es: "1 contacto perdió la etiqueta “cliente”: mientras la regla estaba desactivada, sus citas se cancelaron, se marcaron como ausencia o se eliminaron." },
-  "Para separar quem já é cliente, ligue “Clientes pela agenda” em Configurações › Tipos de agendamento. Enquanto estiver desligado, todo contato novo entra pelo funil padrão.": { es: "Para separar a quien ya es cliente, active “Clientes por la agenda” en Configuración › Tipos de cita. Mientras esté desactivado, todo contacto nuevo entra por el embudo predeterminado." },
+  "Para separar quem já é cliente, um administrador pode ligar “Clientes pela agenda” em Configurações › Tipos de agendamento. Enquanto estiver desligado, todo contato novo entra pelo funil padrão.": { es: "Para separar a quien ya es cliente, un administrador puede activar “Clientes por la agenda” en Configuración › Tipos de cita. Mientras esté desactivado, todo contacto nuevo entra por el embudo predeterminado." },
   "Abrir Tipos de agendamento": { es: "Abrir Tipos de cita" },
   // Pacientes pelo cadastro (migration 0360): o interruptor em Tipos de agendamento, o rodapé de Funis e a ficha.
   "Pacientes pelo cadastro": { es: "Pacientes por el registro" },
@@ -8100,8 +8120,8 @@ export const DICIONARIO: Traducoes = {
   // Sem esta linha, "Outro" com funil configurado é beco sem saída: a tela
   // oferece a opção, recusa todo texto que não seja um motivo já cadastrado, e
   // não diz ONDE se cadastra um motivo novo.
-  "Para usar um motivo que não está aqui, cadastre em Configurações › Etapas do funil.": {
-    es: "Para usar un motivo que no está aquí, configúralo en Configuración › Etapas del embudo.",
+  "Para usar um motivo que não está aqui, um administrador pode cadastrar em Configurações › Etapas do funil.": {
+    es: "Para usar un motivo que no está aquí, un administrador puede configurarlo en Configuración › Etapas del embudo.",
   },
   "Ex: Cliente desistiu por X motivo": { es: "Ej: El cliente desistió por X motivo" },
   "Confirmar": { es: "Confirmar" },
@@ -8870,7 +8890,7 @@ export const DICIONARIO: Traducoes = {
   "até": { es: "hasta" },
   "voltas": { es: "vueltas" },
   "Inscrições e versões deste fluxo são apagadas junto. Não é possível desfazer.": { es: "Las inscripciones y versiones de este flujo se borran junto. No se puede deshacer." },
-  "Follow-ups reengajam contatos após silêncio, mudança de etapa, uma automação em Configurações › Formulários e automações ou a resposta do contato — sem depender de alguém lembrar de mandar mensagem.": { es: "Los seguimientos reenganchan contactos tras silencio, cambio de etapa, una automatización en Configuración › Formularios y automatizaciones o la respuesta del contacto — sin depender de que alguien se acuerde de mandar un mensaje." },
+  "Follow-ups reengajam contatos após silêncio, mudança de etapa, a resposta do contato ou uma automação (que um gerente cria em Configurações › Formulários e automações) — sem depender de alguém lembrar de mandar mensagem.": { es: "Los seguimientos reenganchan contactos tras silencio, cambio de etapa, la respuesta del contacto o una automatización (que un gerente crea en Configuración › Formularios y automatizaciones) — sin depender de que alguien se acuerde de mandar un mensaje." },
   "Fluxos automáticos de reengajamento — silêncio, etapa, webhook ou resposta do contato, sem intervenção em cada mensagem.": { es: "Flujos automáticos de reenganche — silencio, etapa, webhook o respuesta del contacto, sin intervención en cada mensaje." },
   "Nenhum material ainda.": { es: "Ningún material todavía." },
   "O agente ainda não conhece o seu negócio": { es: "El agente todavía no conoce tu negocio" },
@@ -9600,8 +9620,8 @@ export const DICIONARIO: Traducoes = {
   "Uma informação que o assistente ouviu de um cliente venceu sem ninguém conferir": {
     es: "Una información que el asistente escuchó de un cliente venció sin que nadie la revisara",
   },
-  "O gasto de IA passou do aviso que você definiu": {
-    es: "El gasto de IA superó el aviso que definiste",
+  "O gasto de IA passou do aviso definido": {
+    es: "El gasto de IA superó el aviso definido",
   },
   "Um material que você enviou não entrou na base de conhecimento": {
     es: "Un material que enviaste no entró en la base de conocimiento",
@@ -9628,8 +9648,8 @@ export const DICIONARIO: Traducoes = {
   "O que fazer: coloque crédito na conta do provedor, no site dele. As respostas que ficaram na fila saem sozinhas quando o crédito voltar, por até 6 horas.": {
     es: "Qué hacer: carga crédito en la cuenta del proveedor, en su sitio. Las respuestas que quedaron en la fila salen solas cuando vuelva el crédito, durante hasta 6 horas.",
   },
-  "O que fazer: gere uma chave nova no site do provedor e troque a chave em Configurações › Chaves de acesso à IA (a tela Configurações › Provedores mostra qual chave cada parte do sistema usa). Se a IA usa a chave do servidor, peça a quem administra a instalação para trocá-la.": {
-    es: "Qué hacer: genera una clave nueva en el sitio del proveedor y cámbiala en Configuración › Claves de acceso a la IA (la pantalla Configuración › Proveedores muestra qué clave usa cada parte del sistema). Si la IA usa la clave del servidor, pide a quien administra la instalación que la cambie.",
+  "O que fazer: um administrador precisa gerar uma chave nova no site do provedor e trocá-la em Configurações › Chaves de acesso à IA (a tela Configurações › Provedores mostra qual chave cada parte do sistema usa). Se a IA usa a chave do servidor, peça a quem administra a instalação para trocá-la.": {
+    es: "Qué hacer: un administrador tiene que generar una clave nueva en el sitio del proveedor y cambiarla en Configuración › Claves de acceso a la IA (la pantalla Configuración › Proveedores muestra qué clave usa cada parte del sistema). Si la IA usa la clave del servidor, pide a quien administra la instalación que la cambie.",
   },
   "O que fazer: coloque crédito na conta da TypeSafe.": { es: "Qué hacer: carga crédito en la cuenta de TypeSafe." },
   "O que fazer: a chave do Jev fica na configuração do servidor (JEV_API_KEY). Peça a quem administra a instalação para trocá-la.": {
@@ -9738,7 +9758,7 @@ export const DICIONARIO: Traducoes = {
   },
   "Os produtos sincronizados da sua loja, com preço, descrição e disponibilidade.": { es: "Los productos sincronizados de tu tienda, con precio, descripción y disponibilidad." },
   "Entra sozinho: os produtos vêm da sincronização com a sua loja, não de conteúdo digitado aqui.": { es: "Entra solo: los productos vienen de la sincronización con tu tienda, no de contenido escrito aquí." },
-  "Escolhida por você em Configurações › Provedores.": { es: "La elegiste en Configuración › Proveedores." },
+  "Escolhida por um administrador em Configurações › Provedores.": { es: "La eligió un administrador en Configuración › Proveedores." },
   "Usando a chave OpenAI cadastrada em Configurações › Chaves de acesso à IA.": { es: "Usando la clave de OpenAI cargada en Configuración › Claves de acceso a la IA." },
   "Usando o gateway de IA configurado nesta instalação.": { es: "Usando el gateway de IA configurado en esta instalación." },
   "Usando a chave que veio na instalação.": { es: "Usando la clave que vino con la instalación." },
@@ -10227,10 +10247,10 @@ export const DICIONARIO: Traducoes = {
   "Instalações do app": { es: "Instalaciones de la app" },
 
   // Falhas da plataforma — chegam por variável (MENSAGEM_POR_CODIGO)
-  "A plataforma recusou o token de acesso — ele expirou ou foi revogado. Gere um novo em Configurações › Conexão do Meta Ads.":
-    { es: "La plataforma rechazó el token de acceso — expiró o fue revocado. Genera uno nuevo en Configuración › Conexión de Meta Ads." },
-  "O token não tem permissão de leitura de anúncios (ads_read), ou não alcança esta conta. Refaça o token no Meta for Developers marcando essa permissão.":
-    { es: "El token no tiene permiso de lectura de anuncios (ads_read), o no alcanza esta cuenta. Vuelve a generarlo en Meta for Developers marcando ese permiso." },
+  "A plataforma recusou o token de acesso — ele expirou ou foi revogado. Um administrador pode gerar outro na Meta e colá-lo em Configurações › Conexão do Meta Ads.":
+    { es: "La plataforma rechazó el token de acceso — expiró o fue revocado. Un administrador puede generar otro en Meta y pegarlo en Configuración › Conexión de Meta Ads." },
+  "O token não tem permissão de leitura de anúncios (ads_read), ou não alcança esta conta. Um administrador pode refazê-lo no Meta for Developers marcando essa permissão.":
+    { es: "El token no tiene permiso de lectura de anuncios (ads_read), o no alcanza esta cuenta. Un administrador puede volver a generarlo en Meta for Developers marcando ese permiso." },
   "A plataforma limitou as chamadas por excesso de consultas. Espere alguns minutos antes de atualizar de novo.":
     { es: "La plataforma limitó las llamadas por exceso de consultas. Espera unos minutos antes de actualizar de nuevo." },
   "A plataforma recusou um campo desta consulta. Isso é um problema do sistema, não da sua conta — avise quem mantém a instalação.":
@@ -10596,7 +10616,7 @@ export const DICIONARIO: Traducoes = {
   "Esta conversa está encerrada — não há atendimento automático a pausar.": { es: "Esta conversación está cerrada — no hay atención automática que pausar." },
   "Esta sugestão já foi decidida.": { es: "Esta sugerencia ya fue decidida." },
   "Esta sugestão venceu pelo prazo.": { es: "Esta sugerencia venció por el plazo." },
-  "Este canal é o oficial (API da plataforma): ele não tem sessão de WhatsApp para reiniciar. Se parou de entregar, troque a credencial em Configurações › Conexões › API Oficial (Meta).": { es: "Este canal es el oficial (API de la plataforma): no tiene sesión de WhatsApp para reiniciar. Si dejó de entregar, cambia la credencial en Configuración › Conexiones › API Oficial (Meta)." },
+  "Esta conexão não é por QR: não há sessão para reiniciar. Se parou de funcionar, reconecte ou pareie de novo na aba dela em Configurações › Conexões.": { es: "Esta conexión no es por QR: no hay sesión para reiniciar. Si dejó de funcionar, vuelve a conectarla o a emparejarla en su pestaña en Configuración › Conexiones." },
   "Este negócio não tem contato, então não há proposta do agente.": { es: "Este negocio no tiene contacto, así que no hay propuesta del agente." },
   "Este número foi excluído de Configurações › Conexões — reconectar não o traz de volta. Conecte um número para voltar a atender.": { es: "Este número fue eliminado de Configuración › Conexiones — reconectar no lo trae de vuelta. Conecta un número para volver a atender." },
   "Falha ao processar o envio do arquivo.": { es: "Falla al procesar el envío del archivo." },
@@ -10828,8 +10848,11 @@ export const DICIONARIO: Traducoes = {
   "A mensagem citada não é desta conversa.": {
     es: "El mensaje citado no es de esta conversación.",
   },
-  "Este número foi excluído de Configurações › Conexões.": {
-    es: "Este número fue eliminado de Configuración › Conexiones.",
+  "A conexão deste perfil do Instagram caiu. Um administrador pode reconectar o Instagram em Configurações › Conexões; depois, envie de novo.": {
+    es: "La conexión de este perfil de Instagram se cayó. Un administrador puede volver a conectar Instagram en Configuración › Conexiones; después, envía de nuevo.",
+  },
+  "Esta conexão foi excluída, e a mensagem não vai sair. Um administrador pode conectar outra em Configurações › Conexões.": {
+    es: "Esta conexión fue eliminada y el mensaje no va a salir. Un administrador puede conectar otra en Configuración › Conexiones.",
   },
   "Contato sem telefone para envio WhatsApp.": {
     es: "El contacto no tiene teléfono para el envío por WhatsApp.",
@@ -11628,9 +11651,9 @@ export const DICIONARIO: Traducoes = {
   "Faixa": { es: "Franja" },
   "Remover faixa": { es: "Quitar franja" },
   "Salvar horário": { es: "Guardar horario" },
-  "Vale na hora para os próximos envios do fluxo que está no ar; mensagem que já estava esperando sai no horário em que foi marcada. Fora destes horários a mensagem espera a próxima abertura, e a janela do número, em Configurações › Conexões › Proteção de envio, continua valendo.": { es: "Vale de inmediato para los próximos envíos del flujo publicado; un mensaje que ya estaba esperando sale a la hora en que fue programado. Fuera de estos horarios el mensaje espera la próxima apertura, y la ventana del número, en Configuración › Conexiones › Protección de envío, sigue valiendo." },
+  "Vale na hora para os próximos envios do fluxo que está no ar; mensagem que já estava esperando sai no horário em que foi marcada. Fora destes horários a mensagem espera a próxima abertura, e a janela do número, que um administrador ajusta em Configurações › Conexões › Proteção de envio, continua valendo.": { es: "Vale de inmediato para los próximos envíos del flujo publicado; un mensaje que ya estaba esperando sale a la hora en que fue programado. Fuera de estos horarios el mensaje espera la próxima apertura, y la ventana del número, que un administrador ajusta en Configuración › Conexiones › Protección de envío, sigue valiendo." },
   "Horário de envio do fluxo atualizado.": { es: "Horario de envío del flujo actualizado." },
-  "Sem limite próprio: vale a janela do número, em Configurações › Conexões › Proteção de envio (7h às 22h por padrão).": { es: "Sin límite propio: vale la ventana del número, en Configuración › Conexiones › Protección de envío (7 h a 22 h por defecto)." },
+  "Sem limite próprio: vale a janela do número, que um administrador ajusta em Configurações › Conexões › Proteção de envio (7h às 22h por padrão).": { es: "Sin límite propio: vale la ventana del número, que un administrador ajusta en Configuración › Conexiones › Protección de envío (7 h a 22 h por defecto)." },
   "Escolha pelo menos um dia.": { es: "Elige al menos un día." },
   "O fim precisa ser depois do início.": { es: "El fin tiene que ser después del inicio." },
 
@@ -11896,8 +11919,8 @@ export const DICIONARIO: Traducoes = {
   "Preparando": { es: "Preparando" },
   "Pronta": { es: "Lista" },
   "Nenhum número desta campanha está conectado agora": { es: "Ningún número de esta campaña está conectado ahora" },
-  "Reconecte em Configurações › Conexões: enquanto nenhum número estiver no ar, a fila não anda.": { es: "Reconecte en Configuración › Conexiones: mientras ningún número esté en el aire, la fila no avanza." },
-  "Os números estão conectados e o horário de envio está aberto, então o que segura é o ritmo do número: aquecimento ou teto diário. Confira em Configurações › Conexões › Proteção de envio.": { es: "Los números están conectados y el horario de envío está abierto, así que lo que frena es el ritmo del número: calentamiento o tope diario. Revíselo en Configuración › Conexiones › Protección de envío." },
+  "Enquanto nenhum número estiver no ar, a fila não anda. Um administrador pode reconectar em Configurações › Conexões.": { es: "Mientras ningún número esté en el aire, la fila no avanza. Un administrador puede reconectar en Configuración › Conexiones." },
+  "Os números estão conectados e o horário de envio está aberto, então o que segura é o ritmo do número: aquecimento ou teto diário. Um administrador pode conferir em Configurações › Conexões › Proteção de envio.": { es: "Los números están conectados y el horario de envío está abierto, así que lo que frena es el ritmo del número: calentamiento o tope diario. Un administrador puede revisarlo en Configuración › Conexiones › Protección de envío." },
   "Está na lista de exclusão de campanhas": { es: "Está en la lista de exclusión de campañas" },
   "Nenhum contato encontrado.": { es: "Ningún contacto encontrado." },
   "Agendar": { es: "Programar" },
@@ -11926,8 +11949,8 @@ export const DICIONARIO: Traducoes = {
   "Contato do teste": { es: "Contacto de la prueba" },
   "contatos na lista": { es: "contactos en la lista" },
   "criada": { es: "creada" },
-  "Em branco, vale o ritmo do número (Configurações › Conexões › Proteção de envio). O que você puser aqui só pode deixar mais devagar.": {
-    es: "En blanco, vale el ritmo del número (Configuración › Conexiones › Protección de envío). Lo que ponga aquí solo puede hacerlo más lento.",
+  "Em branco, vale o ritmo do número, que um administrador ajusta em Configurações › Conexões › Proteção de envio. O que você puser aqui só pode deixar mais devagar.": {
+    es: "En blanco, vale el ritmo del número, que un administrador ajusta en Configuración › Conexiones › Protección de envío. Lo que ponga aquí solo puede hacerlo más lento.",
   },
   "Entregues": { es: "Entregadas" },
   "Enviadas": { es: "Enviadas" },
@@ -11968,8 +11991,8 @@ export const DICIONARIO: Traducoes = {
   "Na lista": { es: "En la lista" },
   "Não foi possível carregar a campanha.": { es: "No fue posible cargar la campaña." },
   "Nenhuma campanha ainda.": { es: "Ninguna campaña todavía." },
-  "Nenhum número conectado. Conecte um em Configurações › Conexões antes de criar a campanha.": {
-    es: "Ningún número conectado. Conecte uno en Configuración › Conexiones antes de crear la campaña.",
+  "Nenhum número conectado. Um administrador pode conectar um em Configurações › Conexões; depois, crie a campanha.": {
+    es: "Ningún número conectado. Un administrador puede conectar uno en Configuración › Conexiones; después, cree la campaña.",
   },
   "Nome da campanha": { es: "Nombre de la campaña" },
   "Nova campanha": { es: "Nueva campaña" },
@@ -12113,8 +12136,8 @@ export const DICIONARIO: Traducoes = {
     es: "Números de esta campaña",
   },
   "Apagar": { es: "Eliminar" },
-  "A proteção do número — ritmo, janela e aquecimento que valem para tudo que sai por ele — fica em": {
-    es: "La protección del número — ritmo, franja y calentamiento que valen para todo lo que sale por él — está en",
+  "A proteção do número — ritmo, janela e aquecimento que valem para tudo que sai por ele — é ajustada por um administrador em": {
+    es: "La protección del número — ritmo, franja y calentamiento que valen para todo lo que sale por él — la ajusta un administrador en",
   },
   "Campo vazio significa herdar o número. Toda campanha nova nasce com estes valores e pode ficar mais devagar, nunca mais rápida.": {
     es: "Campo vacío significa heredar el número. Toda campaña nueva nace con estos valores y puede ir más lenta, nunca más rápida.",
@@ -12602,9 +12625,6 @@ export const DICIONARIO: Traducoes = {
   "Esta mensagem já está sendo reenviada.": { es: "Este mensaje ya se está volviendo a enviar." },
   "Muitas tentativas seguidas. Tente em um minuto.": { es: "Demasiados intentos seguidos. Intenta en un minuto." },
   "Mensagem não encontrada.": { es: "Mensaje no encontrado." },
-  "A credencial desta conexão não pôde ser lida nesta instalação. Reconecte em Configurações › Conexões: a mensagem sai sozinha quando ela voltar.": {
-    es: "La credencial de esta conexión no se pudo leer en esta instalación. Vuelve a conectar en Configuración › Conexiones: el mensaje sale solo cuando vuelva.",
-  },
   // O marcador `[tipo]` na bolha e na lista (lib/messaging/marcador-de-tipo.ts,
   // migration 0450): a mensagem que chegou sem conteúdo e os tipos que o CRM não mostra.
   "Mensagem que não chegou ao CRM": { es: "Mensaje que no llegó al CRM" },
@@ -12755,20 +12775,20 @@ export const DICIONARIO: Traducoes = {
   "Falta o valor de uma variável do modelo para este contato.": {
     es: "Falta el valor de una variable de la plantilla para este contacto.",
   },
-  "Este modelo não está na lista de modelos do número. Sincronize em Configurações › Conexões › API Oficial (Meta) › Templates da Meta.": {
-    es: "Esta plantilla no está en la lista de plantillas del número. Sincroniza en Configuración › Conexiones › API Oficial (Meta) › Plantillas de Meta.",
+  "Este modelo não está na lista de modelos do número. Um administrador pode sincronizar em Configurações › Conexões › API Oficial (Meta) › Templates da Meta.": {
+    es: "Esta plantilla no está en la lista de plantillas del número. Un administrador puede sincronizar en Configuración › Conexiones › API Oficial (Meta) › Plantillas de Meta.",
   },
   "O modelo mudou na plataforma depois de configurado. Configure o envio de novo.": {
     es: "La plantilla cambió en la plataforma después de configurarse. Configura el envío de nuevo.",
   },
-  "O acesso ao WhatsApp Oficial expirou ou foi revogado. Reconecte o número em Configurações › Conexões.": {
-    es: "El acceso al WhatsApp Oficial expiró o fue revocado. Vuelve a conectar el número en Configuración › Conexiones.",
+  "O acesso desta conexão expirou ou foi revogado. Um administrador pode reconectar em Configurações › Conexões.": {
+    es: "El acceso de esta conexión expiró o fue revocado. Un administrador puede volver a conectar en Configuración › Conexiones.",
   },
-  "Falta permissão para este envio no WhatsApp Oficial. Revise as permissões do número em Configurações › Conexões.": {
-    es: "Falta permiso para este envío en el WhatsApp Oficial. Revisa los permisos del número en Configuración › Conexiones.",
+  "Falta permissão para este envio nesta conexão. Um administrador pode reconectá-la em Configurações › Conexões, autorizando as permissões que faltam.": {
+    es: "Falta permiso para este envío en esta conexión. Un administrador puede volver a conectarla en Configuración › Conexiones, autorizando los permisos que faltan.",
   },
-  "A conexão com o WhatsApp Oficial atingiu o limite de pedidos por agora. Tente de novo mais tarde.": {
-    es: "La conexión con el WhatsApp Oficial alcanzó el límite de solicitudes por ahora. Inténtalo de nuevo más tarde.",
+  "Esta conexão atingiu o limite de pedidos por agora. Tente de novo mais tarde.": {
+    es: "Esta conexión alcanzó el límite de solicitudes por ahora. Inténtalo de nuevo más tarde.",
   },
   "Envio automático bloqueado pelo modo de teste do canal.": {
     es: "Envío automático bloqueado por el modo de prueba del canal.",
@@ -13325,7 +13345,7 @@ export const DICIONARIO: Traducoes = {
   "Não deu para carregar os modelos aprovados deste número. Recarregue a página antes de salvar.": { es: "No se pudieron cargar las plantillas aprobadas de este número. Recarga la página antes de guardar." },
   "Modelo aprovado — chega a qualquer pessoa da lista": { es: "Plantilla aprobada — llega a cualquier persona de la lista" },
   "Texto livre — só chega a quem falou com este número nas últimas 24 horas": { es: "Texto libre — solo llega a quien habló con este número en las últimas 24 horas" },
-  "Este número ainda não tem modelo aprovado. Crie um modelo, sincronize em Configurações › Conexões e volte quando a Meta aprovar.": { es: "Este número aún no tiene plantilla aprobada. Crea una plantilla, sincronízala en Configuración › Conexiones y vuelve cuando Meta la apruebe." },
+  "Este número ainda não tem modelo aprovado. Um administrador pode criar um modelo e sincronizá-lo em Configurações › Conexões; volte quando ele for aprovado.": { es: "Este número aún no tiene plantilla aprobada. Un administrador puede crear una plantilla y sincronizarla en Configuración › Conexiones; vuelve cuando sea aprobada." },
   "ainda não suportado na campanha": { es: "aún no compatible con la campaña" },
   "Fora das 24 horas o número oficial só entrega modelo aprovado pela Meta. O texto é o que a Meta aprovou; você escolhe o que vai em cada campo.": { es: "Fuera de las 24 horas el número oficial solo entrega plantilla aprobada por Meta. El texto es el que Meta aprobó; tú eliges lo que va en cada campo." },
   "Modelo com imagem, vídeo ou documento ainda não é suportado na campanha.": { es: "Las plantillas con imagen, video o documento aún no son compatibles con la campaña." },

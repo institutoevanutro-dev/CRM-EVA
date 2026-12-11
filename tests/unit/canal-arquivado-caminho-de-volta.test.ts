@@ -29,7 +29,7 @@ import { fail } from "@/lib/api/wrappers";
 import { requireRole } from "@/lib/auth/require-role";
 import { loadAuthUser, requireAuth, resolveActiveOrg } from "@/lib/auth/server";
 import type { AuthUser } from "@/lib/auth/types";
-import { CHANNEL_PROVIDER_META, CHANNEL_PROVIDER_WAHA } from "@/lib/channels/capabilities";
+import { CHANNEL_PROVIDER_INSTAGRAM, CHANNEL_PROVIDER_META, CHANNEL_PROVIDER_WAHA } from "@/lib/channels/capabilities";
 import { reactivateChannelSession } from "@/lib/channels/reactivate";
 import { validateMetaCredentials } from "@/lib/channels/meta/validate-credentials";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -523,11 +523,27 @@ describe("POST /api/v1/channel-sessions/[id]/reconnect — canal excluído não 
     expect(res.status).toBe(422);
     const corpo = await res.json();
     expect(corpo.error.code).toBe("channel_without_session");
-    // A frase diz onde trocar a credencial, pelo caminho que o menu mostra.
-    expect(corpo.error.message).toContain("Configurações › Conexões › API Oficial (Meta)");
+    // A frase diz onde reconectar, pelo caminho que o menu mostra, sem supor que é o oficial:
+    // Instagram, provedor parceiro e voz também não têm sessão por QR.
+    expect(corpo.error.message).toContain("na aba dela em Configurações › Conexões");
+    expect(corpo.error.message).not.toMatch(/oficial/i);
     expect(waha.stopSession).not.toHaveBeenCalled();
     expect(waha.startSession).not.toHaveBeenCalled();
     expect(db.escritas).toEqual([]);
+  });
+
+  // O Instagram também não tem sessão por QR, e a recusa dizia "Este canal é o oficial".
+  it("conexão do Instagram → 422, e a frase não a chama de canal oficial nem de WhatsApp", async () => {
+    authOk();
+    makeDb({ sessions: [canalOficial({ provider: CHANNEL_PROVIDER_INSTAGRAM, meta_phone_number_id: null })] });
+    transporteOk();
+    const { POST } = await import("@/app/api/v1/channel-sessions/[id]/reconnect/route");
+    const res = await POST(req(), ctx());
+
+    expect(res.status).toBe(422);
+    const { error } = await res.json();
+    expect(error.code).toBe("channel_without_session");
+    expect(error.message).not.toMatch(/oficial|WhatsApp/i);
   });
 
   /**

@@ -485,7 +485,7 @@ function buildDeriveDeps(
         "o limite de gasto com IA deste mês foi atingido e a IA está configurada para parar nele, então o arquivo não foi enviado ao provedor",
         "Enquanto o limite valer, a IA também não responde: as conversas vão para a fila de atendimento humano.",
         undefined,
-        "Para resolver, suba o limite ou desligue a parada em Análise › Assistente em números › Uso de IA, no cartão “Orçamento mensal de IA”.",
+        "Para resolver, um administrador pode subir o limite ou desligar a parada em Análise › Assistente em números › Uso de IA, no cartão “Orçamento mensal de IA”.",
       );
       return true;
     }
@@ -548,7 +548,7 @@ function buildDeriveDeps(
       const motivo = visao.sabemos
         ? `o modelo ${llm.defaultModel ?? "configurado"} não enxerga imagens`
         : `não sei se o modelo ${llm.defaultModel ?? "configurado"} enxerga imagens, ` +
-          `então não arrisquei enviar a foto — escolha um modelo do catálogo em Configurações › Provedores`;
+          `então não arrisquei enviar a foto — um administrador pode escolher um modelo do catálogo em Configurações › Provedores`;
       await avisar(orgId, rotulo, motivo);
       return MARCADOR_NAO_LIDA;
     }
@@ -565,7 +565,7 @@ function buildDeriveDeps(
       await avisar(
         orgId,
         rotulo,
-        "o endereço de IA configurado para esta empresa só é usado com a credencial dela: cadastre a chave da empresa em Configurações › Chaves de acesso à IA, ou tire o endereço próprio em Configurações › Provedores para voltar ao provedor padrão da instalação",
+        "o endereço de IA configurado para esta empresa só é usado com a credencial dela: um administrador pode cadastrar a chave da empresa em Configurações › Chaves de acesso à IA, ou tirar o endereço próprio em Configurações › Provedores para voltar ao provedor padrão da instalação",
       );
       return MARCADOR_NAO_LIDA;
     }
@@ -575,7 +575,7 @@ function buildDeriveDeps(
         await avisar(
           orgId,
           rotulo,
-          "o endereço configurado para a visão não foi aceito como destino, então não enviei a imagem nem a chave para lá — confira o endereço do provedor em Configurações › Provedores",
+          "o endereço configurado para a visão não foi aceito como destino, então não enviei a imagem nem a chave para lá — um administrador pode conferir o endereço do provedor em Configurações › Provedores",
           undefined,
           recusa,
         );
@@ -897,7 +897,7 @@ export function textoDoAvisoDeMidiaNaoLida(aviso: {
     body:
       `Motivo: ${aviso.motivo}. ${aviso.consequencia} ` +
       (aviso.paraResolver ??
-        `Para resolver, ajuste o modelo desse ponto em Configurações › Provedores, ou cadastre a chave necessária em Configurações › Chaves de acesso à IA.`) +
+        `Para resolver, um administrador pode ajustar o modelo desse ponto em Configurações › Provedores, ou cadastrar a chave necessária em Configurações › Chaves de acesso à IA.`) +
       (aviso.detalheTecnico ? ` ${DETALHE_TECNICO} ${aviso.detalheTecnico}` : ""),
   };
 }
