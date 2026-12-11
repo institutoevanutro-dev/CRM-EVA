@@ -134,6 +134,12 @@ export function motivoDoAviso(reason: string): MotivoDoAviso {
  *      "ficou registrado").
  *   3. Nenhuma promessa da própria assistente ("vou verificar"): quem fala
  *      aqui se cala logo depois, e sem ninguém configurado ninguém a cumpriria.
+ *   4. Fora do opt-out, a abertura não fala de "respostas automáticas": dizia
+ *      ao paciente, com todas as letras, que um robô respondia até ali
+ *      (pedido do dono do produto em 11/12/2026, sobre "Pausei as respostas
+ *      automáticas para tratar disso com cuidado"). A fala é a de quem atende:
+ *      "Deixa eu olhar isso com cuidado". No opt-out a palavra fica, porque é
+ *      ela que confirma o que a pessoa pediu para parar.
  *
  * Ordem real: o aviso sai ANTES de a passagem ser gravada
  * (`lib/ai/handoff/aviso-ao-lead.ts`, `inbound-turn.ts`). As frases de ato
@@ -151,18 +157,18 @@ export const ABERTURAS: Record<MotivoDoAviso, readonly string[]> = {
   ],
   pediu_humano: [
     "Claro! Já te passei para o nosso atendimento.",
-    "Sem problema. Já pausei as respostas automáticas.",
-    "Perfeito. Interrompi as respostas automáticas para você.",
+    "Sem problema, já direcionei sua mensagem.",
+    "Perfeito, já estou te transferindo.",
   ],
   orcamento_de_ia: [
     "Encaminhei você para o nosso atendimento.",
-    "As respostas automáticas ficaram em pausa por aqui.",
-    "Suspendi as respostas automáticas no seu atendimento.",
+    "Recebi sua mensagem.",
+    "Obrigado por escrever!",
   ],
   outro: [
-    "Para cuidar bem disso, sinalizei o assunto por aqui.",
-    "Pausei as respostas automáticas para tratar disso com cuidado.",
-    "Passei o assunto para o nosso atendimento olhar com atenção.",
+    "Deixa eu olhar isso com cuidado.",
+    "Entendi! Quero conferir isso direitinho.",
+    "Certo, isso merece uma olhada com calma.",
   ],
 };
 
