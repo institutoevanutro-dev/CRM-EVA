@@ -849,7 +849,7 @@ export function FunisClient({
       ) : (
         <p className="mt-4 text-xs text-muted-foreground" data-testid="funis-rodape-clientes">
           {t(
-            "Para separar quem já é cliente, um gerente pode ligar “Clientes pela agenda” em Configurações › Tipos de agendamento. Enquanto estiver desligado, todo contato novo entra pelo funil padrão.",
+            "Para separar quem já é cliente, um administrador pode ligar “Clientes pela agenda” em Configurações › Tipos de agendamento. Enquanto estiver desligado, todo contato novo entra pelo funil padrão.",
           )}{" "}
           <Link href="/app/settings/tenant/agenda" className="underline" data-testid="funis-rodape-ligar">
             {t("Abrir Tipos de agendamento")}

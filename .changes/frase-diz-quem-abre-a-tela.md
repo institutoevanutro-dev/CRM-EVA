@@ -13,7 +13,7 @@ Onde mudou:
 - **Na conversa**: o motivo da mensagem que não saiu (número desconectado, credencial que não pôde ser lida, envio recusado, falta de permissão, modelo fora da lista, conexão excluída, perfil do Instagram caído), o aviso de janela fechada sem modelo aprovado, a sugestão de resposta sem agente publicado e o motivo de perda que não está na lista (cadastrar motivo é de administrador).
 - **Na Central de avisos**: conexão caída (por QR, oficial e Instagram), mensagens chegando com atraso ou que não chegam, conversão que falha, aviso e parada da IA por orçamento (o título do aviso dizia "que você definiu" e agora diz "o aviso definido"), foto ou áudio que a IA não conseguiu ler, material que não pôde ser indexado, chave do provedor recusada, agente que precisa concluir a configuração e passo de follow-up com modelo que não existe no número. Quem não pode abrir o orçamento de IA, ou o provedor de leitura de fotos e áudios, agora lê "Peça a quem administra", e não "Peça ao gestor".
 - **Nas telas de gerente**: Campanhas (número desconectado, ritmo do número, modelo sem aprovação, envio de teste que falhou), Follow-ups, Formulários e automações (agente sem versão publicada), Anúncios da Meta (o token se gera na Meta e se cola em Configurações › Conexão do Meta Ads), Roteadores, Materiais, o formulário do agente sem número conectado e a tela de Execuções.
-- **Na agenda e no Funil**: a jornada de atendimento ainda não configurada e o rodapé de "Clientes pela agenda" dizem que é um gerente quem configura.
+- **Na agenda e no Funil**: a jornada de atendimento ainda não configurada diz que um gerente pode configurá-la; o rodapé de "Clientes pela agenda" diz que um administrador pode ligá-la.
 
 Três frases mudam mais que isso:
 
