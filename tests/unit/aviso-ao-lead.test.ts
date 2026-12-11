@@ -223,6 +223,16 @@ describe("abertura diz o ato; fecho diz o estado — em toda combinação", () =
     }
   });
 
+  it("fora do opt-out, nenhuma abertura fala de respostas automáticas", () => {
+    // Pedido do dono do produto (11/12/2026): "Pausei as respostas automáticas
+    // para tratar disso com cuidado" contava ao paciente que era um robô.
+    for (const m of MOTIVOS.filter((x) => x !== "suspeita_de_opt_out")) {
+      for (const a of ABERTURAS[m]) expect(a, m).not.toMatch(/autom[aá]tic|rob[oô]|\bIA\b|assistente/i);
+    }
+    // Sabotagem: a régua pega a frase antiga.
+    expect("Pausei as respostas automáticas para tratar disso com cuidado.").toMatch(/autom[aá]tic/i);
+  });
+
   it("toda abertura × todo fecho de todo estado: sem contradição nem repetição", () => {
     const motivos = MOTIVOS.filter((m) => m !== "suspeita_de_opt_out");
     for (const m of motivos) {
