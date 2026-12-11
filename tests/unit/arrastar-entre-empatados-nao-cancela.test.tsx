@@ -55,18 +55,22 @@ vi.mock("sonner", () => ({ toast: { info: toastInfo, success: vi.fn(), error: vi
 import { KanbanBoard } from "@/components/kanban/KanbanBoard";
 
 const PIPELINE = "p-1";
-const lead = (id: string, pos: number) =>
-  ({ id, stage_id: "s-1", position_in_stage: pos, updated_at: "2026-11-16T12:00:00.000Z" }) as BoardData["leads"][number];
+const lead = (id: string, pos: number, stage_id = "s-1") =>
+  ({ id, stage_id, position_in_stage: pos, updated_at: "2026-11-16T12:00:00.000Z" }) as BoardData["leads"][number];
 
 describe("arrastar entre dois cards empatados (auditoria 16/11, achado 27)", () => {
   it("não cancela: grava uma posição livre e avisa", async () => {
     post.mockResolvedValue({ data: {} });
     const qc = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
-    // A e B empatados em 1000 (dado antigo); Z é arrastado do fim para entre os dois.
+    // A e B empatados em 1000 (dado antigo); Z vem de outra etapa para entre os
+    // dois. Dentro da mesma etapa não há mais arrasto: a coluna é ordenada por data.
     qc.setQueryData(["board", PIPELINE], {
       pipeline: { id: PIPELINE, settings: null },
-      stages: [{ id: "s-1", name: "Novo", position: 0 }],
-      leads: [lead("a", 1000), lead("b", 1000), lead("z", 5000)],
+      stages: [
+        { id: "s-1", name: "Novo", position: 0 },
+        { id: "s-2", name: "Contato", position: 1 },
+      ],
+      leads: [lead("a", 1000), lead("b", 1000), lead("z", 5000, "s-2")],
     } as unknown as BoardData);
     render(
       <QueryClientProvider client={qc}>
@@ -78,7 +82,7 @@ describe("arrastar entre dois cards empatados (auditoria 16/11, achado 27)", () 
     await act(async () => {
       capturado.onDragEnd?.({
         draggableId: "z",
-        source: { droppableId: "s-1", index: 2 },
+        source: { droppableId: "s-2", index: 0 },
         destination: { droppableId: "s-1", index: 1 },
         reason: "DROP",
         type: "DEFAULT",
