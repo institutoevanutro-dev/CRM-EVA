@@ -117,9 +117,11 @@ export async function devolverAtendimentoAoAgente(
     /**
      * Cron `handoff-devolucao`: o corte (ISO) depois do qual um sinal humano —
      * passagem, "assumir" ou mensagem que saiu — desfaz a devolução. Conferido
-     * na MESMA escrita que solta o dono ou devolve o comando, porque o cron
-     * decidiu sobre uma leitura antiga e a pessoa pode ter respondido no meio.
-     * Porte de melgarafael/DeskcommCRM #5183.
+     * na MESMA transação que solta o dono e devolve o comando (migration 0461),
+     * porque o cron decidiu sobre uma leitura antiga e a pessoa pode ter
+     * respondido no meio — ou estar com a resposta a caminho do canal, ainda sem
+     * carimbo na conversa. Só o cron passa (a marca de devolução manual não vai
+     * nessa escrita). Porte de melgarafael/DeskcommCRM #5183 e #6077.
      */
     semSinalHumanoDesde?: string;
   },
@@ -178,19 +180,23 @@ export async function devolverAtendimentoAoAgente(
   // (1) Solta o dono humano pela regra que já existe (UPDATE + evento de
   // atribuição na MESMA transação). `p_enforce_expected: false` porque soltar é
   // idempotente por natureza: se outro release ganhou a corrida, o estado final
-  // é o mesmo que queríamos. Com o corte do cron, dono E relógio são conferidos
-  // sob o lock da linha e o release sai na mesma transação (migration 0436);
-  // `false` = a conversa mudou depois da varredura.
+  // é o mesmo que queríamos. Com o corte do cron, os passos (1) e (2) saem
+  // juntos numa função só (logo abaixo).
   const corte = input.semSinalHumanoDesde;
-  if (conv.assigned_to_user_id !== null && corte !== undefined) {
-    const { data: soltou, error: releaseErr } = await supabase.rpc("fn_conversation_release_if_idle", {
+  if (corte !== undefined) {
+    // Prazo vencido: os passos (1) e (2) numa transação só (migration 0461, porte
+    // do original #6077), com dono, status, relógios e `messages` conferidos sob o
+    // lock da linha. `false` = a conversa mudou depois da varredura, ou alguém
+    // está respondendo agora (a mensagem já está em `messages`, o carimbo não).
+    const { data: devolveu, error: devolucaoErr } = await supabase.rpc("fn_conversation_return_to_ai", {
       p_organization_id: organizationId,
       p_conversation_id: input.conversationId,
       p_expected_assignee: conv.assigned_to_user_id,
       p_sem_sinal_humano_desde: corte,
+      p_retomada: marcaDeRetomada(input.origem ? "automatica" : "pessoa", new Date()),
     });
-    if (releaseErr) return { ok: false, erro: "assignment_conflict", detalhe: releaseErr.message };
-    if (soltou !== true) return { ok: false, erro: "assignment_conflict" };
+    if (devolucaoErr) return { ok: false, erro: "assignment_conflict", detalhe: devolucaoErr.message };
+    if (devolveu !== true) return { ok: false, erro: "assignment_conflict" };
   } else if (conv.assigned_to_user_id !== null) {
     const { error: releaseErr } = await supabase.rpc("fn_conversation_assign", {
       p_organization_id: organizationId,
@@ -208,48 +214,45 @@ export async function devolverAtendimentoAoAgente(
   // (2) Devolve o comando. `assignee_kind='ai'` exige `assigned_to_user_id is
   // null` (CHECK conversations_assignee_kind_coherence) — o filtro `.is(...)` é o
   // guarda otimista: se alguém assumiu entre o release e aqui, 0 linhas e a gente
-  // reporta o conflito em vez de estourar a constraint. Sem dono não houve
-  // release: esta é a única escrita, e o relógio do cron vai nela.
-  const proximoStatus = STATUS_REATIVAVEIS.has(conv.status ?? "")
-    ? "ai_handling"
-    : (conv.status ?? "open");
-  let devolucao = supabase
-    .from("conversations")
-    .update({
-      bot_silenced_until: null,
-      last_handoff_at: null,
-      last_handoff_reason: null,
-      assignee_kind: "ai",
-      status: proximoStatus,
-      status_changed_at: new Date().toISOString(),
-      // Duas marcas, na MESMA escrita da devolução:
-      //  - `ia_retomada` (toda devolução, porte do upstream #5176): segura a
-      //    distribuição automática enquanto a IA atende e a conversa não passa
-      //    para humano de novo (`lib/routing/retomada-da-ia.ts`). Gravada numa
-      //    escrita à parte, o pedido de distribuição que a devolução dispara
-      //    (`trg_routing_assignment_changed`) ganharia a corrida;
-      //  - a da devolução manual: só ela libera os assuntos de `nao_reabre_apos_equipe`.
-      // ponytail: read-modify-write do jsonb; outro escritor no mesmo instante
-      // perde a chave dele. Vira `jsonb_set` por RPC se isso aparecer.
-      metadata: {
-        ...(conv.metadata && typeof conv.metadata === "object" && !Array.isArray(conv.metadata)
-          ? (conv.metadata as Record<string, unknown>)
-          : {}),
-        [CHAVE_DA_RETOMADA_DA_IA]: marcaDeRetomada(input.origem ? "automatica" : "pessoa", new Date()),
-        ...(input.origem ? {} : { [CHAVE_DA_DEVOLUCAO_MANUAL]: new Date().toISOString() }),
-      },
-    })
-    .eq("id", input.conversationId)
-    .eq("organization_id", organizationId)
-    .is("assigned_to_user_id", null);
-  if (corte !== undefined && conv.assigned_to_user_id === null) {
-    for (const coluna of ["last_handoff_at", "assigned_at", "last_outbound_at"]) {
-      devolucao = devolucao.or(`${coluna}.is.null,${coluna}.lte.${corte}`);
-    }
+  // reporta o conflito em vez de estourar a constraint. Com o corte do cron a
+  // devolução já saiu, inteira, na transação acima.
+  if (corte === undefined) {
+    const proximoStatus = STATUS_REATIVAVEIS.has(conv.status ?? "")
+      ? "ai_handling"
+      : (conv.status ?? "open");
+    const devolucao = supabase
+      .from("conversations")
+      .update({
+        bot_silenced_until: null,
+        last_handoff_at: null,
+        last_handoff_reason: null,
+        assignee_kind: "ai",
+        status: proximoStatus,
+        status_changed_at: new Date().toISOString(),
+        // Duas marcas, na MESMA escrita da devolução:
+        //  - `ia_retomada` (toda devolução, porte do upstream #5176): segura a
+        //    distribuição automática enquanto a IA atende e a conversa não passa
+        //    para humano de novo (`lib/routing/retomada-da-ia.ts`). Gravada numa
+        //    escrita à parte, o pedido de distribuição que a devolução dispara
+        //    (`trg_routing_assignment_changed`) ganharia a corrida;
+        //  - a da devolução manual: só ela libera os assuntos de `nao_reabre_apos_equipe`.
+        // ponytail: read-modify-write do jsonb; outro escritor no mesmo instante
+        // perde a chave dele. Vira `jsonb_set` por RPC se isso aparecer.
+        metadata: {
+          ...(conv.metadata && typeof conv.metadata === "object" && !Array.isArray(conv.metadata)
+            ? (conv.metadata as Record<string, unknown>)
+            : {}),
+          [CHAVE_DA_RETOMADA_DA_IA]: marcaDeRetomada(input.origem ? "automatica" : "pessoa", new Date()),
+          ...(input.origem ? {} : { [CHAVE_DA_DEVOLUCAO_MANUAL]: new Date().toISOString() }),
+        },
+      })
+      .eq("id", input.conversationId)
+      .eq("organization_id", organizationId)
+      .is("assigned_to_user_id", null);
+    const { data: atualizada, error: updErr } = await devolucao.select("id").maybeSingle();
+    if (updErr) return { ok: false, erro: "assignment_conflict", detalhe: updErr.message };
+    if (!atualizada) return { ok: false, erro: "assignment_conflict" };
   }
-  const { data: atualizada, error: updErr } = await devolucao.select("id").maybeSingle();
-  if (updErr) return { ok: false, erro: "assignment_conflict", detalhe: updErr.message };
-  if (!atualizada) return { ok: false, erro: "assignment_conflict" };
 
   // (3) A trava que ninguém soltava. Sem esta linha as outras duas não servem de
   // nada: os três guards (worker nativo, harness, before-send) leem daqui.

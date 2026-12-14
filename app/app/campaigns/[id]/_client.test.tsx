@@ -14,7 +14,7 @@
  *  - o que segura o envio (upstream #5445): número caído é nomeado; com o
  *    número no ar e a janela fechada, o aviso de horário basta.
  */
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { DetalheDaCampanha } from "./_client";
@@ -26,6 +26,12 @@ const destinatarios = vi.fn();
 const contatos = vi.fn();
 let campanha: Record<string, unknown>;
 let sessoes: Array<{ id: string; status: string }> | undefined;
+const tentarMetricas = vi.fn();
+let metricas: { data?: unknown; isError?: boolean; isFetching?: boolean; refetch?: () => void };
+const METRICAS_ZERADAS = {
+  contagem: { enviados: 0, entregues: 0, responderam: 0, pendentes: 2, falharam: 0, optOut: 0 },
+  progresso: 0,
+};
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push }) }));
 vi.mock("sonner", () => ({ toast: { success: vi.fn() } }));
@@ -46,12 +52,7 @@ vi.mock("@/hooks/contacts/useContactList", () => ({
 }));
 vi.mock("@/hooks/campanhas/useCampanhas", () => ({
   useCampanha: () => ({ isLoading: false, isError: false, data: campanha, refetch: vi.fn() }),
-  useMetricasDaCampanha: () => ({
-    data: {
-      contagem: { enviados: 0, entregues: 0, responderam: 0, pendentes: 2, falharam: 0, optOut: 0 },
-      progresso: 0,
-    },
-  }),
+  useMetricasDaCampanha: () => metricas,
   useDestinatarios: (...args: unknown[]) => {
     destinatarios(...args);
     return { data: { pages: [{ data: [] }] }, hasNextPage: false };
@@ -87,6 +88,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   campanha = aCampanha();
   sessoes = [];
+  metricas = { data: METRICAS_ZERADAS, isError: false, isFetching: false, refetch: tentarMetricas };
 });
 
 describe("enviar teste (item 14)", () => {
@@ -267,5 +269,36 @@ describe("o que segura o envio (upstream #5445)", () => {
     sessoes = undefined;
     render(<DetalheDaCampanha id="c1" />);
     expect(screen.queryByTestId("o-que-segura")).toBeNull();
+  });
+});
+
+describe("métricas da campanha que não chegam (upstream #5787)", () => {
+  beforeEach(() => {
+    campanha = aCampanha({ status: "running", snapshot_total: 2, snapshot_eligible: 2 });
+  });
+
+  it("deixa a contagem em branco, não zero, e oferece tentar de novo", () => {
+    metricas = { data: undefined, isError: true, isFetching: false, refetch: tentarMetricas };
+    render(<DetalheDaCampanha id="c1" />);
+
+    const enviadas = screen.getByText("Enviadas", { selector: "p" }).parentElement!;
+    expect(within(enviadas).getByText("—")).toBeTruthy();
+    expect(screen.getByText("Não foi possível atualizar as métricas da campanha.")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Tentar novamente" }));
+    expect(tentarMetricas).toHaveBeenCalledOnce();
+  });
+
+  it("mantém a última leitura se a atualização automática falha", () => {
+    metricas = {
+      data: { ...METRICAS_ZERADAS, contagem: { ...METRICAS_ZERADAS.contagem, enviados: 4 } },
+      isError: true,
+      isFetching: false,
+      refetch: tentarMetricas,
+    };
+    render(<DetalheDaCampanha id="c1" />);
+
+    const enviadas = screen.getByText("Enviadas", { selector: "p" }).parentElement!;
+    expect(within(enviadas).getByText("4")).toBeTruthy();
+    expect(screen.getByText("Não foi possível atualizar as métricas da campanha.")).toBeTruthy();
   });
 });

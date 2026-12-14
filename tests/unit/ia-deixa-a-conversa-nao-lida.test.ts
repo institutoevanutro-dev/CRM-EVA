@@ -63,8 +63,10 @@ function bancoDoEnvio() {
         return {
           select: () => cadeia,
           update: (p: Record<string, unknown>) => {
-            patch = p;
-            return { eq: async () => ({ error: null }) };
+            // A janela de silêncio de quem não é o dono sai numa escrita própria
+            // depois da resposta (original #5950): guarda só o patch da resposta.
+            if ("last_outbound_at" in p) patch = p;
+            return { eq: () => Object.assign(Promise.resolve({ error: null }), { or: async () => ({ error: null }) }) };
           },
         };
       }

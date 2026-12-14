@@ -61,6 +61,8 @@ function banco() {
     from(tabela: string) {
       if (tabela === "messages") {
         let direcao = "";
+        /** A leitura da resposta de GENTE (guarda 3, `sent_via in (...)`): aqui ninguém da equipe falou. */
+        let filtroDeGente = false;
         // Cada consulta guarda os PRÓPRIOS filtros: a das falas da IA e a da última
         // mensagem do cliente não se misturam.
         const filtros: Array<[string, unknown]> = [];
@@ -71,13 +73,19 @@ function banco() {
             if (coluna === "direction") direcao = String(valor);
             return cadeia;
           },
+          in: (coluna: string) => {
+            if (coluna === "sent_via") filtroDeGente = true;
+            return cadeia;
+          },
           order: () => cadeia,
           limit: () =>
             Object.assign(
               // leitura das falas da IA: aguardada direto
               Promise.resolve({
                 data:
-                  direcao === "outbound"
+                  direcao === "outbound" && filtroDeGente
+                    ? []
+                    : direcao === "outbound"
                     ? [{ metadata: { ai_actor_id: "agent-engine" }, created_at: new Date().toISOString(), status: "sent" }]
                     : null,
                 error: null,
@@ -94,6 +102,20 @@ function banco() {
                 },
               },
             ),
+        };
+        return cadeia;
+      }
+      if (tabela === "conversations") {
+        // Guarda 3 (original #4804): o cliente escreveu agora e ninguém
+        // respondeu. Sem este ramo o emissor calaria (fail-closed) e os casos
+        // abaixo — que medem a FRASE — reprovariam pelo motivo errado.
+        const cadeia: Record<string, unknown> = {
+          select: () => cadeia,
+          eq: () => cadeia,
+          maybeSingle: async () => ({
+            data: { last_inbound_at: new Date().toISOString(), channel_session_id: null },
+            error: null,
+          }),
         };
         return cadeia;
       }

@@ -110,8 +110,9 @@ function makeSupabase() {
         return {
           select: () => cadeia,
           update: (patch: Row) => {
-            state.preview = patch.last_message_preview;
-            return { eq: async () => ({ error: null }) };
+            // A janela de silêncio sai numa escrita própria (original #5950).
+            if ("last_message_preview" in patch) state.preview = patch.last_message_preview;
+            return { eq: () => Object.assign(Promise.resolve({ error: null }), { or: async () => ({ error: null }) }) };
           },
         };
       }

@@ -42,6 +42,16 @@ cp "$WORK/plus.env" "$WORK/plus.antes"
 check "imagem escolhida (plus): não ecoa nada" test "$(rodar "$WORK/plus.env")" = " seguiu"
 check "imagem escolhida (plus): o .env fica igual" cmp -s "$WORK/plus.env" "$WORK/plus.antes"
 
+# A versão que já está no .env de quem instalou não é trocada nem reescrita:
+# subir o padrão não pode mexer no WAHA de quem já escolheu (as instalações
+# deste fork já rodam a 2026.11.1 pelo .env).
+for escolhida in 'devlikeapro/waha:latest-2026.11.1' '"devlikeapro/waha:latest-2026.11.1"'; do
+  printf 'WAHA_IMAGE=%s\n' "$escolhida" > "$WORK/escolhida.env"
+  cp "$WORK/escolhida.env" "$WORK/escolhida.antes"
+  check "versão no .env ($escolhida): não ecoa nada" test "$(rodar "$WORK/escolhida.env")" = " seguiu"
+  check "versão no .env ($escolhida): o .env fica igual" cmp -s "$WORK/escolhida.env" "$WORK/escolhida.antes"
+done
+
 printf 'APP_URL=https://crm.exemplo\n' > "$WORK/ausente.env"
 check "sem WAHA_IMAGE: nada a fazer, o compose decide" test "$(rodar "$WORK/ausente.env")" = " seguiu"
 check "sem WAHA_IMAGE: não cria a linha" test "$(grep -c '^WAHA_IMAGE=' "$WORK/ausente.env")" = "0"

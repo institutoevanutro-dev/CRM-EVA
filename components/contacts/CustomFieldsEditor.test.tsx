@@ -15,7 +15,7 @@
  *   3. um filtro que "conserta" limpando o valor — `registro` teria de voltar
  *      sem a chave, e é justamente o contrário: esconder não é limpar.
  */
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { CustomFieldsEditor, type CustomFieldDef } from "./CustomFieldsEditor";
@@ -128,5 +128,84 @@ describe("CustomFieldsEditor — campo largo ocupa a linha inteira, não duas co
     const caixa = screen.getByText("Campo largo").closest("div")!;
     expect(caixa.className).toContain("md:col-span-full");
     expect(caixa.className).not.toContain("col-span-2");
+  });
+});
+
+describe("CustomFieldsEditor — campo numérico aceita string numérica gravada", () => {
+  const CAMPOS_NUM: CustomFieldDef[] = [
+    { key: "convidados", label: "Convidados aprox.", type: "number" },
+  ];
+
+  it("exibe valor gravado como string numérica (ex.: de agente IA ou webhook)", () => {
+    render(
+      <CustomFieldsEditor
+        mode="lead"
+        fields={CAMPOS_NUM}
+        value={{ convidados: "20" }}
+        onChange={vi.fn()}
+      />,
+    );
+    const input = screen.getByLabelText("Convidados aprox.") as HTMLInputElement;
+    expect(input.value).toBe("20");
+  });
+
+  it("exibe zero e decimais com espaços, e mantém vazio para texto não numérico", () => {
+    const { rerender } = render(
+      <CustomFieldsEditor
+        mode="lead"
+        fields={CAMPOS_NUM}
+        value={{ convidados: "0" }}
+        onChange={vi.fn()}
+      />,
+    );
+    expect((screen.getByLabelText("Convidados aprox.") as HTMLInputElement).value).toBe("0");
+
+    rerender(
+      <CustomFieldsEditor
+        mode="lead"
+        fields={CAMPOS_NUM}
+        value={{ convidados: " 3.5 " }}
+        onChange={vi.fn()}
+      />,
+    );
+    expect((screen.getByLabelText("Convidados aprox.") as HTMLInputElement).value).toBe("3.5");
+
+    rerender(
+      <CustomFieldsEditor
+        mode="lead"
+        fields={CAMPOS_NUM}
+        value={{ convidados: "vinte" }}
+        onChange={vi.fn()}
+      />,
+    );
+    expect((screen.getByLabelText("Convidados aprox.") as HTMLInputElement).value).toBe("");
+
+    rerender(
+      <CustomFieldsEditor
+        mode="lead"
+        fields={CAMPOS_NUM}
+        value={{ convidados: "   " }}
+        onChange={vi.fn()}
+      />,
+    );
+    expect((screen.getByLabelText("Convidados aprox.") as HTMLInputElement).value).toBe("");
+  });
+
+  it("continua gravando number puro ao editar e null ao limpar", () => {
+    const onChange = vi.fn();
+    render(
+      <CustomFieldsEditor
+        mode="lead"
+        fields={CAMPOS_NUM}
+        value={{ convidados: "20" }}
+        onChange={onChange}
+      />,
+    );
+    const input = screen.getByLabelText("Convidados aprox.");
+    fireEvent.change(input, { target: { value: "25" } });
+    expect(onChange).toHaveBeenCalledWith({ convidados: 25 });
+
+    fireEvent.change(input, { target: { value: "" } });
+    expect(onChange).toHaveBeenCalledWith({ convidados: null });
   });
 });

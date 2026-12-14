@@ -82,6 +82,28 @@ const DOCUMENT_MIMES = new Set([
 ]);
 
 /**
+ * Alguns navegadores e aplicativos entregam a imagem com `File.type` vazio ou
+ * `application/octet-stream`, e a extensão do nome é tudo o que sobra (porte do
+ * #5880 do original). Só os formatos de imagem que o envio já aceita são
+ * recuperados, e os bytes continuam conferidos em `validateOutboundMedia`. MIME
+ * específico volta como veio, com os parâmetros (`audio/ogg;codecs=opus`).
+ */
+const MIME_DE_IMAGEM_PELA_EXTENSAO: Record<string, string> = {
+  jpg: "image/jpeg",
+  jpeg: "image/jpeg",
+  png: "image/png",
+  webp: "image/webp",
+  gif: "image/gif",
+};
+
+export function mimeParaUpload(mimeDeclarado: string, nomeDoArquivo: string): string {
+  const base = mimeDeclarado.split(";")[0]!.trim().toLowerCase();
+  if (base && base !== "application/octet-stream") return mimeDeclarado;
+  const extensao = nomeDoArquivo.trim().split(".").at(-1)?.toLowerCase() ?? "";
+  return MIME_DE_IMAGEM_PELA_EXTENSAO[extensao] ?? "application/octet-stream";
+}
+
+/**
  * Classe de mídia a partir do MIME — o MESMO corte que a validação do upload
  * faz, exposto para o render.
  *

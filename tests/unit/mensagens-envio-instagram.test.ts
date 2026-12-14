@@ -77,6 +77,7 @@ function supabaseFalso(conv: Row) {
     const q: Record<string, unknown> = {
       eq: () => q,
       is: () => q,
+      or: () => q,
       select: () => q,
       maybeSingle: async () => fim(),
       single: async () => fim(),

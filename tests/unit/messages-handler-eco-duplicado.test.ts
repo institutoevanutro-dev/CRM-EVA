@@ -85,7 +85,7 @@ function makeSupabase(preexistentes: Row[] = [], ecoDepoisDaPrimeiraLimpeza?: Ro
       };
       return {
         select: () => cadeiaConv,
-        update: () => ({ eq: async () => ({ error: null }) }),
+        update: () => ({ eq: () => Object.assign(Promise.resolve({ error: null }), { or: async () => ({ error: null }) }) }),
       };
     }
     if (table === 'contacts') {
