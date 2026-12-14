@@ -3,12 +3,15 @@ import { describe, it, expect } from "vitest";
 import {
   BACKOFF_MS,
   actionTurnCompleted,
+  eventoDoPassoAnterior,
   fimDaEsperaAncorada,
+  inboundEContinuacaoDaClassificacao,
   occupancyEventCount,
   pisoDoInboundDaEspera,
   processNode,
   resolveWaitPhase,
   selectEdge,
+  type EnrollmentEventRef,
   type EnrollmentRow,
   type LeadFacts,
 } from "./node-handlers";
@@ -133,6 +136,44 @@ describe("resolveWaitPhase", () => {
   it("ignores prior-step events belonging to a different node", () => {
     const events = [{ node_id: "other", idempotency_key: "wait1:4" }];
     expect(resolveWaitPhase(events, "wait1", 5)).toBe(false);
+  });
+});
+
+// Porte do #5759 do original.
+describe("eventoDoPassoAnterior / inboundEContinuacaoDaClassificacao", () => {
+  const passo = (node_id: string, chave: string, event_type: string): EnrollmentEventRef => ({
+    node_id,
+    idempotency_key: chave,
+    event_type,
+  });
+
+  it("acha o evento do passo anterior mesmo quando ele é de OUTRO nó (quem trouxe a inscrição até aqui)", () => {
+    const events = [passo("classificar", "classificar:3", "ai_classified"), passo("espera", "espera:4:wake", "inbound_woke")];
+    expect(eventoDoPassoAnterior(events, 4)).toEqual(events[0]);
+  });
+
+  it("ignora chave com sufixo: `:wake`, `:adiado:…` e `:espera:…` não fecham passo", () => {
+    const events = [
+      passo("espera", "espera:3:wake", "inbound_woke"),
+      passo("espera", "espera:3:adiado:job-1", "action_deferred"),
+      passo("espera", "espera:3:espera:2026-12-03T18:00:00.000Z", "action_waiting"),
+      passo("espera", "espera:13", "wait_started"),
+    ];
+    expect(eventoDoPassoAnterior(events, 4)).toBeNull();
+  });
+
+  it("trilha sem o passo anterior (ou com passos inválidos) devolve null e NÃO é continuação", () => {
+    const events = [passo("espera", "espera:4:wake", "inbound_woke")];
+    expect(eventoDoPassoAnterior(events, 4)).toBeNull();
+    expect(eventoDoPassoAnterior(events, 0)).toBeNull();
+    expect(inboundEContinuacaoDaClassificacao(events, 4)).toBe(false);
+  });
+
+  it("a classificação no passo anterior é continuação; envio e os demais passos não são", () => {
+    expect(inboundEContinuacaoDaClassificacao([passo("classificar", "classificar:3", "ai_classified")], 4)).toBe(true);
+    for (const tipo of ["action_sent", "node_advanced", "wait_started", "action_recheck"]) {
+      expect(inboundEContinuacaoDaClassificacao([passo("anterior", "anterior:3", tipo)], 4), tipo).toBe(false);
+    }
   });
 });
 
@@ -407,6 +448,34 @@ describe("processNode — wait (fixed)", () => {
       clock,
       waitElapsed: false,
       wokeEarly: true,
+    });
+    expect(result).toEqual({ kind: "advance", next_node_id: "n2", next_eval_at: NOW });
+  });
+
+  it("wake que é continuação da classificação, ANTES de a espera estacionar, não corta o timer (porte do #5759)", () => {
+    const result = processNode({
+      node,
+      edges,
+      enrollment: enrollment(),
+      lead: lead(),
+      clock,
+      waitElapsed: false,
+      wokeEarly: true,
+      continuacaoDaClassificacao: true,
+    });
+    expect(result.kind).toBe("wait");
+  });
+
+  it("continuação da classificação com a espera JÁ estacionada corta, como sempre", () => {
+    const result = processNode({
+      node,
+      edges,
+      enrollment: enrollment(),
+      lead: lead(),
+      clock,
+      waitElapsed: true,
+      wokeEarly: true,
+      continuacaoDaClassificacao: true,
     });
     expect(result).toEqual({ kind: "advance", next_node_id: "n2", next_eval_at: NOW });
   });

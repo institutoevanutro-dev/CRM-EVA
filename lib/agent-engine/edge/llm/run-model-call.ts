@@ -45,6 +45,7 @@ import {
 import { costCents, gravacaoDeUmaHora } from './pricing';
 import { createDefaultRegistry, type ProviderRegistry } from './providers';
 import { buildStablePrefix } from './stable-prefix';
+import { semBlocosDeTextoVazios } from './blocos-de-texto-vazios';
 
 // Call sites FORA da camada importam os tipos daqui — nunca de 'ai' direto
 // (o seam é a única porta). `tool` idem: é como o agente define ToolSet sem
@@ -493,7 +494,9 @@ export async function runModelCall(db: pg.Pool, cfg: LlmEdgeConfig, input: RunMo
       // ignoram o terceiro argumento e vão ao endpoint intrínseco.
       model: factory(config.apiKey, modelId, decisao.baseUrl ?? undefined),
       system: prefix.system,
-      messages: input.messages,
+      // A fita pode vir de outro provedor: o bloco de texto vazio que a OpenAI deixa ao
+      // lado de uma chamada de ferramenta derruba o pedido inteiro na Anthropic.
+      messages: semBlocosDeTextoVazios(input.messages),
       tools: guardServiceTools(prefix.tools),
       stopWhen:
         input.maxSteps === undefined

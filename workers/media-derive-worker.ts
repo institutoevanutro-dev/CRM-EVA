@@ -46,6 +46,23 @@ import { DETALHE_TECNICO } from "@/lib/event-log/aviso-de-evento-morto";
 export const MEDIA_DERIVE_CONSUMER_KEY = "media_derive_v1";
 const DRAIN_MAX_ATTEMPTS = 5; // espelho de lib/event-log/drain.ts
 
+/**
+ * Sem credencial de IA, imagem e documento não têm quem os leia, e tentar de novo não
+ * muda isso (porte do #5865 do original). Antes o erro virava `error`, o dreno
+ * reagendava em 2^n minutos e só na 5ª tentativa a linha ganhava `failed` e aviso;
+ * nesse meio-tempo o status nulo contava como pendente e TODA resposta a uma foto da
+ * organização esperava o teto de 120 s, com a Central vazia.
+ *
+ * Pelo `name` (o de `LlmNotConfiguredError` em `credentials.ts`), não por `instanceof`:
+ * os testes do worker trocam esse módulo por um dublê sem a classe.
+ */
+const semCredencialDeIa = (err: unknown): boolean =>
+  typeof err === "object" && err !== null && (err as { name?: unknown }).name === "llm_not_configured";
+export const MOTIVO_SEM_CREDENCIAL =
+  "a organização não tem credencial de IA ativa e válida, e sem ela não há como ler o arquivo — repetir a leitura não muda o resultado";
+export const CONSEQUENCIA_SEM_CREDENCIAL =
+  "A resposta desta conversa não espera mais pela leitura, e este arquivo não é lido depois: configurada a credencial, o próximo já sai com a leitura.";
+
 // Lista compartilhada com o drain do turno — ver lib/messaging/media/derivable.ts.
 
 // ponytail: singleton lazy — o drain só nos dá o admin client; resolveOrgLlmConfig
@@ -161,15 +178,14 @@ export async function deriveMessageMedia(row: EventRow): Promise<HandlerResult> 
   //
   // O turno que já rodou não volta atrás — o dreno tem teto de espera. O que
   // isto conserta é todo turno seguinte da conversa, que lê o histórico.
-  const markFailed = async () => {
-    await admin.from("messages")
+  const markFailed = async () =>
+    admin.from("messages")
       .update({ media_derived_text: MARCADOR_NAO_LIDA, media_derived_status: "failed" })
       .eq("id", msg.id).eq("organization_id", msg.organization_id)
       // A mesma guarda LGPD do caminho `ready`: a anonimização que acontecer no
       // meio da leitura zera o texto derivado, e gravar o marcador aqui
       // devolveria conteúdo à linha que a cascata redigiu.
       .filter("body", "isdistinct", MENSAGEM_REDIGIDA);
-  };
 
   try {
     const dl = await admin.storage.from("whatsapp-media").download(msg.media_storage_path);
@@ -347,6 +363,19 @@ export async function deriveMessageMedia(row: EventRow): Promise<HandlerResult> 
     }
     return { consumer_key, status: "ok" };
   } catch (err) {
+    // Áudio e vídeo seguem como antes, como no original.
+    if (semCredencialDeIa(err) && msg.type !== "audio" && msg.type !== "video") {
+      logger.warn("[media-derive] org sem credencial LLM utilizavel: derivacao encerrada na primeira tentativa", {
+        organization_id: msg.organization_id,
+        media_type: msg.type,
+      });
+      // Sem a marca não há desfecho terminal: devolve erro e o dreno tenta de novo.
+      const { error: erroDaMarca } = await markFailed();
+      if (erroDaMarca) return { consumer_key, status: "error", detail: "failed_status_update_failed" };
+      await avisar(msg.organization_id, rotuloDoTipo, MOTIVO_SEM_CREDENCIAL, CONSEQUENCIA_SEM_CREDENCIAL);
+      // `skipped` é o que diz ao dreno para não reagendar.
+      return { consumer_key, status: "skipped", detail: "credencial_ausente" };
+    }
     const detail = err instanceof Error ? err.message : String(err);
     if (row.attempts >= DRAIN_MAX_ATTEMPTS - 1) {
       logger.error("[media-derive] failed permanently", { message_id: msg.id, detail });

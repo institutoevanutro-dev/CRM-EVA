@@ -38,6 +38,7 @@ import {
   adiamentoVigenteDaAcao,
   EVENTO_TETO_DE_PRIMEIRO_CONTATO,
   ehConfirmacao,
+  inboundEContinuacaoDaClassificacao,
   latestRepeatIndex,
   occupancyEventCount,
   rechecksOciososDaAcao,
@@ -766,6 +767,7 @@ async function processEnrollment(
 
   let waitElapsed: boolean | undefined;
   let wokeEarly: boolean | undefined;
+  let continuacaoDaClassificacao: boolean | undefined;
   let actionEnqueued: boolean | undefined;
   let actionRecheckCount: number | undefined;
   let actionCompleted: boolean | undefined;
@@ -826,6 +828,12 @@ async function processEnrollment(
     if (node.type === "ai_classify" || node.type === "match_reply" || node.type === "wait") {
       const wakeKey = `${node.id}:${enrollment.steps_taken}:wake`;
       wokeEarly = events.some((e) => e.node_id === node.id && e.idempotency_key === wakeKey);
+    }
+    // Na 1ª passada do `wait`, o wake pode ser a mensagem que a classificação ainda
+    // aplicava (não corta) ou a resposta ao envio de antes da espera (corta). Vale
+    // também para o wake do texto inline logo abaixo.
+    if (node.type === "wait") {
+      continuacaoDaClassificacao = inboundEContinuacaoDaClassificacao(events, enrollment.steps_taken);
     }
     if (node.type === "action") {
       // Turno descartado durante a pausa: a estadia RETOMA com um turno novo.
@@ -908,6 +916,7 @@ async function processEnrollment(
     appointmentAnchorAt,
     appointmentTimezone,
     wokeEarly,
+    continuacaoDaClassificacao,
     lastInboundBody,
     respondeuSemTexto,
     prazoDaEspera,
