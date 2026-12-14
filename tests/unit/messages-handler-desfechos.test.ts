@@ -130,7 +130,7 @@ function makeSupabase(
             };
             return cadeia;
           },
-          update: () => ({ eq: async () => ({ error: null }) }),
+          update: () => ({ eq: () => Object.assign(Promise.resolve({ error: null }), { or: async () => ({ error: null }) }) }),
         };
       }
       if (table === 'meta_templates') {
