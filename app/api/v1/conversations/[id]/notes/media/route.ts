@@ -30,7 +30,7 @@ import { audit } from "@/lib/audit";
 import { resolveAuthDual, tetoDeEscritaDoToken } from "@/lib/api/auth-dual";
 import { IDIOMA_PADRAO } from "@/lib/i18n/idiomas";
 import { extFromMime, MAX_MEDIA_BYTES } from "@/lib/messaging/media/types";
-import { validateOutboundMedia } from "@/lib/messaging/media/upload-validation";
+import { mimeParaUpload, validateOutboundMedia } from "@/lib/messaging/media/upload-validation";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { traduzir } from "@/lib/i18n/dicionario";
 
@@ -94,7 +94,7 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<Response> {
     return fail("validation_failed", t("Campo 'file' (multipart) obrigatório."), 422, { requestId });
   }
 
-  const mime = file.type || "application/octet-stream";
+  const mime = mimeParaUpload(file.type, file.name);
   // Os bytes vão junto: o `file.type` é do cliente e mente quando quer (SVG
   // rotulado `image/png`) — mesma régua da rota irmã.
   const buffer = Buffer.from(await file.arrayBuffer());
