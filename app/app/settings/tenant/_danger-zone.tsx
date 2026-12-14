@@ -76,7 +76,7 @@ export function ZonaDePerigoDaOrganizacao({ displayName }: Props) {
         </h2>
         <p className="text-sm text-muted-foreground">
           {t(
-            "Apaga de vez as mensagens, conversas, negócios, contatos, agendamentos e pedidos desta organização. Serve para recomeçar os testes do zero antes de atender de verdade.",
+            "Apaga de vez as mensagens, conversas, negócios, contatos, agendamentos, pedidos e tarefas desta organização. Serve para recomeçar os testes do zero antes de atender de verdade.",
           )}
         </p>
         <p className="mt-2 text-sm text-muted-foreground">
@@ -104,7 +104,7 @@ export function ZonaDePerigoDaOrganizacao({ displayName }: Props) {
             <AlertDialogTitle>{t("Apagar todos os dados de atendimento?")}</AlertDialogTitle>
             <AlertDialogDescription>
               {t(
-                "Esta ação é irreversível. Mensagens, conversas, negócios, contatos, agendamentos e pedidos de",
+                "Esta ação é irreversível. Mensagens, conversas, negócios, contatos, agendamentos, pedidos e tarefas de",
               )}{" "}
               <strong>{displayName}</strong> {t("serão apagados de vez.")}
             </AlertDialogDescription>

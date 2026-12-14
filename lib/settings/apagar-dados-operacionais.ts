@@ -46,6 +46,9 @@ export type TabelaOperacional =
   | "conversations"
   | "calendar_appointments"
   | "orders"
+  // A tarefa liga ao contato e ao negócio com SET NULL (não CASCADE). Sem raiz
+  // própria, o reset apagava os dois e a tarefa ficava órfã na organização.
+  | "crm_tasks"
   | "crm_leads"
   | "contacts";
 
@@ -58,6 +61,7 @@ export const RAIZES_DO_APAGAMENTO: readonly Raiz[] = [
   { tabela: "conversations", porque: "FK RESTRICT para contacts" },
   { tabela: "calendar_appointments", porque: "FK RESTRICT para contacts" },
   { tabela: "orders", porque: "FK SET NULL para contacts; ninguém a referencia" },
+  { tabela: "crm_tasks", porque: "FK SET NULL para contacts e crm_leads: sem raiz própria a tarefa sobrevive órfã" },
   { tabela: "crm_leads", porque: "FK SET NULL para contacts" },
   { tabela: "contacts", porque: "a raiz do grafo — sempre por último" },
 ] as const;
@@ -79,6 +83,7 @@ function contagensZeradas(): ContagensApagadas {
     conversations: 0,
     calendar_appointments: 0,
     orders: 0,
+    crm_tasks: 0,
     crm_leads: 0,
     contacts: 0,
   };
