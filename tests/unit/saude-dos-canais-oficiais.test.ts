@@ -287,6 +287,12 @@ describe("a varredura não fecha o que o provedor abriu", () => {
   }
 
   const DE_PE = { reachable: true, status: "WORKING", detail: null };
+  /**
+   * A MESMA conexão de pé, dez minutos depois (migration 0464). O episódio só
+   * fecha quando a conexão completa a janela, e quem mede a janela é a
+   * varredura (a idade vem do `last_status_change_at`).
+   */
+  const DE_PE_HA_DEZ_MINUTOS = { ...DE_PE, segundosNoStatus: 601 };
   const SESSAO = { id: "s-1", organization_id: "org-1", status: "WORKING" };
 
   it("número suspenso pelo provedor NÃO é dado como resolvido pela varredura", async () => {
@@ -310,11 +316,22 @@ describe("a varredura não fecha o que o provedor abriu", () => {
   });
 
   it("e a varredura segue fechando o que ela mesma abriu", async () => {
-    // O canal por QR depende disto: lá a varredura É a autoridade.
+    // O canal por QR depende disto: lá a varredura É a autoridade — e fecha
+    // quando a conexão COMPLETA os dez minutos em `WORKING` (migration 0464).
+    const { sincronizarSaudeDaConexao } = await import("@/lib/channels/health");
+    const db = bancoCom("STOPPED");
+    const r = await sincronizarSaudeDaConexao(db, SESSAO, DE_PE_HA_DEZ_MINUTOS, "Vendas", "varredura");
+    expect(r).toBe("resolvido");
+  });
+
+  it("e NÃO fecha no primeiro piscar: sem a janela completa, o item segue aberto", async () => {
+    // As idas e voltas de poucos minutos são UM episódio. Fechar no primeiro
+    // `WORKING` era o que abria um aviso novo a cada queda.
     const { sincronizarSaudeDaConexao } = await import("@/lib/channels/health");
     const db = bancoCom("STOPPED");
     const r = await sincronizarSaudeDaConexao(db, SESSAO, DE_PE, "Vendas", "varredura");
-    expect(r).toBe("resolvido");
+    expect(r).toBe("episodio_aberto");
+    expect(resolveu, "fechou antes de completar a janela de dez minutos").toBe(false);
   });
 
   it("o episódio do provedor fica MARCADO — é o que permite distinguir depois", async () => {
