@@ -62,11 +62,11 @@ interface CenarioBanco {
   erroDoContato?: { message: string } | null;
   /**
    * Sinal humano DEPOIS do corte do cron, como está na hora da escrita (cron
-   * handoff-devolucao). Na conversa sem dono, o dublê só recusa o UPDATE se ele
-   * trouxer o filtro do relógio em `last_outbound_at`; na conversa com dono,
-   * `fn_conversation_release_if_idle` responde `false`.
+   * handoff-devolucao): `fn_conversation_return_to_ai` responde `false`.
    */
   respostaDepoisDoCorte?: boolean;
+  /** Erro de banco na devolução por prazo vencido. */
+  erroNaDevolucaoPorPrazo?: { message: string };
 }
 
 /**
@@ -101,8 +101,10 @@ function fazerSupabase(cenario: CenarioBanco, cap: Captura) {
       },
       maybeSingle: () => {
         if (ehUpdate) {
-          const relogio = ous.some((v) => v.startsWith("last_outbound_at."));
-          const casa = (cenario.updateDaConversaCasa ?? true) && !(relogio && cenario.respostaDepoisDoCorte);
+          // O relógio do cron não vai mais em UPDATE nenhum (migration 0461):
+          // um `or(last_outbound_at...)` aqui é a escrita antiga voltando.
+          if (ous.some((v) => v.startsWith("last_outbound_at."))) throw new Error("relógio no UPDATE do app");
+          const casa = cenario.updateDaConversaCasa ?? true;
           return Promise.resolve({ data: casa ? { id: CONV } : null, error: null });
         }
         if (tabela === "conversations") {
@@ -139,7 +141,10 @@ function fazerSupabase(cenario: CenarioBanco, cap: Captura) {
       if (fn === "emit_event") {
         return Promise.resolve({ data: null, error: cenario.erroDoEmitEvent ?? null });
       }
-      if (fn === "fn_conversation_release_if_idle") {
+      if (fn === "fn_conversation_return_to_ai") {
+        if (cenario.erroNaDevolucaoPorPrazo) {
+          return Promise.resolve({ data: null, error: cenario.erroNaDevolucaoPorPrazo });
+        }
         return Promise.resolve({ data: cenario.respostaDepoisDoCorte !== true, error: null });
       }
       return Promise.resolve({ data: [{ id: CONV }], error: null });
@@ -502,10 +507,13 @@ describe("devolver o atendimento ao agente", () => {
    * upstream #5183).
    *
    * Entre a varredura e a escrita o atendente pode assumir a conversa, ou
-   * responder sem trocar de dono — aí só `last_outbound_at` anda. A troca de dono
-   * é recusada antes de qualquer escrita; o corte vai para DENTRO da escrita: com
-   * dono, no release sob o lock (`fn_conversation_release_if_idle`, migration
-   * 0436); sem dono, no próprio UPDATE da devolução, que é a única escrita.
+   * responder sem trocar de dono — e a resposta pela tela só carimba a conversa
+   * depois do canal. A troca de dono é recusada antes de qualquer escrita; o
+   * corte vai para DENTRO da transação que solta o dono e devolve o comando
+   * (`fn_conversation_return_to_ai`, migration 0461, porte do upstream #6077).
+   * O que ela confere é provado em
+   * `tests/invariants/devolucao-automatica-confere-sinal-humano.test.ts`; aqui,
+   * o que a função do app faz com cada resposta dela.
    */
   const CORTE = "2026-08-04T12:00:00.000Z";
   async function retomarPeloCron(cenario: CenarioBanco, cap: Captura, expectedAssignee?: string | null) {
@@ -529,44 +537,54 @@ describe("devolver o atendimento ao agente", () => {
     );
   }
 
-  it("cron, conversa com dono: solta pelo release que confere dono E relógio sob o lock", async () => {
+  const semDono = () => conversaPassadaAHumano({ assigned_to_user_id: null, assignee_kind: null });
+
+  it.each([
+    ["com dono", undefined, ATENDENTE],
+    ["sem dono", semDono(), null],
+  ])("cron, conversa %s: uma escrita só, com o dono lido, o corte e a marca", async (_nome, conversa, dono) => {
     const cap = novaCaptura();
-    const res = await retomarPeloCron(cenarioComAtendimentoHumano(), cap);
+    const res = await retomarPeloCron(cenarioComAtendimentoHumano(conversa ? { conversa } : {}), cap);
     expect(res.ok).toBe(true);
     expect(cap.rpc.filter((r) => r.fn.startsWith("fn_conversation_"))).toEqual([
       {
-        fn: "fn_conversation_release_if_idle",
+        fn: "fn_conversation_return_to_ai",
         args: {
           p_organization_id: ORG,
           p_conversation_id: CONV,
-          p_expected_assignee: ATENDENTE,
+          p_expected_assignee: dono,
           p_sem_sinal_humano_desde: CORTE,
+          p_retomada: { em: expect.any(String), por: "automatica" },
         },
       },
     ]);
+    // A segunda escrita na conversa é a janela que a função fecha.
+    expect(cap.updates.filter((u) => u.tabela === "conversations")).toEqual([]);
+    expect(cap.rpc.some((r) => r.fn === "emit_event")).toBe(true);
   });
 
-  it("cron, conversa com dono: o atendente respondeu depois do corte → nada volta à IA, conflito SEM detalhe", async () => {
+  it.each([
+    ["com dono", undefined],
+    ["sem dono", semDono()],
+  ])("cron, conversa %s: sinal humano depois do corte → nada volta à IA, conflito SEM detalhe", async (_nome, conversa) => {
     const cap = novaCaptura();
-    const res = await retomarPeloCron(cenarioComAtendimentoHumano({ respostaDepoisDoCorte: true }), cap);
-    expect(res).toMatchObject({ ok: false, erro: "assignment_conflict" });
-    if (!res.ok) expect(res.detalhe).toBeUndefined();
+    const res = await retomarPeloCron(
+      cenarioComAtendimentoHumano({ ...(conversa ? { conversa } : {}), respostaDepoisDoCorte: true }),
+      cap,
+    );
+    expect(res).toEqual({ ok: false, erro: "assignment_conflict" });
     expect(cap.updates).toEqual([]);
     expect(cap.rpc.some((r) => r.fn === "emit_event")).toBe(false);
   });
 
-  it("cron, conversa sem dono: o relógio vai no UPDATE da devolução, e resposta depois do corte o recusa", async () => {
-    const semDono = conversaPassadaAHumano({ assigned_to_user_id: null, assignee_kind: null });
+  it("cron: erro de banco na devolução volta COM detalhe e nada mais é escrito", async () => {
     const cap = novaCaptura();
-    const res = await retomarPeloCron(cenarioComAtendimentoHumano({ conversa: semDono, respostaDepoisDoCorte: true }), cap);
-    expect(res).toMatchObject({ ok: false, erro: "assignment_conflict" });
-    if (!res.ok) expect(res.detalhe).toBeUndefined();
-    expect(cap.rpc.some((r) => r.fn === "emit_event")).toBe(false);
-    expect(cap.updates.filter((u) => u.tabela === "contacts")).toEqual([]);
-
-    // Controle: sem resposta depois do corte, a mesma conversa é devolvida.
-    const cap2 = novaCaptura();
-    expect((await retomarPeloCron(cenarioComAtendimentoHumano({ conversa: semDono }), cap2)).ok).toBe(true);
+    const res = await retomarPeloCron(
+      cenarioComAtendimentoHumano({ erroNaDevolucaoPorPrazo: { message: "deadlock detected" } }),
+      cap,
+    );
+    expect(res).toEqual({ ok: false, erro: "assignment_conflict", detalhe: "deadlock detected" });
+    expect(cap.updates).toEqual([]);
   });
 
   it("cron: alguém assumiu depois da varredura (dono diferente do lido) → recusa antes de qualquer escrita", async () => {
