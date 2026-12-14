@@ -68,9 +68,10 @@ export const SURDEZ_JANELA_MAXIMA_MS = 6 * 60 * 60_000;
 export const SURDEZ_FOLGA_DO_REINICIO_MS = 5 * 60_000;
 /**
  * O aviso do reinício só sai depois que os eventos dele assentaram. O stop do
- * reinício pode chegar como `STOPPED` pelo webhook, e a volta a `WORKING` faz
- * `sincronizarSaudeDaConexao` fechar TODO aviso aberto desta sessão. Aberto na
- * hora, o nosso seria fechado segundos depois, sem ninguém ter lido.
+ * reinício pode chegar como `STOPPED` pelo webhook e abrir o episódio de queda
+ * (`sincronizarSaudeDaConexao`). O episódio não fecha nem reescreve o aviso
+ * deste vigia (é reconhecido pelo título), mas esperar mantém a ordem dos
+ * eventos legível na Central.
  */
 export const SURDEZ_ESPERA_DO_AVISO_MS = 2 * 60_000;
 
