@@ -497,7 +497,7 @@ describe("drainEventLog — o desfecho é de quem tem o claim (DeskcommCRM #5927
     // Entre a leitura dos presos e o UPDATE deste reaper, outro dreno devolve a
     // linha, a reclama e fica no handler.
     let outro: Promise<unknown> | undefined;
-    const reaperAtrasado = fakeAdminClient(undefined, async () => {
+    const reaperAtrasado = fakeAdminClient(async () => {
       outro = drainEventLog(fakeAdminClient(), { limit: 50 });
       await dentro.aberto;
     });
