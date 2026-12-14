@@ -35,6 +35,7 @@ import {
 } from "@/lib/messaging/marcador-de-tipo";
 import { nomeDeArquivoLimpo } from "@/lib/messaging/media/nome-de-arquivo";
 import { ROTULO_DO_TIPO } from "@/lib/messaging/previa-da-mensagem";
+import { ehFalhaTransitoria, type ErroDoBanco } from "@/lib/waha/falha-transitoria";
 
 import { ARCHIVED_AT, queryTolerantToMissingArchived } from "../archived";
 import { extrairAtribuicaoMeta } from "../atribuicao-de-anuncio-oficial";
@@ -56,7 +57,32 @@ export type IngestOutcome =
   | { status: "preenchida"; messageId: string; conversationId: string }
   | { status: "duplicate" }
   | { status: "no_session" }
-  | { status: "failed"; reason: string };
+  /**
+   * `transitoria` diz à rota se vale pedir a reentrega: "o banco não respondeu
+   * agora" (503, a Meta manda de novo) é o oposto de "este dado nunca vai
+   * entrar" (200, e o corpo fica arquivado). A régua é a do canal por QR —
+   * `lib/waha/falha-transitoria.ts`, que na dúvida diz transitória
+   * (DeskcommCRM #6076).
+   */
+  | { status: "failed"; reason: string; transitoria: boolean };
+
+/** Sem `erro` e sem id é corrida perdida nas funções de upsert (a dona sumiu no meio): repetir resolve. */
+function falhou(etapa: string, erro: ErroDoBanco | null): IngestOutcome {
+  return {
+    status: "failed",
+    reason: `${etapa}: ${erro?.message ?? "sem resposta"}`,
+    transitoria: ehFalhaTransitoria(erro ?? {}),
+  };
+}
+
+/** A leitura da sessão LANÇA, com o erro do banco em `cause` (`sessionByPhoneNumberId`); aqui vira desfecho. */
+function falhouNaSessao(err: unknown): IngestOutcome {
+  return {
+    status: "failed",
+    reason: err instanceof Error ? err.message : "sessao_do_numero",
+    transitoria: ehFalhaTransitoria((err instanceof Error ? (err.cause as ErroDoBanco) : null) ?? {}),
+  };
+}
 
 /**
  * O erro que a Meta manda quando entrega a mensagem SEM o conteúdo e o conteúdo
@@ -109,6 +135,7 @@ async function sessionByPhoneNumberId(
   if (error) {
     throw new Error(
       `sessao_do_numero: ${error.code ?? "sem_codigo"} ${error.message ?? ""}`.trim(),
+      { cause: error },
     );
   }
   return data;
@@ -154,7 +181,10 @@ export async function resolverContatoEConversa(
   waId: string,
   notify: string | null,
   opcoes: { historico?: boolean } = {},
-): Promise<{ ok: true; contactId: string; conversationId: string } | { ok: false; reason: string }> {
+): Promise<
+  | { ok: true; contactId: string; conversationId: string }
+  | { ok: false; reason: string; transitoria: boolean }
+> {
   const existente = await findContactByVariants(admin, orgId, waId);
   // Celular BR grava COM o nono. A busca acima já reencontra a grafia sem o 9;
   // a RPC promove o cadastro antigo quando ainda está nos 12 dígitos.
@@ -167,7 +197,11 @@ export async function resolverContatoEConversa(
     { p_org: orgId, p_kind: "phone", p_phone: phone, p_lid: null, p_chat_id: waId, p_notify: notify } as never,
   );
   if (erroContato || !contactId) {
-    return { ok: false, reason: `contato: ${erroContato?.message ?? "sem id"}` };
+    return {
+      ok: false,
+      reason: `contato: ${erroContato?.message ?? "sem id"}`,
+      transitoria: ehFalhaTransitoria(erroContato ?? {}),
+    };
   }
 
   const { data: conversationId, error: erroConversa } = await admin.rpc(
@@ -175,7 +209,11 @@ export async function resolverContatoEConversa(
     { p_org: orgId, p_contact: contactId as string, p_session: sessaoId } as never,
   );
   if (erroConversa || !conversationId) {
-    return { ok: false, reason: `conversa: ${erroConversa?.message ?? "sem id"}` };
+    return {
+      ok: false,
+      reason: `conversa: ${erroConversa?.message ?? "sem id"}`,
+      transitoria: ehFalhaTransitoria(erroConversa ?? {}),
+    };
   }
   return { ok: true, contactId: contactId as string, conversationId: conversationId as string };
 }
@@ -338,7 +376,7 @@ async function preencherPlaceholder(admin: Admin, e: InboundMessageEvent, alvo: 
     .eq("organization_id", alvo.orgId)
     .eq("external_id", e.externalId)
     .maybeSingle();
-  if (erroLeitura) return { status: "failed", reason: `reentrega: ${erroLeitura.message}` };
+  if (erroLeitura) return falhou("reentrega", erroLeitura);
   const linha = existente as {
     id: string;
     conversation_id: string;
@@ -373,7 +411,7 @@ async function preencherPlaceholder(admin: Admin, e: InboundMessageEvent, alvo: 
     .eq("metadata->>tipo_da_meta", "unsupported")
     .select("id")
     .maybeSingle();
-  if (erroUpdate) return { status: "failed", reason: `reentrega: ${erroUpdate.message}` };
+  if (erroUpdate) return falhou("reentrega", erroUpdate);
   if (!preenchida) return { status: "duplicate" };
 
   // A conversa da linha, e não a que a resolução de agora achou: é a mesma
@@ -404,7 +442,7 @@ export async function ingestMetaInbound(
   } catch (err) {
     // Falhar FECHADO na ação (nada é gravado) e ABERTO na informação: o motivo
     // sobe como `failed` e o chamador o escreve no log e no corpo.
-    return { status: "failed", reason: err instanceof Error ? err.message : "sessao_do_numero" };
+    return falhouNaSessao(err);
   }
   // Sem sessão: a mensagem é de um número que não administramos. Devolver 200 (o
   // chamador faz isso) evita a Meta re-entregar em loop algo que nunca vamos aceitar.
@@ -413,7 +451,7 @@ export async function ingestMetaInbound(
   const orgId = sessao.organization_id;
 
   const alvo = await resolverContatoEConversa(admin, orgId, sessao.id, e.from, e.profileName);
-  if (!alvo.ok) return { status: "failed", reason: alvo.reason };
+  if (!alvo.ok) return { status: "failed", reason: alvo.reason, transitoria: alvo.transitoria };
   const { contactId, conversationId } = alvo;
 
   // Clique em anúncio: o `referral` vem na própria mensagem e só nela. Estampar
@@ -471,7 +509,7 @@ export async function ingestMetaInbound(
   // entrou antes foi o placeholder e agora chegou o conteúdo, a linha é
   // PREENCHIDA; senão, é duplicata de verdade.
   if (erroInsert) {
-    if (erroInsert.code !== "23505") return { status: "failed", reason: `mensagem: ${erroInsert.message}` };
+    if (erroInsert.code !== "23505") return falhou("mensagem", erroInsert);
     return semConteudo ? { status: "duplicate" } : preencherPlaceholder(admin, e, alvoDaEntrada);
   }
 
@@ -529,14 +567,14 @@ export async function ingestMetaEcho(
   try {
     sessao = await sessionByPhoneNumberId(admin, dono.organizationId, e.phoneNumberId);
   } catch (err) {
-    return { status: "failed", reason: err instanceof Error ? err.message : "sessao_do_numero" };
+    return falhouNaSessao(err);
   }
   if (!sessao) return { status: "no_session" };
   const orgId = sessao.organization_id;
 
   // O contato é o DESTINATÁRIO; sem `notify` (o nome do perfil aqui seria o da loja).
   const alvo = await resolverContatoEConversa(admin, orgId, sessao.id, e.to, null);
-  if (!alvo.ok) return { status: "failed", reason: alvo.reason };
+  if (!alvo.ok) return { status: "failed", reason: alvo.reason, transitoria: alvo.transitoria };
   const { contactId, conversationId } = alvo;
 
   const { type, bodyDeSistema } = tipoDoCrm(e.type);
@@ -570,7 +608,7 @@ export async function ingestMetaEcho(
     .maybeSingle();
   if (erroInsert) {
     if (erroInsert.code === "23505") return { status: "duplicate" };
-    return { status: "failed", reason: `mensagem: ${erroInsert.message}` };
+    return falhou("mensagem", erroInsert);
   }
 
   await marcarConversaComMensagem(admin, {

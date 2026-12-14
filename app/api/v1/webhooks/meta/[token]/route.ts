@@ -34,7 +34,8 @@ import { fail } from "@/lib/api/wrappers";
 import { appDaMeta } from "@/lib/channels/meta/app";
 import { lerEnvelopeMeta } from "@/lib/channels/meta/envelope";
 import { parseMetaWebhook, verificationChallenge, verifyMetaSignature } from "@/lib/channels/meta/webhook";
-import { ingestMetaEcho, ingestMetaInbound } from "@/lib/channels/meta/ingest";
+import { ingestMetaEcho, ingestMetaInbound, type IngestOutcome } from "@/lib/channels/meta/ingest";
+import { arquivarEntregaDaMeta } from "@/lib/channels/meta/recusa-do-webhook";
 import { aplicarEventoDaConta } from "@/lib/channels/meta/saude-da-conta";
 import { statusUpdate } from "@/lib/channels/meta/status-update";
 import { metaSessionByWebhookToken } from "@/lib/channels/meta/session";
@@ -123,6 +124,21 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<NextRespons
    * indistinguível de "não chegou". Custou uma hora de diagnóstico no lugar errado.
    */
   const desfechos: string[] = [];
+  /**
+   * O que fazer com a entrega quando um evento dela não entrou (DeskcommCRM
+   * #6076). O 200 diz à Meta "guardei", e ela não manda de novo: responder 200
+   * com o banco fora por um instante apagava a mensagem do cliente. Decide no
+   * FIM do lote, para um evento que falhou não segurar os outros; a repetição do
+   * lote é segura, porque `unique (organization_id, external_id)` devolve
+   * `duplicate` para o que já entrou.
+   */
+  let pedirReentrega = false;
+  const falhasPermanentes: string[] = [];
+  const anotarFalha = (tipo: string, r: IngestOutcome) => {
+    if (r.status !== "failed") return;
+    if (r.transitoria) pedirReentrega = true;
+    else falhasPermanentes.push(`${tipo}: ${r.reason}`);
+  };
 
   for (const e of eventos) {
     // O evento chega carimbado com a WABA; se não for a desta sessão, ignoramos.
@@ -140,9 +156,11 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<NextRespons
       // as duas, com 200 na resposta (issue #236).
       const r = await ingestMetaInbound(admin, e, { organizationId: session.organizationId });
       desfechos.push(r.status);
+      anotarFalha("mensagem", r);
       if (r.status === "failed" || r.status === "no_session") {
-        // 2xx continua (a Meta re-entregaria em loop), mas a falha NÃO fica muda:
-        // vai ao log estruturado e ao corpo da resposta.
+        // A falha NÃO fica muda: vai ao log estruturado aqui, e `anotarFalha`
+        // decide entre pedir a reentrega e arquivar. `no_session` segue 2xx: é
+        // número que não administramos, e reentregar não muda isso.
         logger.error("[meta.ingest] inbound não ingerido", {
           status: r.status,
           reason: r.status === "failed" ? r.reason : undefined,
@@ -158,6 +176,7 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<NextRespons
       // "WhatsApp (fora do CRM)" e pausa a IA, sem acordar nada de entrada (`ingestMetaEcho`).
       const r = await ingestMetaEcho(admin, e, { organizationId: session.organizationId });
       desfechos.push(`echo:${r.status}`);
+      anotarFalha("eco", r);
       if (r.status === "failed" || r.status === "no_session") {
         logger.error("[meta.ingest] eco do celular não ingerido", {
           status: r.status,
@@ -237,16 +256,31 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<NextRespons
     }
   }
 
+  const reentregar = pedirReentrega || desfechos.some((d) => d.endsWith(":falhou_enfileirar"));
+
+  // Tentar de novo NÃO conserta: 200, e o corpo cru fica no arquivo com o
+  // motivo — com o 200 a Meta não manda de novo, e esta linha é a única cópia.
+  // Com reentrega pedida não arquiva: a própria reentrega traz o corpo de volta.
+  if (falhasPermanentes.length > 0 && !reentregar) {
+    await arquivarEntregaDaMeta(
+      admin,
+      { sessao: session, rawBody, headers: req.headers },
+      `ingestao: ${falhasPermanentes.join("; ")}`,
+    );
+  }
+
   // 200 quando a assinatura confere, inclusive para evento que não nos
   // interessa: a Meta re-entrega tudo que não recebe 2xx, e recusar o que
   // ignoramos vira re-tentativa em backoff por horas.
-  // A exceção é enfileiramento que falhou (histórico/agenda): ali o pedaço só
-  // existe neste corpo, então 503 faz a Meta reentregar — tudo a jusante é
-  // idempotente por external_id.
+  // As exceções pedem a reentrega com 503, e tudo a jusante é idempotente por
+  // external_id: enfileiramento que falhou (histórico/agenda), onde o pedaço só
+  // existe neste corpo; e mensagem que o banco recusou de forma TRANSITÓRIA
+  // (`statement timeout`, conexão, trava — `anotarFalha`), que entra na
+  // reentrega. A Meta reentrega o que não recebe 2xx por até 7 dias.
   // `outcomes` no corpo: quem depura vê o que aconteceu com cada evento em vez de
   // ler um contador que não distingue sucesso de falha.
   return NextResponse.json(
     { received: eventos.length, outcomes: desfechos },
-    { status: desfechos.some((d) => d.endsWith(":falhou_enfileirar")) ? 503 : 200 },
+    { status: reentregar ? 503 : 200 },
   );
 }
