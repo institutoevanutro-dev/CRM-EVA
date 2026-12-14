@@ -254,6 +254,12 @@ export async function drainEventLog(
       })
       .eq("id", preso.id)
       .eq("status", "processing")
+      // A idade de novo, no próprio UPDATE (DeskcommCRM #5927). A lista `presos`
+      // foi lida antes: entre a leitura e aqui, outro dreno pode ter devolvido a
+      // linha e um terceiro a reclamado de novo (status volta a `processing`,
+      // com `updated_at` novo). Sem este filtro, este reaper toma o claim de
+      // quem está vivo e o handler roda em dobro.
+      .lt("updated_at", limiteDePresos)
       .select("id");
     if (!tocado?.length) continue;
     reclamados += 1;
@@ -299,8 +305,37 @@ export async function drainEventLog(
       .update({ status: "processing", updated_at: new Date().toISOString() })
       .eq("id", row.id)
       .eq("status", "pending")
-      .select("id");
+      .select("id, updated_at");
     if (!claimed?.length) continue;
+    // A FICHA DO CLAIM (DeskcommCRM #5927). O `updated_at` que o claim gravou (o
+    // trigger `trg_event_log_touch` põe o `now()` do banco) identifica ESTA posse
+    // da linha. Os UPDATEs finais só gravam se a linha ainda é `processing` com
+    // essa ficha: se o reaper a devolveu (handler mais longo que a janela) e
+    // outro dreno a reclamou, gravar só por `id` sobrescrevia o desfecho dele —
+    // `done` voltava a `pending`, `consumed_by` perdia chave, `attempts`
+    // regredia, e um `dead` ressuscitava. Quem perdeu a posse não grava nada,
+    // nem abre o aviso de evento morto.
+    const fichaDoClaim = (claimed[0] as { updated_at?: string }).updated_at;
+    const gravarSeAindaForMeu = async (patch: Record<string, unknown>): Promise<boolean> => {
+      let alvo = admin.from("event_log").update(patch).eq("id", row.id).eq("status", "processing");
+      if (fichaDoClaim) alvo = alvo.eq("updated_at", fichaDoClaim);
+      const { data: gravado, error: erroDaGravacao } = await alvo.select("id");
+      if (erroDaGravacao) {
+        logger.error("[event-log.drain] desfecho do evento não gravado", {
+          event_id: row.id,
+          error: erroDaGravacao.message,
+        });
+        return false;
+      }
+      if (!gravado?.length) {
+        logger.warn("[event-log.drain] o evento mudou de dono durante o handler — desfecho descartado", {
+          event_id: row.id,
+          event_type: row.event_type,
+        });
+        return false;
+      }
+      return true;
+    };
 
     const results = await dispatchEvent(row);
 
@@ -319,40 +354,36 @@ export async function drainEventLog(
       // retry_at é opcional no HandlerResult — sem ele, aplica o mesmo backoff
       // do branch de erro pra não busy-loop reprocessando a cada tick.
       const retryAt = retry.retry_at ?? backoffAt(row.attempts + 1);
-      await admin
-        .from("event_log")
-        .update({
-          status: "pending",
-          consumed_by: consumedBy,
-          next_attempt_at: retryAt,
-          updated_at: new Date().toISOString(),
-          ...(errors.length
-            ? {
-                last_error: errors
-                  .map((e) => `${e.consumer_key}: ${e.detail ?? "error"}`)
-                  .join("; "),
-              }
-            : {}),
-        })
-        .eq("id", row.id);
-      summary.retried += 1;
+      const gravouRetry = await gravarSeAindaForMeu({
+        status: "pending",
+        consumed_by: consumedBy,
+        next_attempt_at: retryAt,
+        updated_at: new Date().toISOString(),
+        ...(errors.length
+          ? {
+              last_error: errors
+                .map((e) => `${e.consumer_key}: ${e.detail ?? "error"}`)
+                .join("; "),
+            }
+          : {}),
+      });
+      if (gravouRetry) summary.retried += 1;
     } else if (errors.length) {
       const attempts = row.attempts + 1;
       const dead = attempts >= MAX_ATTEMPTS;
       const motivo = errors.map((e) => `${e.consumer_key}: ${e.detail ?? "error"}`).join("; ");
-      await admin
-        .from("event_log")
-        .update({
-          status: dead ? "dead" : "pending",
-          attempts,
-          consumed_by: consumedBy,
-          last_error: motivo,
-          next_attempt_at: dead ? null : backoffAt(attempts),
-          updated_at: new Date().toISOString(),
-        })
-        .eq("id", row.id);
-      if (dead) await avisarEventoMorto(admin, row, motivo);
-      summary[dead ? "dead" : "failed"] += 1;
+      const gravouErro = await gravarSeAindaForMeu({
+        status: dead ? "dead" : "pending",
+        attempts,
+        consumed_by: consumedBy,
+        last_error: motivo,
+        next_attempt_at: dead ? null : backoffAt(attempts),
+        updated_at: new Date().toISOString(),
+      });
+      if (gravouErro) {
+        if (dead) await avisarEventoMorto(admin, row, motivo);
+        summary[dead ? "dead" : "failed"] += 1;
+      }
     } else {
       // O MOTIVO DE UM `skipped` SOBREVIVE À LINHA.
       //
@@ -375,18 +406,15 @@ export async function drainEventLog(
         summary.pulados?.push(
           ...pulados.map((r) => `${row.event_type}/${r.consumer_key}: ${r.detail}`),
         );
-      await admin
-        .from("event_log")
-        .update({
-          status: "done",
-          consumed_by: consumedBy,
-          updated_at: new Date().toISOString(),
-          ...(pulados.length
-            ? { last_error: pulados.map((r) => `${r.consumer_key}: ${r.detail}`).join("; ") }
-            : {}),
-        })
-        .eq("id", row.id);
-      summary.done += 1;
+      const gravouDone = await gravarSeAindaForMeu({
+        status: "done",
+        consumed_by: consumedBy,
+        updated_at: new Date().toISOString(),
+        ...(pulados.length
+          ? { last_error: pulados.map((r) => `${r.consumer_key}: ${r.detail}`).join("; ") }
+          : {}),
+      });
+      if (gravouDone) summary.done += 1;
     }
   }
   return summary;
