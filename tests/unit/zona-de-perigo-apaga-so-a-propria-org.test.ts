@@ -156,7 +156,7 @@ describe("zona de perigo: o apagamento não sai da própria organização", () =
     }
   });
 
-  it("apaga exatamente as sete raízes declaradas — nem tabela a mais, nem a menos", async () => {
+  it("apaga exatamente as dez raízes declaradas — nem tabela a mais, nem a menos", async () => {
     await apagarDadosOperacionaisDaOrganizacao({ confirmNome: NOME_DA_ORG });
     expect(delecoes.map((d) => d.tabela)).toEqual([
       "messages",
@@ -164,9 +164,20 @@ describe("zona de perigo: o apagamento não sai da própria organização", () =
       "calendar_appointments",
       "orders",
       "crm_tasks",
+      "vendas_registradas",
+      "webhook_lead_captures",
+      "voice_calls",
       "crm_leads",
       "contacts",
     ]);
+  });
+
+  it("a venda sai antes do negócio e do contato: o CHECK exige um dos dois (23514)", async () => {
+    await apagarDadosOperacionaisDaOrganizacao({ confirmNome: NOME_DA_ORG });
+    const ordem = delecoes.map((d) => d.tabela);
+    expect(ordem.indexOf("vendas_registradas")).toBeGreaterThan(-1);
+    expect(ordem.indexOf("vendas_registradas")).toBeLessThan(ordem.indexOf("crm_leads"));
+    expect(ordem.indexOf("vendas_registradas")).toBeLessThan(ordem.indexOf("contacts"));
   });
 
   it("contacts sai por último: as três FKs RESTRICT vêm antes dele", async () => {

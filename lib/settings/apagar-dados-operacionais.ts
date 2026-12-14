@@ -49,6 +49,14 @@ export type TabelaOperacional =
   // A tarefa liga ao contato e ao negócio com SET NULL (não CASCADE). Sem raiz
   // própria, o reset apagava os dois e a tarefa ficava órfã na organização.
   | "crm_tasks"
+  // A venda tem um CHECK (`vendas_registradas_dono`: lead_id OU contact_id) e as duas FKs são
+  // SET NULL. Com a venda ainda de pé, apagar o negócio e depois o contato zera as duas colunas
+  // e o banco recusa (23514): o reset parava no meio, com os negócios já apagados.
+  | "vendas_registradas"
+  // Capturas de formulário/webhook e ligações são dado do lead (nome, telefone, e-mail,
+  // transcrição): ligam ao contato/negócio com SET NULL e sobravam depois do reset.
+  | "webhook_lead_captures"
+  | "voice_calls"
   | "crm_leads"
   | "contacts";
 
@@ -62,6 +70,9 @@ export const RAIZES_DO_APAGAMENTO: readonly Raiz[] = [
   { tabela: "calendar_appointments", porque: "FK RESTRICT para contacts" },
   { tabela: "orders", porque: "FK SET NULL para contacts; ninguém a referencia" },
   { tabela: "crm_tasks", porque: "FK SET NULL para contacts e crm_leads: sem raiz própria a tarefa sobrevive órfã" },
+  { tabela: "vendas_registradas", porque: "CHECK exige lead OU contato: tem de sair ANTES dos dois, senão o SET NULL do segundo é recusado (23514)" },
+  { tabela: "webhook_lead_captures", porque: "FK SET NULL para crm_leads e contacts: guarda nome, telefone e e-mail captados" },
+  { tabela: "voice_calls", porque: "FK SET NULL para contacts: guarda telefone e duração da ligação" },
   { tabela: "crm_leads", porque: "FK SET NULL para contacts" },
   { tabela: "contacts", porque: "a raiz do grafo — sempre por último" },
 ] as const;
@@ -84,6 +95,9 @@ function contagensZeradas(): ContagensApagadas {
     calendar_appointments: 0,
     orders: 0,
     crm_tasks: 0,
+    vendas_registradas: 0,
+    webhook_lead_captures: 0,
+    voice_calls: 0,
     crm_leads: 0,
     contacts: 0,
   };

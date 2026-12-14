@@ -10416,9 +10416,9 @@ export const DICIONARIO: Traducoes = {
   "mais": { es: "más" },
   // ─── Configurações › Organização — zona de perigo (extraído do PR #556) ───
   "Zona de perigo": { es: "Zona de peligro" },
-  "Apaga de vez as mensagens, conversas, negócios, contatos, agendamentos, pedidos e tarefas desta organização. Serve para recomeçar os testes do zero antes de atender de verdade.":
+  "Apaga de vez as mensagens, conversas, negócios, contatos, agendamentos, pedidos, tarefas, vendas, captações de lead e ligações desta organização. Serve para recomeçar os testes do zero antes de atender de verdade.":
     {
-      es: "Borra definitivamente los mensajes, conversaciones, negocios, contactos, citas, pedidos y tareas de esta organización. Sirve para volver a empezar las pruebas desde cero antes de atender de verdad.",
+      es: "Borra definitivamente los mensajes, conversaciones, negocios, contactos, citas, pedidos, tareas, ventas, captaciones de leads y llamadas de esta organización. Sirve para volver a empezar las pruebas desde cero antes de atender de verdad.",
     },
   "Continuam de pé: as pessoas da equipe, as configurações, os funis e etapas, os agentes de IA e os canais de WhatsApp já conectados.":
     {
@@ -10426,9 +10426,9 @@ export const DICIONARIO: Traducoes = {
     },
   "Apagar todos os dados de atendimento": { es: "Borrar todos los datos de atención" },
   "Apagar todos os dados de atendimento?": { es: "¿Borrar todos los datos de atención?" },
-  "Esta ação é irreversível. Mensagens, conversas, negócios, contatos, agendamentos, pedidos e tarefas de":
+  "Esta ação é irreversível. Mensagens, conversas, negócios, contatos, agendamentos, pedidos, tarefas, vendas, captações de lead e ligações de":
     {
-      es: "Esta acción es irreversible. Mensajes, conversaciones, negocios, contactos, citas, pedidos y tareas de",
+      es: "Esta acción es irreversible. Mensajes, conversaciones, negocios, contactos, citas, pedidos, tareas, ventas, captaciones de leads y llamadas de",
     },
   "serão apagados de vez.": { es: "serán borrados definitivamente." },
   Digite: { es: "Escribe" },

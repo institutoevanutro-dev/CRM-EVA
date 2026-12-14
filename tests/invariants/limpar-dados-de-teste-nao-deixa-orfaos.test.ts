@@ -44,6 +44,17 @@ function semear(org: string, tag: string): void {
     -- A tarefa liga ao contato com SET NULL; sem raiz própria ela sobrava órfã.
     insert into public.crm_tasks (id, organization_id, title, contact_id)
       values ('${id("5555")}', '${org}', 'Tarefa ${tag}', '${id("3333")}') on conflict (id) do nothing;
+    -- A venda exige lead OU contato (CHECK) e as duas FKs são SET NULL: com o contato apagado
+    -- e sem raiz própria, o reset era recusado (23514).
+    insert into public.vendas_registradas (id, organization_id, contact_id, valor_cents, data)
+      values ('${id("6666")}', '${org}', '${id("3333")}', 100000, current_date) on conflict (id) do nothing;
+    insert into public.webhook_lead_captures (id, organization_id, source_name, contact_id, outcome)
+      values ('${id("8888")}', '${org}', 'teste', '${id("3333")}', 'criado') on conflict (id) do nothing;
+    insert into public.channel_sessions (id, organization_id, waha_session_name, webhook_secret_encrypted)
+      values ('${id("7777")}', '${org}', 'limpar-orfaos-${tag}', '\\x00'::bytea) on conflict (id) do nothing;
+    insert into public.voice_calls (id, organization_id, channel_session_id, contact_id, wacalls_call_id, direction, peer_phone, status)
+      values ('${id("9999")}', '${org}', '${id("7777")}', '${id("3333")}', 'chamada-${tag}', 'inbound', '+5511900000000', 'ended')
+      on conflict (id) do nothing;
   `);
 }
 
@@ -51,7 +62,7 @@ function contar(tabela: string, org: string): number {
   return Number(sql(`select count(*) from public.${tabela} where organization_id = '${org}';`));
 }
 
-const TABELAS_SEMEADAS = ["contacts", "crm_tasks"];
+const TABELAS_SEMEADAS = ["contacts", "crm_tasks", "vendas_registradas", "webhook_lead_captures", "voice_calls"];
 
 describe("limpar dados de teste: nada sobra órfão, a vizinha fica", () => {
   beforeAll(() => {
