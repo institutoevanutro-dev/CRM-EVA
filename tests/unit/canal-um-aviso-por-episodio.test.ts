@@ -39,6 +39,8 @@ import {
   MINUTOS_DE_PE_QUE_FECHAM_O_EPISODIO,
   sincronizarSaudeDaConexao,
 } from "@/lib/channels/health";
+import { ehAvisoDeAtraso } from "@/lib/channels/vigia-de-atraso";
+import { ehAvisoDoVigiaDeSurdez } from "@/lib/channels/vigia-de-surdez";
 
 /** A janela que fecha o episódio, em segundos — a régua que a issue fixou. */
 const JANELA = MINUTOS_DE_PE_QUE_FECHAM_O_EPISODIO * 60;
@@ -50,11 +52,15 @@ let itens: Linha[] = [];
 let escritas: string[] = [];
 
 /** Só as escritas em itens — é o que distingue aviso novo de item atualizado. */
-const escritasEmItens = (): string[] => escritas.filter((e) => e.startsWith("agent_inbox_items:"));
+const escritasEmItens = (): string[] =>
+  escritas.filter((e) => e.startsWith("agent_inbox_items:") && e !== "agent_inbox_items:select");
 
 function cadeia(tabela: string, op: string, payload?: Linha): Record<string, unknown> {
   const filtros: [string, unknown][] = [];
-  const casam = (linha: Linha) => filtros.every(([coluna, valor]) => linha[coluna] === valor);
+  const dentroDe: [string, unknown[]][] = [];
+  const casam = (linha: Linha) =>
+    filtros.every(([coluna, valor]) => linha[coluna] === valor) &&
+    dentroDe.every(([coluna, valores]) => valores.includes(linha[coluna]));
   escritas.push(`${tabela}:${op}`);
 
   const proxy: Record<string, unknown> = new Proxy(
@@ -65,6 +71,11 @@ function cadeia(tabela: string, op: string, payload?: Linha): Record<string, unk
         if (prop === "eq")
           return (coluna: string, valor: unknown) => {
             filtros.push([coluna, valor]);
+            return proxy;
+          };
+        if (prop === "in")
+          return (coluna: string, valores: unknown[]) => {
+            dentroDe.push([coluna, valores]);
             return proxy;
           };
         if (prop === "maybeSingle")
@@ -245,6 +256,69 @@ describe("o canal são, sem episódio, não muda de comportamento", () => {
     expect(await rodada("FAILED", caido())).toBe("avisado");
     expect(itens).toHaveLength(1);
     expect(itens[0]).toMatchObject({ kind: "channel_number_alert", severity: "critical" });
+  });
+});
+
+describe("os avisos dos vigias de surdez e de atraso não são do episódio (só no fork)", () => {
+  // Os vigias gravam com a MESMA chave (`ref_kind`/`ref_id`) e têm fechamento
+  // próprio. Na main eles ficavam abertos depois da volta; o episódio não pode
+  // fechá-los pela janela nem reescrevê-los com o texto da queda.
+  const doVigia = (title: string) => ({
+    organization_id: "org-1",
+    kind: "channel_number_alert",
+    severity: "critical",
+    title,
+    body: "texto do vigia",
+    ref_kind: "channel_session",
+    ref_id: "sess-1",
+  });
+  const SURDEZ = 'WhatsApp "Vendas" ficou sem receber mensagens depois de uma queda';
+  const ATRASO = 'WhatsApp "Vendas" está recebendo mensagens com atraso';
+
+  it("controle: os títulos usados aqui são os que os vigias reconhecem", () => {
+    expect(ehAvisoDoVigiaDeSurdez(SURDEZ)).toBe(true);
+    expect(ehAvisoDeAtraso(ATRASO)).toBe(true);
+  });
+
+  it("⭐ STOPPED do reinício → WORKING → aviso do vigia → janela completa: o do vigia fica aberto e intacto", async () => {
+    expect(await rodada("STOPPED", caido("STOPPED"))).toBe("avisado");
+    expect(await rodada("WORKING", dePe(30))).toBe("episodio_aberto");
+
+    // Cinco minutos depois o vigia de surdez grava o aviso do reinício.
+    itens.push({ id: "vigia-1", status: "open", ...doVigia(SURDEZ) });
+
+    expect(await rodada("WORKING", dePe(JANELA))).toBe("resolvido");
+    expect(itens.find((i) => i.id === "item-1"), "o crítico da queda não fechou").toMatchObject({
+      status: "resolved",
+    });
+    expect(itens.find((i) => i.id === "vigia-1"), "o episódio fechou o aviso do vigia").toMatchObject({
+      status: "open",
+      title: SURDEZ,
+      body: "texto do vigia",
+    });
+  });
+
+  it("queda nova dentro do episódio não reescreve o aviso de atraso aberto", async () => {
+    await rodada("FAILED", caido());
+    expect(await rodada("WORKING", dePe(60))).toBe("episodio_aberto");
+    itens.push({ id: "vigia-2", status: "open", ...doVigia(ATRASO) });
+
+    expect(await rodada("SCAN_QR_CODE", caido("SCAN_QR_CODE"))).toBe("avisado");
+    expect(itens.find((i) => i.id === "vigia-2")).toMatchObject({ status: "open", title: ATRASO });
+    expect(itens.find((i) => i.id === "item-1")).toMatchObject({ kind: "qr_rescan" });
+    expect(itens.filter((i) => i.status === "open")).toHaveLength(2);
+  });
+
+  it("só o aviso do vigia aberto, e a queda volta: abre o item da queda, sem tocar no do vigia", async () => {
+    // O item da queda foi resolvido à mão; o do vigia segue aberto.
+    await rodada("FAILED", caido());
+    if (itens[0]) itens[0].status = "resolved";
+    itens.push({ id: "vigia-3", status: "open", ...doVigia(SURDEZ) });
+    expect(await rodada("WORKING", dePe(60))).toBe("episodio_aberto");
+
+    expect(await rodada("FAILED", caido())).toBe("avisado");
+    expect(itens.find((i) => i.id === "vigia-3")).toMatchObject({ status: "open", title: SURDEZ });
+    expect(itens.filter((i) => i.status === "open" && i.id !== "vigia-3")).toHaveLength(1);
   });
 });
 

@@ -177,6 +177,13 @@ const PARES: Array<{
     simbolo: "ChannelProvider",
   },
   {
+    tabela: "channel_session_health",
+    coluna: "episode_origin",
+    // lib/channels/health.ts → ORIGENS_DO_EPISODIO (tupla `as const`, 0464).
+    arquivo: "lib/channels/health.ts",
+    simbolo: "ORIGENS_DO_EPISODIO",
+  },
+  {
     tabela: "followup_enrollments",
     coluna: "status",
     // hooks/followup/useFollowupQueue.ts → FollowupEnrollmentStatus.

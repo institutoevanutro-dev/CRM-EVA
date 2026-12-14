@@ -274,12 +274,16 @@ describe("a varredura não fecha o que o provedor abriu", () => {
         }
         const itens: Record<string, unknown> = {
           insert: async () => ({ error: null }),
+          // O aviso aberto que o episódio enxerga (migration 0464 lê antes de fechar).
+          select: () => itens,
           update: () => {
             resolveu = true;
             return itens;
           },
           eq: () => itens,
-          then: (r: (v: unknown) => void) => Promise.resolve({ error: null }).then(r),
+          in: () => itens,
+          then: (r: (v: unknown) => void) =>
+            Promise.resolve({ data: [{ id: "item-1", title: "aviso" }], error: null }).then(r),
         };
         return itens;
       },
