@@ -60,6 +60,9 @@ function conversationRow(botSilencedUntil: string | null): Row {
     is_group: false,
     group_chat_id: null,
     bot_silenced_until: botSilencedUntil,
+    // Quem falou por último foi o CLIENTE (original #4804): é a precondição do
+    // aviso de passagem, e é o caso que estes testes encenam.
+    last_inbound_at: new Date().toISOString(),
     contacts: { phone_number: '+5531999998888', wa_identity: null, is_blocked: false },
     channel_sessions: { provider: 'waha', waha_session_name: 'default', status: 'WORKING' },
   };
@@ -128,13 +131,23 @@ function makeSupabase(
           select: () => {
             // Encadeável sem limite; devolve o acumulado (tudo que foi inserido
             // aqui é desta conversa e saiu como automático).
+            // `sent_via in (...)` é a leitura da resposta de GENTE (guarda 3 do
+            // aviso): casa o filtro, senão a fala automática viraria "resposta".
+            let sentViaIn: unknown[] | null = null;
             const cadeia: Record<string, unknown> = {
               eq: () => cadeia,
+              in: (coluna: string, valores: unknown[]) => {
+                if (coluna === 'sent_via') sentViaIn = valores;
+                return cadeia;
+              },
               order: () => cadeia,
               limit: () => cadeia,
               maybeSingle: async () => ({ data: null, error: null }),
               then: (resolve: (v: unknown) => unknown) =>
-                Promise.resolve({ data: [...mensagensInseridas], error: null }).then(resolve),
+                Promise.resolve({
+                  data: mensagensInseridas.filter((m) => sentViaIn === null || sentViaIn.includes(m.sent_via)),
+                  error: null,
+                }).then(resolve),
             };
             return cadeia;
           },

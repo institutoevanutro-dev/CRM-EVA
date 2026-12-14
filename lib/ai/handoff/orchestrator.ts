@@ -57,6 +57,8 @@ export interface TriggerHandoffInput {
   conversationId: string;
   organizationId: string;
   reason: HandoffReason;
+  /** Passagem que nasce fora de um turno — ver `AvisoDoCrmInput.origem`. */
+  origem?: "mcp_externo";
   leadId?: string | null;
   metadata?: Record<string, unknown>;
 }
@@ -159,6 +161,7 @@ export async function triggerHandoff(
             conversationId: input.conversationId,
             contactId,
             reason: input.reason,
+            origem: input.origem,
             serviceBoundary: input.serviceBoundary,
           });
 

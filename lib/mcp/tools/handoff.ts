@@ -97,6 +97,8 @@ export const crmRequestHumanHandoff: McpToolDefinition<typeof inputShape> = {
       conversationId: input.conversation_id,
       organizationId: ctx.organizationId,
       reason: motivoDoAgenteExterno(input.reason),
+      // Fora de turno: o aviso ao cliente respeita a janela de horário do canal.
+      origem: "mcp_externo",
       leadId,
       metadata: {
         source: "ai_agent",

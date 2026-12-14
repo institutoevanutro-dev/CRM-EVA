@@ -11,7 +11,9 @@ const CONV = "44444444-4444-4444-8444-444444444444";
 const ORG = "22222222-2222-4222-8222-222222222222";
 const CONTACT = "66666666-6666-4666-8666-666666666666";
 
-const avisarLeadDoCrm = vi.fn(async (..._a: unknown[]) => ({ avisado: true }));
+const avisarLeadDoCrm = vi.fn(
+  async (..._a: unknown[]): Promise<{ avisado: boolean; porque?: string }> => ({ avisado: true }),
+);
 const decidir = vi.fn();
 
 vi.mock("@/lib/ai/handoff/aviso-ao-lead", () => ({ avisarLeadDoCrm: (...a: unknown[]) => avisarLeadDoCrm(...a) }));
@@ -85,5 +87,21 @@ describe("triggerHandoff · gate de elegibilidade", () => {
     const r = await triggerHandoff({ conversationId: CONV, organizationId: ORG, reason: "requested_human" });
     expect(avisarLeadDoCrm).toHaveBeenCalledOnce();
     expect(r.triggered).toBe(true);
+  });
+
+  // Portado do original (PR #4804/#5859): o aviso recusado — cliente calado há
+  // mais de 24 h, ou sem mensagem nova — não impede a passagem interna.
+  it("aviso recusado não impede silêncio e status, e a origem chega ao emissor", async () => {
+    decidir.mockResolvedValue({ permite: true, motivo: "autorizado", bloqueioPorAllowlist: false });
+    avisarLeadDoCrm.mockResolvedValueOnce({ avisado: false, porque: "cliente_sem_mensagem_recente" });
+    const r = await triggerHandoff({
+      conversationId: CONV,
+      organizationId: ORG,
+      reason: "low_confidence",
+      origem: "mcp_externo",
+    });
+    expect(r.triggered).toBe(true);
+    expect(avisarLeadDoCrm.mock.calls[0]?.[1]).toMatchObject({ origem: "mcp_externo" });
+    expect(updates[0]).toMatchObject({ status: "pending", bot_silenced_until: "infinity" });
   });
 });
