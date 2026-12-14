@@ -8,6 +8,18 @@ Se você roda o DeskcommCRM numa VPS, **leia a seção da versão para a qual es
 
 ## [Não lançado]
 
+## [6.6.5] — 2026-12-14
+
+### Corrigido
+
+- **O aviso ao paciente quando a IA passa a conversa não fala mais em "respostas automáticas"** Quando a IA passava a conversa para a clínica, o paciente lia frases como
+  "Pausei as respostas automáticas para tratar disso com cuidado", que contavam
+  com todas as letras que um robô respondia até ali. Agora a abertura é a de
+  quem atende ("Deixa eu olhar isso com cuidado.", "Entendi! Quero conferir isso
+  direitinho."), seguida do mesmo fecho de antes, que diz se há gente livre ou
+  quando voltamos. O aviso de quem pediu para parar de receber mensagens não
+  mudou. Nada a fazer na atualização.
+
 ## [6.6.4] — 2026-12-11
 
 ### Corrigido
@@ -11085,7 +11097,8 @@ Primeira versão marcada do DeskcommCRM. O projeto vinha sendo desenvolvido publ
 
 - **Node 22 é obrigatório para desenvolvimento.** A suíte de invariantes instancia o cliente do Supabase, que exige o `WebSocket` global — nativo apenas a partir do Node 22. Isso não afeta quem apenas hospeda: a VPS roda a imagem pronta.
 
-[Não lançado]: https://github.com/melgarafael/DeskcommCRM/compare/v6.6.4...HEAD
+[Não lançado]: https://github.com/melgarafael/DeskcommCRM/compare/v6.6.5...HEAD
+[6.6.5]: https://github.com/melgarafael/DeskcommCRM/compare/v6.6.4...v6.6.5
 [6.6.4]: https://github.com/melgarafael/DeskcommCRM/compare/v6.6.3...v6.6.4
 [6.6.3]: https://github.com/melgarafael/DeskcommCRM/compare/v6.6.2...v6.6.3
 [6.6.2]: https://github.com/melgarafael/DeskcommCRM/compare/v6.6.1...v6.6.2
