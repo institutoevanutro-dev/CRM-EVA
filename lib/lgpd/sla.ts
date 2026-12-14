@@ -207,6 +207,39 @@ export function prazoEmBr(dueAt: string | Date | null | undefined): string | nul
   return `${diaDoMes}/${mes}/${ano}`;
 }
 
+/**
+ * O limiar de `diasUteis` JÁ CHEGOU? — a pergunta do watcher de SLA, na MESMA
+ * unidade em que `due_at` é contado (#2346 do projeto original).
+ *
+ * O cron `app/api/v1/cron/lgpd-sla-watcher` disparava o alarme por
+ * `received_at <= agora − 5 dias` (data_request) e `− 10 dias` (redact): DIAS
+ * CORRIDOS, enquanto o prazo é contado em DIAS ÚTEIS. Cinco dias corridos
+ * chegam sempre ANTES do quinto dia útil — medido com o calendário brasileiro,
+ * um data_request recebido em 10/11/2026 alarmava em 15/11 (domingo), dois dias
+ * antes de 17/11; um redact de 14/09/2026 alarmava em 24/09, quatro dias antes
+ * de 28/09. O número do limiar não muda (5 e 10); muda a unidade.
+ *
+ * A régua é a do escritor de `due_at` (`lib/lgpd/repository.ts`): o dia do
+ * recebimento no fuso da organização (`diaDoRecebimento`) + `computeDueAt`. E o
+ * "hoje" também é o da organização (`hojeNoFuso`), como no rótulo do prazo.
+ *
+ * `false` para data ausente ou ilegível: alarme de compliance não nasce de um
+ * `received_at` que não se lê — o pedido volta na varredura seguinte.
+ */
+export function limiarDeDiasUteisAtingido(
+  recebidoEm: string | Date | null | undefined,
+  diasUteis: number,
+  agora: Date,
+  fuso: string = FUSO_PADRAO,
+): boolean {
+  if (recebidoEm === null || recebidoEm === undefined) return false;
+  const instante = typeof recebidoEm === "string" ? Date.parse(recebidoEm) : recebidoEm.getTime();
+  if (!Number.isFinite(instante)) return false;
+  const limiar = computeDueAt(diaDoRecebimento(new Date(instante), fuso), diasUteis);
+  // `YYYY-MM-DD` compara como texto na ordem do calendário.
+  return hojeNoFuso(agora, fuso) >= diaCivilDe(limiar);
+}
+
 export type EstadoDoPrazo = "no_prazo" | "vence_hoje" | "vencido" | "sem_prazo";
 
 /**

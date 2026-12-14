@@ -87,14 +87,24 @@ export function CustomFieldsEditor({ fields, value, onChange, disabled, classNam
                 />
               </div>
             );
-          case "number":
+          case "number": {
+            // Agente de IA e webhook gravam número como texto ("20"); sem isto o
+            // campo aparecia vazio. A gravação ao editar continua sendo número.
+            const valorNumerico =
+              typeof v === "number"
+                ? Number.isFinite(v)
+                  ? v
+                  : ""
+                : typeof v === "string" && v.trim() !== "" && Number.isFinite(Number(v.trim()))
+                  ? Number(v.trim())
+                  : "";
             return (
               <div key={f.key} className="space-y-2">
                 {labelEl}
                 <Input
                   id={id}
                   type="number"
-                  value={typeof v === "number" ? v : ""}
+                  value={valorNumerico}
                   onChange={(e) =>
                     set(f.key, e.target.value === "" ? null : Number(e.target.value))
                   }
@@ -102,6 +112,7 @@ export function CustomFieldsEditor({ fields, value, onChange, disabled, classNam
                 />
               </div>
             );
+          }
           case "date":
             return (
               <div key={f.key} className="space-y-2">

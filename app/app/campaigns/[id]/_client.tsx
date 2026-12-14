@@ -236,10 +236,20 @@ export function DetalheDaCampanha({ id }: { id: string }) {
         <>
           <div className="grid gap-4 sm:grid-cols-4">
             <Numero titulo={t("Na lista")} valor={c.snapshot_eligible} />
-            <Numero titulo={t("Enviadas")} valor={m?.contagem.enviados ?? 0} />
-            <Numero titulo={t("Entregues")} valor={m?.contagem.entregues ?? 0} />
-            <Numero titulo={t("Responderam")} valor={m?.contagem.responderam ?? 0} />
+            <Numero titulo={t("Enviadas")} valor={m?.contagem.enviados ?? null} />
+            <Numero titulo={t("Entregues")} valor={m?.contagem.entregues ?? null} />
+            <Numero titulo={t("Responderam")} valor={m?.contagem.responderam ?? null} />
           </div>
+
+          {/* Métrica que não chegou não é zero: zero diria "não enviou para ninguém". */}
+          {metricas.isError && (
+            <div role="status" className="flex flex-wrap items-center gap-2 text-sm text-error-fg">
+              <p>{t("Não foi possível atualizar as métricas da campanha.")}</p>
+              <Button variant="outline" size="sm" disabled={metricas.isFetching} onClick={() => metricas.refetch()}>
+                {t("Tentar novamente")}
+              </Button>
+            </div>
+          )}
 
           {m && (
             <Card className="space-y-2 p-4">
@@ -629,11 +639,11 @@ function RitmoDaCampanha({ campanha }: { campanha: CampanhaDetalhada }) {
   );
 }
 
-function Numero({ titulo, valor }: { titulo: string; valor: number }) {
+function Numero({ titulo, valor }: { titulo: string; valor: number | null }) {
   return (
     <Card className="p-4">
       <p className="text-sm text-muted-foreground">{titulo}</p>
-      <p className="numero-destaque">{valor}</p>
+      <p className="numero-destaque">{valor ?? "—"}</p>
     </Card>
   );
 }
