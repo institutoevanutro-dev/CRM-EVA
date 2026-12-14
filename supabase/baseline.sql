@@ -42663,7 +42663,8 @@ update public.agent_inbox_items
 --     Instagram; só no fork). A varredura não fecha o que o empurrão abriu.
 --
 -- Backfill: o episódio JÁ aberto (`escalated_status` não nulo) nasce com o
--- começo no `updated_at` da linha e uma queda contada. Nenhuma coluna existente
+-- começo no `updated_at` da linha e uma queda contada; a origem sai do prefixo
+-- `PUSH:` (empurrão) ou do aviso de reconectar do Instagram (renovação). Nenhuma coluna existente
 -- muda de significado e nenhuma linha é apagada.
 --
 -- Reaplicável: `add column if not exists`, constraint com `drop ... if exists`
@@ -42698,7 +42699,12 @@ update public.channel_session_health
        episode_drops = greatest(episode_drops, 1),
        episode_origin = coalesce(
          episode_origin,
-         case when escalated_status like 'PUSH:%' then 'empurrao' else 'varredura' end
+         case
+           when escalated_status like 'PUSH:%' then 'empurrao'
+           -- O aviso de reconectar do Instagram é aberto pela renovação da chave.
+           when escalated_status = 'TOKEN_DE_RENOVACAO_VENCIDO' then 'renovacao'
+           else 'varredura'
+         end
        )
  where escalated_status is not null
    and (episode_started_at is null or episode_drops = 0 or episode_origin is null);

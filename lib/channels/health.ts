@@ -30,10 +30,16 @@
  */
 import type { SupabaseClient } from "@supabase/supabase-js";
 
+import { tagDeIdioma } from "@/lib/i18n/datas";
+import { IDIOMA_PADRAO } from "@/lib/i18n/idiomas";
 import { FUSO_PADRAO } from "@/lib/tempo/fusos";
 
 import { CHANNEL_PROVIDER_WAHA, nomeDoCanal, PROVIDERS_DE_MENSAGEM } from "./capabilities";
 import { startingPresoHa, limitesDoStartingPreso } from "./starting-preso";
+import { ehAvisoDeAtraso } from "./vigia-de-atraso";
+// Ciclo de import inofensivo: os dois lados só usam o que importam dentro de
+// função, nunca no carregamento do módulo.
+import { ehAvisoDoVigiaDeSurdez } from "./vigia-de-surdez";
 
 /** Único estado em que mensagem entra e sai. Contrato do CRM (uppercase). */
 export const STATUS_SAUDAVEL = "WORKING";
@@ -457,7 +463,13 @@ export const MINUTOS_DE_PE_QUE_FECHAM_O_EPISODIO = 10;
 
 const SEGUNDOS_DE_PE_QUE_FECHAM_O_EPISODIO = MINUTOS_DE_PE_QUE_FECHAM_O_EPISODIO * 60;
 
-type OrigemDoEpisodio = "varredura" | "empurrao" | "renovacao";
+/**
+ * Quem pode abrir um episódio — o vocabulário do CHECK de
+ * `channel_session_health.episode_origin` (migration 0464), vigiado por
+ * `tests/invariants/vocabulario-banco-x-typescript.test.ts`.
+ */
+export const ORIGENS_DO_EPISODIO = ["varredura", "empurrao", "renovacao"] as const;
+type OrigemDoEpisodio = (typeof ORIGENS_DO_EPISODIO)[number];
 
 /**
  * A origem gravada, quando é uma das que o código conhece. O CHECK da coluna
@@ -465,14 +477,37 @@ type OrigemDoEpisodio = "varredura" | "empurrao" | "renovacao";
  * escrita à mão) não atravessar o tipo.
  */
 function origemConhecida(valor: string | null): OrigemDoEpisodio | null {
-  return valor === "varredura" || valor === "empurrao" || valor === "renovacao" ? valor : null;
+  return (ORIGENS_DO_EPISODIO as readonly string[]).includes(valor ?? "") ? (valor as OrigemDoEpisodio) : null;
+}
+
+/**
+ * Os itens ABERTOS desta sessão que pertencem ao episódio de queda.
+ *
+ * Os vigias de surdez e de atraso (só no fork) gravam com a MESMA chave
+ * (`ref_kind`/`ref_id`) e são reconhecidos pelo título. Eles têm fechamento
+ * próprio (o "voltou" da surdez, o "normal" do atraso, com a trava de 3 h que
+ * conta os resolvidos): fechá-los pela janela do episódio, ou reescrevê-los com
+ * o texto da queda, apagaria um aviso que ainda vale.
+ */
+async function itensDoEpisodio(admin: SupabaseClient, sessao: SessaoParaVigiar): Promise<string[]> {
+  const { data } = await admin
+    .from("agent_inbox_items")
+    .select("id, title")
+    .eq("organization_id", sessao.organization_id)
+    .eq("ref_kind", REF_KIND_SESSAO)
+    .eq("ref_id", sessao.id)
+    .eq("status", "open");
+  return ((data ?? []) as { id: string; title: string | null }[])
+    .filter((i) => !ehAvisoDoVigiaDeSurdez(i.title) && !ehAvisoDeAtraso(i.title))
+    .map((i) => i.id);
 }
 
 /** O corpo do item ABERTO: o estado de agora e quantas quedas desde o começo. */
 function corpoComAsQuedas(aviso: AvisoDeConexao, quedas: number, inicio: string): string {
   // Início ilegível não vira "Invalid Date" na cara do operador.
   if (!Number.isFinite(Date.parse(inicio))) return aviso.body ?? "";
-  const hora = new Intl.DateTimeFormat("pt-BR", {
+  // O texto do aviso de queda é em português; a hora sai pelo idioma padrão.
+  const hora = new Intl.DateTimeFormat(tagDeIdioma(IDIOMA_PADRAO), {
     hour: "2-digit",
     minute: "2-digit",
     hourCycle: "h23", // sem "24:00" na meia-noite
@@ -610,13 +645,17 @@ export async function sincronizarSaudeDaConexao(
       }
     }
 
-    await admin
-      .from("agent_inbox_items")
-      .update({ status: "resolved" })
-      .eq("organization_id", sessao.organization_id)
-      .eq("ref_kind", REF_KIND_SESSAO)
-      .eq("ref_id", sessao.id)
-      .eq("status", "open");
+    const doEpisodio = await itensDoEpisodio(admin, sessao);
+    if (doEpisodio.length > 0) {
+      await admin
+        .from("agent_inbox_items")
+        .update({ status: "resolved" })
+        .eq("organization_id", sessao.organization_id)
+        .eq("ref_kind", REF_KIND_SESSAO)
+        .eq("ref_id", sessao.id)
+        .eq("status", "open")
+        .in("id", doEpisodio);
+    }
     await gravarEpisodio(admin, sessao, { assinatura: null, inicio: null, quedas: 0, origem: null });
     return "resolvido";
   }
@@ -659,19 +698,24 @@ export async function sincronizarSaudeDaConexao(
   const quedas = jaEscalado === null ? quedasGravadas + 1 : quedasGravadas;
   const body = quedas >= 1 && inicio !== null ? corpoComAsQuedas(aviso, quedas, inicio) : aviso.body;
 
-  const { data: atualizados } = await admin
-    .from("agent_inbox_items")
-    // `kind` junto: FAILED que virou `SCAN_QR_CODE` muda a AÇÃO que o operador
-    // precisa tomar, e a Central rotula pelo kind.
-    .update({ kind: aviso.kind, severity: aviso.severity, title: aviso.title, body })
-    .eq("organization_id", sessao.organization_id)
-    .eq("ref_kind", REF_KIND_SESSAO)
-    .eq("ref_id", sessao.id)
-    .eq("status", "open")
-    // O episódio diz "já avisei", mas o ITEM pode ter sido resolvido à mão na
-    // Central entre uma queda e outra. Sem saber quantas linhas mudaram, a
-    // queda seguinte ficaria muda para sempre.
-    .select("id");
+  // O episódio diz "já avisei", mas o ITEM pode ter sido resolvido à mão na
+  // Central entre uma queda e outra. Sem saber quantas linhas mudaram, a queda
+  // seguinte ficaria muda para sempre.
+  const doEpisodio = await itensDoEpisodio(admin, sessao);
+  const { data: atualizados } =
+    doEpisodio.length > 0
+      ? await admin
+          .from("agent_inbox_items")
+          // `kind` junto: FAILED que virou `SCAN_QR_CODE` muda a AÇÃO que o
+          // operador precisa tomar, e a Central rotula pelo kind.
+          .update({ kind: aviso.kind, severity: aviso.severity, title: aviso.title, body })
+          .eq("organization_id", sessao.organization_id)
+          .eq("ref_kind", REF_KIND_SESSAO)
+          .eq("ref_id", sessao.id)
+          .eq("status", "open")
+          .in("id", doEpisodio)
+          .select("id")
+      : { data: [] };
 
   if (!atualizados || atualizados.length === 0) {
     await admin.from("agent_inbox_items").insert({
