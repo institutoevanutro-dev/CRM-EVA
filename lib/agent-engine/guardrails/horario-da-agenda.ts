@@ -131,10 +131,26 @@ const RECUSA_DEPOIS = new RegExp(
     String.raw`|${AGENDA_CHEIA}(?![^.!?\n,;]{0,25}\b(?:mais|outr\w*|resto|restante|demais|depois)\b))`,
 );
 
+// Duração com minutos depois de "de/com/por/durante" ("Consulta de 1h30", "por 2h15"), na
+// MESMA linha. Continua hora: "vaga de 3h30", "horários de 1h30", "de 2h30 da tarde", "às 9h30",
+// "opção de 10h30" e o "1h" sem minutos (porte do #5890 do original).
+// ponytail: hora <= 4 com minutos = duração; teto: agenda de madrugada perde a trava em "por 3h30"; upgrade: comparar com a duração do serviço devolvida pela agenda
+const DURACAO_COM_MINUTOS = /^0?[0-4]h\d{2}$/;
+const DURACAO_ANTES = /(?:^|[^a-z0-9])(?:de|com|por|durante)\s*$/;
+const NAO_E_DURACAO_ANTES = /(?:antes|depois|apos|a partir|por volta|cerca|horarios?|hora|vagas?)\s+de\s*$/;
+const PERIODO_DEPOIS = /^\s*(?:da|de)\s+(?:manha|tarde|noite|madrugada)\b/;
+
+function eDuracao(corpo: string, pos: number, fim: number, antes: string, depois: string): boolean {
+  if (!DURACAO_COM_MINUTOS.test(corpo.slice(pos, fim))) return false;
+  const naLinha = antes.split('\n').pop() ?? '';
+  return DURACAO_ANTES.test(naLinha) && !NAO_E_DURACAO_ANTES.test(naLinha) && !PERIODO_DEPOIS.test(depois);
+}
+
 function naoEHorario(corpo: string, pos: number, fim: number): boolean {
   const antes = semAcento(corpo.slice(Math.max(0, pos - 30), pos));
   const depois = semAcento(corpo.slice(fim, fim + 60));
   return (
+    eDuracao(corpo, pos, fim, antes, depois) ||
     (FAIXA_ABRE.test(antes) && FAIXA_CONTINUA.test(depois)) ||
     FAIXA_FECHA.test(antes) ||
     FAIXA_SOLTA_FECHA.test(antes) ||
