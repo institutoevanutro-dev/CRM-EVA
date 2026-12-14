@@ -32,6 +32,7 @@
  * - Tirar a guarda 3 → (a) acusa.
  * - Tirar o corte de 24 h → (g) acusa.
  * - Contar a fala do AUTOMÁTICO como resposta → (f) acusa.
+ * - Contar o eco do nosso envio (`eco_de_envio_nosso`) como resposta → (f) acusa.
  * - Remover a guarda 2 (`avisosRecentes`) → (c) acusa.
  */
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -301,6 +302,18 @@ describe("(f) a passagem logo depois da fala do automático continua avisando", 
   it("o agente perguntou o e-mail (a saída mais nova é a dele): a frase SAI pelo sentimento", async () => {
     const r = await avisarLeadDoCrm(
       banco({ mensagens: [falaDoCliente(minutosAtras(3)), falaDaIa(minutosAtras(1))], lastInboundAt: minutosAtras(3) }),
+      { ...ENTRADA, reason: "low_sentiment" },
+    );
+    expect(r).toEqual({ avisado: true });
+    expect(enviar).toHaveBeenCalledTimes(1);
+  });
+
+  it("o eco do NOSSO envio gravado como `external_device` (com a marca de eco) não é resposta de gente: a frase SAI", async () => {
+    // A IA respondeu; o eco dessa resposta perdeu a corrida com a deduplicação e
+    // a ingestão o gravou como mensagem do aparelho, marcada `eco_de_envio_nosso`.
+    const ecoDaIa: Mensagem = { ...falaHumana(minutosAtras(1), "external_device"), metadata: { eco_de_envio_nosso: true } };
+    const r = await avisarLeadDoCrm(
+      banco({ mensagens: [falaDoCliente(minutosAtras(3)), falaDaIa(minutosAtras(1)), ecoDaIa], lastInboundAt: minutosAtras(3) }),
       { ...ENTRADA, reason: "low_sentiment" },
     );
     expect(r).toEqual({ avisado: true });

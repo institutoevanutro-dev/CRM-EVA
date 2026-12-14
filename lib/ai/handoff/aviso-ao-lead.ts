@@ -67,6 +67,7 @@ import type { QuemPodeAssumir } from "@/lib/escalacao/disponibilidade";
 import { logger } from "@/lib/logger";
 import { adiarAteAJanelaAbrir } from "@/lib/automation/janela-do-canal";
 import { windowRemainingMs } from "@/lib/agent-engine/guardrails/messaging-window";
+import { MARCA_DE_ECO_NOSSO, SENT_VIA_DA_EQUIPE } from "@/lib/escalacao/fala-da-equipe";
 
 /** Ator do envio — é o automático falando, não uma pessoa. */
 const ATOR_DO_AVISO = "handoff-orchestrator";
@@ -211,7 +212,8 @@ export async function avisarLeadDoCrm(
     // atendente com o automático que está justamente SAINDO de campo; usá-lo
     // repetiria a conversa `b934ba2d` — a IA perguntou o e-mail, o envio dela
     // moveu a saída, e o aviso não sairia. Fecha a espera a última saída de
-    // gente (`SENT_VIA_DE_GENTE`) ou o aviso de passagem JÁ ENTREGUE.
+    // gente (`SENT_VIA_DA_EQUIPE`, sem o eco do nosso próprio envio) ou o aviso
+    // de passagem JÁ ENTREGUE.
     //
     // E o prazo (original #5793/#5859): além de esperar, a última mensagem do
     // cliente tem de ter menos de 24 h. Sem isso, um cliente calado há dias e
@@ -363,13 +365,6 @@ async function quemPodeAssumir(
 }
 
 /**
- * `messages.sent_via` de quem é GENTE: o Inbox do CRM (`user`/`crm`) e o aparelho
- * conectado (`external_device`). `ai`, `system` e `automation` são máquina —
- * nenhum deles é alguém que vai continuar a conversa.
- */
-const SENT_VIA_DE_GENTE = ["user", "crm", "external_device"];
-
-/**
  * O cliente falou e ainda não foi respondido? `respostas` são as datas que
  * fecham a espera (última saída de gente, último aviso entregue). Empate de
  * relógio não é espera, e data ilegível também não (fail-closed).
@@ -407,13 +402,13 @@ async function lerConversa(admin: SupabaseClient, input: AvisoDoCrmInput): Promi
     }
     const { data: respostas, error: erroDasRespostas } = await admin
       .from("messages")
-      .select("created_at")
+      .select("created_at, metadata")
       .eq("organization_id", input.organizationId)
       .eq("conversation_id", input.conversationId)
       .eq("direction", "outbound")
-      .in("sent_via", SENT_VIA_DE_GENTE)
+      .in("sent_via", [...SENT_VIA_DA_EQUIPE])
       .order("created_at", { ascending: false })
-      .limit(1);
+      .limit(10);
     if (erroDasRespostas) {
       logger.warn("[handoff-orchestrator] resposta humana não lida — aviso não enviado", {
         conversation_id: input.conversationId,
@@ -424,7 +419,15 @@ async function lerConversa(admin: SupabaseClient, input: AvisoDoCrmInput): Promi
     return {
       tipo: "ok",
       entrada: c.last_inbound_at ?? null,
-      respostaHumana: ((respostas ?? []) as { created_at: string }[])[0]?.created_at ?? null,
+      // O eco do NOSSO envio (inclusive da IA) que a ingestão gravou como
+      // `external_device` não é gente: marcado com `MARCA_DE_ECO_NOSSO`, como na
+      // régua da equipe (`fala-da-equipe.ts`) e no cron `handoff-devolucao`.
+      // ponytail: 10 linhas, como o cron; dez ecos seguidos leem "sem resposta"
+      // e o aviso sai — o lado seguro.
+      respostaHumana:
+        ((respostas ?? []) as { created_at: string; metadata?: Record<string, unknown> | null }[]).find(
+          (m) => m.metadata?.[MARCA_DE_ECO_NOSSO] !== true,
+        )?.created_at ?? null,
       canal: c.channel_session_id || null,
     };
   } catch (err) {
