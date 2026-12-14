@@ -8,6 +8,54 @@ Se você roda o DeskcommCRM numa VPS, **leia a seção da versão para a qual es
 
 ## [Não lançado]
 
+## [6.6.6] — 2026-12-14
+
+### Corrigido
+
+- **Passagem para a equipe, devolução à IA e rodízio não atropelam mais quem está atendendo** - O aviso de que a conversa passou para a equipe só sai para o cliente que está esperando resposta e escreveu nas últimas 24 horas; vindo do MCP ou de um caso escalado, respeita a janela de envio do número (portado do projeto original, PRs #4804 de webtecnica e #5859 de yunshu0909).
+  - A pausa da IA de quem responde sem ser o dono da conversa não encurta mais um silêncio sem prazo (portado do projeto original, PR #5950 de angelusbr).
+  - A pausa do atendimento manual não encurta um silêncio maior que mudou no meio nem desfaz um "Devolver ao automático" feito no mesmo instante (portado do projeto original, PRs #5964 de webtecnica e #5981 de angelusbr).
+  - Depois do "Devolver ao automático", um turno da IA que já estava rodando não consegue calar a IA de novo (portado do projeto original, PR #6114 de webtecnica).
+  - Uma mensagem do cliente que chega enquanto a conversa está sendo distribuída não deixa mais o pedido de distribuição travado (portado do projeto original, PR #6023 de angelusbr).
+  - A devolução automática à IA por prazo vencido não passa por cima de quem está com a resposta a caminho do cliente (portado do projeto original, PR #6077 de angelusbr).
+  - A devolução ao rodízio não tira a conversa de quem acabou de responder, e grava só a marca dela, sem apagar o que outras partes do sistema guardaram na conversa (portado do projeto original, PRs #6032 e #6041 de angelusbr).
+
+  Nada a fazer na atualização.
+
+- **Agente de IA, mídia e follow-up — oito correções trazidas do projeto original** Oito correções trazidas do projeto original (DeskcommCRM). Vêm na atualização, sem precisar fazer nada.
+
+  - Agente: uma duração como "sessão de 1h30" não é mais lida como horário de agenda. Antes, o agente podia ser barrado por "citar horário sem consultar a agenda" ao falar só da duração. Portado do projeto original (DeskcommCRM, PR #5890 de yunshu0909).
+  - Agente: um link com "?" (por exemplo, um link de agendamento com parâmetros) sai inteiro, sem ser partido em duas mensagens curtas. Portado do projeto original (DeskcommCRM, PR #5915 de angelusbr).
+  - Mídia: sem a credencial de IA configurada, a leitura da foto ou do documento que o paciente manda falha na primeira tentativa, em vez de tentar cinco vezes, e a Central avisa o que falta. O áudio segue como antes. Portado do projeto original (DeskcommCRM, PR #5865 de webtecnica).
+  - Inbox: uma imagem que o navegador entrega sem tipo (comum em print colado ou arquivo vindo de outro app) é reconhecida pela extensão: aparece na prévia e sai como imagem, também na nota interna. Portado do projeto original (DeskcommCRM, PR #5880 de julioptdev).
+  - IA: no agente que responde pela OpenAI e fecha o turno no Claude, o resumo do turno com ferramenta não falha mais (a OpenAI devolvia um texto vazio que o Claude recusava). A resposta ao paciente já saía; o que falhava era o fechamento. Portado do projeto original (DeskcommCRM, PR #6074 de jmpo).
+  - Follow-up: a espera que começa logo depois de uma classificação não é mais encurtada pela mensagem seguinte da mesma conversa. Antes, duas mensagens seguidas do paciente podiam fazer sair duas mensagens do fluxo em menos de 1 minuto. A resposta ao que o paciente acabou de receber continua cortando a espera, como antes. Portado do projeto original (DeskcommCRM, PR #5759 de webtecnica).
+  - Inbox: o áudio que o aparelho precisa preparar para tocar não toca mais depois que você sai da conversa, e o aviso de "muitas conversões" não aparece na conversa seguinte. Portado do projeto original (DeskcommCRM, PR #5914 de samirhvbr).
+  - Inbox: o arquivo acima de 50 MB é recusado na hora de escolher, com o aviso do limite, em vez de abrir a prévia e falhar só no "Enviar". Portado do projeto original (DeskcommCRM, PR #5487 de webtecnica).
+
+- **Correções do projeto original — WhatsApp, avisos de conexão e segurança** Correções trazidas do DeskcommCRM, o projeto de onde o CRM nasceu:
+
+  - A queda do WhatsApp gera um aviso só na Central, atualizado a cada nova queda ("3 quedas desde 13:19"), em vez de um aviso por oscilação; ele fecha depois de 10 minutos com a conexão de pé (PR #6098 de webtecnica).
+  - A versão padrão do WhatsApp (WAHA) em instalação nova passa a ser a 2026.11.1, que não para de receber mensagens; quem já escolheu a versão no `.env` continua nela (PR #5796 de deskcomm-bot).
+  - Mensagem que chega pela API oficial da Meta e não pode ser gravada por um problema passageiro do banco volta a ser pedida à Meta, em vez de se perder (PR #6100 de angelusbr).
+  - Endereços IPv6 que escondem um endereço interno são recusados nos webhooks de saída, como os IPv4 já eram (PR #5845 de melgarafael).
+  - A tela não fica presa esperando quando o servidor pede para tentar de novo só daqui a muito tempo: o aviso de limite aparece na hora (PR #5776 de melgarafael).
+  - A página que abre o CRM a partir de um link de fora não pisca um texto antes de seguir; o texto só aparece para quem está sem JavaScript (PR #6001 de julioptdev).
+  - A bolinha de saúde da conexão não provoca mais erro de montagem da página ao carregar (PR #6046 de webtecnica).
+
+  Nada a fazer na atualização.
+
+- **Correções trazidas do projeto original (convite, campos, campanhas, prazo LGPD, limpeza de testes, junção de fichas)** Oito correções do DeskcommCRM, o projeto de que este CRM deriva:
+
+  - Quem abre de novo o link de um convite que já aceitou vai direto para o app, em vez de ver o botão "Aceitar convite" outra vez (PR #5877 de gabrielkashimarki).
+  - Campo personalizado de número mostra o valor gravado como texto (por exemplo, vindo de importação), em vez de aparecer vazio (PR #6075 de faru1983).
+  - Na campanha, métrica que não chegou aparece como "—" com o aviso "Não foi possível atualizar as métricas da campanha." e o botão "Tentar novamente", em vez de zero (PR #5787 de samirhvbr).
+  - O alarme de prazo dos pedidos de LGPD conta dias úteis no fuso da organização, como o próprio prazo, e não avisa antes da hora num fim de semana ou feriado (PR #5986 de webtecnica).
+  - "Limpar dados de teste" também apaga as tarefas (PR #5881 de xofrd).
+  - "Limpar dados de teste" não para mais quando há venda registrada, captação de lead ou ligação: elas saem junto (PR #5885 de xofrd).
+  - O fechamento da entrega do link da reunião não trava mais com quem edita o compromisso logo depois de juntar duas fichas (PR #6034 de angelusbr).
+  - Juntar duas fichas volta a funcionar quando a ficha absorvida já teve follow-up; o follow-up que estava para sair dela não é enviado (PR #6045 de angelusbr).
+
 ## [6.6.5] — 2026-12-14
 
 ### Corrigido
@@ -11097,7 +11145,8 @@ Primeira versão marcada do DeskcommCRM. O projeto vinha sendo desenvolvido publ
 
 - **Node 22 é obrigatório para desenvolvimento.** A suíte de invariantes instancia o cliente do Supabase, que exige o `WebSocket` global — nativo apenas a partir do Node 22. Isso não afeta quem apenas hospeda: a VPS roda a imagem pronta.
 
-[Não lançado]: https://github.com/melgarafael/DeskcommCRM/compare/v6.6.5...HEAD
+[Não lançado]: https://github.com/melgarafael/DeskcommCRM/compare/v6.6.6...HEAD
+[6.6.6]: https://github.com/melgarafael/DeskcommCRM/compare/v6.6.5...v6.6.6
 [6.6.5]: https://github.com/melgarafael/DeskcommCRM/compare/v6.6.4...v6.6.5
 [6.6.4]: https://github.com/melgarafael/DeskcommCRM/compare/v6.6.3...v6.6.4
 [6.6.3]: https://github.com/melgarafael/DeskcommCRM/compare/v6.6.2...v6.6.3
