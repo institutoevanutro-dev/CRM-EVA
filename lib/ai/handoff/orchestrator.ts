@@ -32,6 +32,7 @@ import { moverLeadParaEtapaDeHandoff } from "@/lib/leads/handoff-stage-move";
 import { decidirElegibilidadeDaConversaViaSupabase } from "@/lib/ai/elegibilidade/consulta-supabase";
 import { ttlDaAutorizacaoMs } from "@/lib/ai/elegibilidade/gate";
 
+import { linhaDoAvisoNaCentral } from "@/lib/escalacao/aviso-na-central";
 import { avisarLeadDoCrm } from "./aviso-ao-lead";
 
 export type HandoffReason =
@@ -332,11 +333,7 @@ export async function triggerHandoff(
             kind: "handoff",
             severity: "critical",
             title: "Atendimento automático parou — assumir a conversa",
-            body:
-              `Motivo: ${input.reason}. ` +
-              (aviso.avisado
-                ? "O cliente JÁ FOI avisado de que uma pessoa vai assumir."
-                : `⚠️ O cliente NÃO foi avisado (${aviso.porque ?? "motivo desconhecido"}) — ele está esperando sem saber.`),
+            body: `Motivo: ${input.reason}. ${linhaDoAvisoNaCentral(aviso)}`,
             ref_kind: "contact",
             ref_id: contactId,
           });
