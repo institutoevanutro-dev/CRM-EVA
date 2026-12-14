@@ -625,7 +625,7 @@ export function AgentForm(props: Props) {
         return `${t("Credencial")} ${motivo.provedor} ${motivo.estado === "invalid" ? t("inválida") : t("ainda não validada")}.`;
       case "sem_numero":
         return t(
-          "Escolha por qual número de WhatsApp ele atende. O rascunho está salvo; conecte um número em Configurações › Conexões e volte aqui para publicar.",
+          "Escolha por qual número de WhatsApp ele atende. O rascunho está salvo; um administrador pode conectar um número em Configurações › Conexões. Depois, volte aqui para publicar.",
         );
       case "numero_desconectado":
         return `${t("Número WhatsApp não está conectado (status:")} ${motivo.estado}).`;

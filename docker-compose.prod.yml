@@ -150,9 +150,11 @@ services:
     # publicado — inclusive uma nunca testada por nós, no meio de uma
     # atualização. O pin muda quem escolhe quando o WhatsApp do cliente troca
     # de motor. Bumpar faz parte do release — e o pin também envelhece: em
-    # 01/12/2026 o WhatsApp passou a recusar o login do 2026.7.2. Mesmo valor
-    # de `WAHA_IMAGE_PADRAO` em hostgator-setup-kit/_common.sh.
-    image: ${WAHA_IMAGE:-devlikeapro/waha:latest-2026.10.1}
+    # 01/12/2026 o WhatsApp passou a recusar o login do 2026.7.2, e o NOWEB do
+    # 2026.10.1 para de receber mensagens (devlikeapro/waha#2346, corrigido na
+    # 2026.11.1). Mesmo valor de `WAHA_IMAGE_PADRAO` em
+    # hostgator-setup-kit/_common.sh.
+    image: ${WAHA_IMAGE:-devlikeapro/waha:latest-2026.11.1}
     restart: unless-stopped
     environment:
       # Prefixo sha512: faz o WAHA HASHEAR o X-Api-Key recebido e comparar com este

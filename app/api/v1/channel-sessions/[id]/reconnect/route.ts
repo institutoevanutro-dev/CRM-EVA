@@ -25,9 +25,11 @@ import { requireSupportWrite } from "@/lib/impersonate/support";
  * apagou a sessão no transporte, então o caminho de volta é conectar um número
  * (que também é o que a mensagem de erro diz).
  *
- * Canal OFICIAL é recusado por outro motivo, e com outro desfecho (422): ele não
- * tem sessão no transporte para parar e subir — `waha_session_name` é NULL nele
- * por CHECK. Reiniciar não é a operação dele; trocar a credencial é.
+ * Conexão que NÃO é por QR (oficial, parceiro, Instagram, voz) é recusada por
+ * outro motivo, e com outro desfecho (422): ela não tem sessão no transporte para
+ * parar e subir — `waha_session_name` é NULL nas quatro (o CHECK
+ * `channel_sessions_provider_ref_check` só o exige no QR). Reiniciar não é a
+ * operação delas; reconectar na aba de cada uma é.
  *
  * Admin only. organization_id vem da sessão — nunca do path/body.
  */
@@ -111,8 +113,8 @@ export async function POST(
       { requestId },
     );
   }
-  // O nome da sessão é NULL no canal oficial, e o CHECK
-  // `channel_sessions_provider_ref_check` garante que só nele. Afirmar `string`
+  // O nome da sessão é NULL em toda conexão que não é por QR (o CHECK
+  // `channel_sessions_provider_ref_check` só o exige no QR). Afirmar `string`
   // aqui (era um cast) não fazia o valor existir: mandava `null` para o
   // transporte, que pedia `/api/sessions/null/stop` e devolvia erro de serviço —
   // culpando o WhatsApp por uma pergunta que nunca fez sentido.
@@ -120,7 +122,7 @@ export async function POST(
   if (!nomeSessao) {
     return fail(
       "channel_without_session",
-      t("Este canal é o oficial (API da plataforma): ele não tem sessão de WhatsApp para reiniciar. Se parou de entregar, troque a credencial em Configurações › Conexões › API Oficial (Meta)."),
+      t("Esta conexão não é por QR: não há sessão para reiniciar. Se parou de funcionar, reconecte ou pareie de novo na aba dela em Configurações › Conexões."),
       422,
       { requestId },
     );

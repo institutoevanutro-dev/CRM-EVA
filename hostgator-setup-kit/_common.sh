@@ -773,7 +773,12 @@ completar_segredos_da_voz() {  # completar_segredos_da_voz [envfile]
 # sessão termina FAILED. Pegou todas as instalações ao mesmo tempo, em servidores
 # e IPs diferentes. Com o 2026.10.1 as sessões pareadas voltaram WORKING sozinhas,
 # sem QR (o pareamento mora no volume waha-data, que a troca não toca).
-WAHA_IMAGE_PADRAO="devlikeapro/waha:latest-2026.10.1"
+#
+# O 2026.10.1 conecta e envia, mas o NOWEB dele para de RECEBER mensagens
+# (devlikeapro/waha#2346, corrigido na 2026.11.1 — DeskcommCRM #5548). O padrão
+# de instalação nova passou à 2026.11.1 em 14/12/2026; quem já tem WAHA_IMAGE no
+# .env fica com o que está lá (a 2026.10.1 não entra em WAHA_PINS_ANTIGOS).
+WAHA_IMAGE_PADRAO="devlikeapro/waha:latest-2026.11.1"
 WAHA_PINS_ANTIGOS="devlikeapro/waha:latest-2026.7.2"
 
 # Reescreve WAHA_IMAGE só quando o valor é um pin ANTIGO do próprio kit. Imagem

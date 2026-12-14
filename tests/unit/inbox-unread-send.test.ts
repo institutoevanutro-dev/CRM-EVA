@@ -47,8 +47,10 @@ function makeSupabase(conversation: Record<string, unknown>) {
         return {
           select: () => cadeiaConv,
           update: (patch: Record<string, unknown>) => {
-            conversationPatch = patch;
-            return { eq: async () => ({ error: null }) };
+            // A janela de silêncio de quem não é o dono sai numa escrita própria
+            // depois da resposta (original #5950): guarda só o patch da resposta.
+            if ("last_outbound_at" in patch) conversationPatch = patch;
+            return { eq: () => Object.assign(Promise.resolve({ error: null }), { or: async () => ({ error: null }) }) };
           },
         };
       }

@@ -511,6 +511,47 @@ export function resolveWaitPhase(events: EnrollmentEventRef[], nodeId: string, s
 }
 
 /**
+ * O evento que FECHOU o passo anterior — a prova de COMO a inscrição chegou ao nó
+ * atual. `null` quando a trilha não guarda esse passo.
+ *
+ * Todo passo que move a inscrição grava UM evento com a chave `${nó}:${passos_taken}`
+ * e sobe `steps_taken` em 1 (`engine` e `turn-bridge.applyStep`). Logo o passo
+ * anterior é o evento cuja chave termina exatamente em `:${passos-1}`, SEM sufixo
+ * (`:wake`, `:adiado:…`, `:espera:…` não fecham passo) e podendo ser de OUTRO nó.
+ * Vale o último na ordem do banco (`created_at` ascendente). Porte do #5759 do original.
+ */
+export function eventoDoPassoAnterior(
+  events: EnrollmentEventRef[],
+  stepsTaken: number,
+): EnrollmentEventRef | null {
+  if (!Number.isInteger(stepsTaken) || stepsTaken <= 0) return null;
+  const sufixo = `:${stepsTaken - 1}`;
+  for (let i = events.length - 1; i >= 0; i--) {
+    const chave = events[i]!.idempotency_key;
+    if (typeof chave === "string" && chave.length > sufixo.length && chave.endsWith(sufixo)) return events[i]!;
+  }
+  return null;
+}
+
+/**
+ * O `inbound_woke` da 1ª passada de uma espera é CONTINUAÇÃO do que a inscrição
+ * acabou de classificar? A mesma janela (inscrição já no nó de espera com
+ * `next_eval_at = now`, antes do 1º tick) tem duas causas opostas:
+ *  - a classificação avançou para a espera: o 2º inbound da mesma rajada é
+ *    continuação — não corta, senão a espera de dias passa em 0 s e saem duas
+ *    mensagens em menos de 1 min;
+ *  - um envio avançou para a espera: a mensagem é resposta ao que o lead acabou
+ *    de receber — corta, senão a resposta fica engolida pela espera inteira.
+ * Sem `ai_classified` no passo anterior, corta (o comportamento de antes).
+ */
+export function inboundEContinuacaoDaClassificacao(
+  events: EnrollmentEventRef[],
+  stepsTaken: number,
+): boolean {
+  return eventoDoPassoAnterior(events, stepsTaken)?.event_type === "ai_classified";
+}
+
+/**
  * Piso do inbound que casa neste `match_reply`: o instante em que a espera
  * começou, não o `updated_at` da inscrição.
  *
@@ -679,6 +720,9 @@ export function processNode(input: {
   /** Fuso da organização, já validado. Só a âncora `appointment_day` lê. */
   appointmentTimezone?: string;
   wokeEarly?: boolean;
+  /** wait: o wake da 1ª passada é continuação do que a inscrição acabou de classificar
+   *  (`inboundEContinuacaoDaClassificacao`); ausente = não é (corta, como antes). */
+  continuacaoDaClassificacao?: boolean;
   /** Last inbound `messages.body` for this contact/conversation — engine loads on `match_reply` + wokeEarly. */
   lastInboundBody?: string;
   /** `match_reply`: chegou mensagem do contato depois da pergunta, mas sem texto (áudio, imagem,
@@ -725,6 +769,7 @@ export function processNode(input: {
     lead,
     waitElapsed,
     wokeEarly,
+    continuacaoDaClassificacao,
     lastInboundBody,
     respondeuSemTexto,
     prazoDaEspera,
@@ -809,8 +854,10 @@ export function processNode(input: {
         }
       }
       // Resposta do lead corta a espera: o timer é teto (ninguém respondeu),
-      // não um atraso obrigatório depois de cada envio.
-      if (wokeEarly) {
+      // não um atraso obrigatório depois de cada envio. Na 1ª passada (antes do
+      // `wait_started`), o wake que é continuação da classificação que trouxe a
+      // inscrição até aqui não corta (porte do #5759 do original).
+      if (wokeEarly && (waitElapsed || !continuacaoDaClassificacao)) {
         const edge = selectEdge(edges, node.id, { type: "always" });
         if (!edge) return { kind: "fail", error: `wait node "${node.id}" has no outbound edge after elapsing` };
         return { kind: "advance", next_node_id: edge.target, next_eval_at: clock() };

@@ -8,6 +8,71 @@ Se você roda o DeskcommCRM numa VPS, **leia a seção da versão para a qual es
 
 ## [Não lançado]
 
+## [6.6.5] — 2026-12-14
+
+### Corrigido
+
+- **O aviso ao paciente quando a IA passa a conversa não fala mais em "respostas automáticas"** Quando a IA passava a conversa para a clínica, o paciente lia frases como
+  "Pausei as respostas automáticas para tratar disso com cuidado", que contavam
+  com todas as letras que um robô respondia até ali. Agora a abertura é a de
+  quem atende ("Deixa eu olhar isso com cuidado.", "Entendi! Quero conferir isso
+  direitinho."), seguida do mesmo fecho de antes, que diz se há gente livre ou
+  quando voltamos. O aviso de quem pediu para parar de receber mensagens não
+  mudou. Nada a fazer na atualização.
+
+## [6.6.4] — 2026-12-11
+
+### Corrigido
+
+- **Link do CRM aberto pelo WhatsApp não pede mais login de novo** Quem clicava num link do CRM recebido no WhatsApp Web (por exemplo, o aviso de
+  um atendimento para resolver) caía na tela de entrar, mesmo já logado em outra
+  aba. O mesmo acontecia ao abrir o app instalado pelo ícone no celular.
+
+  O cookie de sessão é SameSite=Strict, e o navegador não o envia quando a
+  navegação começa em outro site. Agora essa abertura passa por uma página-ponte
+  do próprio CRM, que refaz a navegação de dentro do site. Com sessão, a pessoa
+  cai direto na tela do link; sem sessão, vai ao login como antes. O cookie
+  continua Strict.
+
+  Nada a fazer na atualização.
+
+## [6.6.3] — 2026-12-11
+
+### Corrigido
+
+- **A frase que manda a uma tela restrita diz quem pode abri-la** Só texto: nenhuma tela mudou de lugar e nenhuma permissão mudou.
+
+  Várias mensagens mandavam quem as lê a uma tela que essa pessoa não abre, ou a uma ação que ela não pode fazer. O atendente via na conversa "Reconecte em Configurações › Conexões", ia até lá e caía em "Sem permissão", porque Conexões é tela de administrador. Agora a frase diz quem pode: "um administrador pode reconectá-lo em Configurações › Conexões". Quando a ação é de gerente, diz "um gerente pode".
+
+  Onde mudou:
+
+  - **Na conversa**: o motivo da mensagem que não saiu (número desconectado, credencial que não pôde ser lida, envio recusado, falta de permissão, modelo fora da lista, conexão excluída, perfil do Instagram caído), o aviso de janela fechada sem modelo aprovado, a sugestão de resposta sem agente publicado e o motivo de perda que não está na lista (cadastrar motivo é de administrador).
+  - **Na Central de avisos**: conexão caída (por QR, oficial e Instagram), mensagens chegando com atraso ou que não chegam, conversão que falha, aviso e parada da IA por orçamento (o título do aviso dizia "que você definiu" e agora diz "o aviso definido"), foto ou áudio que a IA não conseguiu ler, material que não pôde ser indexado, chave do provedor recusada, agente que precisa concluir a configuração e passo de follow-up com modelo que não existe no número. Quem não pode abrir o orçamento de IA, ou o provedor de leitura de fotos e áudios, agora lê "Peça a quem administra", e não "Peça ao gestor".
+  - **Nas telas de gerente**: Campanhas (número desconectado, ritmo do número, modelo sem aprovação, envio de teste que falhou), Follow-ups, Formulários e automações (agente sem versão publicada), Anúncios da Meta (o token se gera na Meta e se cola em Configurações › Conexão do Meta Ads), Roteadores, Materiais, o formulário do agente sem número conectado e a tela de Execuções.
+  - **Na agenda e no Funil**: a jornada de atendimento ainda não configurada diz que um gerente pode configurá-la; o rodapé de "Clientes pela agenda" diz que um administrador pode ligá-la.
+
+  Três frases mudam mais que isso:
+
+  - Quatro motivos de falha diziam "WhatsApp Oficial" também quando a conversa era de Instagram (acesso expirado, falta de permissão, limite de pedidos). Agora dizem "esta conexão".
+  - Ao tentar reiniciar uma conexão que não é por QR, a recusa dizia "Este canal é o oficial" mesmo para Instagram, provedor parceiro e chamada de voz. Agora diz "Esta conexão não é por QR: não há sessão para reiniciar. Se parou de funcionar, reconecte ou pareie de novo na aba dela em Configurações › Conexões."
+  - O aviso de Instagram desconectado trazia a instrução no título; o título agora é só `Instagram "…" desconectado` e a instrução fica no texto.
+
+  O motivo da falha na conversa é montado na hora, então as mensagens antigas já aparecem com a frase nova. Os avisos já abertos na Central e a explicação das execuções antigas na aba Atividade das automações continuam com o texto de antes; na aba Atividade, quem usa em espanhol continua vendo a tradução.
+
+  Fica para outra atualização: os dois avisos escritos pelo banco ("Uma conversa aguarda um responsável" e o da pausa antiga de IA), os botões que ainda levam quem não pode à tela "Sem permissão" e os outros lugares em que o Instagram é chamado de WhatsApp.
+
+## [6.6.2] — 2026-12-10
+
+### Corrigido
+
+- **Quando a assistente promete conferir e voltar, alguém da equipe recebe o caso** Quando a agenda falhava, a assistente era instruída a dizer "alguém da equipe confirma o horário". A trava que exige um caso aberto antes de uma promessa só reconhecia "a equipe vai confirmar". No presente, a frase saía sem caso e ninguém recebia a pendência.
+
+  Agora as instruções pedem a frase na primeira pessoa, como o resto da conversa ("Vou confirmar o horário e te retorno"). A trava reconhece essa promessa: antes de enviar, a assistente abre o caso e o responsável é avisado. Se insistir sem abrir, o sistema abre o caso sozinho. Com os casos desligados no agente, a promessa continua barrada, e a assistente é orientada a passar a conversa para uma pessoa quando puder.
+
+  Quando a assistente tem a ferramenta de agenda e ainda não a usou, "vou verificar a agenda e te confirmo" continua levando à consulta da agenda, e não a um caso.
+
+  O horário reservado que espera aprovação não vira caso: a assistente diz que separou o horário e que ele ainda depende de aprovação, sem prometer retorno, e a aprovação segue na Agenda como antes. Lembretes ("te aviso na véspera") e avisos condicionais ("te aviso se abrir vaga") também não abrem caso. Nada muda na instalação.
+
 ## [6.6.1] — 2026-12-10
 
 ### Corrigido
@@ -11032,7 +11097,11 @@ Primeira versão marcada do DeskcommCRM. O projeto vinha sendo desenvolvido publ
 
 - **Node 22 é obrigatório para desenvolvimento.** A suíte de invariantes instancia o cliente do Supabase, que exige o `WebSocket` global — nativo apenas a partir do Node 22. Isso não afeta quem apenas hospeda: a VPS roda a imagem pronta.
 
-[Não lançado]: https://github.com/melgarafael/DeskcommCRM/compare/v6.6.1...HEAD
+[Não lançado]: https://github.com/melgarafael/DeskcommCRM/compare/v6.6.5...HEAD
+[6.6.5]: https://github.com/melgarafael/DeskcommCRM/compare/v6.6.4...v6.6.5
+[6.6.4]: https://github.com/melgarafael/DeskcommCRM/compare/v6.6.3...v6.6.4
+[6.6.3]: https://github.com/melgarafael/DeskcommCRM/compare/v6.6.2...v6.6.3
+[6.6.2]: https://github.com/melgarafael/DeskcommCRM/compare/v6.6.1...v6.6.2
 [6.6.1]: https://github.com/melgarafael/DeskcommCRM/compare/v6.6.0...v6.6.1
 [6.6.0]: https://github.com/melgarafael/DeskcommCRM/compare/v6.5.1...v6.6.0
 [6.5.1]: https://github.com/melgarafael/DeskcommCRM/compare/v6.5.0...v6.5.1

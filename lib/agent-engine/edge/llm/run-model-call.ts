@@ -45,6 +45,7 @@ import {
 import { costCents, gravacaoDeUmaHora } from './pricing';
 import { createDefaultRegistry, type ProviderRegistry } from './providers';
 import { buildStablePrefix } from './stable-prefix';
+import { semBlocosDeTextoVazios } from './blocos-de-texto-vazios';
 
 // Call sites FORA da camada importam os tipos daqui — nunca de 'ai' direto
 // (o seam é a única porta). `tool` idem: é como o agente define ToolSet sem
@@ -69,7 +70,7 @@ export class LlmBudgetExceededError extends Error {
    */
   readonly terminal = true;
   constructor() {
-    super('orçamento mensal de IA da organização atingido — chamada recusada antes de sair byte para o provedor; ajuste o teto em Análise › Assistente em números › Uso de IA, desligue a proteção, ou aguarde a virada do mês (agent_inbox_items kind=budget_exceeded)');
+    super('orçamento mensal de IA da organização atingido — chamada recusada antes de sair byte para o provedor; um administrador pode ajustar o teto em Análise › Assistente em números › Uso de IA ou desligar a proteção; senão, a IA volta na virada do mês (agent_inbox_items kind=budget_exceeded)');
   }
 }
 
@@ -493,7 +494,9 @@ export async function runModelCall(db: pg.Pool, cfg: LlmEdgeConfig, input: RunMo
       // ignoram o terceiro argumento e vão ao endpoint intrínseco.
       model: factory(config.apiKey, modelId, decisao.baseUrl ?? undefined),
       system: prefix.system,
-      messages: input.messages,
+      // A fita pode vir de outro provedor: o bloco de texto vazio que a OpenAI deixa ao
+      // lado de uma chamada de ferramenta derruba o pedido inteiro na Anthropic.
+      messages: semBlocosDeTextoVazios(input.messages),
       tools: guardServiceTools(prefix.tools),
       stopWhen:
         input.maxSteps === undefined

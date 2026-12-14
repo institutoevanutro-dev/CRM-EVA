@@ -31,7 +31,7 @@ export function respostaDeFalha(
     case "token_invalido":
       return fail(
         "ads_token_invalido",
-        "A plataforma recusou o token de acesso. Gere um novo em Configurações › Conexão do Meta Ads.",
+        "A plataforma recusou o token de acesso. Um administrador pode gerar outro na Meta e colá-lo em Configurações › Conexão do Meta Ads.",
         422,
         { requestId, details: detalhe },
       );
@@ -105,7 +105,7 @@ export function respostaSemConexao(
   }
   return fail(
     "ads_sem_conexao",
-    "Nenhuma conta de anúncios conectada. Conecte em Configurações › Conexão do Meta Ads.",
+    "Nenhuma conta de anúncios conectada. Um administrador pode conectar em Configurações › Conexão do Meta Ads.",
     422,
     { requestId },
   );

@@ -30,8 +30,16 @@
  */
 import type { SupabaseClient } from "@supabase/supabase-js";
 
+import { tagDeIdioma } from "@/lib/i18n/datas";
+import { IDIOMA_PADRAO } from "@/lib/i18n/idiomas";
+import { FUSO_PADRAO } from "@/lib/tempo/fusos";
+
 import { CHANNEL_PROVIDER_WAHA, nomeDoCanal, PROVIDERS_DE_MENSAGEM } from "./capabilities";
 import { startingPresoHa, limitesDoStartingPreso } from "./starting-preso";
+import { ehAvisoDeAtraso } from "./vigia-de-atraso";
+// Ciclo de import inofensivo: os dois lados só usam o que importam dentro de
+// função, nunca no carregamento do módulo.
+import { ehAvisoDoVigiaDeSurdez } from "./vigia-de-surdez";
 
 /** Único estado em que mensagem entra e sai. Contrato do CRM (uppercase). */
 export const STATUS_SAUDAVEL = "WORKING";
@@ -182,7 +190,7 @@ export function avisoDaConexao(
         kind: "channel_number_alert",
         severity: "critical",
         title: `${apelido} precisa ser reconectado`,
-        body: "A renovação automática da chave falhou. Vá em Configurações › Conexões para reconectar.",
+        body: "A renovação automática da chave falhou. Um administrador pode reconectar em Configurações › Conexões.",
         episodio: EPISODIO_TOKEN_DE_RENOVACAO,
       };
     }
@@ -193,7 +201,7 @@ export function avisoDaConexao(
         kind: "channel_number_alert",
         severity: "critical",
         title: `${canal} "${apelido}" foi desconectado pelo celular`,
-        body: `Alguém removeu a conexão no WhatsApp Business do aparelho (motivo da Meta: ${motivo || "não informado"}). Nenhuma mensagem entra nem sai até reconectar em Configurações › Conexões › API Oficial (Meta).`,
+        body: `Alguém removeu a conexão no WhatsApp Business do aparelho (motivo da Meta: ${motivo || "não informado"}). Nenhuma mensagem entra nem sai até um administrador reconectar em Configurações › Conexões › API Oficial (Meta).`,
         episodio: EPISODIO_DESCONECTADO_NO_APP,
       };
     }
@@ -234,7 +242,7 @@ export function avisoDaConexao(
         kind: "channel_number_alert",
         severity: "critical",
         title: `WhatsApp "${apelido}" não voltou depois das tentativas automáticas de religar`,
-        body: `A conexão está presa em "Conectando…" e as ${limites.limite} tentativas de religar não a trouxeram de volta. Nenhuma mensagem entra nem sai por este número. Abra Configurações › Conexões e use Reconectar: no modo padrão ele não pede o QR de novo.`,
+        body: `A conexão está presa em "Conectando…" e as ${limites.limite} tentativas de religar não a trouxeram de volta. Nenhuma mensagem entra nem sai por este número. Um administrador pode abrir Configurações › Conexões e usar Reconectar, que no modo padrão não pede o QR de novo.`,
         episodio: "STARTING_PRESO_ESGOTADO",
       };
     }
@@ -256,8 +264,8 @@ export function avisoDaConexao(
       return {
         kind: "channel_number_alert",
         severity: "critical",
-        title: `Instagram "${apelido}" desconectado, reconecte em Configurações › Conexões`,
-        body: "Enquanto isso não acontecer, nenhuma mensagem entra nem sai por esta conexão.",
+        title: `Instagram "${apelido}" desconectado`,
+        body: "Um administrador pode reconectar em Configurações › Conexões. Enquanto isso não acontecer, nenhuma mensagem entra nem sai por esta conexão.",
         episodio: status,
       };
     }
@@ -433,11 +441,101 @@ export async function numeroNoPareamentoInicial(
 }
 
 /**
- * Escala uma vez por episódio e RESOLVE quando volta.
+ * QUANTO TEMPO em `WORKING`, sem interrupção, encerra um episódio de queda.
+ *
+ * ─── O defeito que isto fecha (porte do DeskcommCRM #6098) ─────────────────
+ *
+ * Numa instalação real a conexão oscilou por 52 minutos e a Central recebeu 18
+ * avisos do mesmo número: o episódio ERA o status, então cada transição
+ * (`FAILED → WORKING → SCAN_QR_CODE → FAILED`) inseria um item novo, e o
+ * `qr_rescan` do mesmo tropeço contava como um segundo problema.
+ *
+ * O episódio passa a ser UM: começa na saída de `WORKING` e só termina quando a
+ * conexão completa esta janela em `WORKING`. Dentro dele, cada nova queda
+ * ATUALIZA o item aberto (estado atual e "N quedas desde HH:MM").
+ *
+ * Quem fecha pela janela é a VARREDURA de 5 em 5 minutos, pelo
+ * `last_status_change_at` (que só anda quando o status muda de fato): depois do
+ * `WORKING` a sessão emudece, e não há evento dizendo "já faz dez minutos". Na
+ * prática o item fecha entre 10 e 15 minutos depois da volta.
+ */
+export const MINUTOS_DE_PE_QUE_FECHAM_O_EPISODIO = 10;
+
+const SEGUNDOS_DE_PE_QUE_FECHAM_O_EPISODIO = MINUTOS_DE_PE_QUE_FECHAM_O_EPISODIO * 60;
+
+/**
+ * Quem pode abrir um episódio — o vocabulário do CHECK de
+ * `channel_session_health.episode_origin` (migration 0464), vigiado por
+ * `tests/invariants/vocabulario-banco-x-typescript.test.ts`.
+ */
+export const ORIGENS_DO_EPISODIO = ["varredura", "empurrao", "renovacao"] as const;
+type OrigemDoEpisodio = (typeof ORIGENS_DO_EPISODIO)[number];
+
+/**
+ * A origem gravada, quando é uma das que o código conhece. O CHECK da coluna
+ * já fecha o vocabulário; isto é para a linha que entrou por fora (restore,
+ * escrita à mão) não atravessar o tipo.
+ */
+function origemConhecida(valor: string | null): OrigemDoEpisodio | null {
+  return (ORIGENS_DO_EPISODIO as readonly string[]).includes(valor ?? "") ? (valor as OrigemDoEpisodio) : null;
+}
+
+/**
+ * Os itens ABERTOS desta sessão que pertencem ao episódio de queda.
+ *
+ * Os vigias de surdez e de atraso (só no fork) gravam com a MESMA chave
+ * (`ref_kind`/`ref_id`) e são reconhecidos pelo título. Eles têm fechamento
+ * próprio (o "voltou" da surdez, o "normal" do atraso, com a trava de 3 h que
+ * conta os resolvidos): fechá-los pela janela do episódio, ou reescrevê-los com
+ * o texto da queda, apagaria um aviso que ainda vale.
+ */
+async function itensDoEpisodio(admin: SupabaseClient, sessao: SessaoParaVigiar): Promise<string[]> {
+  const { data } = await admin
+    .from("agent_inbox_items")
+    .select("id, title")
+    .eq("organization_id", sessao.organization_id)
+    .eq("ref_kind", REF_KIND_SESSAO)
+    .eq("ref_id", sessao.id)
+    .eq("status", "open");
+  return ((data ?? []) as { id: string; title: string | null }[])
+    .filter((i) => !ehAvisoDoVigiaDeSurdez(i.title) && !ehAvisoDeAtraso(i.title))
+    .map((i) => i.id);
+}
+
+/** O corpo do item ABERTO: o estado de agora e quantas quedas desde o começo. */
+function corpoComAsQuedas(aviso: AvisoDeConexao, quedas: number, inicio: string): string {
+  // Início ilegível não vira "Invalid Date" na cara do operador.
+  if (!Number.isFinite(Date.parse(inicio))) return aviso.body ?? "";
+  // O texto do aviso de queda é em português; a hora sai pelo idioma padrão.
+  const hora = new Intl.DateTimeFormat(tagDeIdioma(IDIOMA_PADRAO), {
+    hour: "2-digit",
+    minute: "2-digit",
+    hourCycle: "h23", // sem "24:00" na meia-noite
+    timeZone: FUSO_PADRAO,
+  }).format(new Date(inicio));
+  const desde = `${quedas === 1 ? "1 queda" : `${quedas} quedas`} desde ${hora}.`;
+  return aviso.body ? `${aviso.body} ${desde}` : desde;
+}
+
+/** O que a linha de saúde guarda de UM episódio. */
+interface EpisodioDaConexao {
+  /** O último aviso que está no item aberto; `null` = a conexão não está caída agora. */
+  assinatura: string | null;
+  /** Quando a conexão saiu de `WORKING`; `null` = nenhum episódio aberto. */
+  inicio: string | null;
+  /** Quedas contadas neste episódio. */
+  quedas: number;
+  /** Quem abriu o episódio — é o que decide quem pode fechá-lo. */
+  origem: OrigemDoEpisodio | null;
+}
+
+/**
+ * Escala uma vez por episódio e RESOLVE quando a conexão completa a janela.
  *
  * O "uma vez" mora em `escalated_status`: sem ele, um vigia de 5 em 5 minutos
  * abriria doze avisos por hora do mesmo problema, e a Central viraria uma lista
- * do mesmo aviso — que é a forma mais rápida de tornar a Central inútil.
+ * do mesmo aviso — que é a forma mais rápida de tornar a Central inútil. As
+ * colunas `episode_*` guardam o começo, a contagem e quem abriu.
  *
  * Resolver na volta é a outra metade, e a menos óbvia: aviso que não fecha
  * sozinho ensina que a Central mostra coisa velha, e aí o operador para de
@@ -477,21 +575,25 @@ export async function sincronizarSaudeDaConexao(
    * de renovação e a reconexão). É a autoridade sobre o episódio
    * `EPISODIO_TOKEN_DE_RENOVACAO`, que a varredura não fecha.
    */
-  origem: "varredura" | "empurrao" | "renovacao" = "varredura",
-): Promise<"avisado" | "ja_avisado" | "resolvido" | "sem_mudanca"> {
+  origem: OrigemDoEpisodio = "varredura",
+): Promise<"avisado" | "ja_avisado" | "resolvido" | "sem_mudanca" | "episodio_aberto"> {
   // Sem número no primeiro pareamento por QR não há conexão fora do ar
   // (`numeroNoPareamentoInicial`). Cair no ramo `!aviso` abaixo também fecha o
   // aviso que a própria sessão tenha aberto antes — e ali segue valendo que só
   // o empurrão fecha o episódio aberto pelo provedor.
-  const aviso = sessao.phone_number === null ? null : avisoDaConexao(saude, apelido, sessao.provider);
+  const semNumero = sessao.phone_number === null;
+  const aviso = semNumero ? null : avisoDaConexao(saude, apelido, sessao.provider);
 
   const { data: linha } = await admin
     .from("channel_session_health")
-    .select("escalated_status")
+    .select("escalated_status, episode_started_at, episode_drops, episode_origin")
     .eq("organization_id", sessao.organization_id)
     .eq("channel_session_id", sessao.id)
     .maybeSingle();
   const jaEscalado = (linha?.escalated_status as string | null) ?? null;
+  const quedasGravadas = Number(linha?.episode_drops ?? 0) || 0;
+  const origemGravada = origemConhecida((linha?.episode_origin as string | null) ?? null);
+  const inicioGravado = (linha?.episode_started_at as string | null) ?? null;
 
   // O aviso de reconectar pertence a quem troca a chave: a varredura não o
   // fecha (a chave ainda vale hoje não prova que vai ser renovada) nem abre um
@@ -500,46 +602,134 @@ export async function sincronizarSaudeDaConexao(
     return aviso ? "ja_avisado" : "sem_mudanca";
   }
 
+  // Aberto é ter o começo do episódio. A linha de antes da migration 0464
+  // (`escalated_status` sem as colunas novas) é adotada com o início de agora:
+  // a migration preenche as existentes, e adotar aqui evita que um aviso aberto
+  // por um caminho antigo fique sem episódio e nunca feche.
+  const episodioAberto = inicioGravado !== null || jaEscalado !== null;
+  const inicio = inicioGravado ?? (episodioAberto ? new Date().toISOString() : null);
+  const abriuPeloProvedor =
+    origemGravada === "empurrao" || (jaEscalado?.startsWith(PREFIXO_EMPURRAO) ?? false);
+
   if (!aviso) {
-    if (!jaEscalado) return "sem_mudanca";
+    if (!episodioAberto) return "sem_mudanca";
     // O episódio veio do provedor e quem está observando é outra fonte: ela não
     // tem como saber se o número deixou de estar suspenso. Não fecha.
-    if (origem !== "empurrao" && jaEscalado.startsWith(PREFIXO_EMPURRAO)) {
-      return "sem_mudanca";
+    if (origem !== "empurrao" && abriuPeloProvedor) return "sem_mudanca";
+
+    // Sessão sem número (o QR que ninguém leu) fecha no primeiro `!aviso`: não
+    // há mensagem a perder, e é o que impede o crítico de ficar eterno. A
+    // renovação também fecha na hora: ela observa sem status (`status: null`),
+    // e trocar a chave com sucesso é a palavra dela sobre o episódio.
+    if (!semNumero && origem !== "renovacao") {
+      // `STARTING` no meio do episódio é boot, não volta: não fecha nada.
+      const dePe = saude.reachable && (saude.status ?? "").toUpperCase() === STATUS_SAUDAVEL;
+      if (!dePe) return "sem_mudanca";
+
+      const idade = saude.segundosNoStatus;
+      const completou =
+        typeof idade === "number" && Number.isFinite(idade) && idade >= SEGUNDOS_DE_PE_QUE_FECHAM_O_EPISODIO;
+      // O empurrão (autoridade sobre o número) fecha na hora; só a VARREDURA
+      // espera a janela.
+      if (origem === "varredura" && !completou) {
+        // Voltou, mas o episódio segue aberto. A marca de "não está caída
+        // agora" é o que faz a próxima queda contar NESTE item.
+        if (jaEscalado === null) return "episodio_aberto";
+        await gravarEpisodio(admin, sessao, {
+          assinatura: null,
+          inicio,
+          quedas: quedasGravadas,
+          origem: origemGravada ?? "varredura",
+        });
+        return "episodio_aberto";
+      }
     }
-    await admin
-      .from("agent_inbox_items")
-      .update({ status: "resolved" })
-      .eq("organization_id", sessao.organization_id)
-      .eq("ref_kind", REF_KIND_SESSAO)
-      .eq("ref_id", sessao.id)
-      .eq("status", "open");
-    await gravarEpisodio(admin, sessao, null);
+
+    const doEpisodio = await itensDoEpisodio(admin, sessao);
+    if (doEpisodio.length > 0) {
+      await admin
+        .from("agent_inbox_items")
+        .update({ status: "resolved" })
+        .eq("organization_id", sessao.organization_id)
+        .eq("ref_kind", REF_KIND_SESSAO)
+        .eq("ref_id", sessao.id)
+        .eq("status", "open")
+        .in("id", doEpisodio);
+    }
+    await gravarEpisodio(admin, sessao, { assinatura: null, inicio: null, quedas: 0, origem: null });
     return "resolvido";
   }
 
   // O episódio carrega QUEM o observou. Sem isso, a varredura não teria como
   // saber que aquele crítico veio do provedor — e voltaria a fechá-lo.
-  const episodio =
+  const assinatura =
     origem === "empurrao" ? `${PREFIXO_EMPURRAO}${aviso.episodio}` : aviso.episodio;
+  const origemDoEpisodio: OrigemDoEpisodio =
+    origem === "empurrao" ? "empurrao" : (origemGravada ?? origem);
 
-  // Mesmo episódio: já foi avisado, e repetir é ruído. Um episódio DIFERENTE
-  // (caiu por QR, agora está FAILED) avisa de novo — mudou o que fazer.
-  if (jaEscalado === episodio) return "ja_avisado";
+  if (!episodioAberto) {
+    await admin.from("agent_inbox_items").insert({
+      organization_id: sessao.organization_id,
+      kind: aviso.kind,
+      severity: aviso.severity,
+      title: aviso.title,
+      body: aviso.body,
+      ref_kind: REF_KIND_SESSAO,
+      ref_id: sessao.id,
+    });
+    await gravarEpisodio(admin, sessao, {
+      assinatura,
+      inicio: new Date().toISOString(),
+      quedas: 1,
+      origem: origemDoEpisodio,
+    });
+    return "avisado";
+  }
+
+  // O MESMO aviso já está na Central e o episódio não voltou no meio: repetir é
+  // ruído, e um UPDATE por rodada de um canal caído não muda nada na tela.
+  if (jaEscalado === assinatura) return "ja_avisado";
   // A sonda já avisou que a chave foi recusada (FAILED): a renovação que falha
-  // em seguida é o MESMO problema, e um segundo crítico só duplicaria a Central.
+  // em seguida é o MESMO problema, e mexer no item só trocaria o texto.
   if (origem === "renovacao" && jaEscalado === "FAILED") return "ja_avisado";
 
-  await admin.from("agent_inbox_items").insert({
-    organization_id: sessao.organization_id,
-    kind: aviso.kind,
-    severity: aviso.severity,
-    title: aviso.title,
-    body: aviso.body,
-    ref_kind: REF_KIND_SESSAO,
-    ref_id: sessao.id,
-  });
-  await gravarEpisodio(admin, sessao, episodio);
+  // Queda nova é a que chega com o item em "de pé". Mudar de `FAILED` para
+  // `SCAN_QR_CODE` é o MESMO episódio: atualiza o estado, sem contar outra queda.
+  const quedas = jaEscalado === null ? quedasGravadas + 1 : quedasGravadas;
+  const body = quedas >= 1 && inicio !== null ? corpoComAsQuedas(aviso, quedas, inicio) : aviso.body;
+
+  // O episódio diz "já avisei", mas o ITEM pode ter sido resolvido à mão na
+  // Central entre uma queda e outra. Sem saber quantas linhas mudaram, a queda
+  // seguinte ficaria muda para sempre.
+  const doEpisodio = await itensDoEpisodio(admin, sessao);
+  const { data: atualizados } =
+    doEpisodio.length > 0
+      ? await admin
+          .from("agent_inbox_items")
+          // `kind` junto: FAILED que virou `SCAN_QR_CODE` muda a AÇÃO que o
+          // operador precisa tomar, e a Central rotula pelo kind.
+          .update({ kind: aviso.kind, severity: aviso.severity, title: aviso.title, body })
+          .eq("organization_id", sessao.organization_id)
+          .eq("ref_kind", REF_KIND_SESSAO)
+          .eq("ref_id", sessao.id)
+          .eq("status", "open")
+          .in("id", doEpisodio)
+          .select("id")
+      : { data: [] };
+
+  if (!atualizados || atualizados.length === 0) {
+    await admin.from("agent_inbox_items").insert({
+      organization_id: sessao.organization_id,
+      kind: aviso.kind,
+      severity: aviso.severity,
+      title: aviso.title,
+      body,
+      ref_kind: REF_KIND_SESSAO,
+      ref_id: sessao.id,
+    });
+  }
+
+  await gravarEpisodio(admin, sessao, { assinatura, inicio, quedas, origem: origemDoEpisodio });
   return "avisado";
 }
 
@@ -606,15 +796,27 @@ export async function resolverSaudeDaConexaoRemovida(
 
   const { data: linha } = await admin
     .from("channel_session_health")
-    .select("escalated_status")
+    .select("escalated_status, episode_started_at")
     .eq("organization_id", sessao.organization_id)
     .eq("channel_session_id", sessao.id)
     .maybeSingle();
 
-  if (((linha?.escalated_status as string | null) ?? null) !== null) {
+  const temEpisodio =
+    ((linha?.escalated_status as string | null) ?? null) !== null ||
+    ((linha?.episode_started_at as string | null) ?? null) !== null;
+
+  if (temEpisodio) {
     await admin
       .from("channel_session_health")
-      .update({ escalated_status: null, updated_at: new Date().toISOString() })
+      .update({
+        escalated_status: null,
+        // O episódio inteiro vai junto: deixar contagem e início de pé faria a
+        // conexão seguinte, com o mesmo par (org, sessão), herdar um episódio.
+        episode_started_at: null,
+        episode_drops: 0,
+        episode_origin: null,
+        updated_at: new Date().toISOString(),
+      })
       .eq("organization_id", sessao.organization_id)
       .eq("channel_session_id", sessao.id);
     fechou = true;
@@ -627,18 +829,24 @@ export async function resolverSaudeDaConexaoRemovida(
  * A linha de saúde pode não existir ainda — `upsert` pelo par único, e não
  * `update`, porque um `update` que não acha linha não escreve nada e o dedup
  * silenciosamente pararia de funcionar: avisaria de novo a cada rodada.
+ *
+ * O episódio vai INTEIRO em cada escrita: são quatro campos do mesmo fato, e
+ * gravar um sem os outros faria "3 quedas desde 13:19" apontar para outra queda.
  */
 async function gravarEpisodio(
   admin: SupabaseClient,
   sessao: SessaoParaVigiar,
-  episodio: string | null,
+  episodio: EpisodioDaConexao,
 ): Promise<void> {
   await admin.from("channel_session_health").upsert(
     {
       organization_id: sessao.organization_id,
       channel_session_id: sessao.id,
       status: sessao.status ?? "UNKNOWN",
-      escalated_status: episodio,
+      escalated_status: episodio.assinatura,
+      episode_started_at: episodio.inicio,
+      episode_drops: episodio.quedas,
+      episode_origin: episodio.origem,
       updated_at: new Date().toISOString(),
     },
     { onConflict: "organization_id,channel_session_id" },

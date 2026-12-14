@@ -47,6 +47,14 @@ vi.mock("@/lib/logger", () => ({
   logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() },
 }));
 
+/**
+ * A janela de horário (guarda 4) mora fora deste arquivo: aqui ela está ABERTA.
+ * Quem mede a janela fechada é `aviso-so-com-mensagem-nova.test.ts`.
+ */
+vi.mock("@/lib/automation/janela-do-canal", () => ({
+  adiarAteAJanelaAbrir: vi.fn(async () => null),
+}));
+
 import { avisarLeadDoCrm } from "@/lib/ai/handoff/aviso-ao-lead";
 
 const ORG = "11111111-1111-4111-8111-111111111111";
@@ -57,25 +65,50 @@ type Fala = { metadata: Record<string, unknown> | null; created_at: string; stat
 /** Os filtros que a leitura das falas aplicou, na ordem: `[coluna, valor]`. */
 let filtros: [string, unknown][] = [];
 
-/** Cliente supabase-js de mentira. `messages` devolve as falas dadas (ou o erro). */
+/**
+ * Cliente supabase-js de mentira. `messages` devolve as falas dadas (ou o erro).
+ *
+ * A guarda 3 (original #4804/#5859) pergunta ao banco a última mensagem do
+ * CLIENTE (`conversations.last_inbound_at`) e se uma PESSOA já respondeu depois
+ * dela (`sent_via in (...)`). Aqui o cliente está ESPERANDO (entrada de 2 h
+ * atrás) e ninguém da equipe respondeu — a precondição para o aviso sair. Quem
+ * mede a espera já respondida é `aviso-so-com-mensagem-nova.test.ts`.
+ */
 function banco(falas: Fala[] | { erro: string }) {
   filtros = [];
   return {
     from(tabela: string) {
+      if (tabela === "conversations") {
+        const cadeia: Record<string, unknown> = {
+          select: () => cadeia,
+          eq: () => cadeia,
+          maybeSingle: async () => ({
+            data: { last_inbound_at: horasAtras(2), channel_session_id: null },
+            error: null,
+          }),
+        };
+        return cadeia;
+      }
       if (tabela === "messages") {
+        let filtroDeGente = false;
         const cadeia: Record<string, unknown> = {
           select: () => cadeia,
           eq: (coluna: string, valor: unknown) => {
             filtros.push([coluna, valor]);
             return cadeia;
           },
+          /** `sent_via in (...)`: a resposta de uma PESSOA, que nestes casos não existe. */
+          in: (coluna: string) => {
+            if (coluna === "sent_via") filtroDeGente = true;
+            return cadeia;
+          },
           order: () => cadeia,
           limit: () =>
             Object.assign(
               Promise.resolve(
-                Array.isArray(falas)
-                  ? { data: falas, error: null }
-                  : { data: null, error: { message: falas.erro } },
+                !Array.isArray(falas)
+                  ? { data: null, error: { message: falas.erro } }
+                  : { data: filtroDeGente ? [] : falas, error: null },
               ),
               // a leitura da última mensagem do cliente (escolha da frase)
               { maybeSingle: async () => ({ data: null, error: null }) },

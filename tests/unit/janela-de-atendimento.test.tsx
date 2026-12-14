@@ -181,7 +181,7 @@ describe("o aviso de janela fechada respeita o canal SEM template", () => {
   it("parceiro sem NENHUM modelo aprovado ainda: manda criar ou sincronizar na aba de modelos do parceiro", async () => {
     apiGetMock.mockResolvedValueOnce({ data: { templates: [] } });
     renderAviso("zernio");
-    expect(await screen.findByText(/Nenhum modelo aprovado ainda\. Crie ou sincronize um em/)).toBeInTheDocument();
+    expect(await screen.findByText(/Nenhum modelo aprovado ainda\. Um administrador pode criar ou sincronizar um em/)).toBeInTheDocument();
     expect(screen.getByText("Configurações › Conexões › Provedor parceiro › Modelos do parceiro")).toBeInTheDocument();
   });
 
@@ -189,7 +189,7 @@ describe("o aviso de janela fechada respeita o canal SEM template", () => {
     apiGetMock.mockResolvedValueOnce({ data: { templates: [] } });
     renderAviso("meta_cloud");
     expect(
-      await screen.findByText(/Nenhum modelo aprovado ainda\. Crie um no Gerenciador do WhatsApp e sincronize em/),
+      await screen.findByText(/Nenhum modelo aprovado ainda\. Um administrador pode criar um no Gerenciador do WhatsApp e sincronizar em/),
     ).toBeInTheDocument();
     expect(screen.getByText("Configurações › Conexões › API Oficial (Meta) › Templates da Meta")).toBeInTheDocument();
   });

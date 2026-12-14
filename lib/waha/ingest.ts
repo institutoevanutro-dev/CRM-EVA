@@ -1583,8 +1583,9 @@ async function handleSessionStatus(
   // `last_status_change_at` e o contador de restarts). Sincronizar aqui caía no
   // ramo sem aviso e FECHAVA o aviso que o vigia abriu, e ele o reabria na
   // rodada seguinte: um item novo na Central a cada 5 min, justamente no laço
-  // de reconexão do #5528. A transição PARA `STARTING` segue sincronizando —
-  // é ela que fecha o `FAILED` ou o QR de antes.
+  // de reconexão do #5528. A transição PARA `STARTING` segue sincronizando,
+  // mas não fecha o `FAILED` ou o QR de antes: desde a migration 0464 é boot no
+  // meio do MESMO episódio, que só fecha com dez minutos seguidos em `WORKING`.
   if (status === "STARTING" && !mudouDeStatus) return;
 
   // ─── E agora alguém precisa SABER ────────────────────────────────────────

@@ -20773,6 +20773,13 @@ begin
  -- `auth.uid()`) continua caindo na recusa abaixo — a 42501 não afrouxa.
  if tg_op='DELETE' and pg_trigger_depth()>1 then return old; end if;
  if tg_table_name='job_queue' then
+  -- 0466: a fusão de fichas reponta o job para a ficha que fica. Passa SÓ essa troca: a ficha
+  -- antiga já aponta para a nova (`is_merged_into` é gravado antes do repontamento) e nenhuma outra
+  -- coluna muda. Vem antes da recusa por `auth.uid()` porque quem junta fichas é um usuário logado.
+  if tg_op='UPDATE' and old.kind='followup_turn' and new.contact_id is distinct from old.contact_id
+   and to_jsonb(new)-'contact_id'=to_jsonb(old)-'contact_id'
+   and exists(select 1 from public.contacts c where c.organization_id=old.organization_id and c.id=old.contact_id and c.is_merged_into=new.contact_id)
+  then return new; end if;
   if auth.uid() is not null and ((tg_op<>'DELETE' and new.kind='followup_turn') or (tg_op<>'INSERT' and old.kind='followup_turn')) then
    raise exception 'followup_job_internal' using errcode='42501';
   end if;
@@ -20888,6 +20895,12 @@ begin
  if p_event ? 'job_id' then
   select contact_id into contact from public.followup_enrollments where organization_id=p_org and id=p_id;
   perform public.fn_service_lock(p_org,contact);
+  -- 0466: o contato foi lido SEM trava. Se uma fusão commitou nesse meio, o mutex acima é o da
+  -- ficha absorvida, e `fn_followup_patch`, lá embaixo, pediria o da ficha que fica já com o job
+  -- travado: a ordem inversa, 40P01 com uma segunda fusão que absorva essa ficha. Recusa antes da linha.
+  if (select e.contact_id from public.followup_enrollments e where e.organization_id=p_org and e.id=p_id) is distinct from contact then
+   raise exception 'followup_job_stale' using errcode='PT409';
+  end if;
   perform 1 from public.job_queue where id=(p_event->>'job_id')::uuid and organization_id=p_org for update;
   if not public.fn_followup_claim_current(p_org,(p_event->>'job_id')::uuid,p_event->'job_claim'->>'worker_id',(p_event->'job_claim'->>'acquired_at')::timestamptz)
    or not public.fn_followup_job_current(p_org,(p_event->>'job_id')::uuid,p_id,p_event->>'node_id') then
@@ -21705,14 +21718,33 @@ grant execute on function public.fn_meet_delivery_policy(uuid,uuid,text,timestam
 -- transporte já aceito não é desfeito, mas callback velho não reidrata estado.
 create or replace function public.fn_meet_delivery_settle(p_org uuid,p_job uuid,p_worker text,p_acquired_at timestamptz,p_state text,p_retry_at timestamptz default null)
 returns boolean language plpgsql security definer set search_path=public as $$
-declare j public.job_queue; a public.calendar_appointments; contact uuid; current_intent boolean; reason text;
+declare j public.job_queue; a public.calendar_appointments; contact uuid; appt_id text; appt_contact uuid; lock_contact uuid; current_intent boolean; reason text;
 begin
- select contact_id into contact from public.job_queue where organization_id=p_org and id=p_job;
+ select contact_id,payload->>'appointment_id' into contact,appt_id from public.job_queue where organization_id=p_org and id=p_job;
  if contact is null then return false;end if;
- perform public.fn_service_lock(p_org,contact);
+ -- 0465: o update do compromisso, lá embaixo, dispara `trg_meet_delivery_enqueue`, que pede o
+ -- mutex do contato DO COMPROMISSO. Esse contato pode não ser o do job: a fusão de fichas deixa o
+ -- job `running` na ficha absorvida quando a que fica também tem um (índice de um running por
+ -- contato) e leva o compromisso para a que fica. Pedir esse mutex depois de travar a linha é a
+ -- ordem inversa (40P01 com quem edita o compromisso). Então os mutexes dos DOIS contatos vêm
+ -- antes das linhas, em ordem de id, como na fusão.
+ select contact_id into appt_contact from public.calendar_appointments where organization_id=p_org and id::text=appt_id;
+ for lock_contact in select distinct c from unnest(array[contact,appt_contact]) c where c is not null order by c loop
+  perform public.fn_service_lock(p_org,lock_contact);
+ end loop;
+ -- Os contatos foram lidos SEM trava. Uma fusão que commitou nesse meio leva o compromisso para a
+ -- ficha que fica (o job vai junto ou fica na absorvida); então basta reler o do compromisso. A
+ -- conferência vem ANTES de travar qualquer linha: esta função trava o job e depois o compromisso,
+ -- e conferir só depois da linha seria esperar por ela com o job na mão.
+ if (select x.contact_id from public.calendar_appointments x where x.organization_id=p_org and x.id::text=appt_id) is distinct from appt_contact
+ then raise exception 'service_contact_changed' using errcode='40001';end if;
  select * into j from public.job_queue where organization_id=p_org and id=p_job for update;
  if not found or j.kind<>'transactional_delivery' or j.status<>'running' or j.locked_by is distinct from p_worker or j.locked_at is distinct from p_acquired_at then return false;end if;
  select * into a from public.calendar_appointments where organization_id=p_org and id::text=j.payload->>'appointment_id' for update;
+ -- E de novo depois da linha: um usuário logado pode trocar o contato de um compromisso comum direto
+ -- pela API, sem o mutex do contato antigo, e esperamos a linha dele. Se ela vier com outro contato,
+ -- o gatilho de entrega pediria o mutex desse contato depois da linha.
+ if found and a.contact_id is distinct from appt_contact then raise exception 'service_contact_changed' using errcode='40001';end if;
  current_intent:=a.meeting_delivery_job_id=j.id and a.meeting_delivery->>'generation'=j.payload->>'delivery_generation';
  if p_state like 'blocked:%' then
   reason:=substring(p_state from 9);
@@ -42632,6 +42664,403 @@ update public.agent_inbox_items
    and status <> 'resolved'
    and body like '%use Uso de IA › Orçamento e escolha "Parar a IA ao chegar no limite".%';
 -- ---- fim: o aviso do banco cita o caminho de hoje (migration 0460) ----
+
+-- ---- a devolução automática ao agente confere a resposta em voo (migration 0461) ----
+-- Derivado de supabase/migrations/20261214100000_0461_devolucao_a_ia_confere_resposta_em_voo.sql
+-- (o porquê inteiro está no cabeçalho de lá). Porte de melgarafael/DeskcommCRM
+-- #6077 (9698 lá). Uma transação só: confere dono, status, relógios e
+-- `messages`, solta o dono e devolve o comando. Função nova, só service_role;
+-- nenhuma tabela, coluna ou dado.
+create or replace function public.fn_conversation_return_to_ai(
+  p_organization_id uuid,
+  p_conversation_id uuid,
+  p_expected_assignee uuid,
+  p_sem_sinal_humano_desde timestamptz,
+  p_retomada jsonb
+) returns boolean
+language plpgsql
+set search_path = public
+as $$
+begin
+  -- O que a varredura decidiu tem de valer AGORA: mesmo dono (nulo é uma
+  -- precondição), conversa não encerrada e nenhum sinal humano depois do corte.
+  perform 1
+    from public.conversations
+   where id = p_conversation_id
+     and organization_id = p_organization_id
+     and assigned_to_user_id is not distinct from p_expected_assignee
+     and status in ('open', 'pending', 'claimed', 'ai_handling')
+     and coalesce(last_handoff_at, '-infinity') <= p_sem_sinal_humano_desde
+     and coalesce(assigned_at, '-infinity') <= p_sem_sinal_humano_desde
+     and coalesce(last_outbound_at, '-infinity') <= p_sem_sinal_humano_desde
+   for no key update;
+  if not found then
+    return false;
+  end if;
+
+  -- A resposta em voo: a linha em `messages` nasce antes do envio ao canal, e o
+  -- carimbo na conversa só vem depois dele. "Da equipe" é a régua do fork
+  -- (`SQL_FALA_DA_EQUIPE`, lib/escalacao/fala-da-equipe.ts), sem reação, aviso
+  -- de sistema e histórico importado, que não movem o relógio da devolução.
+  if exists (
+    select 1
+      from public.messages m
+     where m.organization_id = p_organization_id
+       and m.conversation_id = p_conversation_id
+       and m.direction = 'outbound'
+       and m.sent_via in ('crm', 'user', 'external_device')
+       and coalesce(m.metadata ->> 'eco_de_envio_nosso', '') <> 'true'
+       and m.type not in ('reaction', 'system')
+       and coalesce(m.metadata ->> 'importada_do_historico', '') <> 'true'
+       and m.created_at > p_sem_sinal_humano_desde
+  ) then
+    return false;
+  end if;
+
+  if p_expected_assignee is not null and not public.fn_conversation_release_if_idle(
+    p_organization_id, p_conversation_id, p_expected_assignee, p_sem_sinal_humano_desde) then
+    return false;
+  end if;
+
+  update public.conversations
+     set assignee_kind = 'ai',
+         status = 'ai_handling',
+         status_changed_at = now(),
+         bot_silenced_until = null,
+         last_handoff_at = null,
+         last_handoff_reason = null,
+         -- Só a chave desta regra. As outras são de outros módulos.
+         metadata = case when jsonb_typeof(metadata) = 'object' then metadata else '{}'::jsonb end
+                    || jsonb_build_object('ia_retomada', p_retomada)
+   where id = p_conversation_id
+     and organization_id = p_organization_id;
+  return true;
+end;
+$$;
+
+revoke execute on function public.fn_conversation_return_to_ai(uuid, uuid, uuid, timestamptz, jsonb)
+  from public, anon, authenticated;
+grant execute on function public.fn_conversation_return_to_ai(uuid, uuid, uuid, timestamptz, jsonb)
+  to service_role;
+
+notify pgrst, 'reload schema';
+-- ---- fim: a devolução automática ao agente confere a resposta em voo (migration 0461) ----
+
+-- ---- a devolução ao rodízio reconfere a resposta humana sob o lock (migration 0462) ----
+-- Derivado de supabase/migrations/20261214100100_0462_rodizio_devolve_so_sem_resposta.sql
+-- (o porquê inteiro está no cabeçalho de lá). Porte de melgarafael/DeskcommCRM
+-- #6032 (9683 lá). Irmã de fn_conversation_release_if_idle (0436); lê a resposta
+-- em `messages`, porque `last_outbound_at` só muda depois do envio ao canal.
+-- Função nova, só service_role; nenhuma tabela, coluna ou dado.
+create or replace function public.fn_conversation_release_if_unanswered(
+  p_organization_id uuid,
+  p_conversation_id uuid,
+  p_expected_assignee uuid,
+  p_entregue_em timestamptz
+) returns boolean
+language plpgsql
+set search_path = public
+as $$
+begin
+  -- A MESMA entrega: o dono lido e nenhuma atribuição depois dela (uma troca e a
+  -- volta à mesma pessoa regravam `assigned_at`).
+  perform 1
+    from public.conversations
+   where id = p_conversation_id
+     and organization_id = p_organization_id
+     and assigned_to_user_id is not distinct from p_expected_assignee
+     and coalesce(assigned_at, '-infinity') <= p_entregue_em
+   for no key update;
+  if not found then
+    return false;
+  end if;
+
+  -- A resposta é lida em `messages`, a mesma régua do cron (`user`, do inbox, ou
+  -- `external_device`, do celular): a linha nasce antes do envio ao canal, e
+  -- `last_outbound_at` só muda depois dele.
+  if exists (
+    select 1
+      from public.messages
+     where organization_id = p_organization_id
+       and conversation_id = p_conversation_id
+       and direction = 'outbound'
+       and sent_via in ('user', 'external_device')
+       and created_at > p_entregue_em
+  ) then
+    return false;
+  end if;
+
+  return exists (
+    select 1
+      from public.fn_conversation_assign(
+        p_organization_id, p_conversation_id, null, 'release', p_expected_assignee, true)
+  );
+end;
+$$;
+
+revoke execute on function public.fn_conversation_release_if_unanswered(uuid, uuid, uuid, timestamptz)
+  from public, anon, authenticated;
+grant execute on function public.fn_conversation_release_if_unanswered(uuid, uuid, uuid, timestamptz)
+  to service_role;
+
+notify pgrst, 'reload schema';
+-- ---- fim: a devolução ao rodízio reconfere a resposta humana sob o lock (migration 0462) ----
+
+-- ---- a marca da devolução ao rodízio nasce na transação que solta o dono (migration 0463) ----
+-- Derivado de supabase/migrations/20261214100200_0463_rodizio_marca_so_a_chave.sql
+-- (o porquê inteiro está no cabeçalho de lá). Porte de melgarafael/DeskcommCRM
+-- #6041 (9692 lá). Grava só a chave `devolucao_ao_rodizio`: `conversations.metadata`
+-- é de vários módulos. Função nova, só service_role; nenhuma tabela, coluna ou dado.
+create or replace function public.fn_conversation_return_to_routing(
+  p_organization_id uuid,
+  p_conversation_id uuid,
+  p_expected_assignee uuid,
+  p_entregue_em timestamptz,
+  p_marca jsonb
+) returns boolean
+language plpgsql
+set search_path = public
+as $$
+begin
+  -- Dono, entrega e resposta humana conferidos sob o lock da linha (0462).
+  if not public.fn_conversation_release_if_unanswered(
+    p_organization_id, p_conversation_id, p_expected_assignee, p_entregue_em) then
+    return false;
+  end if;
+
+  -- Só a chave desta regra. As outras são de outros módulos.
+  update public.conversations
+     set metadata = case when jsonb_typeof(metadata) = 'object' then metadata else '{}'::jsonb end
+                    || jsonb_build_object('devolucao_ao_rodizio', p_marca)
+   where id = p_conversation_id
+     and organization_id = p_organization_id;
+  return true;
+end;
+$$;
+
+revoke execute on function public.fn_conversation_return_to_routing(uuid, uuid, uuid, timestamptz, jsonb)
+  from public, anon, authenticated;
+grant execute on function public.fn_conversation_return_to_routing(uuid, uuid, uuid, timestamptz, jsonb)
+  to service_role;
+
+notify pgrst, 'reload schema';
+-- ---- fim: a marca da devolução ao rodízio nasce na transação que solta o dono (migration 0463) ----
+
+-- ---- um aviso por episódio de queda (migration 0464) ----
+-- Derivado de supabase/migrations/20261214160000_0464_um_aviso_por_episodio_de_queda.sql.
+-- 0464 — Um aviso por EPISÓDIO de queda, não um por transição.
+--
+-- Porte do DeskcommCRM #6098 (issue #5895 de lá).
+--
+-- ─── O defeito ──────────────────────────────────────────────────────────────
+--
+-- O episódio era o próprio status (`channel_session_health.escalated_status`):
+-- `FAILED` e depois `SCAN_QR_CODE` eram "episódios diferentes" e cada um INSERIA
+-- um item na Central, e o primeiro `WORKING` já fechava tudo. Medido numa
+-- instalação do original: 18 avisos em 52 minutos para a MESMA conexão.
+--
+-- ─── O episódio, agora ─────────────────────────────────────────────────────
+--
+-- Começa quando a conexão SAI de `WORKING` e termina quando ela completa dez
+-- minutos SEGUIDOS em `WORKING` (medidos pelo `last_status_change_at` da
+-- sessão, na varredura de 5 em 5 minutos). Dentro dele, cada nova queda
+-- ATUALIZA o item aberto ("N quedas desde HH:MM") em vez de inserir outro.
+--
+-- Três colunas, porque "3 quedas desde 13:19" precisa de dois números e um
+-- instante e a linha não tinha onde guardá-los:
+--   - `episode_started_at`: quando a conexão saiu de `WORKING` (nula = nenhum
+--     episódio aberto);
+--   - `episode_drops`: quedas contadas dentro dele;
+--   - `episode_origin`: quem o abriu — `varredura` (o vigia que pergunta),
+--     `empurrao` (evento do provedor) ou `renovacao` (quem troca a chave do
+--     Instagram; só no fork). A varredura não fecha o que o empurrão abriu.
+--
+-- Backfill: o episódio JÁ aberto (`escalated_status` não nulo) nasce com o
+-- começo no `updated_at` da linha e uma queda contada; a origem sai do prefixo
+-- `PUSH:` (empurrão) ou do aviso de reconectar do Instagram (renovação). Nenhuma coluna existente
+-- muda de significado e nenhuma linha é apagada.
+--
+-- Reaplicável: `add column if not exists`, constraint com `drop ... if exists`
+-- antes (no mesmo bloco), e backfill que só age em linha ainda não preenchida.
+
+alter table public.channel_session_health
+  add column if not exists episode_started_at timestamptz,
+  add column if not exists episode_drops integer not null default 0,
+  add column if not exists episode_origin text;
+
+comment on column public.channel_session_health.episode_started_at is
+  'Quando a conexão saiu de WORKING — o começo do episódio de queda. Nulo = nenhum episódio aberto. Migration 0464.';
+
+comment on column public.channel_session_health.episode_drops is
+  'Quedas contadas dentro do episódio aberto; a primeira queda é 1. Zero fora de episódio. Migration 0464.';
+
+comment on column public.channel_session_health.episode_origin is
+  'Quem abriu o episódio: varredura (o vigia), empurrao (evento do provedor) ou renovacao (troca da chave). A varredura não fecha o que o empurrão abriu. Migration 0464.';
+
+do $episodio_origem$
+begin
+  alter table public.channel_session_health
+    drop constraint if exists channel_session_health_episode_origin_check;
+  alter table public.channel_session_health
+    add constraint channel_session_health_episode_origin_check
+    check (episode_origin is null or episode_origin in ('varredura', 'empurrao', 'renovacao'));
+end
+$episodio_origem$;
+
+update public.channel_session_health
+   set episode_started_at = coalesce(episode_started_at, updated_at),
+       episode_drops = greatest(episode_drops, 1),
+       episode_origin = coalesce(
+         episode_origin,
+         case
+           when escalated_status like 'PUSH:%' then 'empurrao'
+           -- O aviso de reconectar do Instagram é aberto pela renovação da chave.
+           when escalated_status = 'TOKEN_DE_RENOVACAO_VENCIDO' then 'renovacao'
+           else 'varredura'
+         end
+       )
+ where escalated_status is not null
+   and (episode_started_at is null or episode_drops = 0 or episode_origin is null);
+-- ---- fim: um aviso por episódio de queda (migration 0464) ----
+
+-- ---- o fechamento da entrega trava os dois contatos antes das linhas (migration 0465) ----
+-- Derivado de supabase/migrations/20261214164500_0465_fechamento_da_entrega_trava_os_dois_contatos.sql
+-- (por que e prova: cabeçalho de lá; portado do DeskcommCRM, PR #6034). Redefine
+-- `fn_meet_delivery_settle` com o corpo da 0358 e três mudanças: os mutexes do
+-- contato do job e do contato do compromisso vêm antes das linhas, em ordem de
+-- id, e o contato do compromisso é reconferido antes de travar qualquer linha e
+-- de novo depois do `for update`. Idempotente. Cria função, então entra ANTES da
+-- VARREDURA anon.
+create or replace function public.fn_meet_delivery_settle(p_org uuid,p_job uuid,p_worker text,p_acquired_at timestamptz,p_state text,p_retry_at timestamptz default null)
+returns boolean language plpgsql security definer set search_path=public as $$
+declare j public.job_queue; a public.calendar_appointments; contact uuid; appt_id text; appt_contact uuid; lock_contact uuid; current_intent boolean; reason text;
+begin
+ select contact_id,payload->>'appointment_id' into contact,appt_id from public.job_queue where organization_id=p_org and id=p_job;
+ if contact is null then return false;end if;
+ -- 0465: o update do compromisso, lá embaixo, dispara `trg_meet_delivery_enqueue`, que pede o
+ -- mutex do contato DO COMPROMISSO. Esse contato pode não ser o do job: a fusão de fichas deixa o
+ -- job `running` na ficha absorvida quando a que fica também tem um (índice de um running por
+ -- contato) e leva o compromisso para a que fica. Pedir esse mutex depois de travar a linha é a
+ -- ordem inversa (40P01 com quem edita o compromisso). Então os mutexes dos DOIS contatos vêm
+ -- antes das linhas, em ordem de id, como na fusão.
+ select contact_id into appt_contact from public.calendar_appointments where organization_id=p_org and id::text=appt_id;
+ for lock_contact in select distinct c from unnest(array[contact,appt_contact]) c where c is not null order by c loop
+  perform public.fn_service_lock(p_org,lock_contact);
+ end loop;
+ -- Os contatos foram lidos SEM trava. Uma fusão que commitou nesse meio leva o compromisso para a
+ -- ficha que fica (o job vai junto ou fica na absorvida); então basta reler o do compromisso. A
+ -- conferência vem ANTES de travar qualquer linha: esta função trava o job e depois o compromisso,
+ -- e conferir só depois da linha seria esperar por ela com o job na mão.
+ if (select x.contact_id from public.calendar_appointments x where x.organization_id=p_org and x.id::text=appt_id) is distinct from appt_contact
+ then raise exception 'service_contact_changed' using errcode='40001';end if;
+ select * into j from public.job_queue where organization_id=p_org and id=p_job for update;
+ if not found or j.kind<>'transactional_delivery' or j.status<>'running' or j.locked_by is distinct from p_worker or j.locked_at is distinct from p_acquired_at then return false;end if;
+ select * into a from public.calendar_appointments where organization_id=p_org and id::text=j.payload->>'appointment_id' for update;
+ -- E de novo depois da linha: um usuário logado pode trocar o contato de um compromisso comum direto
+ -- pela API, sem o mutex do contato antigo, e esperamos a linha dele. Se ela vier com outro contato,
+ -- o gatilho de entrega pediria o mutex desse contato depois da linha.
+ if found and a.contact_id is distinct from appt_contact then raise exception 'service_contact_changed' using errcode='40001';end if;
+ current_intent:=a.meeting_delivery_job_id=j.id and a.meeting_delivery->>'generation'=j.payload->>'delivery_generation';
+ if p_state like 'blocked:%' then
+  reason:=substring(p_state from 9);
+  if reason not in ('opt_out','lgpd','channel','access_or_stale','force_human','conversa_silenciada','conversa_de_humano','sem_autorizacao','autorizacao_expirada','limits','guardrail') then raise exception 'meet_reason_invalid' using errcode='22023';end if;
+  p_state:='blocked';
+ end if;
+ if p_state not in ('sent','queued','retry','failed','blocked','stale') then raise exception 'meet_state_invalid' using errcode='22023';end if;
+ if p_state in ('sent','queued','retry') and not public.fn_meet_delivery_current(p_org,p_job,p_worker,p_acquired_at) then p_state:='stale';end if;
+ if p_state='sent' and not exists(select 1 from public.send_ledger where organization_id=p_org and job_id=p_job and seq=1 and status='accepted') then raise exception 'meet_delivery_not_accepted' using errcode='PT409';end if;
+ if p_state='retry' and j.attempts>=j.max_attempts then p_state:='failed';end if;
+ if p_state in ('queued','retry') then
+  update public.job_queue set status='pending',locked_by=null,locked_at=null,attempts=case when p_state='queued' then greatest(0,attempts-1) else attempts end,run_after=coalesce(p_retry_at,now()+interval '1 minute'),last_error='meet_delivery_waiting' where id=p_job and organization_id=p_org;
+ else
+  update public.job_queue set status=case when p_state='sent' then 'done' else 'failed' end,locked_by=null,locked_at=null,last_error=case when p_state='sent' then null else coalesce(reason,'meet_delivery_'||p_state) end where id=p_job and organization_id=p_org;
+  if current_intent then
+   update public.calendar_appointments set meeting_delivery=meeting_delivery||jsonb_build_object('state',p_state,'error',case when p_state='sent' then null else coalesce(reason,'meet_delivery_'||p_state) end,'settled_at',now()) where id=a.id and organization_id=p_org;
+   if p_state<>'sent' then perform public.fn_meet_notice(p_org,a.id,p_state);
+   else update public.agent_inbox_items set status='resolved',resolved_at=now() where organization_id=p_org and ref_kind='appointment' and ref_id=a.id and kind='other' and status='open';end if;
+  end if;
+ end if;
+ return true;
+end;$$;
+revoke all on function public.fn_meet_delivery_settle(uuid,uuid,text,timestamptz,text,timestamptz) from public,anon,authenticated;
+grant execute on function public.fn_meet_delivery_settle(uuid,uuid,text,timestamptz,text,timestamptz) to service_role;
+-- ---- fim: o fechamento da entrega trava os dois contatos (migration 0465) ----
+
+-- ---- juntar fichas leva o turno de follow-up (migration 0466) ----
+-- Derivado de supabase/migrations/20261214164600_0466_juntar_fichas_leva_o_turno_de_followup.sql
+-- (por que e prova: cabeçalho de lá; portado do DeskcommCRM, PR #6045). Redefine
+-- `fn_followup_generation_write` (corpo da 0340 + a passagem só da troca de
+-- contato que a fusão faz) e `fn_followup_apply_step` (corpo da 0358 + a
+-- reconferência do contato da inscrição antes de travar o job). Os gatilhos
+-- `trg_followup_generation_*` já apontam para a função e não mudam. Idempotente.
+-- Cria função, então entra ANTES da VARREDURA anon.
+create or replace function public.fn_followup_generation_write()
+returns trigger language plpgsql security definer set search_path=public as $$
+begin
+ -- #1862 — DELETE que chega em CASCATA não é escrita de follow-up. Este gatilho
+ -- é BEFORE ROW: o DELETE vindo de `on delete cascade` roda sob o gatilho da
+ -- chave estrangeira, com `pg_trigger_depth() > 1`. Passa QUALQUER cascata, não
+ -- só a da ficha: apagar o contato, a inscrição (followup_enrollments), o fluxo
+ -- (followup_flow_pointers) ou a organização leva junto os registros internos.
+ -- O turno que sobra sem inscrição/evento falha fechado em
+ -- fn_followup_job_current. A profundidade não distingue cascata de DELETE
+ -- feito por outro gatilho: hoje nenhum gatilho apaga nestas duas tabelas, e
+ -- quem criar um herda esta passagem. O DELETE DIRETO (profundidade 1, com
+ -- `auth.uid()`) continua caindo na recusa abaixo — a 42501 não afrouxa.
+ if tg_op='DELETE' and pg_trigger_depth()>1 then return old; end if;
+ if tg_table_name='job_queue' then
+  -- 0466: a fusão de fichas reponta o job para a ficha que fica. Passa SÓ essa troca: a ficha
+  -- antiga já aponta para a nova (`is_merged_into` é gravado antes do repontamento) e nenhuma outra
+  -- coluna muda. Vem antes da recusa por `auth.uid()` porque quem junta fichas é um usuário logado.
+  if tg_op='UPDATE' and old.kind='followup_turn' and new.contact_id is distinct from old.contact_id
+   and to_jsonb(new)-'contact_id'=to_jsonb(old)-'contact_id'
+   and exists(select 1 from public.contacts c where c.organization_id=old.organization_id and c.id=old.contact_id and c.is_merged_into=new.contact_id)
+  then return new; end if;
+  if auth.uid() is not null and ((tg_op<>'DELETE' and new.kind='followup_turn') or (tg_op<>'INSERT' and old.kind='followup_turn')) then
+   raise exception 'followup_job_internal' using errcode='42501';
+  end if;
+  if tg_op='UPDATE' and old.kind='followup_turn' then
+   if new.organization_id<>old.organization_id or new.contact_id is distinct from old.contact_id or new.kind<>old.kind
+    or new.payload->'followup_enrollment_id' is distinct from old.payload->'followup_enrollment_id'
+    or new.payload->'node_id' is distinct from old.payload->'node_id'
+    or new.payload->'source_step_key' is distinct from old.payload->'source_step_key'
+   then raise exception 'followup_job_origin_immutable' using errcode='42501'; end if;
+  end if;
+ elsif auth.uid() is not null and ((tg_op<>'DELETE' and new.idempotency_key ~ ':[0-9]+$') or (tg_op<>'INSERT' and old.idempotency_key ~ ':[0-9]+$')) then
+  raise exception 'followup_step_internal' using errcode='42501';
+ end if;
+ if tg_op='DELETE' then return old; end if;
+ return new;
+end; $$;
+revoke all on function public.fn_followup_generation_write() from public,anon,authenticated;
+
+create or replace function public.fn_followup_apply_step(p_org uuid,p_id uuid,p_revision bigint,p_patch jsonb,p_event jsonb)
+returns bigint language plpgsql security definer set search_path=public as $$
+declare revision bigint; contact uuid;
+begin
+ if p_event ? 'job_id' then
+  select contact_id into contact from public.followup_enrollments where organization_id=p_org and id=p_id;
+  perform public.fn_service_lock(p_org,contact);
+  -- 0466: o contato foi lido SEM trava. Se uma fusão commitou nesse meio, o mutex acima é o da
+  -- ficha absorvida, e `fn_followup_patch`, lá embaixo, pediria o da ficha que fica já com o job
+  -- travado: a ordem inversa, 40P01 com uma segunda fusão que absorva essa ficha. Recusa antes da linha.
+  if (select e.contact_id from public.followup_enrollments e where e.organization_id=p_org and e.id=p_id) is distinct from contact then
+   raise exception 'followup_job_stale' using errcode='PT409';
+  end if;
+  perform 1 from public.job_queue where id=(p_event->>'job_id')::uuid and organization_id=p_org for update;
+  if not public.fn_followup_claim_current(p_org,(p_event->>'job_id')::uuid,p_event->'job_claim'->>'worker_id',(p_event->'job_claim'->>'acquired_at')::timestamptz)
+   or not public.fn_followup_job_current(p_org,(p_event->>'job_id')::uuid,p_id,p_event->>'node_id') then
+   raise exception 'followup_job_stale' using errcode='PT409';
+  end if;
+ end if;
+ revision:=public.fn_followup_patch(p_org,p_id,p_revision,p_patch);
+ insert into public.followup_enrollment_events(organization_id,enrollment_id,node_id,event_type,payload,idempotency_key)
+  values(p_org,p_id,p_event->>'node_id',p_event->>'event_type',coalesce(p_event->'payload','{}'::jsonb),p_event->>'idempotency_key');
+ return revision;
+end; $$;
+revoke all on function public.fn_followup_apply_step(uuid,uuid,bigint,jsonb,jsonb) from public,anon,authenticated;
+grant execute on function public.fn_followup_apply_step(uuid,uuid,bigint,jsonb,jsonb) to service_role;
+-- ---- fim: juntar fichas leva o turno de follow-up (migration 0466) ----
 
 -- ---- VARREDURA anon: função nova nasce exposta em quem ATUALIZA (migration 0116) ----
 --

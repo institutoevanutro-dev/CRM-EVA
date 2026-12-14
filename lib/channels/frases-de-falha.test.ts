@@ -24,6 +24,12 @@ describe("FRASES_DE_FALHA", () => {
     for (const antiga of [
       "O número escolhido não está conectado no momento. Reconecte em Conexões: a mensagem sai sozinha quando ele voltar.",
       "A credencial desta conexão não pôde ser lida nesta instalação. Reconecte em Conexões: a mensagem sai sozinha quando ela voltar.",
+      // As que as versões até a 6.6.1 gravaram, antes de a frase dizer quem pode abrir Conexões.
+      "O número escolhido não está conectado no momento. Reconecte em Configurações › Conexões: a mensagem sai sozinha quando ele voltar.",
+      "A credencial desta conexão não pôde ser lida nesta instalação. Reconecte em Configurações › Conexões: a mensagem sai sozinha quando ela voltar.",
+      "Esse número foi excluído de Configurações › Conexões. Escolha outro número nesta automação.",
+      "O WhatsApp Oficial recusou o envio. Confira a conexão em Configurações › Conexões.",
+      "O canal recusou o envio. Confira a conexão em Configurações › Conexões.",
     ]) {
       expect(DICIONARIO[antiga]?.es, antiga).toBeTruthy();
     }

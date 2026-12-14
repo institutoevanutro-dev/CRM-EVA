@@ -1038,7 +1038,7 @@ export async function sendMessageHandler(
       .update({
         status: "failed",
         error_code: "channel_archived",
-        error_message: "Este número foi excluído de Configurações › Conexões.",
+        error_message: "Esta conexão foi excluída, e a mensagem não vai sair. Um administrador pode conectar outra em Configurações › Conexões.",
       })
       .eq("id", message.id)
       .select(MSG_COLS)
@@ -1083,7 +1083,7 @@ export async function sendMessageHandler(
     // A tela prometeria "sai sozinha" para uma resposta que nunca sairia.
     await falharAntesDeEnviar(
       "instagram_desconectado",
-      "A conexão deste perfil do Instagram caiu. Reconecte o Instagram em Configurações › Conexões e envie de novo.",
+      "A conexão deste perfil do Instagram caiu. Um administrador pode reconectar o Instagram em Configurações › Conexões; depois, envie de novo.",
     );
   } else if ((!c.channel_sessions || c.channel_sessions.status !== "WORKING") && midiaSemReenvio) {
     await falharMidiaComCanalFora();
@@ -1539,6 +1539,9 @@ export async function sendMessageHandler(
   // resposta pelo celular (`fn_mark_conversation_message`) e a resposta que uma
   // pessoa aprovou (`fn_reply_record_receipt`).
   if (ctx.actor.type === "user") conversationUpdate.unread_count_for_assignee = 0;
+  // A janela de quem NÃO é o dono é gravada à parte, com condição (ver abaixo
+  // do UPDATE principal).
+  let silencioDeQuemNaoEDono: string | undefined;
   // A RESPOSTA DO RESPONSÁVEL É ATENDIMENTO, NÃO PAUSA (porte do upstream #5176).
   // Quem escreve é o dono da conversa: o silêncio vira `'infinity'`, o mesmo valor
   // do "Assumir" (`fn_conversation_assign`), e só a devolução explícita ("Devolver
@@ -1557,11 +1560,31 @@ export async function sendMessageHandler(
         detail,
       }),
     );
-    const silenceUntil = extendBotSilence(c.bot_silenced_until, prazo);
-    if (silenceUntil) conversationUpdate.bot_silenced_until = silenceUntil;
+    silencioDeQuemNaoEDono = extendBotSilence(c.bot_silenced_until, prazo);
   }
 
   await supabase.from("conversations").update(conversationUpdate).eq("id", c.id);
+
+  // `extendBotSilence` decide sobre o valor LIDO no começo do handler. Se alguém
+  // gravou um silêncio maior no meio do envio (o `'infinity'` de uma pausa por
+  // integração ou de um "Assumir"), gravar a janela no UPDATE acima, que vai só
+  // por `id`, encurtava esse silêncio para a janela da organização — e a IA
+  // voltava sozinha sem ninguém ter devolvido. Por isso a janela vai numa escrita
+  // própria que só pega a linha se o silêncio ATUAL for nulo ou menor que ela
+  // (`'infinity'` nunca é menor). Portado do original (PR #5950).
+  if (silencioDeQuemNaoEDono) {
+    const { error: erroDoSilencio } = await supabase
+      .from("conversations")
+      .update({ bot_silenced_until: silencioDeQuemNaoEDono })
+      .eq("id", c.id)
+      .or(`bot_silenced_until.is.null,bot_silenced_until.lt."${silencioDeQuemNaoEDono}"`);
+    if (erroDoSilencio) {
+      logger.warn("messages: janela de silêncio de quem não é o dono não gravada", {
+        conversation_id: c.id,
+        error: erroDoSilencio.message,
+      });
+    }
+  }
 
   // Envio pelo CRM não passa por `fn_mark_conversation_message` — carimba o
   // contato aqui para /app/contacts refletir a resposta (migration 0162).

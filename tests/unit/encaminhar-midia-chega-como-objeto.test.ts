@@ -93,7 +93,7 @@ function makeSupabase(origem: Row) {
           eq: () => cadeia,
           maybeSingle: async () => ({ data: conversaDoDestino(), error: null }),
         };
-        return { select: () => cadeia, update: () => ({ eq: async () => ({ error: null }) }) };
+        return { select: () => cadeia, update: () => ({ eq: () => Object.assign(Promise.resolve({ error: null }), { or: async () => ({ error: null }) }) }) };
       }
       if (table === "messages") {
         return {

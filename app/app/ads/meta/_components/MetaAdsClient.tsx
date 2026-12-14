@@ -37,9 +37,9 @@ import { ResultadoCrm } from "./ResultadoCrm";
 
 const MENSAGEM_POR_CODIGO: Record<string, string> = {
   ads_token_invalido:
-    "A plataforma recusou o token de acesso — ele expirou ou foi revogado. Gere um novo em Configurações › Conexão do Meta Ads.",
+    "A plataforma recusou o token de acesso — ele expirou ou foi revogado. Um administrador pode gerar outro na Meta e colá-lo em Configurações › Conexão do Meta Ads.",
   ads_permissao_insuficiente:
-    "O token não tem permissão de leitura de anúncios (ads_read), ou não alcança esta conta. Refaça o token no Meta for Developers marcando essa permissão.",
+    "O token não tem permissão de leitura de anúncios (ads_read), ou não alcança esta conta. Um administrador pode refazê-lo no Meta for Developers marcando essa permissão.",
   ads_limite_de_chamadas:
     "A plataforma limitou as chamadas por excesso de consultas. Espere alguns minutos antes de atualizar de novo.",
   ads_campo_invalido:

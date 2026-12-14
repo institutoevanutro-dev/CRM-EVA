@@ -110,3 +110,112 @@ describe("fn_conversation_release_if_idle (0436)", () => {
     ).toBe("false,false,true");
   });
 });
+
+/**
+ * A DEVOLUÇÃO INTEIRA NUMA TRANSAÇÃO, E A RESPOSTA EM VOO (migration 0461,
+ * `fn_conversation_return_to_ai`; porte do upstream #6077).
+ *
+ * A mensagem da equipe nasce em `messages` antes do envio ao canal; o carimbo
+ * `last_outbound_at` só vem depois. A função reconfere `messages` sob o lock.
+ *
+ * ─── SABOTAGEM ──────────────────────────────────────────────────────────────
+ *   - tirar o `exists` de `messages`: "resposta em voo" devolve e fica vermelho.
+ *   - tirar `status in (...)`: "encerrada depois da varredura" é reaberta.
+ */
+describe("fn_conversation_return_to_ai (0461)", () => {
+  const MARCA = `jsonb_build_object('em', to_char(now() at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'), 'por', 'automatica')`;
+
+  function devolver(esperado: string | null): string {
+    return lastLine(
+      sql(`select public.fn_conversation_return_to_ai(
+             '${GOV_ORG}', '${CONVERSA}', ${esperado ? `'${esperado}'` : "null"}, ${CORTE}, ${MARCA});`),
+    );
+  }
+
+  /** Uma saída na conversa AGORA, sem carimbo na conversa (a resposta em voo). */
+  function saidaEmVoo(sentVia: string, extra: { type?: string; metadata?: string } = {}): void {
+    sql(`insert into public.messages
+           (organization_id, conversation_id, channel_session_id, contact_id, type, direction, status, sent_via, body, metadata)
+         values ('${GOV_ORG}', '${CONVERSA}', '${GOV_SESSION}', '${CONTATO}', '${extra.type ?? "text"}',
+                 'outbound', 'sending', '${sentVia}', 'resposta', ${extra.metadata ?? "'{}'::jsonb"});`);
+  }
+
+  function preparar(dono: string | null, status = "claimed"): void {
+    conversaComDono("now() - interval '2 hours'");
+    sql(`delete from public.messages where conversation_id = '${CONVERSA}';
+         update public.conversations
+            set assigned_to_user_id = ${dono ? `'${dono}'` : "null"},
+                assignee_kind = ${dono ? "'user'" : "null"},
+                status = '${status}',
+                metadata = jsonb_build_object('outra_regra', 'fica')
+          where id = '${CONVERSA}';`);
+  }
+
+  const estado = (): string =>
+    lastLine(
+      sql(`select coalesce(assigned_to_user_id::text, 'nenhum') || ',' || coalesce(assignee_kind, '-') || ','
+                 || status || ',' || coalesce(bot_silenced_until::text, 'nulo') || ','
+                 || coalesce(metadata->>'outra_regra', '-') || ',' || coalesce(metadata->'ia_retomada'->>'por', '-')
+            from public.conversations where id = '${CONVERSA}';`),
+    );
+
+  it.each([
+    ["com dono", GOV_AGENT_A],
+    ["sem dono", null],
+  ])("%s, parada: devolve numa escrita só e grava só a chave da marca", (_nome, dono) => {
+    preparar(dono);
+    expect(devolver(dono)).toBe("t");
+    expect(estado()).toBe("nenhum,ai,ai_handling,nulo,fica,automatica");
+  });
+
+  it.each([
+    ["com dono", GOV_AGENT_A],
+    ["sem dono", null],
+  ])("%s: resposta da equipe em voo (em `messages`, sem carimbo) segura a conversa", (_nome, dono) => {
+    for (const via of ["crm", "user", "external_device"]) {
+      preparar(dono);
+      saidaEmVoo(via);
+      expect(devolver(dono)).toBe("f");
+      expect(estado().startsWith(`${dono ?? "nenhum"},`)).toBe(true);
+    }
+  });
+
+  it("controles: IA, eco nosso, reação, aviso de sistema e histórico importado não seguram", () => {
+    const casos: Array<[string, { type?: string; metadata?: string }]> = [
+      ["ai", {}],
+      ["crm", { metadata: `jsonb_build_object('eco_de_envio_nosso', true)` }],
+      ["crm", { type: "reaction" }],
+      ["crm", { type: "system" }],
+      ["external_device", { metadata: `jsonb_build_object('importada_do_historico', true)` }],
+    ];
+    for (const [via, extra] of casos) {
+      preparar(GOV_AGENT_A);
+      saidaEmVoo(via, extra);
+      expect(devolver(GOV_AGENT_A)).toBe("t");
+    }
+  });
+
+  it("encerrada depois da varredura: não é reaberta", () => {
+    preparar(null, "closed");
+    expect(devolver(null)).toBe("f");
+    expect(estado().split(",")[2]).toBe("closed");
+  });
+
+  it("dono diferente do lido: não devolve", () => {
+    preparar(GOV_AGENT_A);
+    expect(devolver(GOV_AGENT_B)).toBe("f");
+    expect(devolver(null)).toBe("f");
+    expect(estado().split(",")[0]).toBe(GOV_AGENT_A);
+  });
+
+  it("só o service_role executa", () => {
+    const sig = "public.fn_conversation_return_to_ai(uuid, uuid, uuid, timestamptz, jsonb)";
+    expect(
+      lastLine(
+        sql(`select has_function_privilege('anon', '${sig}', 'execute')::text || ','
+                 || has_function_privilege('authenticated', '${sig}', 'execute')::text || ','
+                 || has_function_privilege('service_role', '${sig}', 'execute')::text;`),
+      ),
+    ).toBe("false,false,true");
+  });
+});

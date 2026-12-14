@@ -164,6 +164,9 @@ describe("crm_request_human_handoff v2 (INB-12 — roteamento G5 unificado)", ()
     expect(result.queued).toBe(false);
     expect(result.position).toBeNull();
     expect(state.inserts).toEqual([]);
+    // Fora de turno: o aviso ao cliente consulta a janela de horário do canal
+    // (portado do original, PR #4804).
+    expect(vi.mocked(triggerHandoff).mock.calls[0]?.[0]).toMatchObject({ origem: "mcp_externo" });
   });
 
   it("target_user_id elegível ⇒ atribui ao alvo (não ao rodízio)", async () => {

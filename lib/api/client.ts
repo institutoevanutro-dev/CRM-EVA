@@ -67,6 +67,17 @@ const DEFAULT_TIMEOUT_MS = 10_000;
 const MUTATION_TIMEOUT_MS = 30_000;
 
 const MAX_ATTEMPTS = 3;
+/**
+ * Teto da espera ENTRE tentativas por status. Acima dele, o 429/503 vai direto
+ * para quem chamou com o código do servidor (`rate_limited` no 429), que a tela
+ * já sabe mostrar.
+ *
+ * ponytail: limite por hora manda `Retry-After: 3600`, e o cliente esperava a
+ * hora inteira com o botão pendente, sem toast nem erro (medido no projeto
+ * original, PR #5772). 5s cobre o backoff (≤ ~450ms) e o `Retry-After: 3` do
+ * discador de voz (`app/api/v1/voice/calls`).
+ */
+const ESPERA_MAXIMA_MS = 5_000;
 const RETRYABLE_STATUSES = new Set([429, 503]);
 const MUTATING_METHODS = new Set<HttpMethod>(["POST", "PATCH", "PUT", "DELETE"]);
 
@@ -321,10 +332,11 @@ async function request<T>(
         return parsed;
       }
 
-      // Retry on 429/503
-      if (RETRYABLE_STATUSES.has(res.status) && attempt < MAX_ATTEMPTS) {
-        const retryAfter = parseRetryAfterSeconds(res.headers.get("Retry-After"));
-        const delay = retryAfter !== null ? retryAfter * 1000 : backoffMs(attempt);
+      // Retry on 429/503. Espera longa não se espera: devolve o erro já (ver
+      // `ESPERA_MAXIMA_MS`).
+      const retryAfter = parseRetryAfterSeconds(res.headers.get("Retry-After"));
+      const delay = retryAfter !== null ? retryAfter * 1000 : backoffMs(attempt);
+      if (RETRYABLE_STATUSES.has(res.status) && attempt < MAX_ATTEMPTS && delay <= ESPERA_MAXIMA_MS) {
         await sleep(delay, opts.signal);
         continue;
       }

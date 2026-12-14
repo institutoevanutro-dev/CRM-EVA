@@ -124,7 +124,7 @@ function Padroes() {
       <CamposDeRitmo prefixo="p" valores={ritmo} onChange={setRitmo} />
 
       <p className="text-sm text-muted-foreground">
-        {t("A proteção do número — ritmo, janela e aquecimento que valem para tudo que sai por ele — fica em")}{" "}
+        {t("A proteção do número — ritmo, janela e aquecimento que valem para tudo que sai por ele — é ajustada por um administrador em")}{" "}
         <Link href="/app/connections" className="underline">
           {t("Configurações › Conexões › Proteção de envio")}
         </Link>

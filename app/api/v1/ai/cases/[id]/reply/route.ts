@@ -168,6 +168,10 @@ export async function POST(req: NextRequest, { params }: RouteParams): Promise<R
       conversationId,
       contactId,
       reason: body,
+      // Uma PESSOA escalou pelo botão do caso, fora de um turno: o aviso segue
+      // as guardas do emissor (cliente esperando, menos de 24 h) e a janela de
+      // horário do canal.
+      origem: "caso_escalado",
       serviceBoundary: boundary!,
     });
 

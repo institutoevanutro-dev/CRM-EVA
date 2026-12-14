@@ -502,7 +502,7 @@ function conferirModeloForaDaJanela(
     errors.push({
       node_id: node.id,
       code: 'modelo_inexistente',
-      message: `A caixa "${node.label}" usa o modelo ${nome} fora das 24h, e ele não existe ${numero ? 'no número escolhido para o passo' : 'em nenhum número da conta'} — sincronize os modelos ou escolha outro.`,
+      message: `A caixa "${node.label}" usa o modelo ${nome} fora das 24h, e ele não existe ${numero ? 'no número escolhido para o passo' : 'em nenhum número da conta'} — escolha outro, ou peça a um administrador para sincronizar os modelos em Configurações › Conexões.`,
     });
     return;
   }

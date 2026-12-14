@@ -21,7 +21,7 @@ export function legacyRecoveryCause(result:PublishOutcome):LegacyRecoveryCause{
 export function legacyRecoveryMessage(code:LegacyRecoveryCause){return causes[code];}
 export async function recordLegacyNotice(db:SupabaseClient,org:string,agent:string,code:LegacyRecoveryCause){
  try{
-  const {error}=await db.rpc('fn_agent_legacy_notice',{p_org:org,p_agent:agent,p_code:code,p_title:code==='pronto'?'Agente recuperado':'Agente precisa concluir a configuração',p_body:`${causes[code]} Abra Assistente › Agentes e entre no agente.`});
+  const {error}=await db.rpc('fn_agent_legacy_notice',{p_org:org,p_agent:agent,p_code:code,p_title:code==='pronto'?'Agente recuperado':'Agente precisa concluir a configuração',p_body:code==='pronto'?causes.pronto:`${causes[code]} Quem faz isso é um administrador, dentro do agente, em Assistente › Agentes.`});
   if(error)throw error;
  }catch(error){logger.warn('Falha ao registrar estado do agente legado',{organization_id:org,agent_id:agent,code,error:error instanceof Error?error.message:String(error)});}
 }

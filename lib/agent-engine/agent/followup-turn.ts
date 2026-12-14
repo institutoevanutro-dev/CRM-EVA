@@ -1388,7 +1388,7 @@ async function prepararModeloDoPasso(
   );
   const linha = rows[0];
   if (linha === undefined) {
-    return { recusa: `Fora das 24h, o passo usaria o modelo ${nome}, que não existe no número desta conversa. Sincronize os modelos ou escolha outro no passo.` };
+    return { recusa: `Fora das 24h, o passo usaria o modelo ${nome}, que não existe no número desta conversa. Um gerente pode escolher outro no passo, ou um administrador pode sincronizar os modelos em Configurações › Conexões.` };
   }
   if (!isStatusSendable(linha.status)) {
     return { recusa: `Fora das 24h, o passo usaria o modelo ${nome}, que está ${linha.status}: só modelo aprovado pode sair.` };
