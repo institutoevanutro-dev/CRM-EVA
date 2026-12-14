@@ -216,7 +216,8 @@ export function filtrarCandidatosExcluidos<T extends { userId: string }>(
 /**
  * A marca que a devolução grava: mais uma devolução contada, a pessoa fora por
  * 24 h e as exclusões vencidas podadas (senão o metadata cresce para sempre).
- * Devolve o metadata NOVO — quem escreve é o cron, num UPDATE só.
+ * Devolve o metadata NOVO; o cron grava dele só `CHAVE_DA_DEVOLUCAO_AO_RODIZIO`
+ * (`fn_conversation_return_to_routing`, migration 0463).
  */
 export function registrarDevolucaoAoRodizio(
   metadata: unknown,

@@ -9035,6 +9035,16 @@ export type Database = {
         }
         Returns: boolean
       }
+      fn_conversation_return_to_routing: {
+        Args: {
+          p_conversation_id: string
+          p_entregue_em: string
+          p_expected_assignee: string
+          p_marca: Json
+          p_organization_id: string
+        }
+        Returns: boolean
+      }
       fn_decrypt_oauth: { Args: { ciphertext: string }; Returns: string }
       fn_definir_logo_da_organizacao: {
         Args: { p_actor: string; p_org: string; p_path: string }

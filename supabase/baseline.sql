@@ -42774,6 +42774,46 @@ grant execute on function public.fn_conversation_release_if_unanswered(uuid, uui
 notify pgrst, 'reload schema';
 -- ---- fim: a devolução ao rodízio reconfere a resposta humana sob o lock (migration 0462) ----
 
+-- ---- a marca da devolução ao rodízio nasce na transação que solta o dono (migration 0463) ----
+-- Derivado de supabase/migrations/20261214100200_0463_rodizio_marca_so_a_chave.sql
+-- (o porquê inteiro está no cabeçalho de lá). Porte de melgarafael/DeskcommCRM
+-- #6041 (9692 lá). Grava só a chave `devolucao_ao_rodizio`: `conversations.metadata`
+-- é de vários módulos. Função nova, só service_role; nenhuma tabela, coluna ou dado.
+create or replace function public.fn_conversation_return_to_routing(
+  p_organization_id uuid,
+  p_conversation_id uuid,
+  p_expected_assignee uuid,
+  p_entregue_em timestamptz,
+  p_marca jsonb
+) returns boolean
+language plpgsql
+set search_path = public
+as $$
+begin
+  -- Dono, entrega e resposta humana conferidos sob o lock da linha (0462).
+  if not public.fn_conversation_release_if_unanswered(
+    p_organization_id, p_conversation_id, p_expected_assignee, p_entregue_em) then
+    return false;
+  end if;
+
+  -- Só a chave desta regra. As outras são de outros módulos.
+  update public.conversations
+     set metadata = case when jsonb_typeof(metadata) = 'object' then metadata else '{}'::jsonb end
+                    || jsonb_build_object('devolucao_ao_rodizio', p_marca)
+   where id = p_conversation_id
+     and organization_id = p_organization_id;
+  return true;
+end;
+$$;
+
+revoke execute on function public.fn_conversation_return_to_routing(uuid, uuid, uuid, timestamptz, jsonb)
+  from public, anon, authenticated;
+grant execute on function public.fn_conversation_return_to_routing(uuid, uuid, uuid, timestamptz, jsonb)
+  to service_role;
+
+notify pgrst, 'reload schema';
+-- ---- fim: a marca da devolução ao rodízio nasce na transação que solta o dono (migration 0463) ----
+
 -- ---- VARREDURA anon: função nova nasce exposta em quem ATUALIZA (migration 0116) ----
 --
 -- ⚠️ ESTE BLOCO É, DE PROPÓSITO, O ÚLTIMO DO ARQUIVO. Apêndice novo entra ANTES

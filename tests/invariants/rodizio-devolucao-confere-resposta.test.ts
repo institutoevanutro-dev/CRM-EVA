@@ -114,3 +114,61 @@ describe("fn_conversation_release_if_unanswered (0462)", () => {
     ).toBe("false,false,true");
   });
 });
+
+/**
+ * A MARCA GRAVA SÓ A CHAVE DELA, NA TRANSAÇÃO DO RELEASE (migration 0463,
+ * `fn_conversation_return_to_routing`; porte do upstream #6041 de angelusbr).
+ *
+ * ─── SABOTAGEM ──────────────────────────────────────────────────────────────
+ *   - gravar o objeto inteiro (`metadata = jsonb_build_object(...)`): "a outra
+ *     chave fica" fica vermelho;
+ *   - marcar antes de conferir: "recusada não deixa marca" fica vermelho.
+ */
+describe("fn_conversation_return_to_routing (0463)", () => {
+  const MARCA = `'{"devolucoes": 1, "exclusoes": [], "ultima_devolucao_em": "2026-12-14T12:00:00.000Z"}'::jsonb`;
+
+  function devolver(esperado: string): string {
+    return lastLine(
+      sql(`select public.fn_conversation_return_to_routing('${GOV_ORG}', '${CONVERSA}', '${esperado}', ${ENTREGA}, ${MARCA});`),
+    );
+  }
+
+  /** O que outro módulo gravou depois da leitura da varredura. */
+  function outraChaveNoMeio(): void {
+    sql(`update public.conversations set metadata = jsonb_build_object('outro_modulo', 'fica') where id = '${CONVERSA}';`);
+  }
+
+  const metadata = (): string =>
+    lastLine(
+      sql(`select coalesce(metadata->>'outro_modulo', '-') || ',' || coalesce(metadata->'devolucao_ao_rodizio'->>'devolucoes', '-')
+             from public.conversations where id = '${CONVERSA}';`),
+    );
+
+  it("devolve: solta o dono, grava a marca e a outra chave fica", () => {
+    entregueA(GOV_AGENT_A);
+    outraChaveNoMeio();
+    expect(devolver(GOV_AGENT_A)).toBe("t");
+    expect(donoAtual()).toBe("nenhum");
+    expect(metadata()).toBe("fica,1");
+  });
+
+  it("recusada (resposta em voo): não deixa marca e a outra chave fica", () => {
+    entregueA(GOV_AGENT_A);
+    outraChaveNoMeio();
+    mensagem("outbound", "user", "now()");
+    expect(devolver(GOV_AGENT_A)).toBe("f");
+    expect(donoAtual()).toBe(GOV_AGENT_A);
+    expect(metadata()).toBe("fica,-");
+  });
+
+  it("só o service_role executa", () => {
+    const sig = "public.fn_conversation_return_to_routing(uuid, uuid, uuid, timestamptz, jsonb)";
+    expect(
+      lastLine(
+        sql(`select has_function_privilege('anon', '${sig}', 'execute')::text || ','
+                 || has_function_privilege('authenticated', '${sig}', 'execute')::text || ','
+                 || has_function_privilege('service_role', '${sig}', 'execute')::text;`),
+      ),
+    ).toBe("false,false,true");
+  });
+});
