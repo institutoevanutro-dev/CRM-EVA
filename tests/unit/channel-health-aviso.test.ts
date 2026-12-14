@@ -88,6 +88,20 @@ describe("quando avisar", () => {
     // A ação é a que resolve sem terminal: Reconectar em Conexões, sem QR.
     expect(a?.body).toContain("Reconectar");
     expect(a?.body).toContain("QR");
+    expect(a?.body).toContain("a cada 30 minutos");
+  });
+
+  // 14/12/2026: depois de esgotar, o WAHA marcou FAILED e o item virou "fora do
+  // ar (FAILED)", escondendo que o sistema segue tentando. É o mesmo episódio.
+  it.each(["FAILED", "STOPPED"])("⭐ esgotado e em %s continua o MESMO aviso, que diz que segue tentando", (status) => {
+    const a = avisoDaConexao({ reachable: true, status, detail: null, restartsEsgotados: true }, "Vendas");
+    expect(a?.episodio).toBe("STARTING_PRESO_ESGOTADO");
+    expect(a?.body).toContain("a cada 30 minutos");
+  });
+
+  it("FAILED sem as tentativas esgotadas segue o aviso de sempre", () => {
+    const a = avisoDaConexao({ reachable: true, status: "FAILED", detail: null }, "Vendas");
+    expect(a?.episodio).toBe("FAILED");
   });
 
 
