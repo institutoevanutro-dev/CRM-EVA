@@ -260,6 +260,9 @@ function banco(linhas: Linha[]) {
           const enc: Record<string, unknown> = { error: null };
           enc.eq = () => enc;
           enc.in = () => enc;
+          // A escrita condicional da pausa (original #5964/#5981): sem efeito aqui.
+          enc.or = () => enc;
+          enc.is = () => enc;
           // A pausa termina o UPDATE com `select("id")` e confere as linhas
           // afetadas (#534): o dublê devolve a linha, como o supabase-js.
           enc.select = () => enc;
