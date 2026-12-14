@@ -3,6 +3,10 @@ import { cookieSecure } from "@/lib/supabase/cookie-secure";
 import { NextResponse, type NextRequest } from "next/server";
 import { env } from "@/lib/env";
 import { isPublicPath } from "@/lib/auth/public-paths";
+import { respostaDePonte } from "@/lib/auth/ponte-de-volta";
+import { navegacaoDeFora } from "@/lib/auth/navegacao-de-fora";
+import { safeNext } from "@/lib/auth/safe-next";
+import { marcaDaSaida } from "@/lib/branding/saida";
 import {
   verifyImpersonateCookieEdge,
   IMPERSONATE_COOKIE_NAME_EDGE,
@@ -82,6 +86,17 @@ export async function proxy(request: NextRequest) {
           },
         },
       );
+    }
+    // Abertura "de fora" (link do WhatsApp Web, de outro app ou site, ícone do app
+    // instalado): sob SameSite=Strict o navegador RETÉM o cookie de sessão nessa
+    // navegação, e um 302 não rompe a cadeia — a pessoa caía no /login a cada
+    // link, com a sessão viva em outra aba. A ponte devolve um documento nosso
+    // que refaz a mesma navegação como same-origin: se há sessão, o cookie
+    // viaja; se não há, este ramo roda de novo (agora same-origin) e cai no
+    // redirect normal. Porte do upstream (e9e8f5ba59, 2e4e269731, 0705e752c4).
+    if (navegacaoDeFora(request)) {
+      const marca = await marcaDaSaida(null);
+      return respostaDePonte(safeNext(pathname + search, "/app"), marca.nome, "Abrindo…");
     }
     const loginUrl = new URL("/login", request.url);
     loginUrl.searchParams.set("next", pathname + search);

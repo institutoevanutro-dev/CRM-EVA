@@ -559,7 +559,7 @@ kind sem rótulo é erro de build; e `tests/invariants/vocabulario-banco-x-types
 cobra a igualdade contra Postgres real. O comentário do próprio `repository.ts:44-47` avisa
 que a lista já ficou três valores atrás do banco sem nada falhar.
 
-Rótulo: `budget_warning: 'O gasto de IA passou do aviso que você definiu'` — diz o que
+Rótulo: `budget_warning: 'O gasto de IA passou do aviso definido'` — diz o que
 **aconteceu**, não que algo parou (contraste deliberado com
 `budget_exceeded: 'O orçamento de IA foi atingido'`). Severity `warn`, não `critical`.
 

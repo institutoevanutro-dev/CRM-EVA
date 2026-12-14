@@ -109,6 +109,24 @@ export const MOTIVO_ATENDIMENTO_MANUAL = "Atendimento manual pelo canal (respost
  */
 export const MOTIVO_COMANDO_OFF = "Comando #off enviado pelo celular";
 
+/**
+ * A marca de devolução ao automático (`metadata.ia_retomada.em`, gravada por
+ * toda devolução — `lib/escalacao/retomada.ts`), como caminho do PostgREST.
+ */
+const CAMINHO_DA_RETOMADA = "metadata->ia_retomada->>em";
+const COLUNAS_DA_LEITURA = `id, bot_silenced_until, retomada_em:${CAMINHO_DA_RETOMADA}`;
+type LinhaDaPausa = { bot_silenced_until: string | null; retomada_em?: string | null };
+
+/**
+ * O silêncio lido, em ms. Instante ilegível vira "sem silêncio" — a leitura
+ * conservadora seria não pausar, e ela deixaria a IA falando por cima do
+ * humano, que é o defeito que este módulo existe para não ter.
+ */
+function instanteDoSilencioMs(valor: string | null): number {
+  const s = normalizarInstante(valor);
+  return s === null ? Number.NEGATIVE_INFINITY : s instanceof Date ? s.getTime() : s;
+}
+
 export interface PausaPorAtendimentoManualInput {
   organizationId: string;
   conversationId: string;
@@ -159,7 +177,7 @@ export async function pausarIaPorAtendimentoManual(
           ),
       admin
         .from("conversations")
-        .select("bot_silenced_until")
+        .select(COLUNAS_DA_LEITURA)
         .eq("organization_id", input.organizationId)
         .eq("id", input.conversationId)
         .maybeSingle(),
@@ -177,30 +195,40 @@ export async function pausarIaPorAtendimentoManual(
 
     // NUNCA encurta um silêncio maior já em vigor. `Infinity` (handoff formal)
     // vence qualquer prazo finito; uma janela mais longa que a nossa também.
-    // Instante ilegível vira `null` e é tratado como "sem silêncio" — a leitura
-    // conservadora seria não pausar, e ela deixaria a IA falando por cima do
-    // humano, que é o defeito que este módulo existe para não ter.
-    const silenciadaAte = normalizarInstante(
-      (atual as { bot_silenced_until: string | null }).bot_silenced_until,
-    );
-    const atualMs =
-      silenciadaAte === null
-        ? Number.NEGATIVE_INFINITY
-        : silenciadaAte instanceof Date
-          ? silenciadaAte.getTime()
-          : silenciadaAte;
+    const lida = atual as LinhaDaPausa;
     // `null` = pausa DURÁVEL: proposta infinita, gravada como `'infinity'`.
     const propostoMs = proposto === null ? Number.POSITIVE_INFINITY : proposto.getTime();
     const gravado = proposto === null ? "infinity" : proposto.toISOString();
-    if (atualMs >= propostoMs) return false;
+    const log = { organization_id: input.organizationId, conversation_id: input.conversationId };
+    if (instanteDoSilencioMs(lida.bot_silenced_until) >= propostoMs) {
+      logger.info("[atendimento-manual] pausa não gravada — silêncio maior já em vigor", {
+        ...log,
+        motivo: "silencio_maior_em_vigor",
+      });
+      return false;
+    }
 
     // A LINHA VOLTA (#534 do original). Um UPDATE pode devolver `error: null` sem
     // ter tocado em nada (corrida com um DELETE entre a leitura acima e esta
     // escrita). Sem ler de volta, a função dizia "pausei" com o banco intacto, e a
     // IA voltava a falar por cima de quem atende. `select("id")` torna a pausa
     // OBSERVÁVEL: sem linha afetada, não houve pausa.
-    const escrever = () =>
-      admin
+    //
+    // E a escrita é CONDICIONAL ao estado lido (portado do original, PRs #5964
+    // e #5981). Entre a leitura e esta escrita há idas ao banco, e no meio:
+    //  - outro caminho pode gravar uma pausa SEM PRAZO (`'infinity'` de uma
+    //    integração por token, de um "Assumir"): só gravamos se o silêncio ATUAL
+    //    ainda for nulo ou menor que o nosso. `'infinity'` do nosso lado não leva
+    //    esse filtro — nada é maior que ele;
+    //  - alguém pode clicar em "Devolver": a devolução grava `bot_silenced_until
+    //    = null` (passaria pelo `is.null`) e uma marca nova em
+    //    `metadata.ia_retomada.em`. Só gravamos se a marca ainda for a que
+    //    lemos — a devolução é a decisão humana mais nova, e vale também contra
+    //    o `'infinity'`.
+    // `last_handoff_at`/`last_handoff_reason` andam junto com o silêncio: quando
+    // a pausa em vigor é de outro caminho, o motivo dela também não é nosso.
+    const escrever = (retomadaLida: string | null) => {
+      let escrita = admin
         .from("conversations")
         .update({
           bot_silenced_until: gravado,
@@ -208,11 +236,18 @@ export async function pausarIaPorAtendimentoManual(
           last_handoff_reason: motivo,
         })
         .eq("organization_id", input.organizationId)
-        .eq("id", input.conversationId)
-        .select("id");
-    const log = { organization_id: input.organizationId, conversation_id: input.conversationId };
+        .eq("id", input.conversationId);
+      if (gravado !== "infinity") {
+        escrita = escrita.or(`bot_silenced_until.is.null,bot_silenced_until.lt."${gravado}"`);
+      }
+      escrita =
+        retomadaLida === null
+          ? escrita.is(CAMINHO_DA_RETOMADA, null)
+          : escrita.eq(CAMINHO_DA_RETOMADA, retomadaLida);
+      return escrita.select("id");
+    };
 
-    const primeira = await escrever();
+    const primeira = await escrever(lida.retomada_em ?? null);
     if (primeira.error) {
       logger.warn("[atendimento-manual] pausa da IA não gravada", {
         ...log,
@@ -232,7 +267,7 @@ export async function pausarIaPorAtendimentoManual(
       });
       const { data: relida, error: relErr } = await admin
         .from("conversations")
-        .select("id")
+        .select(COLUNAS_DA_LEITURA)
         .eq("organization_id", input.organizationId)
         .eq("id", input.conversationId)
         .maybeSingle();
@@ -244,7 +279,24 @@ export async function pausarIaPorAtendimentoManual(
         });
         return false;
       }
-      const segunda = await escrever();
+      // A releitura passa pela MESMA guarda antes de repetir: zero linhas pode
+      // ser alguém que devolveu a conversa ou gravou um silêncio maior no meio.
+      const r = relida as LinhaDaPausa;
+      if ((r.retomada_em ?? null) !== (lida.retomada_em ?? null)) {
+        logger.info("[atendimento-manual] pausa não gravada — a conversa foi devolvida ao automático no meio", {
+          ...log,
+          motivo: "devolvida_no_meio",
+        });
+        return false;
+      }
+      if (instanteDoSilencioMs(r.bot_silenced_until) >= propostoMs) {
+        logger.info("[atendimento-manual] pausa não repetida — o silêncio mudou entre a leitura e a escrita", {
+          ...log,
+          motivo: "silencio_mudou_no_meio",
+        });
+        return false;
+      }
+      const segunda = await escrever(r.retomada_em ?? null);
       if (segunda.error || (segunda.data?.length ?? 0) === 0) {
         logger.error("[atendimento-manual] PAUSA NÃO GARANTIDA — IA pode responder por cima do atendente", {
           ...log,

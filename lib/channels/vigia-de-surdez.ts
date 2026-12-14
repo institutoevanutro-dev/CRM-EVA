@@ -68,9 +68,10 @@ export const SURDEZ_JANELA_MAXIMA_MS = 6 * 60 * 60_000;
 export const SURDEZ_FOLGA_DO_REINICIO_MS = 5 * 60_000;
 /**
  * O aviso do reinício só sai depois que os eventos dele assentaram. O stop do
- * reinício pode chegar como `STOPPED` pelo webhook, e a volta a `WORKING` faz
- * `sincronizarSaudeDaConexao` fechar TODO aviso aberto desta sessão. Aberto na
- * hora, o nosso seria fechado segundos depois, sem ninguém ter lido.
+ * reinício pode chegar como `STOPPED` pelo webhook e abrir o episódio de queda
+ * (`sincronizarSaudeDaConexao`). O episódio não fecha nem reescreve o aviso
+ * deste vigia (é reconhecido pelo título), mas esperar mantém a ordem dos
+ * eventos legível na Central.
  */
 export const SURDEZ_ESPERA_DO_AVISO_MS = 2 * 60_000;
 
@@ -350,7 +351,7 @@ export function avisoDeSurdez(a: {
   return {
     title: `WhatsApp "${a.apelido}${TITULO_DO_REINICIO}`,
     body: a.falhou
-      ? `Reconecte em Configurações › Conexões: o CRM tentou reiniciar a conexão sozinho ${reinicio} e não conseguiu. Nenhuma mensagem chegou desde a queda, ${queda}.`
+      ? `Um administrador pode reconectar em Configurações › Conexões: o CRM tentou reiniciar a conexão sozinho ${reinicio} e não conseguiu. Nenhuma mensagem chegou desde a queda, ${queda}.`
       : `O CRM reiniciou a conexão sozinho ${reinicio}, sem deslogar o número. Nenhuma mensagem tinha chegado desde a queda, ${queda}. Tentativa ${a.tentativa} de ${a.maximo}: você recebe outro aviso quando as mensagens voltarem, ou se for preciso reconectar.`,
   };
 }
@@ -387,6 +388,6 @@ export function avisoDeSurdezSemEfeito(a: {
         : `Nada chegou desde a queda, ${queda}, e o CRM não reiniciou desta vez porque já fez ${reinicios(a.recentes)} nas últimas ${Math.round(a.teto.janelaMs / HORA_MS)} h.`;
   return {
     title: `WhatsApp "${a.apelido}${TITULO_SEM_EFEITO}`,
-    body: `Se alguém mandou mensagem e ela não apareceu no CRM, reconecte em Configurações › Conexões: pode ser preciso ler o QR de novo no celular. ${porque} Se for só falta de movimento, pode fechar este aviso.`,
+    body: `Se uma mensagem não apareceu no CRM, um administrador pode reconectar em Configurações › Conexões, talvez lendo o QR de novo no celular. ${porque} Se for só falta de movimento, pode fechar este aviso.`,
   };
 }

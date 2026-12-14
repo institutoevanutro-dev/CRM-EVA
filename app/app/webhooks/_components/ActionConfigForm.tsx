@@ -186,7 +186,7 @@ function SendWhatsappForm({
         </Select>
         {(sessions ?? []).some((s) => s.status !== "WORKING") ? (
           <p className="text-xs text-muted-foreground">
-            {t("Números desconectados aparecem desabilitados — reconecte em Configurações › Conexões antes de usar.")}
+            {t("Números desconectados aparecem desabilitados — um administrador pode reconectar em Configurações › Conexões.")}
           </p>
         ) : null}
       </div>
@@ -216,7 +216,7 @@ function SendWhatsappForm({
           {/* NÃO cravar "7h e 22h": a janela passou a vir dos ajustes DO NÚMERO
               (Conexões), no fuso da sua organização, e quem a mudou lá veria a
               tela continuar prometendo outro horário. Rótulo visível é contrato. */}
-          {t("Respeitamos a janela de envio e o limite diário configurados para esse número em Configurações › Conexões › Proteção de envio — fora da janela, a mensagem espera a próxima.")}
+          {t("Respeitamos a janela de envio e o limite diário que um administrador configura para esse número em Configurações › Conexões › Proteção de envio — fora da janela, a mensagem espera a próxima.")}
         </p>
       </div>
     </div>
@@ -393,7 +393,7 @@ function SendAiMessageForm({
         </Select>
         <p className="text-xs text-muted-foreground">
           {semPublicado
-            ? t("Nenhum agente está publicado. Publique um em Agentes de IA para poder usá-lo aqui.")
+            ? t("Nenhum agente está publicado. Um administrador pode publicar um em Assistente › Agentes; depois, ele aparece aqui.")
             : t("Ele escreve com o mesmo tom e o mesmo conhecimento que usa no atendimento.")}
         </p>
       </div>

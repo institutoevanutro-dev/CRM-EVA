@@ -14,6 +14,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { FileText } from "@/lib/ui/icons";
 import { formatBytes } from "@/components/inbox/media/media-utils";
+import { mimeParaUpload } from "@/lib/messaging/media/upload-validation";
 
 interface Props {
   file: File | null;
@@ -30,14 +31,16 @@ export function AttachmentPreviewDialog({ file, para, sending, onCancel, onSend 
   const [caption, setCaption] = useState("");
   useEffect(() => setCaption(""), [file]);
 
-  const objectUrl = useMemo(() => (file && /^(image|video)\//.test(file.type) ? URL.createObjectURL(file) : null), [file]);
+  // O tipo que o servidor vai usar: imagem sem tipo informado pelo navegador ganha prévia.
+  const mime = file ? mimeParaUpload(file.type, file.name) : "";
+  const objectUrl = useMemo(() => (file && /^(image|video)\//.test(mime) ? URL.createObjectURL(file) : null), [file, mime]);
   useEffect(() => () => {
     if (objectUrl) URL.revokeObjectURL(objectUrl);
   }, [objectUrl]);
 
   if (!file) return null;
-  const isImage = file.type.startsWith("image/");
-  const isVideo = file.type.startsWith("video/");
+  const isImage = mime.startsWith("image/");
+  const isVideo = mime.startsWith("video/");
 
   return (
     <Dialog open onOpenChange={(open) => !open && onCancel()}>

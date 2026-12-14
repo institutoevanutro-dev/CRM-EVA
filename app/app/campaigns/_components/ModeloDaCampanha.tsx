@@ -210,7 +210,7 @@ function EscolhaDoModelo({ conteudo }: { conteudo: ConteudoDaCampanha }) {
       <h2 className="font-medium">{t("Mensagem")}</h2>
       {aprovados.length === 0 ? (
         <p className="text-sm text-warning-fg">
-          {t("Este número ainda não tem modelo aprovado. Crie um modelo, sincronize em Configurações › Conexões e volte quando a Meta aprovar.")}
+          {t("Este número ainda não tem modelo aprovado. Um administrador pode criar um modelo e sincronizá-lo em Configurações › Conexões; volte quando ele for aprovado.")}
         </p>
       ) : (
         <div className="space-y-2">

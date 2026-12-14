@@ -101,7 +101,7 @@ export function avisoDeAtraso(a: { apelido: string; atrasadas: number; maiorAtra
   return {
     title: `WhatsApp "${a.apelido}${TITULO_DO_ATRASO}`,
     body:
-      `Reconecte em Configurações › Conexões lendo o QR no celular do número: reiniciar não resolve. ` +
+      `Um administrador pode reconectar em Configurações › Conexões lendo o QR no celular do número: reiniciar não resolve. ` +
       `Nas últimas 2 h, ${a.atrasadas} mensagens chegaram ao CRM com atraso, a maior com ${duracao(a.maiorAtrasoMs)}. ` +
       `A IA não responde mensagem que chega com mais de ${duracao(IA_ATRASO_MAXIMO_MS)}: essas conversas aparecem na Central para a equipe responder.`,
   };

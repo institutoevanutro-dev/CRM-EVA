@@ -31,6 +31,18 @@ import type { ServiceBoundary } from "@/lib/atendimento/fronteira";
  * (`app/api/v1/messages/_handler.ts`), que é a trava irrevogável (regra dura
  * nº 2). E o aviso do lado do motor, esse sim, passa pela cadeia inteira.
  *
+ * ## As quatro guardas, e a ordem delas
+ *
+ * 1. a IA precisa ter FALADO nesta conversa (só para o sentimento);
+ * 2. um aviso por conversa a cada 24 h;
+ * 3. o CLIENTE precisa estar esperando resposta, e a última mensagem dele tem
+ *    de ter menos de 24 h — a frase responde a uma mensagem dele, não a um
+ *    relógio (original #4797/#4804 e #5793/#5859);
+ * 4. fora de turno, a HORA é a da janela do canal (original #4797 — 22h soa
+ *    como robô).
+ *
+ * O porquê de cada uma está no ponto onde ela mora.
+ *
  * ## Ordem
  *
  * Chamado ANTES do UPDATE que silencia. Do lado do motor a ordem é obrigatória
@@ -53,6 +65,9 @@ import { comecaComPalavraDeSaida } from "@/lib/opt-out/deteccao";
 import { carregarRosterDeAtendimento, podeAssumirAgora } from "@/lib/escalacao/atendentes";
 import type { QuemPodeAssumir } from "@/lib/escalacao/disponibilidade";
 import { logger } from "@/lib/logger";
+import { adiarAteAJanelaAbrir } from "@/lib/automation/janela-do-canal";
+import { windowRemainingMs } from "@/lib/agent-engine/guardrails/messaging-window";
+import { MARCA_DE_ECO_NOSSO, SENT_VIA_DA_EQUIPE } from "@/lib/escalacao/fala-da-equipe";
 
 /** Ator do envio — é o automático falando, não uma pessoa. */
 const ATOR_DO_AVISO = "handoff-orchestrator";
@@ -99,6 +114,14 @@ export interface AvisoDoCrmInput {
   contactId: string;
   /** `conversations.last_handoff_reason` que está sendo gravado agora. */
   reason: string;
+  /**
+   * De onde vem a passagem, quando ela nasce FORA de um turno: o agente externo
+   * por MCP (`mcp_externo`) ou uma pessoa escalando o caso pela Central
+   * (`caso_escalado`). Só esses dois consultam a janela de horário do canal
+   * (guarda 4). Ausente = dentro de um turno, que nasce de uma entrada do
+   * cliente — e quem acabou de escrever recebe o aviso a qualquer hora.
+   */
+  origem?: "mcp_externo" | "caso_escalado";
 }
 
 /**
@@ -111,7 +134,7 @@ export async function avisarLeadDoCrm(
   input: AvisoDoCrmInput,
 ): Promise<{ avisado: boolean; porque?: string }> {
   try {
-    // ═══ DUAS GUARDAS ANTES DE QUALQUER TEXTO ═══
+    // ═══ GUARDAS 1 E 2, ANTES DE QUALQUER TEXTO ═══
     //
     // 1. A IA precisa ter FALADO nesta conversa. O aviso existe para o cliente
     //    não ficar falando com o vazio quando a IA se retira; numa conversa em
@@ -175,6 +198,67 @@ export async function avisarLeadDoCrm(
     // escrever "o cliente NÃO foi avisado" para quem recebeu o aviso há minutos.
     if (avisosRecentes.some((m) => STATUS_ENTREGUE.has(m.status ?? ""))) return { avisado: true };
     if (avisosRecentes.length > 0) return { avisado: false, porque: "aviso_ja_enviado_na_janela" };
+
+    // ═══ GUARDA 3 — O AVISO RESPONDE A UMA MENSAGEM DO CLIENTE, E TEM PRAZO ═══
+    //
+    // A frase existe para o cliente que FALOU e ficou sem resposta não achar que
+    // fala com o vazio. Medido no original (#4797): cliente calado desde 13/11,
+    // já respondido pela IA e por um atendente, e em 16/11 22:19 saiu "deixei
+    // com uma pessoa da equipe" — as guardas 1 e 2 não tinham o que dizer (a IA
+    // JÁ tinha falado, a passagem anterior tinha mais de 24 h).
+    //
+    // ⚠️ "Respondido" é por uma PESSOA (o Step 0 do orquestrador: "a pessoa
+    // falou e NINGUÉM respondeu"). `conversations.last_outbound_at` mistura o
+    // atendente com o automático que está justamente SAINDO de campo; usá-lo
+    // repetiria a conversa `b934ba2d` — a IA perguntou o e-mail, o envio dela
+    // moveu a saída, e o aviso não sairia. Fecha a espera a última saída de
+    // gente (`SENT_VIA_DA_EQUIPE`, sem o eco do nosso próprio envio) ou o aviso
+    // de passagem JÁ ENTREGUE.
+    //
+    // E o prazo (original #5793/#5859): além de esperar, a última mensagem do
+    // cliente tem de ter menos de 24 h. Sem isso, um cliente calado há dias e
+    // respondido só pela automação recebia o aviso do nada quando a passagem
+    // vinha do MCP externo ou de uma execução retomada. A régua é a MESMA da
+    // janela de atendimento (`windowRemainingMs`), não um segundo número.
+    //
+    // Vale para TODA origem. Isto não bloqueia a passagem, só o aviso: o
+    // orquestrador trata `avisado: false` como desfecho e segue silenciando a
+    // IA e abrindo o item na Central.
+    const ultimoAvisoEntregue =
+      linhas.find((m) => m.metadata?.aviso_de_escalacao === true && STATUS_ENTREGUE.has(m.status ?? ""))
+        ?.created_at ?? null;
+    const conversa = await lerConversa(admin, input);
+    // Leitura que falha não avisa (fail-closed, como as guardas acima).
+    if (conversa.tipo === "indeterminado") return { avisado: false, porque: "espera_do_cliente_nao_lida" };
+    if (
+      conversa.entrada === null ||
+      !esperandoResposta(conversa.entrada, [conversa.respostaHumana, ultimoAvisoEntregue])
+    ) {
+      return { avisado: false, porque: "sem_mensagem_nova_do_cliente" };
+    }
+    if (windowRemainingMs(new Date(), new Date(Date.parse(conversa.entrada))) <= 0) {
+      return { avisado: false, porque: "cliente_sem_mensagem_recente" };
+    }
+
+    // ═══ GUARDA 4 — FORA DE TURNO, A HORA É A DA JANELA DO CANAL ═══
+    //
+    // Este lado não passa por `runBeforeSend` (ver o cabeçalho), então nada
+    // perguntava que horas são para quem vai receber — a outra metade do #4797.
+    // A janela é a MESMA que a automação e o follow-up já respeitam
+    // (`channel_knobs`, fuso da organização), do número por onde ESTA conversa
+    // sai. Só para quem está fora de turno: o cliente que acabou de escrever
+    // recebe o aviso a qualquer hora — deixá-lo no escuro até as 8h seria
+    // trocar um incômodo por um abandono.
+    if (input.origem !== undefined && conversa.canal !== null) {
+      const proxima = await adiarAteAJanelaAbrir(admin, input.organizationId, conversa.canal, new Date());
+      if (proxima !== null) {
+        logger.info("[handoff-orchestrator] aviso fora da janela de envio — não enviado", {
+          conversation_id: input.conversationId,
+          proxima_abertura: proxima,
+        });
+        return { avisado: false, porque: "fora_da_janela_de_envio" };
+      }
+    }
 
     const body = textoDoAviso(
       await motivoDaFrase(admin, input),
@@ -277,5 +361,86 @@ async function quemPodeAssumir(
       error: err instanceof Error ? err.message.slice(0, 200) : String(err),
     });
     return null;
+  }
+}
+
+/**
+ * O cliente falou e ainda não foi respondido? `respostas` são as datas que
+ * fecham a espera (última saída de gente, último aviso entregue). Empate de
+ * relógio não é espera, e data ilegível também não (fail-closed).
+ */
+function esperandoResposta(entrada: string, respostas: (string | null)[]): boolean {
+  const entradaEm = Date.parse(entrada);
+  if (Number.isNaN(entradaEm)) return false;
+  return respostas.every((data) => data === null || Number.isNaN(Date.parse(data)) || entradaEm > Date.parse(data));
+}
+
+/**
+ * A conversa, nas perguntas das guardas 3 e 4. `indeterminado` (linha ausente
+ * ou leitura que falhou) NÃO vira "sem espera": a guarda 3 não avisa e o
+ * `porque` nomeia a leitura. `canal` é o `channel_session_id` da MESMA linha.
+ */
+type ConversaDoAviso =
+  | { tipo: "ok"; entrada: string | null; respostaHumana: string | null; canal: string | null }
+  | { tipo: "indeterminado" };
+
+async function lerConversa(admin: SupabaseClient, input: AvisoDoCrmInput): Promise<ConversaDoAviso> {
+  try {
+    const { data, error } = await admin
+      .from("conversations")
+      .select("last_inbound_at, channel_session_id")
+      .eq("organization_id", input.organizationId)
+      .eq("id", input.conversationId)
+      .maybeSingle();
+    const c = data as { last_inbound_at?: string | null; channel_session_id?: string | null } | null;
+    if (error || !c) {
+      logger.warn("[handoff-orchestrator] conversa não lida — aviso não enviado", {
+        conversation_id: input.conversationId,
+        error: error?.message.slice(0, 200) ?? "conversa_ausente",
+      });
+      return { tipo: "indeterminado" };
+    }
+    const { data: respostas, error: erroDasRespostas } = await admin
+      .from("messages")
+      .select("created_at, type, metadata")
+      .eq("organization_id", input.organizationId)
+      .eq("conversation_id", input.conversationId)
+      .eq("direction", "outbound")
+      .in("sent_via", [...SENT_VIA_DA_EQUIPE])
+      .order("created_at", { ascending: false })
+      .limit(10);
+    if (erroDasRespostas) {
+      logger.warn("[handoff-orchestrator] resposta humana não lida — aviso não enviado", {
+        conversation_id: input.conversationId,
+        error: erroDasRespostas.message.slice(0, 200),
+      });
+      return { tipo: "indeterminado" };
+    }
+    return {
+      tipo: "ok",
+      entrada: c.last_inbound_at ?? null,
+      // O eco do NOSSO envio (inclusive da IA) que a ingestão gravou como
+      // `external_device` não é gente: marcado com `MARCA_DE_ECO_NOSSO`, como na
+      // régua da equipe (`fala-da-equipe.ts`) e no cron `handoff-devolucao`.
+      // ponytail: 10 linhas, como o cron; dez ecos seguidos leem "sem resposta"
+      // e o aviso sai — o lado seguro. Reação, aviso de sistema e histórico
+      // importado também não são resposta (a mesma exclusão da 0461): um 👍 da
+      // equipe pelo app não cala o aviso.
+      respostaHumana:
+        ((respostas ?? []) as { created_at: string; type?: string | null; metadata?: Record<string, unknown> | null }[]).find(
+          (m) =>
+            m.metadata?.[MARCA_DE_ECO_NOSSO] !== true &&
+            m.type !== "reaction" &&
+            m.type !== "system" &&
+            String(m.metadata?.importada_do_historico ?? "") !== "true",
+        )?.created_at ?? null,
+      canal: c.channel_session_id || null,
+    };
+  } catch (err) {
+    logger.warn("[handoff-orchestrator] conversa não lida — aviso não enviado", {
+      conversation_id: input.conversationId,
+      error: err instanceof Error ? err.message.slice(0, 200) : String(err),
+    });
+    return { tipo: "indeterminado" };
   }
 }

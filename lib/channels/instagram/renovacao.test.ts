@@ -210,18 +210,30 @@ function admin() {
             avisosInseridos.push(linha);
             return { error: null };
           },
-          update: (_campos: Record<string, unknown>) => ({
-            eq: (_c1: string, organizationId: string) => ({
-              eq: () => ({
-                eq: (_c3: string, refId: string) => ({
-                  eq: async () => {
-                    avisosResolvidos.push({ organization_id: organizationId, ref_id: refId });
-                    return { error: null };
-                  },
-                }),
-              }),
-            }),
-          }),
+          // O aviso aberto que o episódio enxerga antes de fechar (migration 0464).
+          select: () => {
+            const c: Record<string, unknown> = {
+              eq: () => c,
+              then: (r: (v: unknown) => void) =>
+                Promise.resolve({ data: [{ id: "item-1", title: "aviso" }], error: null }).then(r),
+            };
+            return c;
+          },
+          update: (_campos: Record<string, unknown>) => {
+            const f: Record<string, string> = {};
+            const c: Record<string, unknown> = {
+              eq: (coluna: string, valor: string) => {
+                f[coluna] = valor;
+                return c;
+              },
+              in: () => c,
+              then: (r: (v: unknown) => void) => {
+                avisosResolvidos.push({ organization_id: f.organization_id!, ref_id: f.ref_id! });
+                return Promise.resolve({ error: null }).then(r);
+              },
+            };
+            return c;
+          },
         };
       }
       throw new Error(`tabela inesperada no fake: ${tabela}`);

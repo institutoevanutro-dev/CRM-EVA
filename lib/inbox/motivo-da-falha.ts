@@ -10,13 +10,16 @@ import type { Message } from "@/lib/types/messaging";
  * A frase dos códigos que NÓS gravamos com texto de tela, quando ela não está em
  * `FRASES_DE_FALHA` ou lá fala de outro contexto: é o texto que
  * `messages/_handler.ts` grava em `error_message` (modo de teste, canal
- * excluído). A de `channel_archived` em `FRASES_DE_FALHA` diz "nesta automação"
+ * excluído, perfil do Instagram caído). A de `channel_archived` em `FRASES_DE_FALHA` diz "nesta automação"
  * — e numa conversa ou num encaminhamento não há automação.
  */
 export const FRASES_DA_CONVERSA: Record<string, string> = {
   pre_go_live: "Envio automático bloqueado pelo modo de teste do canal.",
   pre_go_live_indisponivel: "Não foi possível verificar o acesso da IA. Nenhuma mensagem foi enviada.",
-  channel_archived: "Este número foi excluído de Configurações › Conexões.",
+  channel_archived: "Esta conexão foi excluída, e a mensagem não vai sair. Um administrador pode conectar outra em Configurações › Conexões.",
+  // O envio grava esta mesma frase (`messages/_handler.ts`); daqui, a mensagem antiga também sai com a de hoje.
+  instagram_desconectado:
+    "A conexão deste perfil do Instagram caiu. Um administrador pode reconectar o Instagram em Configurações › Conexões; depois, envie de novo.",
 };
 
 /**

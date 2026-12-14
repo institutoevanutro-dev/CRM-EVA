@@ -3,17 +3,20 @@
  *
  * Daily cron (09:00 BRT / 12:00 UTC) — scans active lgpd_requests and fires
  * SLA alarms when requests are approaching / past their threshold:
- *   - data_request  → alarm if received_at <= now - 5 days  (D+5)
- *   - redact / store_redact → alarm if received_at <= now - 10 days (D+10)
+ *   - data_request  → alarm once D+5 DIAS ÚTEIS have passed since received_at
+ *   - redact / store_redact → alarm once D+10 DIAS ÚTEIS have passed
+ *
+ * A unidade é a mesma do `due_at` (#2346 do projeto original): até 14/12/2026
+ * estes limiares eram contados em DIAS CORRIDOS, e o alarme chegava sempre
+ * antes do marco (2 dias cedo num data_request de 10/11/2026, 4 num redact de
+ * 14/09/2026). A régua agora é `limiarDeDiasUteisAtingido` (`lib/lgpd/sla.ts`),
+ * que conta como o escritor de `due_at`: dia do recebimento no fuso da
+ * organização + `computeDueAt`.
  *
  * Auth: `Authorization: Bearer <INTERNAL_CRON_SECRET|INTERNAL_SECRET>` (fail-closed).
  * Audit: emite `lgpd.sla_watcher_run` quando houve alarme, dedup ou erro — tick
  *   de instalação sem solicitação vencida NÃO audita (ver a guarda "cron que não
  *   fez nada não audita", vigiada por `cron-audita-so-quando-ha-efeito.test.ts`).
- *
- * MVP: calendar-day approximation for SELECT is intentional and acceptable
- * (D+5 corridos ≈ D+5 úteis in short windows). Precision via computeDueAt
- * deferred to v2.
  */
 import { randomUUID } from "node:crypto";
 import type { NextRequest } from "next/server";
@@ -22,9 +25,10 @@ import { ok, fail } from "@/lib/api/wrappers";
 import { env } from "@/lib/env";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { audit } from "@/lib/audit";
+import { limiarDeDiasUteisAtingido } from "@/lib/lgpd/sla";
 import { triggerSlaAlarm } from "@/lib/lgpd/sla-alarm";
 import { marcaDaSaida, type MarcaDeSaida } from "@/lib/branding/saida";
-import type { LgpdRequest } from "@/lib/lgpd/types";
+import type { LgpdRequest, LgpdRequestType } from "@/lib/lgpd/types";
 import type { AlarmThreshold } from "@/lib/lgpd/sla-alarm";
 
 export const dynamic = "force-dynamic";
@@ -32,9 +36,35 @@ export const dynamic = "force-dynamic";
 /** Max requests processed per cron invocation (safety cap). */
 const SCAN_LIMIT = 500;
 
+/**
+ * O limiar de cada tipo de pedido, em DIAS ÚTEIS — a unidade do `due_at`.
+ * `Record` sobre `LgpdRequestType`: tipo novo sem limiar é erro de compilação.
+ */
+const LIMIAR_EM_DIAS_UTEIS: Record<LgpdRequestType, number> = {
+  data_request: 5,
+  redact: 10,
+  store_redact: 10,
+};
+
+/**
+ * O PISO do prefiltro SQL, em DIAS CORRIDOS — deliberadamente MENOR que o
+ * limiar. O prefiltro só evita trazer a tabela inteira; quem decide é
+ * `limiarDeDiasUteisAtingido`, no laço. O menor intervalo possível é 7 dias
+ * corridos para 5 úteis e 14 para 10 (N dias úteis sempre atravessam um fim de
+ * semana); tirando 1 dia porque o prefiltro compara instantes e mais 1 pelo
+ * fuso da organização, 4 e 11 ficam abaixo com margem. Feriado só empurra o
+ * limiar para frente, então o piso segue superconjunto.
+ */
+const PISO_EM_DIAS_CORRIDOS: Record<LgpdRequestType, number> = {
+  data_request: 4,
+  redact: 11,
+  store_redact: 11,
+};
+
 interface OrgRow {
   dpo_email: string | null;
   display_name: string | null;
+  timezone: string | null;
 }
 
 type RequestWithOrg = LgpdRequest & OrgRow;
@@ -42,6 +72,8 @@ type RequestWithOrg = LgpdRequest & OrgRow;
 export async function GET(req: NextRequest): Promise<Response> {
   const requestId = randomUUID();
   const startedAt = Date.now();
+  // UM relógio para a passada inteira: o prefiltro e o laço leem o mesmo instante.
+  const agora = new Date();
 
   // ────────────────────────────────────────────────────────────────────────
   // Auth — Bearer INTERNAL_CRON_SECRET or INTERNAL_SECRET (fail-closed)
@@ -62,9 +94,13 @@ export async function GET(req: NextRequest): Promise<Response> {
   // ────────────────────────────────────────────────────────────────────────
   // Query — system-wide scan via admin client (bypasses RLS intentionally;
   //          this is a platform-level cron, not a tenant-scoped request)
-  // MVP: corridos OK; precision via computeDueAt deferred to v2
+  // O `<=` aqui é o PISO em dias corridos; a decisão é no laço, em dias úteis.
   // ────────────────────────────────────────────────────────────────────────
   const supabaseAdmin = createAdminClient();
+
+  /** O corte do prefiltro para um tipo, no eixo corrido. */
+  const corteDoPiso = (tipo: LgpdRequestType): string =>
+    new Date(agora.getTime() - PISO_EM_DIAS_CORRIDOS[tipo] * 86_400_000).toISOString();
 
   const { data: rows, error: queryError } = await supabaseAdmin
     .from("lgpd_requests")
@@ -73,19 +109,16 @@ export async function GET(req: NextRequest): Promise<Response> {
       *,
       organizations!inner(
         dpo_email,
-        display_name
+        display_name,
+        timezone
       )
     `,
     )
     .not("status", "in", '("completed","failed")')
     .or(
       [
-        "and(request_type.eq.data_request,received_at.lte." +
-          new Date(Date.now() - 5 * 86_400_000).toISOString() +
-          ")",
-        "and(request_type.in.(redact,store_redact),received_at.lte." +
-          new Date(Date.now() - 10 * 86_400_000).toISOString() +
-          ")",
+        "and(request_type.eq.data_request,received_at.lte." + corteDoPiso("data_request") + ")",
+        "and(request_type.in.(redact,store_redact),received_at.lte." + corteDoPiso("redact") + ")",
       ].join(","),
     )
     .limit(SCAN_LIMIT);
@@ -103,6 +136,8 @@ export async function GET(req: NextRequest): Promise<Response> {
   let alarmedCount = 0;
   let dedupedCount = 0;
   let errorsCount = 0;
+  /** Linhas que o piso trouxe e o limiar em DIAS ÚTEIS ainda não alcançou. */
+  let belowThreshold = 0;
 
   // Uma organização pode ter muitas solicitações vencidas no mesmo lote (o teto
   // é 500), e a marca dela é a mesma para todas. Sem esta memória o cron faria
@@ -119,11 +154,22 @@ export async function GET(req: NextRequest): Promise<Response> {
   };
 
   for (const row of requests) {
+    // Extract org columns from the joined relation
+    const orgData = (row as unknown as { organizations: OrgRow }).organizations;
+
+    // O limiar, na unidade do `due_at`: dias ÚTEIS desde o dia do recebimento no
+    // fuso da organização. O prefiltro trouxe linhas de mais, nunca de menos.
+    const diasDoLimiar = LIMIAR_EM_DIAS_UTEIS[row.request_type] ?? LIMIAR_EM_DIAS_UTEIS.redact;
+    if (
+      !limiarDeDiasUteisAtingido(row.received_at, diasDoLimiar, agora, orgData?.timezone ?? undefined)
+    ) {
+      belowThreshold++;
+      continue;
+    }
+
     const threshold: AlarmThreshold =
       row.request_type === "data_request" ? "data_request_d5" : "redact_d10";
 
-    // Extract org columns from the joined relation
-    const orgData = (row as unknown as { organizations: OrgRow }).organizations;
     const dpoEmail = orgData?.dpo_email ?? null;
     const orgName = orgData?.display_name ?? null;
 
@@ -194,6 +240,7 @@ export async function GET(req: NextRequest): Promise<Response> {
       bypassedRls: true,
       metadata: {
         scanned,
+        below_threshold: belowThreshold,
         alarmed: alarmedCount,
         deduped: dedupedCount,
         errors: errorsCount,
@@ -203,7 +250,13 @@ export async function GET(req: NextRequest): Promise<Response> {
   }
 
   return ok(
-    { scanned, alarmed: alarmedCount, deduped: dedupedCount, errors: errorsCount },
+    {
+      scanned,
+      below_threshold: belowThreshold,
+      alarmed: alarmedCount,
+      deduped: dedupedCount,
+      errors: errorsCount,
+    },
     { requestId },
   );
 }

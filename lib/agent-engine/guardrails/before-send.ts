@@ -77,6 +77,7 @@ import {
   detectHumanHandoffPromise,
   detectHumanPromise,
   detectUnscheduledFollowUpPromise,
+  detectarPromessaDeConferirEVoltar,
 } from './human-promise';
 import { detectarPromessaDeRetornoDoAssistente } from './retorno-do-assistente';
 import { detectarVazamentoInterno, renderVetoDeVazamento } from './vazamento-interno';
@@ -590,7 +591,17 @@ export const casePromiseGate: Gate = {
     // (roda sem chamada de modelo); o semântico pega o resto: "vou encaminhar as
     // informações para análise e te retorno" escapava do léxico (no original, 5 de 7
     // frases medidas). O `?.` é obrigatório: há callers com `semanticPromise: null`.
-    const lexico = detectHumanPromise(ctx.body, ctx.humanPromiseExtraTargets);
+    // A promessa de conferir e voltar NA 1ª PESSOA ("vou confirmar o horário e te
+    // retorno") também exige caso: a assistente não confere nada depois, quem confere é
+    // uma pessoa.
+    const lexicoHumano = detectHumanPromise(ctx.body, ctx.humanPromiseExtraTargets);
+    // Sem alvo humano nomeado, quando o `agendaStallGate` (mais adiante na cadeia) vai
+    // vetar por falta da ferramenta de agenda, este gate cede — os DOIS sinais, léxico e
+    // semântico: a cura de "vou verificar a agenda e te confirmo" é consultar, não abrir
+    // caso, e a mensagem não sai sem a consulta. Depois dela, a regra abaixo vale inteira.
+    if (!lexicoHumano && agendaStallVaiCobrar(ctx)) return { pass: true };
+    const conferirEVoltar = !lexicoHumano && detectarPromessaDeConferirEVoltar(ctx.body);
+    const lexico = lexicoHumano || conferirEVoltar;
     const semantico = ctx.semanticPromise?.prometeuRetornoHumano === true;
     if (!lexico && !semantico) return { pass: true };
     // O follow-up agendado é destino SÓ para a promessa do próprio assistente ("te
@@ -619,6 +630,12 @@ export const casePromiseGate: Gate = {
           ? 'Você prometeu voltar a falar com o cliente, mas não deixou o retorno marcado. ' +
             'Chame a tool schedule_followup (agendando o retorno) OU reformule a mensagem sem ' +
             'prometer retorno. Informe somente o que já foi confirmado.'
+          : conferirEVoltar
+          ? 'Você prometeu conferir e voltar a falar com o cliente, e nada garante esse retorno. ' +
+            (ctx.handoffDisponivel === true
+              ? 'Chame a tool request_human_handoff (o sistema avisa o cliente no seu lugar) OU ' +
+                'reformule sem prometer conferência ou retorno.'
+              : 'Reformule sem prometer conferência ou retorno. Informe somente o que já foi confirmado.')
           : 'Não há encaminhamento humano comprovado para esta resposta. Reformule sem ' +
             'prometer encaminhamento, conferência ou ação da equipe. Informe somente o que ' +
             'já foi confirmado, sem executar nenhuma ação adicional.',
@@ -640,6 +657,10 @@ export const casePromiseGate: Gate = {
             'a equipe não recebeu essa pendência. Siga o que a recusa indicou (provide_case_update ' +
             'no caso que espera o cliente, ou transferência para humano) OU reformule a mensagem sem ' +
             'prometer verificação da equipe.'
+          : conferirEVoltar
+          ? 'Você prometeu conferir e voltar a falar com o cliente, mas não abriu um caso: quem ' +
+            'confere é uma pessoa. Chame a tool open_human_case (descrevendo o que precisa ser ' +
+            'conferido) OU reformule a mensagem sem prometer retorno.'
           : 'Você prometeu envolver um humano mas não abriu um caso. Chame a tool ' +
             'open_human_case (descrevendo o que precisa) OU reformule a mensagem sem prometer humano.',
     };
@@ -871,6 +892,17 @@ export function nomesDasFerramentas(nomes: readonly string[]): string {
   const marcados = nomes.map((n) => `\`${n}\``);
   if (marcados.length <= 1) return marcados.join('');
   return `${marcados.slice(0, -1).join(', ')} ou ${marcados[marcados.length - 1]}`;
+}
+
+/**
+ * O `agendaStallGate` vai vetar esta mensagem pedindo a ferramenta de agenda? O
+ * `casePromiseGate` roda antes dele e cede quando não há alvo humano nomeado:
+ * "vou verificar a agenda e te confirmo" sem ter consultado se cura consultando.
+ */
+function agendaStallVaiCobrar(ctx: GateContext): boolean {
+  if (ctx.agenda === undefined || !ctx.agenda.active || ctx.agenda.toolCalledThisTurn) return false;
+  const corpo = semAcento(ctx.body);
+  return AGENDA_STALL_PATTERN.test(corpo) || AGENDA_STALL_VER_PATTERN.test(corpo);
 }
 
 /**

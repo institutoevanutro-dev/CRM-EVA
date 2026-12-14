@@ -617,7 +617,7 @@ export async function testarAcao(
     return {
       ok: false,
       codigo: "campanha_canal_indisponivel",
-      mensagem: "O envio de teste falhou no canal. Verifique a conexão antes de iniciar a campanha.",
+      mensagem: "O envio de teste falhou no canal. Peça a um administrador para verificar a conexão antes de iniciar a campanha.",
       status: 409,
     };
   }

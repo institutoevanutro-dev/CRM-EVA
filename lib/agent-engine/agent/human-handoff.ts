@@ -24,6 +24,7 @@ import { z } from 'zod';
 import type pg from 'pg';
 
 import { expectativaDeAtendimento } from '@/lib/escalacao/disponibilidade';
+import { linhaDoAvisoNaCentral } from '@/lib/escalacao/aviso-na-central';
 import { ehOptOutProvavel } from '@/lib/opt-out/deteccao';
 import { sqlContatoInterno } from '@/lib/contacts/tags-internas';
 import { PROVIDERS_COM_SILENCIO_DE_ROTEAMENTO } from '@/lib/channels/capabilities';
@@ -530,8 +531,7 @@ export async function performHumanHandoff(
  */
 function linhaDoAviso(aviso: { avisado: boolean; porque?: string } | undefined): string {
   if (aviso === undefined) return '';
-  if (aviso.avisado) return 'O cliente JÁ FOI avisado de que uma pessoa vai assumir. ';
-  return `⚠️ O cliente NÃO foi avisado (${aviso.porque ?? 'motivo desconhecido'}) — ele está esperando sem saber. `;
+  return `${linhaDoAvisoNaCentral(aviso)} `;
 }
 
 /** Whitelist EXATA do payload da tool (mesmo padrão .strict() da F2-10/F3-02). */

@@ -85,6 +85,8 @@ export function instrucaoDeBolhas(ligado: boolean): string {
  * A guarda cresceu para o ponto COLADO no que vem depois, dígito ou não: é a
  * mesma regra, e sem ela "clinica.com.br/agenda" saía "clinica. com. br/agenda"
  * (link morto). Fim de frase tem espaço, ou o fim do texto, depois do ponto.
+ * Vale para "?" e "!" também: "https://exemplo.com/pagina/?campo=1" saía
+ * ".../pagina/? campo=1", ou partido entre duas bolhas.
  *
  * E o ponto de ABREVIAÇÃO também não fecha frase. Medido em produção
  * (clínica, 2026-10-12, teto 200): "…começar com o Dr. Otávio: a consulta de
@@ -118,8 +120,10 @@ function splitSentences(text: string): string[] {
   while ((m = re.exec(text)) !== null) {
     const end = m.index + m[0].length;
     const nextChar = text[end];
+    // Colada no que vem depois, nenhuma pontuação fecha frase: "10.990", "18.30", endereço
+    // web, o "?" da query string e o "!" de "#!/rota" (porte do #5915 do original).
+    if (nextChar !== undefined && !/\s/.test(nextChar)) continue;
     if (m[0] === "." && nextChar !== undefined) {
-      if (!/\s/.test(nextChar)) continue; // "10.990", "18.30", endereço web
       const palavra = /\p{L}+$/u.exec(text.slice(start, m.index))?.[0].toLowerCase();
       if (palavra !== undefined && ABREVIACOES.has(palavra)) continue;
       if (/^\s+\p{Ll}/u.test(text.slice(end))) continue;

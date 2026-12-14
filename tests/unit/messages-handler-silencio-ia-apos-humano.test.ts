@@ -60,6 +60,9 @@ function conversationRow(botSilencedUntil: string | null): Row {
     is_group: false,
     group_chat_id: null,
     bot_silenced_until: botSilencedUntil,
+    // Quem falou por último foi o CLIENTE (original #4804): é a precondição do
+    // aviso de passagem, e é o caso que estes testes encenam.
+    last_inbound_at: new Date().toISOString(),
     contacts: { phone_number: '+5531999998888', wa_identity: null, is_blocked: false },
     channel_sessions: { provider: 'waha', waha_session_name: 'default', status: 'WORKING' },
   };
@@ -79,6 +82,8 @@ function makeSupabase(
   agentes: { nomes?: Record<string, string>; quebrado?: 'lanca' | 'erro'; leituras?: Row[] } = {},
 ) {
   const patches: Row[] = [];
+  /** O filtro `.or()` de cada UPDATE de `conversations`, na ordem dos patches (null = sem `.or`). */
+  const filtrosOr: Array<string | null> = [];
   const mensagensInseridas: Row[] = [];
   const client = {
     from(table: string) {
@@ -106,7 +111,17 @@ function makeSupabase(
           },
           update: (patch: Row) => {
             patches.push(patch);
-            return { eq: async () => ({ error: null }) };
+            filtrosOr.push(null);
+            const indice = filtrosOr.length - 1;
+            return {
+              eq: () =>
+                Object.assign(Promise.resolve({ error: null }), {
+                  or: async (filtro: string) => {
+                    filtrosOr[indice] = filtro;
+                    return { error: null };
+                  },
+                }),
+            };
           },
         };
       }
@@ -128,13 +143,23 @@ function makeSupabase(
           select: () => {
             // Encadeável sem limite; devolve o acumulado (tudo que foi inserido
             // aqui é desta conversa e saiu como automático).
+            // `sent_via in (...)` é a leitura da resposta de GENTE (guarda 3 do
+            // aviso): casa o filtro, senão a fala automática viraria "resposta".
+            let sentViaIn: unknown[] | null = null;
             const cadeia: Record<string, unknown> = {
               eq: () => cadeia,
+              in: (coluna: string, valores: unknown[]) => {
+                if (coluna === 'sent_via') sentViaIn = valores;
+                return cadeia;
+              },
               order: () => cadeia,
               limit: () => cadeia,
               maybeSingle: async () => ({ data: null, error: null }),
               then: (resolve: (v: unknown) => unknown) =>
-                Promise.resolve({ data: [...mensagensInseridas], error: null }).then(resolve),
+                Promise.resolve({
+                  data: mensagensInseridas.filter((m) => sentViaIn === null || sentViaIn.includes(m.sent_via)),
+                  error: null,
+                }).then(resolve),
             };
             return cadeia;
           },
@@ -188,7 +213,7 @@ function makeSupabase(
     },
     rpc: async () => ({ data: snapshot ? snapshot() : { organization_id: ORG, contact_id: CONTACT, conversation_id: CONV, service_revision: 1, demanda_id: null, demanda_revision: null, status: "open", demanda_fechada_em: null }, error: null }),
   };
-  return { supabase: client as unknown as SupabaseClient, patches, mensagensInseridas };
+  return { supabase: client as unknown as SupabaseClient, patches, filtrosOr, mensagensInseridas };
 }
 
 const input = { conversation_id: CONV, type: 'text', body: 'oi' } as SendMessageInput;
@@ -269,6 +294,29 @@ describe('sendMessageHandler — silêncio da IA de 5min após resposta manual h
     expect(convPatch.bot_silenced_until, 'não renovou a janela com a nova mensagem').toBeDefined();
     const silencedUntil = new Date(convPatch.bot_silenced_until as string).getTime();
     expect(silencedUntil).toBeGreaterThanOrEqual(before + 5 * 60 * 1000 - 1000);
+  });
+
+  // Portado do original (PR #5950): a decisão da janela usa o valor LIDO no
+  // começo do handler. Se um 'infinity' (pausa por integração, "Assumir") for
+  // gravado no meio do envio, o UPDATE principal, que vai só por `id`, o
+  // encurtava. A janela sai numa escrita própria, que só pega a linha com
+  // silêncio nulo ou MENOR.
+  it('a janela vai numa escrita própria e condicional — nunca no UPDATE principal', async () => {
+    wahaConfigured();
+    const ctx: HandlerCtx = { organization_id: ORG, actor: { type: 'user', id: USER }, requestId: 'req-6' };
+    const { supabase, patches, filtrosOr } = makeSupabase(null);
+
+    await sendMessageHandler(supabase, ctx, input);
+
+    const principal = patches.find((p) => 'last_outbound_at' in p);
+    expect(principal, 'o UPDATE da resposta sumiu').toBeDefined();
+    expect(principal!.bot_silenced_until, 'a janela voltou para o UPDATE só por id').toBeUndefined();
+
+    const janela = patches[patches.length - 1]!;
+    expect(Object.keys(janela)).toEqual(['bot_silenced_until']);
+    expect(filtrosOr[filtrosOr.length - 1]).toBe(
+      `bot_silenced_until.is.null,bot_silenced_until.lt."${janela.bot_silenced_until as string}"`,
+    );
   });
 });
 

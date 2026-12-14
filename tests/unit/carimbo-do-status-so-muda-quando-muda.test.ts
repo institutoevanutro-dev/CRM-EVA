@@ -173,17 +173,17 @@ describe("o carimbo de last_status_change_at só muda quando o status muda", () 
     expect(updatesDeChannelSessions(), "o espelho do status deixou de ser gravado").toHaveLength(2);
   });
 
-  it("a transição PARA STARTING ainda fecha o aviso de antes", async () => {
+  it("a transição PARA STARTING não fecha o aviso de antes — é boot, não volta (migration 0464)", async () => {
+    // Até o porte do DeskcommCRM #6098 este caso FECHAVA o FAILED, e a queda
+    // seguinte abria um item novo: era uma das transições que somavam 18 avisos
+    // em 52 minutos para a mesma conexão. O episódio só fecha com a conexão
+    // dez minutos seguidos em WORKING.
     reiniciar("FAILED", CARIMBO_ANTIGO);
     linha.escalated_status = "FAILED";
 
     await despacha("STARTING");
 
-    expect(escritas).toContainEqual({
-      tabela: "agent_inbox_items",
-      op: "update",
-      payload: { status: "resolved" },
-    });
+    expect(escritas.filter((e) => e.tabela === "agent_inbox_items")).toEqual([]);
   });
 
   it("STARTING → WORKING move o carimbo para o segundo evento", async () => {

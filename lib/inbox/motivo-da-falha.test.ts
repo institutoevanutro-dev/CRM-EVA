@@ -25,7 +25,8 @@ describe("motivoDaFalhaDaMensagem: a frase nossa aparece", () => {
 
   it("canal excluído: a frase do envio, sem falar de automação", () => {
     const m = motivo("channel_archived", "Este número foi excluído de Configurações › Conexões.");
-    expect(m).toBe("Este número foi excluído de Configurações › Conexões.");
+    // A frase é montada na hora: a mensagem antiga, com o texto antigo gravado, já sai com a nova.
+    expect(m).toBe("Esta conexão foi excluída, e a mensagem não vai sair. Um administrador pode conectar outra em Configurações › Conexões.");
     expect(m).not.toMatch(/automação/);
   });
 
@@ -33,14 +34,26 @@ describe("motivoDaFalhaDaMensagem: a frase nossa aparece", () => {
     expect(motivo("131999", "Some new platform failure title.")).toBe("Some new platform failure title.");
   });
 
-  it("o texto de tela que o envio deste fork grava passa por t(): sai no idioma de quem lê", () => {
+  it("o texto de tela gravado para um código sem frase nossa passa por t(): sai no idioma de quem lê", () => {
     const emMaiusculas = (s: string) => s.toUpperCase();
     expect(
-      motivoDaFalhaDaMensagem(
-        { error_code: "instagram_desconectado", error_message: "A conexão deste perfil do Instagram caiu. Reconecte o Instagram em Configurações › Conexões e envie de novo." },
-        emMaiusculas,
-      ),
-    ).toBe("A CONEXÃO DESTE PERFIL DO INSTAGRAM CAIU. RECONECTE O INSTAGRAM EM CONFIGURAÇÕES › CONEXÕES E ENVIE DE NOVO.");
+      motivoDaFalhaDaMensagem({ error_code: "codigo_sem_frase", error_message: "O envio parou por um motivo novo." }, emMaiusculas),
+    ).toBe("O ENVIO PAROU POR UM MOTIVO NOVO.");
+  });
+
+  // Até a 6.6.1 o envio gravava "Reconecte o Instagram…", que o atendente não pode fazer:
+  // a frase sai do código, então a mensagem antiga também diz quem pode reconectar.
+  it("Instagram caído: a mensagem gravada pela 6.6.1 mostra a frase de hoje", () => {
+    const m = motivoDaFalhaDaMensagem(
+      {
+        error_code: "instagram_desconectado",
+        error_message: "A conexão deste perfil do Instagram caiu. Reconecte o Instagram em Configurações › Conexões e envie de novo.",
+      },
+      (x) => x,
+    );
+    expect(m).toBe(
+      "A conexão deste perfil do Instagram caiu. Um administrador pode reconectar o Instagram em Configurações › Conexões; depois, envie de novo.",
+    );
   });
 });
 
@@ -99,26 +112,28 @@ describe("motivoDaFalhaDaMensagem: o prefixo do envio de modelo", () => {
   });
 
   it.each([
-    ["meta_190: Error validating access token: Session has expired", /^O acesso ao WhatsApp Oficial expirou ou foi revogado\. Reconecte o número em Configurações › Conexões\.$/],
-    ["meta_10: Application does not have permission for this action", /^Falta permissão para este envio no WhatsApp Oficial\./],
-    ["meta_200: Permissions error", /^Falta permissão para este envio no WhatsApp Oficial\./],
+    ["meta_190: Error validating access token: Session has expired", /^O acesso desta conexão expirou ou foi revogado\. Um administrador pode reconectar em Configurações › Conexões\.$/],
+    ["meta_10: Application does not have permission for this action", /^Falta permissão para este envio nesta conexão\. Um administrador pode/],
+    ["meta_200: Permissions error", /^Falta permissão para este envio nesta conexão\. Um administrador pode/],
   ])("acesso: %s manda reconectar/rever permissões", (texto, frase) => {
     expect(motivo("meta_error", texto)).toMatch(frase);
   });
 
   it.each([
-    "instagram_190: A chave deste perfil venceu ou foi revogada. Reconecte o Instagram em Configurações › Conexões.",
+    "instagram_190: A chave deste perfil venceu ou foi revogada. Um administrador pode reconectar o Instagram em Configurações › Conexões.",
     "instagram_10: Application does not have permission for this action",
     "instagram_200: Permissions error",
   ])("a recusa de acesso não cita aba: o mesmo código chega do Instagram (%s)", (texto) => {
     const m = motivo("instagram_erro_de_envio", texto);
-    expect(m).toMatch(/Configurações › Conexões\.$/);
+    expect(m).toMatch(/Um administrador pode .* em Configurações › Conexões[.,]/);
     expect(m).not.toMatch(/API Oficial/);
+    // A conversa é de Instagram: a frase não chama a conexão de WhatsApp.
+    expect(m).not.toMatch(/WhatsApp/);
   });
 
   it("código de UM dígito (4, limite de pedidos): frase própria, não a do canal", () => {
     const m = motivo("meta_error", "meta_4: (#4) Application request limit reached");
-    expect(m).toBe("A conexão com o WhatsApp Oficial atingiu o limite de pedidos por agora. Tente de novo mais tarde.");
+    expect(m).toBe("Esta conexão atingiu o limite de pedidos por agora. Tente de novo mais tarde.");
     expect(m).not.toMatch(CONEXAO);
   });
 

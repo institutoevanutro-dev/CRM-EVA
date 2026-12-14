@@ -46,6 +46,23 @@ import { DETALHE_TECNICO } from "@/lib/event-log/aviso-de-evento-morto";
 export const MEDIA_DERIVE_CONSUMER_KEY = "media_derive_v1";
 const DRAIN_MAX_ATTEMPTS = 5; // espelho de lib/event-log/drain.ts
 
+/**
+ * Sem credencial de IA, imagem e documento não têm quem os leia, e tentar de novo não
+ * muda isso (porte do #5865 do original). Antes o erro virava `error`, o dreno
+ * reagendava em 2^n minutos e só na 5ª tentativa a linha ganhava `failed` e aviso;
+ * nesse meio-tempo o status nulo contava como pendente e TODA resposta a uma foto da
+ * organização esperava o teto de 120 s, com a Central vazia.
+ *
+ * Pelo `name` (o de `LlmNotConfiguredError` em `credentials.ts`), não por `instanceof`:
+ * os testes do worker trocam esse módulo por um dublê sem a classe.
+ */
+const semCredencialDeIa = (err: unknown): boolean =>
+  typeof err === "object" && err !== null && (err as { name?: unknown }).name === "llm_not_configured";
+export const MOTIVO_SEM_CREDENCIAL =
+  "a organização não tem credencial de IA ativa e válida, e sem ela não há como ler o arquivo — repetir a leitura não muda o resultado";
+export const CONSEQUENCIA_SEM_CREDENCIAL =
+  "A resposta desta conversa não espera mais pela leitura, e este arquivo não é lido depois: configurada a credencial, o próximo já sai com a leitura.";
+
 // Lista compartilhada com o drain do turno — ver lib/messaging/media/derivable.ts.
 
 // ponytail: singleton lazy — o drain só nos dá o admin client; resolveOrgLlmConfig
@@ -161,15 +178,14 @@ export async function deriveMessageMedia(row: EventRow): Promise<HandlerResult> 
   //
   // O turno que já rodou não volta atrás — o dreno tem teto de espera. O que
   // isto conserta é todo turno seguinte da conversa, que lê o histórico.
-  const markFailed = async () => {
-    await admin.from("messages")
+  const markFailed = async () =>
+    admin.from("messages")
       .update({ media_derived_text: MARCADOR_NAO_LIDA, media_derived_status: "failed" })
       .eq("id", msg.id).eq("organization_id", msg.organization_id)
       // A mesma guarda LGPD do caminho `ready`: a anonimização que acontecer no
       // meio da leitura zera o texto derivado, e gravar o marcador aqui
       // devolveria conteúdo à linha que a cascata redigiu.
       .filter("body", "isdistinct", MENSAGEM_REDIGIDA);
-  };
 
   try {
     const dl = await admin.storage.from("whatsapp-media").download(msg.media_storage_path);
@@ -347,6 +363,19 @@ export async function deriveMessageMedia(row: EventRow): Promise<HandlerResult> 
     }
     return { consumer_key, status: "ok" };
   } catch (err) {
+    // Áudio e vídeo seguem como antes, como no original.
+    if (semCredencialDeIa(err) && msg.type !== "audio" && msg.type !== "video") {
+      logger.warn("[media-derive] org sem credencial LLM utilizavel: derivacao encerrada na primeira tentativa", {
+        organization_id: msg.organization_id,
+        media_type: msg.type,
+      });
+      // Sem a marca não há desfecho terminal: devolve erro e o dreno tenta de novo.
+      const { error: erroDaMarca } = await markFailed();
+      if (erroDaMarca) return { consumer_key, status: "error", detail: "failed_status_update_failed" };
+      await avisar(msg.organization_id, rotuloDoTipo, MOTIVO_SEM_CREDENCIAL, CONSEQUENCIA_SEM_CREDENCIAL);
+      // `skipped` é o que diz ao dreno para não reagendar.
+      return { consumer_key, status: "skipped", detail: "credencial_ausente" };
+    }
     const detail = err instanceof Error ? err.message : String(err);
     if (row.attempts >= DRAIN_MAX_ATTEMPTS - 1) {
       logger.error("[media-derive] failed permanently", { message_id: msg.id, detail });
@@ -485,7 +514,7 @@ function buildDeriveDeps(
         "o limite de gasto com IA deste mês foi atingido e a IA está configurada para parar nele, então o arquivo não foi enviado ao provedor",
         "Enquanto o limite valer, a IA também não responde: as conversas vão para a fila de atendimento humano.",
         undefined,
-        "Para resolver, suba o limite ou desligue a parada em Análise › Assistente em números › Uso de IA, no cartão “Orçamento mensal de IA”.",
+        "Para resolver, um administrador pode subir o limite ou desligar a parada em Análise › Assistente em números › Uso de IA, no cartão “Orçamento mensal de IA”.",
       );
       return true;
     }
@@ -548,7 +577,7 @@ function buildDeriveDeps(
       const motivo = visao.sabemos
         ? `o modelo ${llm.defaultModel ?? "configurado"} não enxerga imagens`
         : `não sei se o modelo ${llm.defaultModel ?? "configurado"} enxerga imagens, ` +
-          `então não arrisquei enviar a foto — escolha um modelo do catálogo em Configurações › Provedores`;
+          `então não arrisquei enviar a foto — um administrador pode escolher um modelo do catálogo em Configurações › Provedores`;
       await avisar(orgId, rotulo, motivo);
       return MARCADOR_NAO_LIDA;
     }
@@ -565,7 +594,7 @@ function buildDeriveDeps(
       await avisar(
         orgId,
         rotulo,
-        "o endereço de IA configurado para esta empresa só é usado com a credencial dela: cadastre a chave da empresa em Configurações › Chaves de acesso à IA, ou tire o endereço próprio em Configurações › Provedores para voltar ao provedor padrão da instalação",
+        "o endereço de IA configurado para esta empresa só é usado com a credencial dela: um administrador pode cadastrar a chave da empresa em Configurações › Chaves de acesso à IA, ou tirar o endereço próprio em Configurações › Provedores para voltar ao provedor padrão da instalação",
       );
       return MARCADOR_NAO_LIDA;
     }
@@ -575,7 +604,7 @@ function buildDeriveDeps(
         await avisar(
           orgId,
           rotulo,
-          "o endereço configurado para a visão não foi aceito como destino, então não enviei a imagem nem a chave para lá — confira o endereço do provedor em Configurações › Provedores",
+          "o endereço configurado para a visão não foi aceito como destino, então não enviei a imagem nem a chave para lá — um administrador pode conferir o endereço do provedor em Configurações › Provedores",
           undefined,
           recusa,
         );
@@ -897,7 +926,7 @@ export function textoDoAvisoDeMidiaNaoLida(aviso: {
     body:
       `Motivo: ${aviso.motivo}. ${aviso.consequencia} ` +
       (aviso.paraResolver ??
-        `Para resolver, ajuste o modelo desse ponto em Configurações › Provedores, ou cadastre a chave necessária em Configurações › Chaves de acesso à IA.`) +
+        `Para resolver, um administrador pode ajustar o modelo desse ponto em Configurações › Provedores, ou cadastrar a chave necessária em Configurações › Chaves de acesso à IA.`) +
       (aviso.detalheTecnico ? ` ${DETALHE_TECNICO} ${aviso.detalheTecnico}` : ""),
   };
 }

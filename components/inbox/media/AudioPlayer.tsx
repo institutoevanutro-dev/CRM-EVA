@@ -72,6 +72,8 @@ export function AudioPlayer({ messageId, isOutbound, src, mime }: Props) {
   // nunca em Cache Storage nem IndexedDB.
   const [erroLigouConversao, setErroLigouConversao] = useState(false);
   const blobRef = useRef<string | null>(null);
+  // A conversão em curso: sair da conversa a cancela (porte do #5914 do original).
+  const conversaoRef = useRef<AbortController | null>(null);
   const podeConverter = !src && convertivel(mime);
   // O que o aparelho responde para este mime. `null` no servidor e na
   // hidratação: ali ninguém sabe o que o aparelho toca, e o `<audio>` nasce SEM
@@ -87,6 +89,7 @@ export function AudioPlayer({ messageId, isOutbound, src, mime }: Props) {
 
   useEffect(
     () => () => {
+      conversaoRef.current?.abort();
       if (blobRef.current) URL.revokeObjectURL(blobRef.current);
     },
     [],
@@ -140,8 +143,18 @@ export function AudioPlayer({ messageId, isOutbound, src, mime }: Props) {
     // e tudo bem.
     el.play().catch(() => {});
     setCarregando(true);
+    const controller = new AbortController();
+    conversaoRef.current = controller;
+    // Saiu da conversa no meio de um dos awaits: a resposta atrasada não toca
+    // fora da tela, não cria blob que ninguém revoga e não avisa na conversa seguinte.
+    // O ref pode soltar o elemento antes de o cleanup abortar o pedido.
+    const encerrada = () => controller.signal.aborted || audioRef.current !== el;
     try {
-      const resposta = await fetch(`${mediaSrc(messageId)}?formato=aac`, { cache: "no-store" });
+      const resposta = await fetch(`${mediaSrc(messageId)}?formato=aac`, {
+        cache: "no-store",
+        signal: controller.signal,
+      });
+      if (encerrada()) return;
       // Teto de conversões (429) ou conversor ocupado (503) é espera, não
       // defeito: o botão fica, e o próximo toque tenta de novo.
       if (resposta.status === 429 || resposta.status === 503) {
@@ -149,12 +162,15 @@ export function AudioPlayer({ messageId, isOutbound, src, mime }: Props) {
         return;
       }
       if (!resposta.ok) throw new Error(String(resposta.status));
-      blobRef.current = URL.createObjectURL(await resposta.blob());
+      const blob = await resposta.blob();
+      if (encerrada()) return;
+      blobRef.current = URL.createObjectURL(blob);
     } catch {
-      setFailed(true);
+      if (!encerrada()) setFailed(true);
       return;
     } finally {
-      setCarregando(false);
+      if (conversaoRef.current === controller) conversaoRef.current = null;
+      if (!encerrada()) setCarregando(false);
     }
     el.src = blobRef.current;
     if (RATES[rateIdx] !== 1) el.playbackRate = RATES[rateIdx]!;

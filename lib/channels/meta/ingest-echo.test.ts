@@ -204,7 +204,7 @@ describe("ingestMetaEcho — mensagem que a clínica mandou pelo celular", () =>
 
   it("contato que não resolve → failed com o motivo, sem mensagem nem pausa", async () => {
     erroContato = { message: "rls" };
-    expect(await ingestMetaEcho(admin, ECO, { organizationId: ORG })).toEqual({ status: "failed", reason: "contato: rls" });
+    expect(await ingestMetaEcho(admin, ECO, { organizationId: ORG })).toEqual({ status: "failed", reason: "contato: rls", transitoria: true });
     expect(inserts).toEqual([]);
     expect(pausar).not.toHaveBeenCalled();
     expect(marcar).not.toHaveBeenCalled();

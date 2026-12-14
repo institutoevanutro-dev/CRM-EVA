@@ -1,6 +1,29 @@
 import { describe, expect, it } from "vitest";
 
-import { validateOutboundMedia } from "@/lib/messaging/media/upload-validation";
+import { mimeParaUpload, validateOutboundMedia } from "@/lib/messaging/media/upload-validation";
+
+// Porte do #5880 do original: imagem sem tipo informado pelo navegador.
+describe("mimeParaUpload", () => {
+  it("recupera o MIME de imagens conhecidas quando o navegador omite o tipo", () => {
+    expect(mimeParaUpload("", "foto.JPG")).toBe("image/jpeg");
+    expect(mimeParaUpload("application/octet-stream", "print.png")).toBe("image/png");
+    expect(mimeParaUpload("", "banner.webp")).toBe("image/webp");
+    expect(mimeParaUpload("", "animacao.gif")).toBe("image/gif");
+  });
+
+  it("não adivinha MIME de extensão desconhecida nem troca um MIME específico", () => {
+    expect(mimeParaUpload("", "foto.heic")).toBe("application/octet-stream");
+    expect(mimeParaUpload("image/jpeg", "foto.png")).toBe("image/jpeg");
+    expect(mimeParaUpload("audio/ogg;codecs=opus", "nota.ogg")).toBe("audio/ogg;codecs=opus");
+  });
+
+  it("a extensão não vence os bytes: PNG de verdade passa, SVG chamado .png continua recusado", () => {
+    const png = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0]);
+    const svg = new TextEncoder().encode('<svg xmlns="http://www.w3.org/2000/svg"></svg>');
+    expect(validateOutboundMedia(mimeParaUpload("", "print.png"), png.length, png)).toEqual({ ok: true, kind: "image" });
+    expect(validateOutboundMedia(mimeParaUpload("", "print.png"), svg.length, svg).ok).toBe(false);
+  });
+});
 
 describe("validateOutboundMedia", () => {
   it("classifica mimes suportados no kind certo", () => {

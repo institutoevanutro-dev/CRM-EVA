@@ -77,6 +77,7 @@ function supabaseFalso(conv: Row) {
     const q: Record<string, unknown> = {
       eq: () => q,
       is: () => q,
+      or: () => q,
       select: () => q,
       maybeSingle: async () => fim(),
       single: async () => fim(),
@@ -156,7 +157,7 @@ describe("envio pelo Instagram", () => {
     expect(msg).toMatchObject({
       status: "failed",
       error_code: "instagram_desconectado",
-      error_message: "A conexão deste perfil do Instagram caiu. Reconecte o Instagram em Configurações › Conexões e envie de novo.",
+      error_message: "A conexão deste perfil do Instagram caiu. Um administrador pode reconectar o Instagram em Configurações › Conexões; depois, envie de novo.",
     });
   });
 

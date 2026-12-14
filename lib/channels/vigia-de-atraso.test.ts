@@ -56,7 +56,7 @@ describe("textos", () => {
     const a = avisoDeAtraso({ apelido: "Clínica", atrasadas: 5, maiorAtrasoMs: 18 * 60 * MIN });
     expect(ehAvisoDeAtraso(a.title)).toBe(true);
     expect(ehAvisoDeAtraso('WhatsApp "Clínica" voltou a receber mensagens')).toBe(false);
-    expect(a.body).toMatch(/^Reconecte em Configurações › Conexões/);
+    expect(a.body).toMatch(/^Um administrador pode reconectar em Configurações › Conexões/);
     expect(a.body).toContain("18 h");
   });
 
