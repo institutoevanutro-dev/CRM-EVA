@@ -43,6 +43,7 @@ import { X } from "lucide-react";
 import { useSendMessage } from "@/hooks/inbox/useSendMessage";
 import { useUploadMedia, type DestinoDoUpload } from "@/hooks/inbox/useUploadMedia";
 import { imagemDoClipboard } from "@/lib/inbox/clipboard-image";
+import { MAX_MEDIA_BYTES } from "@/lib/messaging/media/types";
 import { rotuloDoContato } from "@/lib/contacts/rotulo-do-contato";
 import {
   interpolateTemplate,
@@ -285,6 +286,13 @@ export const Composer = forwardRef<ComposerHandle, Props>(function Composer(
 
   /** Escolhe o arquivo e MARCA o modo da escolha (ver `pendingEm`). */
   function escolherArquivo(file: File) {
+    // O teto do servidor, conferido na ESCOLHA (porte do #5487 do original):
+    // recusar só depois do upload abria a prévia, deixava escrever a legenda e
+    // falhava no "Enviar". Mesma constante e mesma frase das rotas de mídia.
+    if (file.size > MAX_MEDIA_BYTES) {
+      toast.error(t("Arquivo acima de 50MB."));
+      return;
+    }
     setPendingFile(file);
     setPendingEm(mode);
   }
