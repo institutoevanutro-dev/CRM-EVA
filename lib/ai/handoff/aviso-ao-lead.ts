@@ -402,7 +402,7 @@ async function lerConversa(admin: SupabaseClient, input: AvisoDoCrmInput): Promi
     }
     const { data: respostas, error: erroDasRespostas } = await admin
       .from("messages")
-      .select("created_at, metadata")
+      .select("created_at, type, metadata")
       .eq("organization_id", input.organizationId)
       .eq("conversation_id", input.conversationId)
       .eq("direction", "outbound")
@@ -423,10 +423,16 @@ async function lerConversa(admin: SupabaseClient, input: AvisoDoCrmInput): Promi
       // `external_device` não é gente: marcado com `MARCA_DE_ECO_NOSSO`, como na
       // régua da equipe (`fala-da-equipe.ts`) e no cron `handoff-devolucao`.
       // ponytail: 10 linhas, como o cron; dez ecos seguidos leem "sem resposta"
-      // e o aviso sai — o lado seguro.
+      // e o aviso sai — o lado seguro. Reação, aviso de sistema e histórico
+      // importado também não são resposta (a mesma exclusão da 0461): um 👍 da
+      // equipe pelo app não cala o aviso.
       respostaHumana:
-        ((respostas ?? []) as { created_at: string; metadata?: Record<string, unknown> | null }[]).find(
-          (m) => m.metadata?.[MARCA_DE_ECO_NOSSO] !== true,
+        ((respostas ?? []) as { created_at: string; type?: string | null; metadata?: Record<string, unknown> | null }[]).find(
+          (m) =>
+            m.metadata?.[MARCA_DE_ECO_NOSSO] !== true &&
+            m.type !== "reaction" &&
+            m.type !== "system" &&
+            String(m.metadata?.importada_do_historico ?? "") !== "true",
         )?.created_at ?? null,
       canal: c.channel_session_id || null,
     };

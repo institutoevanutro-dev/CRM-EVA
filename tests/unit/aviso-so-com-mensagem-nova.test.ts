@@ -66,6 +66,7 @@ type Mensagem = {
   created_at: string;
   status?: string;
   sent_via?: string | null;
+  type?: string;
   metadata?: Record<string, unknown> | null;
 };
 
@@ -111,6 +112,7 @@ function banco(c: Cenario) {
             const data = linhas.slice(0, n).map((m) => ({
               created_at: m.created_at,
               status: m.status ?? "sent",
+              type: m.type ?? "text",
               metadata: m.metadata ?? null,
               body: "oi",
             }));
@@ -306,6 +308,22 @@ describe("(f) a passagem logo depois da fala do automático continua avisando", 
     );
     expect(r).toEqual({ avisado: true });
     expect(enviar).toHaveBeenCalledTimes(1);
+  });
+
+  it("reação, aviso de sistema e histórico importado da equipe não são resposta: a frase SAI", async () => {
+    for (const naoResposta of [
+      { ...falaHumana(minutosAtras(1), "external_device"), type: "reaction" },
+      { ...falaHumana(minutosAtras(1), "crm"), type: "system" },
+      { ...falaHumana(minutosAtras(1), "external_device"), metadata: { importada_do_historico: true } },
+    ] as Mensagem[]) {
+      enviar.mockClear();
+      const r = await avisarLeadDoCrm(
+        banco({ mensagens: [falaDaIa(minutosAtras(4)), falaDoCliente(minutosAtras(3)), naoResposta], lastInboundAt: minutosAtras(3) }),
+        { ...ENTRADA, reason: "low_sentiment" },
+      );
+      expect(r, JSON.stringify(naoResposta)).toEqual({ avisado: true });
+      expect(enviar).toHaveBeenCalledTimes(1);
+    }
   });
 
   it("o eco do NOSSO envio gravado como `external_device` (com a marca de eco) não é resposta de gente: a frase SAI", async () => {
