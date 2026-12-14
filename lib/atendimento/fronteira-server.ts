@@ -85,11 +85,30 @@ export async function requireCurrentAutonomousTurn(
   if (!TURNOS_AUTONOMOS.has(job.kind)) return;
   const claim = claimOfJob(job);
   if (!claim) throw new StaleServiceBoundaryError();
+  // «Devolver ao automático» também tira a vez do turno antigo (portado do
+  // original, PR #6114). O Assumir já revoga pelo gatilho
+  // `trg_interromper_turnos_ao_assumir`; a devolução não gera evento de
+  // atribuição nem mexe em `service_revision`, e o turno que estava `running`
+  // seguia passando aqui — ao chamar a passagem, gravava `force_human` e
+  // `'infinity'` por cima de quem devolveu. A régua é a marca que TODA
+  // devolução grava (`metadata.ia_retomada.em`, `lib/escalacao/retomada.ts`):
+  // posterior ao claim = a conversa mudou de mão durante este turno. Anterior
+  // ao claim não conta: o turno nasceu já com a conversa de volta para a IA.
+  // O regex segura o cast (jsonb é livre); o id é comparado como uuid para usar
+  // o índice — esta guarda roda em todo efeito do turno.
   const { rows } = await db.query<{ current: boolean }>(
-    `select exists(select 1 from job_queue where organization_id=$1 and id=$2
-      and contact_id=$3 and kind=$4 and status='running'
-      and locked_by=$5 and locked_at=$6::timestamptz
-      and not public.fn_autonomous_turn_revoked($1,job_queue.id)) as current`,
+    `select exists(select 1 from job_queue j
+      where j.organization_id=$1 and j.id=$2
+      and j.contact_id=$3 and j.kind=$4 and j.status='running'
+      and j.locked_by=$5 and j.locked_at=$6::timestamptz
+      and not public.fn_autonomous_turn_revoked($1,j.id)
+      and not exists (
+        select 1 from conversations c
+        where c.organization_id = j.organization_id
+          and c.id = (j.payload->'service_boundary'->>'conversation_id')::uuid
+          and (c.metadata->'ia_retomada'->>'em') ~ '^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}'
+          and (c.metadata->'ia_retomada'->>'em')::timestamptz > j.locked_at
+      )) as current`,
     [job.organization_id, job.id, job.contact_id, job.kind, claim.worker_id, claim.acquired_at],
   );
   if (!rows[0]?.current) throw new StaleServiceBoundaryError();
