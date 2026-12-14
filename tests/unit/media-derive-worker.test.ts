@@ -108,8 +108,9 @@ vi.mock("@/lib/agent-engine/edge/llm/credentials", () => ({
   })),
 }));
 
-import { deriveMessageMedia, MARCADOR_NAO_LIDA } from "@/workers/media-derive-worker";
+import { deriveMessageMedia, MARCADOR_NAO_LIDA, MOTIVO_SEM_CREDENCIAL } from "@/workers/media-derive-worker";
 import { deriveMediaText } from "@/lib/messaging/media/derive";
+import { resolveOrgLlmConfig } from "@/lib/agent-engine/edge/llm/credentials";
 import { DETALHE_TECNICO } from "@/lib/event-log/aviso-de-evento-morto";
 
 function eventRow(attempts = 0) {
@@ -292,6 +293,58 @@ describe("deriveMessageMedia", () => {
 
     it("derivação que dá certo não avisa nada (controle)", async () => {
       await deriveMessageMedia(eventRow(4));
+      expect(inboxInsertMock).not.toHaveBeenCalled();
+    });
+  });
+
+  // Porte do #5865 do original: sem credencial de IA, a foto esperava 5 tentativas
+  // (2^n minutos), segurando a resposta do turno até o teto e com a Central vazia.
+  describe("sem credencial de IA, imagem e documento encerram na primeira tentativa", () => {
+    // A classe REAL: é pelo `name` dela que o worker reconhece a falta de credencial.
+    const semCredencial = async () => {
+      const real = await vi.importActual<typeof import("@/lib/agent-engine/edge/llm/credentials")>(
+        "@/lib/agent-engine/edge/llm/credentials",
+      );
+      return new real.LlmNotConfiguredError();
+    };
+
+    it.each([
+      ["image", "image/jpeg"],
+      ["document", "application/pdf"],
+    ])("%s: failed + aviso + skipped no attempt 0", async (tipo, mime) => {
+      messageRow.type = tipo;
+      messageRow.media_mime = mime;
+      vi.mocked(resolveOrgLlmConfig).mockRejectedValueOnce(await semCredencial());
+
+      const r = await deriveMessageMedia(eventRow(0));
+
+      expect(r).toMatchObject({ status: "skipped", detail: "credencial_ausente" });
+      expect(updateEqMock).toHaveBeenCalledWith(
+        expect.objectContaining({ media_derived_text: MARCADOR_NAO_LIDA, media_derived_status: "failed" }),
+      );
+      expect(inboxInsertMock).toHaveBeenCalledTimes(1);
+      expect(String((inboxInsertMock.mock.calls[0]![0] as Record<string, unknown>).body)).toContain(
+        MOTIVO_SEM_CREDENCIAL,
+      );
+    });
+
+    it("áudio segue como antes: erro e nova tentativa, sem aviso (controle)", async () => {
+      vi.mocked(resolveOrgLlmConfig).mockRejectedValueOnce(await semCredencial());
+
+      const r = await deriveMessageMedia(eventRow(0));
+
+      expect(r.status).toBe("error");
+      expect(inboxInsertMock).not.toHaveBeenCalled();
+    });
+
+    it("erro que não é falta de credencial continua tentando de novo (controle)", async () => {
+      messageRow.type = "image";
+      vi.mocked(resolveOrgLlmConfig).mockRejectedValueOnce(new Error("connect ECONNREFUSED"));
+
+      const r = await deriveMessageMedia(eventRow(0));
+
+      expect(r.status).toBe("error");
+      expect(updateEqMock).not.toHaveBeenCalledWith(expect.objectContaining({ media_derived_status: "failed" }));
       expect(inboxInsertMock).not.toHaveBeenCalled();
     });
   });
