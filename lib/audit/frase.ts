@@ -86,6 +86,7 @@ const FRASE_EXATA: Record<string, string> = {
   "agenda.appointment_cancelled": "desmarcou uma consulta",
   "prontuario.exam_sent": "enviou um exame ao Prontuário",
   "prontuario.exam_send_failed": "tentou enviar um exame ao Prontuário, sem sucesso",
+  "prontuario.contact_filled": "completou pelo Prontuário os dados vazios de um contato",
   // O dia a dia que a tela mostrava em código (varredura de dezembro de 2026).
   // Quem age pelo MCP é uma integração ou o próprio assistente, nunca uma pessoa.
   "mcp.tool_called": "usou uma ferramenta do CRM",

@@ -14,7 +14,8 @@
     { "id": "conferencia", "lane": "operacao", "col": 4, "type": "frontend", "label": "Auditoria existente do CRM e status do cadastro no Prontuário" },
     { "id": "juntar", "lane": "operacao", "col": 3, "type": "frontend", "label": "Contatos › Duplicados (Parecidos) e Juntar com outra ficha, só gestor" },
     { "id": "dispensas", "lane": "crm", "col": 4, "type": "database", "label": "merge_queue: dispensa Não são a mesma pessoa" },
-    { "id": "desvincular", "lane": "crm", "col": 5, "type": "backend", "label": "DELETE /api/v1/contacts/{id}/prontuario-link: desfaz vínculo errado com a ficha" }
+    { "id": "desvincular", "lane": "crm", "col": 5, "type": "backend", "label": "DELETE /api/v1/contacts/{id}/prontuario-link: desfaz vínculo errado com a ficha" },
+    { "id": "preencher", "lane": "crm", "col": 6, "type": "backend", "label": "POST /api/v1/prontuario/contacts/{id}/preencher: só o vazio do contato vinculado, nunca o nome" }
   ],
   "edges": [
     { "id": "e1", "from": "ficha", "to": "contato", "label": "cadastro mestre; o Novo agendamento grava o nome completo antes de marcar" },
@@ -32,6 +33,9 @@
     { "id": "e13", "from": "juntar", "to": "auditoria", "label": "contact.listed, contact.viewed, contact.duplicate_dismissed, contact.merged" },
     { "id": "e14", "from": "ficha", "to": "desvincular", "label": "botão Desvincular do Prontuário, só gestor, com confirmação" },
     { "id": "e15", "from": "consumidor", "to": "desvincular", "label": "Bearer prontuario:contacts:write, o mesmo escopo que liga" },
-    { "id": "e16", "from": "desvincular", "to": "auditoria", "label": "prontuario.contact_unlinked com a cópia do vínculo apagado" }
+    { "id": "e16", "from": "desvincular", "to": "auditoria", "label": "prontuario.contact_unlinked com a cópia do vínculo apagado" },
+    { "id": "e17", "from": "consumidor", "to": "preencher", "label": "logo depois de vincular e no script dos vínculos antigos; Bearer prontuario:contacts:write" },
+    { "id": "e18", "from": "preencher", "to": "contato", "label": "fn_prontuario_fill_empty_contact: nascimento, telefone, e-mail, CPF cifrado e endereço só se vazios; valor de outra ficha volta em em_uso" },
+    { "id": "e19", "from": "preencher", "to": "auditoria", "label": "prontuario.contact_filled só com os nomes dos campos" }
   ]
 }

@@ -747,6 +747,9 @@ export const AUDIT_ACTIONS = [
   "prontuario.contact_linked",
   "prontuario.contact_created",
   "prontuario.contact_updated",
+  // O Prontuário preencheu campos VAZIOS do contato vinculado (migration 0467).
+  // `metadata.campos`/`em_uso` levam só os NOMES dos campos, nunca o valor.
+  "prontuario.contact_filled",
   // Vínculo ficha do Prontuário × contato desfeito (DELETE
   // /api/v1/contacts/[id]/prontuario-link). `metadata.vinculo_removido` guarda
   // a cópia da linha apagada de `prontuario_contact_links`.

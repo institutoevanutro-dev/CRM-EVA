@@ -8,6 +8,7 @@ export const PUBLIC_PATHS: RegExp[] = [
   /^\/api\/v1\/prontuario\/contacts\/link$/,
   /^\/api\/v1\/prontuario\/contacts\/[0-9a-f-]+$/i,
   /^\/api\/v1\/prontuario\/contacts\/[0-9a-f-]+\/midias$/i,
+  /^\/api\/v1\/prontuario\/contacts\/[0-9a-f-]+\/preencher$/i,
   /^\/api\/v1\/prontuario\/midias\/[0-9a-f-]+$/i,
   // Desvincular do Prontuário: sessão (manager+) OU Bearer `prontuario:contacts:write`,
   // os dois conferidos na rota (`resolveAuthDual`).

@@ -53,6 +53,22 @@ O CPF claro serve somente à comunicação entre servidores por HTTPS: o Prontu�
 
 Respostas: `200 {data: {contact_id, source_patient_id, unlinked: true}}`; `404 not_found` quando o contato não tem vínculo na organização autenticada (inclusive contato de outra organização); `403` sem papel ou sem escopo; `422` para id inválido. A organização vem da sessão ou da linha do token. Cada remoção grava `prontuario.contact_unlinked` em `api_audit_log` com a cópia da linha apagada em `metadata.vinculo_removido`. Para trocar o contato, o Prontuário desvincula e depois chama `POST /api/v1/prontuario/contacts/link` com o contato certo. Contato anonimizado ou fundido já perde o vínculo sozinho (gatilho `trg_prontuario_desvincular_contato_indisponivel`), assim como contato apagado (FK em cascata).
 
+## Preencher o que está vazio no CRM
+
+`POST /api/v1/prontuario/contacts/{id}/preencher` (migration 0467) deixa o Prontuário completar o contato **vinculado** com o que ele tem, sem trocar nada do CRM. Serve aos pacientes importados do sistema antigo, ligados a contatos que só têm o nome.
+
+| Quem | Como |
+| --- | --- |
+| Servidor do Prontuário | Bearer com `prontuario:contacts:write`; a organização vem do token, nunca do corpo. Teto de 60 por minuto por token, num balde separado das outras escritas, para o lote dos vínculos antigos não tirar a vez de vincular pela tela |
+
+Corpo, `.strict()`: `source_patient_id` (obrigatório) e, opcionais ou `null`, `birthdate` (`YYYY-MM-DD`), `phone_number` (E.164), `email`, `cpf` (com ou sem pontuação, dígitos verificadores conferidos) e `address` (as mesmas sete partes do POST/PATCH). Nome não entra.
+
+Regras, no corpo de `fn_prontuario_fill_empty_contact`: exige o vínculo (organização, paciente, contato); trava vínculo e contato; grava só o campo que está vazio no CRM; o endereço só quando `custom_fields` não tem `endereco` nem `endereco_estruturado`; nunca toca `name`/`display_name`. Telefone, e-mail (`email_normalized`) ou CPF (`cpf_hash`) que já é de outra ficha da organização não entra e volta em `em_uso`: são fichas duplicadas, que se juntam em Contatos › Duplicados.
+
+Resposta: `200 {data: {id, updated_at, preenchidos, em_uso}}`, só com os NOMES dos campos (`birthdate`, `phone_number`, `email`, `cpf`, `address`); os dois vêm vazios quando não havia o que preencher, e repetir é inofensivo. Erros: `404` sem vínculo ou contato anonimizado/fundido; `422` entrada inválida; `403` sem escopo; `429` no teto; `409` só na corrida em que outra ficha grava o mesmo valor no mesmo instante. Auditoria `prontuario.contact_filled`, com `metadata: {campos, em_uso}`, só quando algo entrou.
+
+Provas: `tests/invariants/prontuario-preenche-vazio.test.ts` (banco) e `app/api/v1/prontuario/contacts/[id]/preencher/route.test.ts` (borda, inclusive CPF fora de log, auditoria e resposta).
+
 ## Publicação coordenada
 
 1. Publicar este CRM após os checks, sem migration ou variável nova no CRM.
