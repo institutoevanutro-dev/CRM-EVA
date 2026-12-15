@@ -204,3 +204,37 @@ describe("nono dígito, contato fundido e endereço só estruturado (revisão do
     expect(ficha(ESTRUTURADO).fields).toEqual(antes.fields);
   });
 });
+
+// Re-revisão do #765 (R4). A regra do nono só vale para CELULAR brasileiro: um
+// fixo que ganhasse o 9 passaria a ser o celular de outra pessoa, e o "em uso"
+// fundiria duas fichas. Fixo e número estrangeiro ficam como chegaram.
+const FIXO = "04670000-0000-4000-8000-000000000050";
+const ESTRANGEIRO = "04670000-0000-4000-8000-000000000051";
+const OUTRA_PESSOA = "04670000-0000-4000-8000-000000000052";
+const P_FIXO = "04670000-0000-4000-8000-000000000060";
+const P_ESTRANGEIRO = "04670000-0000-4000-8000-000000000061";
+
+describe("fixo e número estrangeiro não entram na regra do nono (re-revisão do #765)", () => {
+  beforeAll(() => {
+    sql(`
+      insert into public.contacts(id,organization_id,name) values
+        ('${FIXO}','${ORG}','Paciente Fixo'),('${ESTRANGEIRO}','${ORG}','Paciente Estrangeiro');
+      insert into public.contacts(id,organization_id,name,phone_number) values
+        ('${OUTRA_PESSOA}','${ORG}','Outra Pessoa','+5527933334444');
+      insert into public.prontuario_contact_links(organization_id,source_patient_id,contact_id,linked_by_api_token_id) values
+        ('${ORG}','${P_FIXO}','${FIXO}','${TOKEN}'),('${ORG}','${P_ESTRANGEIRO}','${ESTRANGEIRO}','${TOKEN}');
+    `);
+  });
+
+  it("fixo de 8 dígitos não ganha o 9 nem acha a ficha de outra pessoa", () => {
+    const r = json(preencher({ patient: P_FIXO, contact: FIXO, phone: "+552733334444" }));
+    expect(r).toMatchObject({ preenchidos: ["phone_number"], em_uso: [] });
+    expect(ficha(FIXO).phone).toBe("+552733334444");
+  });
+
+  it("número estrangeiro fica como chegou", () => {
+    const r = json(preencher({ patient: P_ESTRANGEIRO, contact: ESTRANGEIRO, phone: "+447911123456" }));
+    expect(r).toMatchObject({ preenchidos: ["phone_number"], em_uso: [] });
+    expect(ficha(ESTRANGEIRO).phone).toBe("+447911123456");
+  });
+});

@@ -43,7 +43,8 @@ export async function POST(req: Request, context: { params: Promise<{ id: string
   });
   if (error) return crmOperationError(error.message, error.code, requestId);
   const result = data as { id: string; updated_at: string; preenchidos: string[]; em_uso: string[] };
-  // `em_uso` sozinho também audita: é o aviso de ficha duplicada, no Histórico do contato.
+  // `em_uso` sozinho também audita: a possível ficha duplicada fica registrada no Histórico de
+  // alterações (auditoria), com o contato como alvo. Por enquanto não vira aviso na Central.
   if (result.preenchidos.length > 0 || result.em_uso.length > 0) await audit({ action: "prontuario.contact_filled", actorApiTokenId: auth.apiTokenId,
     organizationId: auth.organizationId, resourceType: "contact", resourceId: result.id, requestId,
     metadata: { campos: result.preenchidos, em_uso: result.em_uso } });
