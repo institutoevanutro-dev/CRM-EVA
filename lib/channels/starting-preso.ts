@@ -66,15 +66,34 @@ export const PRAZO_STARTING_MS = 5 * 60_000;
 export const INTERVALO_ENTRE_RESTARTS_MS = 5 * 60_000;
 
 /**
- * Quantas tentativas antes de parar e chamar gente.
+ * Quantas tentativas RÁPIDAS antes de chamar gente.
  *
  * Três, com o intervalo acima: 5 min (prazo) + 3 × 5 min = ~20 minutos até o
- * aviso de esgotamento. Uma trava de transporte que não cede a três restarts não
- * cede ao quarto, e insistir num número que pode estar banido é o mesmo erro que
- * `deveRetomarSessao` já recusa para `FAILED`. Quem resolve daqui é humano, e o
- * botão Reconectar de Conexões faz stop + start sem pedir QR.
+ * aviso de esgotamento. Esgotar não é mais desistir: daí em diante o vigia
+ * segue tentando, devagar (`INTERVALO_DEPOIS_DE_ESGOTAR_MS`).
  */
 export const LIMITE_DE_RESTARTS = 3;
+
+/**
+ * Depois de esgotar as tentativas rápidas — e para sessão `FAILED` —, uma
+ * tentativa a cada 30 minutos, sem fim, até a conexão voltar.
+ *
+ * ─── O defeito, medido em 14/12/2026 ────────────────────────────────────────
+ *
+ * À 01h10 o WhatsApp derrubou os dois números da clínica ao mesmo tempo (o
+ * transporte respondia "Connection Failure"). As três tentativas rápidas
+ * acabaram às 01h35, o WAHA desistiu do boot e marcou `FAILED`, e daí ninguém
+ * mais tentou: esta régua dizia que "uma trava que não cede a três restarts não
+ * cede ao quarto". Cedeu — às 11h38 um Reconectar manual (stop + start, sem QR)
+ * trouxe os dois números na hora. Foram dez horas fora por falta de um quarto
+ * restart, com 94 mensagens de pacientes esperando.
+ *
+ * Trinta minutos é o meio-termo entre não passar a noite fora e não martelar um
+ * número que pode estar banido: o próprio WAHA, no laço de reconexão dele,
+ * tentou a cada ~8 s por 25 minutos — 48 tentativas por dia daqui é ruído
+ * perto disso.
+ */
+export const INTERVALO_DEPOIS_DE_ESGOTAR_MS = 30 * 60_000;
 
 /** A chave do contador dentro de `channel_sessions.metadata` (jsonb). */
 export const CHAVE_DO_VIGIA_DE_STARTING = "vigia_starting";
@@ -221,8 +240,9 @@ export interface EntradaDaDecisao {
  *      declarar — senão o aviso sairia no minuto seguinte ao terceiro restart,
  *      sem ter dado à sessão o mesmo tempo de boot que as outras ganharam;
  *   5. limite atingido com a janela cumprida: esgotou (avisa uma vez);
- *   6. intervalo entre tentativas ainda não venceu: espera;
- *   7. senão, reinicia.
+ *   6. já esgotado e avisado: reinicia a cada `INTERVALO_DEPOIS_DE_ESGOTAR_MS`;
+ *   7. intervalo entre tentativas ainda não venceu: espera;
+ *   8. senão, reinicia.
  */
 export function decidirStartingPreso(entrada: EntradaDaDecisao): DecisaoDoStartingPreso {
   const limites = entrada.limites ?? limitesDoStartingPreso();
@@ -240,13 +260,49 @@ export function decidirStartingPreso(entrada: EntradaDaDecisao): DecisaoDoStarti
 
   if (entrada.estado.tentativas >= limites.limite) {
     if (!janelaCumprida) return { acao: "aguardar", motivo: "intervalo" };
-    return {
-      acao: "esgotado",
-      tentativas: entrada.estado.tentativas,
-      avisarAgora: !entrada.estado.esgotado,
-    };
+    if (!entrada.estado.esgotado) {
+      return { acao: "esgotado", tentativas: entrada.estado.tentativas, avisarAgora: true };
+    }
+    // Já avisou: segue tentando, devagar, até voltar.
+    if (desdeUltimo === null || desdeUltimo >= INTERVALO_DEPOIS_DE_ESGOTAR_MS) {
+      return { acao: "reiniciar", tentativas: entrada.estado.tentativas + 1 };
+    }
+    return { acao: "esgotado", tentativas: entrada.estado.tentativas, avisarAgora: false };
   }
 
   if (!janelaCumprida) return { acao: "aguardar", motivo: "intervalo" };
+  return { acao: "reiniciar", tentativas: entrada.estado.tentativas + 1 };
+}
+
+export interface EntradaDaSessaoFalhou {
+  /** Idade do `FAILED` no espelho, em ms (`null` = o espelho ainda não está em `FAILED`). */
+  msNoStatus: number | null;
+  estado: EstadoDoVigiaDeStarting;
+  agoraMs: number;
+  /** A sessão já teve número (pareou alguma vez) — ver `nuncaPareou` em `health.ts`. */
+  pareou: boolean;
+}
+
+/**
+ * A sessão `FAILED` volta a ser religada — devagar.
+ *
+ * `FAILED` é onde o WAHA deixa a sessão quando desiste do boot, e foi onde os
+ * dois números ficaram dez horas em 14/12/2026 (ver
+ * `INTERVALO_DEPOIS_DE_ESGOTAR_MS`). Religar na hora seria martelar um número
+ * que pode estar banido; nunca religar é o defeito medido. Uma tentativa a cada
+ * 30 minutos, contados da última tentativa ou, sem nenhuma, de quando a sessão
+ * virou `FAILED`.
+ *
+ * QR que ninguém escaneou também termina em `FAILED`: sem número, não há
+ * conexão para trazer de volta, e religar só reabriria um QR para ninguém.
+ */
+export function decidirSessaoFalhou(
+  entrada: EntradaDaSessaoFalhou,
+): { acao: "reiniciar"; tentativas: number } | { acao: "aguardar"; motivo: "nunca_pareou" | "sem_relogio" | "intervalo" } {
+  if (!entrada.pareou) return { acao: "aguardar", motivo: "nunca_pareou" };
+  const desde =
+    entrada.estado.ultimoRestartEm !== null ? entrada.agoraMs - entrada.estado.ultimoRestartEm : entrada.msNoStatus;
+  if (desde === null) return { acao: "aguardar", motivo: "sem_relogio" };
+  if (desde < INTERVALO_DEPOIS_DE_ESGOTAR_MS) return { acao: "aguardar", motivo: "intervalo" };
   return { acao: "reiniciar", tentativas: entrada.estado.tentativas + 1 };
 }
