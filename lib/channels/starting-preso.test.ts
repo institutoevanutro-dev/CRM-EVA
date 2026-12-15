@@ -2,9 +2,11 @@ import { describe, expect, it } from "vitest";
 
 import {
   ESTADO_INICIAL_DO_VIGIA,
+  INTERVALO_DEPOIS_DE_ESGOTAR_MS,
   INTERVALO_ENTRE_RESTARTS_MS,
   LIMITE_DE_RESTARTS,
   PRAZO_STARTING_MS,
+  decidirSessaoFalhou,
   decidirStartingPreso,
   estadoParaMetadata,
   lerEstadoDoVigia,
@@ -195,6 +197,60 @@ describe("a decisão do vigia", () => {
         limites,
       }),
     ).toEqual({ acao: "esgotado", tentativas: 1, avisarAgora: true });
+  });
+});
+
+describe("depois de esgotar, segue tentando devagar (14/12/2026)", () => {
+  const avisado = (ultimoHaMin: number) =>
+    estado({ tentativas: LIMITE_DE_RESTARTS, ultimoRestartEm: AGORA - minutos(ultimoHaMin), esgotado: true });
+
+  it("⭐ já avisado: uma nova tentativa quando a última faz 30 minutos", () => {
+    expect(
+      decidirStartingPreso({ status: "STARTING", msNoStatus: minutos(60), estado: avisado(30), agoraMs: AGORA }),
+    ).toEqual({ acao: "reiniciar", tentativas: LIMITE_DE_RESTARTS + 1 });
+  });
+
+  it("antes dos 30 minutos, espera — sem nova rajada de 5 em 5", () => {
+    expect(
+      decidirStartingPreso({ status: "STARTING", msNoStatus: minutos(60), estado: avisado(29), agoraMs: AGORA }),
+    ).toEqual({ acao: "esgotado", tentativas: LIMITE_DE_RESTARTS, avisarAgora: false });
+  });
+});
+
+describe("decidirSessaoFalhou", () => {
+  const base = { estado: estado(), agoraMs: AGORA, pareou: true };
+
+  it("⭐ FAILED há 30 minutos, sem nenhuma tentativa: religa", () => {
+    expect(decidirSessaoFalhou({ ...base, msNoStatus: INTERVALO_DEPOIS_DE_ESGOTAR_MS })).toEqual({
+      acao: "reiniciar",
+      tentativas: 1,
+    });
+  });
+
+  it("FAILED recente espera os 30 minutos", () => {
+    expect(decidirSessaoFalhou({ ...base, msNoStatus: minutos(10) })).toEqual({ acao: "aguardar", motivo: "intervalo" });
+  });
+
+  it("o relógio é a última tentativa quando houve uma", () => {
+    const tentou = estado({ tentativas: 4, ultimoRestartEm: AGORA - minutos(10), esgotado: true });
+    expect(decidirSessaoFalhou({ ...base, estado: tentou, msNoStatus: minutos(600) })).toEqual({
+      acao: "aguardar",
+      motivo: "intervalo",
+    });
+    expect(
+      decidirSessaoFalhou({ ...base, estado: tentou, msNoStatus: minutos(600), agoraMs: AGORA + minutos(20) }),
+    ).toEqual({ acao: "reiniciar", tentativas: 5 });
+  });
+
+  it("sem relógio não religa", () => {
+    expect(decidirSessaoFalhou({ ...base, msNoStatus: null })).toEqual({ acao: "aguardar", motivo: "sem_relogio" });
+  });
+
+  it("⭐ QR que nunca foi escaneado não é religado", () => {
+    expect(decidirSessaoFalhou({ ...base, pareou: false, msNoStatus: minutos(600) })).toEqual({
+      acao: "aguardar",
+      motivo: "nunca_pareou",
+    });
   });
 });
 

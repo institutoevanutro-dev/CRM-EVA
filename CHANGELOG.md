@@ -8,6 +8,16 @@ Se você roda o DeskcommCRM numa VPS, **leia a seção da versão para a qual es
 
 ## [Não lançado]
 
+## [6.6.7] — 2026-12-15
+
+### Corrigido
+
+- **WhatsApp caído não fica mais a noite toda fora** - Quando a conexão do WhatsApp cai e as três tentativas rápidas de religar não bastam, o sistema não desiste mais: segue tentando sozinho a cada 30 minutos até a conexão voltar, sem pedir o QR de novo. Antes ele parava depois da terceira tentativa, e a conexão marcada como falha nunca era religada; numa queda de madrugada isso deixou dois números dez horas fora, até alguém clicar em Reconectar.
+  - O aviso na Central diz que o sistema segue tentando, em vez de trocar para "fora do ar (FAILED)" no meio da queda.
+  - Conexão que nunca chegou a escanear o QR continua de fora: não há número para trazer de volta.
+
+  Nada a fazer na atualização.
+
 ## [6.6.6] — 2026-12-14
 
 ### Corrigido
@@ -11145,7 +11155,8 @@ Primeira versão marcada do DeskcommCRM. O projeto vinha sendo desenvolvido publ
 
 - **Node 22 é obrigatório para desenvolvimento.** A suíte de invariantes instancia o cliente do Supabase, que exige o `WebSocket` global — nativo apenas a partir do Node 22. Isso não afeta quem apenas hospeda: a VPS roda a imagem pronta.
 
-[Não lançado]: https://github.com/melgarafael/DeskcommCRM/compare/v6.6.6...HEAD
+[Não lançado]: https://github.com/melgarafael/DeskcommCRM/compare/v6.6.7...HEAD
+[6.6.7]: https://github.com/melgarafael/DeskcommCRM/compare/v6.6.6...v6.6.7
 [6.6.6]: https://github.com/melgarafael/DeskcommCRM/compare/v6.6.5...v6.6.6
 [6.6.5]: https://github.com/melgarafael/DeskcommCRM/compare/v6.6.4...v6.6.5
 [6.6.4]: https://github.com/melgarafael/DeskcommCRM/compare/v6.6.3...v6.6.4

@@ -20,7 +20,12 @@ afterEach(() => vi.restoreAllMocks());
  */
 const minutos = (n: number) => n * 60_000;
 
-function bancoDaSessao(linha: { status: string; last_status_change_at: Date; metadata: unknown }) {
+function bancoDaSessao(linha: {
+  status: string;
+  last_status_change_at: Date;
+  metadata: unknown;
+  phone_number?: string | null;
+}) {
   const escritas: Array<{ sql: string; params: unknown[] }> = [];
   const query = vi.fn(async (sql: string, params?: unknown[]) => {
     if (/select cs\.id/i.test(sql)) return { rows: [{ id: "canal-1", ...linha }] };
@@ -141,6 +146,83 @@ describe("sessão presa em STARTING (#4870)", () => {
 
     expect(await reconcileSessions(pool, cfg, createLogger())).toBe(0);
     expect(chamadas.some((u) => u.includes("/stop"))).toBe(false);
+  });
+
+  // ─── 14/12/2026: os dois números ficaram dez horas fora depois do esgotado ───
+  it("⭐ esgotado e avisado: religa de novo depois de 30 minutos, sem perder o esgotado", async () => {
+    const { chamadas } = transporteQueResponde("STARTING");
+    const { pool, escritas } = bancoDaSessao({
+      status: "STARTING",
+      last_status_change_at: new Date(Date.now() - minutos(90)),
+      metadata: {
+        vigia_starting: {
+          tentativas: 3,
+          ultimo_restart_em: new Date(Date.now() - minutos(31)).toISOString(),
+          esgotado: true,
+        },
+      },
+    });
+
+    await reconcileSessions(pool, cfg, createLogger());
+
+    expect(chamadas.some((u) => u.includes("/stop"))).toBe(true);
+    expect(chamadas.some((u) => u.includes("/start"))).toBe(true);
+    const contador = escritas.find((e) => e.sql.includes("jsonb_build_object"));
+    expect(JSON.parse(String(contador!.params[2]))).toMatchObject({ tentativas: 4, esgotado: true });
+  });
+
+  it("⭐ FAILED há 30 minutos é religada (stop e start, nunca logout) e o espelho vai a STARTING", async () => {
+    const { chamadas } = transporteQueResponde("FAILED");
+    const { pool, escritas } = bancoDaSessao({
+      status: "FAILED",
+      last_status_change_at: new Date(Date.now() - minutos(31)),
+      metadata: {},
+      phone_number: "+5527900000000",
+    });
+
+    await reconcileSessions(pool, cfg, createLogger());
+
+    expect(chamadas[1]).toContain("/stop");
+    expect(chamadas[2]).toContain("/start");
+    expect(chamadas.join(" ")).not.toContain("/logout");
+    const contador = escritas.find((e) => e.sql.includes("jsonb_build_object"));
+    expect(JSON.parse(String(contador!.params[2]))).toMatchObject({ tentativas: 1, esgotado: false });
+    const update = escritas.find((e) => /set status = \$2/.test(e.sql));
+    expect(update?.params[1]).toBe("STARTING");
+  });
+
+  it("FAILED depois do esgotado espera os 30 minutos e NÃO limpa o contador", async () => {
+    const { chamadas } = transporteQueResponde("FAILED");
+    const { pool, escritas } = bancoDaSessao({
+      status: "FAILED",
+      last_status_change_at: new Date(Date.now() - minutos(5)),
+      metadata: {
+        vigia_starting: {
+          tentativas: 3,
+          ultimo_restart_em: new Date(Date.now() - minutos(10)).toISOString(),
+          esgotado: true,
+        },
+      },
+      phone_number: "+5527900000000",
+    });
+
+    await reconcileSessions(pool, cfg, createLogger());
+
+    expect(chamadas).toHaveLength(1);
+    expect(escritas.some((e) => e.sql.includes("- $2::text"))).toBe(false);
+  });
+
+  it("FAILED de um QR que nunca foi escaneado não é religada", async () => {
+    const { chamadas } = transporteQueResponde("FAILED");
+    const { pool } = bancoDaSessao({
+      status: "FAILED",
+      last_status_change_at: new Date(Date.now() - minutos(600)),
+      metadata: {},
+      phone_number: null,
+    });
+
+    await reconcileSessions(pool, cfg, createLogger());
+    expect(chamadas).toHaveLength(1);
   });
 
   it("o reconciliador carimba last_status_change_at quando grava o status novo", async () => {
