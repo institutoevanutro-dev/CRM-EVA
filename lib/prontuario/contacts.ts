@@ -41,6 +41,16 @@ export const patchContactSchema = profile.extend({
   expected_updated_at: z.iso.datetime({ offset: true }),
 }).strict();
 
+// Preenche só o vazio: nenhum campo é obrigatório além do paciente, e o nome nem entra.
+export const fillEmptyContactSchema = z.object({
+  source_patient_id: z.uuid(),
+  birthdate: birthdate.optional(),
+  phone_number: phone.nullable().optional(),
+  email: profile.shape.email.nullable().optional(),
+  cpf: profile.shape.cpf.nullable(),
+  address: addressSchema.nullable().optional(),
+}).strict();
+
 export function contactForProntuario(contact: { id: string; name: string | null; display_name: string | null; birthdate: string | null; phone_number: string | null; email: string | null; updated_at: string; cpf_encrypted?:string|null;custom_fields?:Record<string,unknown>|null }) {
   return {
     cpf_available:!!contact.cpf_encrypted,
