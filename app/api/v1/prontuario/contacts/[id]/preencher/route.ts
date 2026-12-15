@@ -3,6 +3,7 @@ import { z } from "zod";
 import { audit } from "@/lib/audit";
 import { ok, fail } from "@/lib/api/wrappers";
 import { checkRateLimit } from "@/lib/ai/dispatcher/rate-limit";
+import { canonicalPhoneBR } from "@/lib/channels/phone-variants";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { authorizeProntuario, fillEmptyContactSchema, parseBody, crmOperationError } from "@/lib/prontuario/contacts";
 
@@ -12,6 +13,7 @@ export const dynamic = "force-dynamic";
  * O Prontuário preenche só os campos VAZIOS do contato vinculado (migration 0467).
  * As regras (vínculo, só o vazio, nome intocado, `em_uso`) moram em
  * `fn_prontuario_fill_empty_contact`; a resposta e a auditoria levam só NOMES de campo.
+ * O celular BR vai na forma canônica, com o nono (`lib/channels/phone-variants.ts`).
  */
 export async function POST(req: Request, context: { params: Promise<{ id: string }> }): Promise<Response> {
   const requestId = randomUUID();
@@ -34,14 +36,15 @@ export async function POST(req: Request, context: { params: Promise<{ id: string
     p_contact: id.data,
     p_token: auth.apiTokenId,
     p_birth: input.birthdate ?? null,
-    p_phone: input.phone_number || null,
+    p_phone: input.phone_number ? canonicalPhoneBR(input.phone_number) : null,
     p_email: input.email || null,
     p_cpf: input.cpf || null,
     p_address: input.address ?? null,
   });
   if (error) return crmOperationError(error.message, error.code, requestId);
   const result = data as { id: string; updated_at: string; preenchidos: string[]; em_uso: string[] };
-  if (result.preenchidos.length > 0) await audit({ action: "prontuario.contact_filled", actorApiTokenId: auth.apiTokenId,
+  // `em_uso` sozinho também audita: é o aviso de ficha duplicada, no Histórico do contato.
+  if (result.preenchidos.length > 0 || result.em_uso.length > 0) await audit({ action: "prontuario.contact_filled", actorApiTokenId: auth.apiTokenId,
     organizationId: auth.organizationId, resourceType: "contact", resourceId: result.id, requestId,
     metadata: { campos: result.preenchidos, em_uso: result.em_uso } });
   return ok({ id: result.id, updated_at: result.updated_at, preenchidos: result.preenchidos, em_uso: result.em_uso }, { requestId });

@@ -8555,7 +8555,7 @@ export const DICIONARIO: Traducoes = {
   "desmarcou uma consulta": { es: "canceló una cita" },
   "enviou um exame ao Prontuário": { es: "envió un examen a la historia clínica" },
   "tentou enviar um exame ao Prontuário, sem sucesso": { es: "intentó enviar un examen a la historia clínica, sin éxito" },
-  "completou pelo Prontuário os dados vazios de um contato": { es: "completó desde la historia clínica los datos vacíos de un contacto" },
+  "enviou dados do Prontuário para os campos vazios de um contato": { es: "envió datos de la historia clínica para los campos vacíos de un contacto" },
   "o Prontuário": { es: "la historia clínica" },
   "duplicou": { es: "duplicó" },
   "encerrou": { es: "cerró" },

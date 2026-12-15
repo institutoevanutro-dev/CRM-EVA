@@ -16,6 +16,8 @@
 --     como na v2) e o endereço, só quando `custom_fields` não tem `endereco` nem
 --     `endereco_estruturado` (via `fn_prontuario_address_merge`);
 --   * NUNCA toca `name`/`display_name`;
+--   * celular BR gravado na forma canônica, COM o nono, e procurado nas duas
+--     grafias (regra de `fn_upsert_wa_contact`, 0198);
 --   * valor que já é de outra ficha da organização (o mesmo predicado de
 --     `uniq_contacts_org_phone`/`_email`/`_cpf`) não entra e volta em `em_uso`:
 --     é ficha duplicada, que se resolve juntando as fichas pela tela;
@@ -33,12 +35,20 @@ declare
   v_contact public.contacts%rowtype;
   v_phone text := nullif(btrim(coalesce(p_phone,'')),'');
   v_email text := nullif(btrim(coalesce(p_email,'')),'');
+  v_phone_alt text; v_digits text := regexp_replace(coalesce(p_phone,''),'\D','','g');
   v_cpf text; v_cpf_hash text;
   v_birth date; v_set_phone text; v_set_email text; v_set_cpf boolean := false; v_fields jsonb;
   v_filled text[] := '{}'; v_in_use text[] := '{}';
 begin
   if not exists(select 1 from public.api_tokens where id=p_token and organization_id=p_org and revoked_at is null and scopes @> '["prontuario:contacts:write"]'::jsonb) then
     raise exception 'prontuario_token_invalid';
+  end if;
+  -- Celular BR: grava COM o nono e procura as duas grafias, a mesma regra de
+  -- `fn_upsert_wa_contact` (0198) e de `lib/channels/phone-variants.ts`.
+  if v_digits ~ '^55[1-9][0-9][6-9][0-9]{7}$' then
+    v_phone_alt:='+'||v_digits; v_phone:='+55'||substring(v_digits from 3 for 2)||'9'||substring(v_digits from 5);
+  elsif v_digits ~ '^55[1-9][0-9]9[6-9][0-9]{7}$' then
+    v_phone:='+'||v_digits; v_phone_alt:='+55'||substring(v_digits from 3 for 2)||substring(v_digits from 6);
   end if;
   v_cpf:=nullif(regexp_replace(coalesce(p_cpf,''),'[.\s-]','','g'),'');
   if v_cpf is not null and (v_cpf !~ '^\d{11}$' or v_cpf ~ '^(.)\1{10}$') then raise exception 'prontuario_input_invalid'; end if;
@@ -54,7 +64,7 @@ begin
     v_birth:=p_birth; v_filled:=v_filled||'birthdate'::text;
   end if;
   if v_contact.phone_number is null and v_phone is not null then
-    if exists(select 1 from public.contacts where organization_id=p_org and id<>p_contact and is_merged_into is null and phone_number=v_phone)
+    if exists(select 1 from public.contacts where organization_id=p_org and id<>p_contact and is_merged_into is null and phone_number in (v_phone,v_phone_alt))
     then v_in_use:=v_in_use||'phone_number'::text; else v_set_phone:=v_phone; v_filled:=v_filled||'phone_number'::text; end if;
   end if;
   if v_contact.email is null and v_email is not null then

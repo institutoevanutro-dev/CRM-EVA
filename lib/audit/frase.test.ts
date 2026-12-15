@@ -42,8 +42,8 @@ describe("fraseDaAcao", () => {
     expect(fraseDaAcao("contact.viewed")).toEqual({ verbo: "abriu a ficha de um contato" });
     expect(fraseDaAcao("auth.login_success")).toEqual({ verbo: "entrou no sistema" });
     expect(fraseDaAcao("prontuario.exam_sent")).toEqual({ verbo: "enviou um exame ao Prontuário" });
-    expect(fraseDaAcao("prontuario.contact_filled")).toEqual({ verbo: "completou pelo Prontuário os dados vazios de um contato" });
-    expect(DICIONARIO["completou pelo Prontuário os dados vazios de um contato"]?.es).toBeTruthy();
+    expect(fraseDaAcao("prontuario.contact_filled")).toEqual({ verbo: "enviou dados do Prontuário para os campos vazios de um contato" });
+    expect(DICIONARIO["enviou dados do Prontuário para os campos vazios de um contato"]?.es).toBeTruthy();
   });
 
   it("sem tradução segura devolve null (a tela mostra o código)", () => {

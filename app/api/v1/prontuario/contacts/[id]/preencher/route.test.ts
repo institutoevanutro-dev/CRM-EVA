@@ -49,14 +49,32 @@ describe("POST /api/v1/prontuario/contacts/{id}/preencher", () => {
       resourceId: CONTACT, metadata: { campos: ["birthdate", "cpf"], em_uso: ["phone_number"] } }));
   });
 
-  it("nada a preencher não audita; campos ausentes viram nulo", async () => {
-    mocked.rpc.mockResolvedValueOnce({ data: { id: CONTACT, updated_at: UPDATED, preenchidos: [], em_uso: ["email"] }, error: null });
+  it("nada a preencher nem em uso não audita; campos ausentes viram nulo", async () => {
+    mocked.rpc.mockResolvedValueOnce({ data: { id: CONTACT, updated_at: UPDATED, preenchidos: [], em_uso: [] }, error: null });
     const { POST } = await import("./route");
     const r = await POST(request({ source_patient_id: PATIENT }), params);
     expect(r.status).toBe(200);
     expect(mocked.rpc).toHaveBeenCalledWith("fn_prontuario_fill_empty_contact", expect.objectContaining({
       p_birth: null, p_phone: null, p_email: null, p_cpf: null, p_address: null }));
     expect(mocked.audit).not.toHaveBeenCalled();
+  });
+
+  // Revisão do #765 (I2): o valor que é de outra ficha não entra, e o aviso de
+  // ficha duplicada precisa ficar no Histórico do contato, só com nomes.
+  it("só em_uso também audita, com campos vazio", async () => {
+    mocked.rpc.mockResolvedValueOnce({ data: { id: CONTACT, updated_at: UPDATED, preenchidos: [], em_uso: ["email", "cpf"] }, error: null });
+    const { POST } = await import("./route");
+    expect((await POST(request(body), params)).status).toBe(200);
+    expect(mocked.audit).toHaveBeenCalledTimes(1);
+    expect(mocked.audit).toHaveBeenCalledWith(expect.objectContaining({ action: "prontuario.contact_filled",
+      resourceType: "contact", resourceId: CONTACT, metadata: { campos: [], em_uso: ["email", "cpf"] } }));
+  });
+
+  // Revisão do #765 (I1): o celular BR chega ao banco na forma canônica, com o nono.
+  it("celular sem o nono chega à RPC com o nono", async () => {
+    const { POST } = await import("./route");
+    expect((await POST(request({ source_patient_id: PATIENT, phone_number: "+552799990000" }), params)).status).toBe(200);
+    expect(mocked.rpc).toHaveBeenCalledWith("fn_prontuario_fill_empty_contact", expect.objectContaining({ p_phone: "+5527999990000" }));
   });
 
   it("422 para entrada fora do contrato, sem chegar ao banco", async () => {

@@ -140,3 +140,67 @@ describe("o Prontuário preenche só o vazio do contato (0467)", () => {
     expect(lastLine(sql(`select has_function_privilege('service_role','${assinatura}','EXECUTE');`))).toBe("t");
   });
 });
+
+// Revisão do #765 (I1 e B9). O celular BR é a mesma pessoa com e sem o nono
+// dígito (`lib/channels/phone-variants.ts`, migration 0198): a ficha que já tem
+// uma grafia tem de aparecer em `em_uso` para a outra, e o que entra é gravado
+// na forma canônica, com o nono.
+const NONO_A = "04670000-0000-4000-8000-000000000030";
+const NONO_B = "04670000-0000-4000-8000-000000000031";
+const TITULAR_COM = "04670000-0000-4000-8000-000000000032";
+const TITULAR_SEM = "04670000-0000-4000-8000-000000000033";
+const FUNDIDO = "04670000-0000-4000-8000-000000000034";
+const ESTRUTURADO = "04670000-0000-4000-8000-000000000035";
+const P_NONO_A = "04670000-0000-4000-8000-000000000040";
+const P_NONO_B = "04670000-0000-4000-8000-000000000041";
+const P_FUNDIDO = "04670000-0000-4000-8000-000000000042";
+const P_ESTRUTURADO = "04670000-0000-4000-8000-000000000043";
+
+describe("nono dígito, contato fundido e endereço só estruturado (revisão do #765)", () => {
+  beforeAll(() => {
+    sql(`
+      insert into public.contacts(id,organization_id,name) values
+        ('${NONO_A}','${ORG}','Paciente Nono A'),('${NONO_B}','${ORG}','Paciente Nono B'),('${FUNDIDO}','${ORG}','Paciente Fundido');
+      insert into public.contacts(id,organization_id,name,phone_number) values
+        ('${TITULAR_COM}','${ORG}','Titular com o nono','+5527999990000'),
+        ('${TITULAR_SEM}','${ORG}','Titular sem o nono','+553188887777');
+      insert into public.contacts(id,organization_id,name,custom_fields) values
+        ('${ESTRUTURADO}','${ORG}','Paciente Estruturado','{"endereco_estruturado":{"logradouro":"Rua Só Estruturada"}}');
+      insert into public.prontuario_contact_links(organization_id,source_patient_id,contact_id,linked_by_api_token_id) values
+        ('${ORG}','${P_NONO_A}','${NONO_A}','${TOKEN}'),('${ORG}','${P_NONO_B}','${NONO_B}','${TOKEN}'),
+        ('${ORG}','${P_FUNDIDO}','${FUNDIDO}','${TOKEN}'),('${ORG}','${P_ESTRUTURADO}','${ESTRUTURADO}','${TOKEN}');
+    `);
+  });
+
+  it("sem o nono contra a ficha que já tem o número com o nono: em_uso", () => {
+    const r = json(preencher({ patient: P_NONO_A, contact: NONO_A, phone: "+552799990000" }));
+    expect(r).toMatchObject({ preenchidos: [], em_uso: ["phone_number"] });
+    expect(ficha(NONO_A).phone).toBeNull();
+  });
+
+  it("com o nono contra a ficha antiga gravada sem o nono: em_uso", () => {
+    const r = json(preencher({ patient: P_NONO_B, contact: NONO_B, phone: "+5531988887777" }));
+    expect(r).toMatchObject({ preenchidos: [], em_uso: ["phone_number"] });
+    expect(ficha(NONO_B).phone).toBeNull();
+  });
+
+  it("celular que chega sem o nono é gravado na forma canônica, com o nono", () => {
+    const r = json(preencher({ patient: P_NONO_A, contact: NONO_A, phone: "+552798880000" }));
+    expect(r).toMatchObject({ preenchidos: ["phone_number"], em_uso: [] });
+    expect(ficha(NONO_A).phone).toBe("+5527998880000");
+  });
+
+  it("contato fundido não é alcançado", () => {
+    sql(`update public.contacts set is_merged_into='${VAZIO}', merged_at=now() where id='${FUNDIDO}';`);
+    expect(() => sql(preencher({ patient: P_FUNDIDO, contact: FUNDIDO, birth: "1990-01-01" })))
+      .toThrow(/prontuario_(link|contact)_unavailable/);
+    expect(ficha(FUNDIDO).birth).toBeNull();
+  });
+
+  it("endereço só estruturado conta como endereço que já existe", () => {
+    const antes = ficha(ESTRUTURADO);
+    const r = json(preencher({ patient: P_ESTRUTURADO, contact: ESTRUTURADO, address: endereco }));
+    expect(r).toMatchObject({ preenchidos: [], em_uso: [] });
+    expect(ficha(ESTRUTURADO).fields).toEqual(antes.fields);
+  });
+});
