@@ -8,6 +8,19 @@ Se você roda o DeskcommCRM numa VPS, **leia a seção da versão para a qual es
 
 ## [Não lançado]
 
+## [6.7.0] — 2026-12-15
+
+### Adicionado
+
+- **O Prontuário completa os dados vazios do contato vinculado** Quando uma ficha do Prontuário está ligada a um contato do CRM, o Prontuário
+  pode preencher o que está vazio no contato: nascimento, telefone, e-mail, CPF e
+  endereço. Nada que já está no CRM é trocado, e o nome nunca muda. Se o telefone,
+  o e-mail ou o CPF já é de outra ficha da clínica, ele não entra: são fichas
+  duplicadas, para juntar em Contatos. O celular entra sempre com o nono dígito.
+  O Histórico de alterações registra, com o contato como alvo, quais campos
+  entraram e quais ficaram de fora por já serem de outra ficha, sem os valores.
+  Por enquanto isso não aparece na Central de avisos.
+
 ## [6.6.7] — 2026-12-15
 
 ### Corrigido
@@ -11155,7 +11168,8 @@ Primeira versão marcada do DeskcommCRM. O projeto vinha sendo desenvolvido publ
 
 - **Node 22 é obrigatório para desenvolvimento.** A suíte de invariantes instancia o cliente do Supabase, que exige o `WebSocket` global — nativo apenas a partir do Node 22. Isso não afeta quem apenas hospeda: a VPS roda a imagem pronta.
 
-[Não lançado]: https://github.com/melgarafael/DeskcommCRM/compare/v6.6.7...HEAD
+[Não lançado]: https://github.com/melgarafael/DeskcommCRM/compare/v6.7.0...HEAD
+[6.7.0]: https://github.com/melgarafael/DeskcommCRM/compare/v6.6.7...v6.7.0
 [6.6.7]: https://github.com/melgarafael/DeskcommCRM/compare/v6.6.6...v6.6.7
 [6.6.6]: https://github.com/melgarafael/DeskcommCRM/compare/v6.6.5...v6.6.6
 [6.6.5]: https://github.com/melgarafael/DeskcommCRM/compare/v6.6.4...v6.6.5
