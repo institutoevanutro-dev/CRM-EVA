@@ -10,7 +10,7 @@ import { FUSO_PADRAO } from "@/lib/tempo/fusos";
 import { NO_REPLY_BRANCH_ID, REPEAT_BODY_BRANCH_ID, REPEAT_DONE_BRANCH_ID, nodeBranches } from "./graph-schema";
 import type { AppointmentAnchor, FlowEdge, FlowNode, ReplySaveTo } from "./graph-schema";
 import { parseReplyCount } from "./parse-count";
-import { clampEspera, esperaPlanejadaDe, type EsperaAdaptativa } from "./timing-plan";
+import { clampEspera, esperaAteOHorario, esperaPlanejadaDe, type EsperaAdaptativa } from "./timing-plan";
 import { fraseDeConfirmacao } from "./vocabulario";
 
 export type EnrollmentStatus =
@@ -717,8 +717,8 @@ export function processNode(input: {
   waitElapsed?: boolean;
   /** Instante da âncora (criação da reserva ou início da consulta), lido da agenda somente para espera ancorada. */
   appointmentAnchorAt?: string | null;
-  /** Fuso da organização, já validado. Só a âncora `appointment_day` lê. */
-  appointmentTimezone?: string;
+  /** Fuso da organização, já validado. Lido pela âncora `appointment_day` e pela espera adaptativa com hora do dia. */
+  fuso?: string;
   wokeEarly?: boolean;
   /** wait: o wake da 1ª passada é continuação do que a inscrição acabou de classificar
    *  (`inboundEContinuacaoDaClassificacao`); ausente = não é (corta, como antes). */
@@ -835,7 +835,7 @@ export function processNode(input: {
       // nele. Quem quiser que a resposta encerre o fluxo usa `cancel_on_reply`.
       if (node.config.mode === "fixed" && node.config.anchor && (wokeEarly || waitElapsed)) {
         const alvo = input.appointmentAnchorAt
-          ? fimDaEsperaAncorada(node.config.anchor, new Date(input.appointmentAnchorAt), node.config.duration_ms, input.appointmentTimezone)
+          ? fimDaEsperaAncorada(node.config.anchor, new Date(input.appointmentAnchorAt), node.config.duration_ms, input.fuso)
           : NaN;
         if (Number.isFinite(alvo) && clock().getTime() < alvo) {
           return { kind: "wait", next_eval_at: new Date(alvo) };
@@ -874,18 +874,22 @@ export function processNode(input: {
         // prenderia o lead muito além do que o operador configurou na tela, e
         // ninguém veria. Custa uma comparação por espera.
         const planejada = node.config.mode === "smart" ? esperaPlanejadaDe(enrollment.timing_plan, node.id) : null;
+        // Plano com hora do dia: a duração é calculada AGORA, quando a espera
+        // começa — o planejador, no acionamento, não sabia este instante.
         const durationMs =
           node.config.mode === "fixed"
             ? node.config.duration_ms
             : planejada === null
               ? node.config.max_ms
-              : clampEspera(planejada.escolhido_ms, node.config.min_ms, node.config.max_ms).escolhido_ms;
+              : planejada.horarios
+                ? esperaAteOHorario(planejada.horarios, clock(), node.config.min_ms, node.config.max_ms, input.fuso ?? FUSO_PADRAO)
+                : clampEspera(planejada.escolhido_ms, node.config.min_ms, node.config.max_ms).escolhido_ms;
         if (node.config.mode === "fixed" && node.config.anchor) {
           const anchorAt = input.appointmentAnchorAt ? new Date(input.appointmentAnchorAt) : null;
           if (!enrollment.appointment_id || !anchorAt || !Number.isFinite(anchorAt.getTime())) {
             return { kind: "fail", error: `${node.config.anchor} unavailable for anchored wait` };
           }
-          const alvo = fimDaEsperaAncorada(node.config.anchor, anchorAt, durationMs, input.appointmentTimezone);
+          const alvo = fimDaEsperaAncorada(node.config.anchor, anchorAt, durationMs, input.fuso);
           return { kind: "wait", next_eval_at: new Date(Math.max(clock().getTime(), alvo)) };
         }
         return { kind: "wait", next_eval_at: new Date(clock().getTime() + durationMs) };

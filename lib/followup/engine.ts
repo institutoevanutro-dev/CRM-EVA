@@ -161,7 +161,7 @@ export interface AdminClient {
   countFutureAppointments?(orgId: string, contactId: string): Promise<number>;
   /** Só exigido por uma espera fixa ancorada no compromisso. */
   loadAppointmentAnchor?(orgId: string, appointmentId: string, contactId: string, anchor: AppointmentAnchor): Promise<string | null>;
-  /** `organizations.timezone` cru. Só exigido pela âncora `appointment_day`; ausente/inválido cai em `FUSO_PADRAO`. */
+  /** `organizations.timezone` cru. Lido pela âncora `appointment_day` e pela espera adaptativa; ausente/inválido cai em `FUSO_PADRAO`. */
   loadOrgTimezone?(orgId: string): Promise<string | null>;
   /**
    * Passo de envio com "Enviar pelo número": a conversa do contato NESSE número
@@ -902,7 +902,7 @@ async function processEnrollment(
       ? await db.loadAppointmentAnchor(enrollment.organization_id, enrollment.appointment_id, enrollment.contact_id, node.config.anchor)
       : null
     : undefined;
-  const appointmentTimezone = node.type === "wait" && node.config.mode === "fixed" && node.config.anchor === "appointment_day"
+  const fuso = node.type === "wait" && (node.config.mode === "smart" || node.config.anchor === "appointment_day")
     ? fusoUtilizavel(await db.loadOrgTimezone?.(enrollment.organization_id))
     : undefined;
 
@@ -914,7 +914,7 @@ async function processEnrollment(
     clock,
     waitElapsed,
     appointmentAnchorAt,
-    appointmentTimezone,
+    fuso,
     wokeEarly,
     continuacaoDaClassificacao,
     lastInboundBody,

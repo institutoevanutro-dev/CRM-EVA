@@ -42,6 +42,19 @@ describe('parsePlanoDeEsperas', () => {
     ]);
   });
 
+  it('lê "horarios" HH:MM e descarta o que não é hora do dia', () => {
+    const text =
+      '{"esperas": [{"node_id": "w1", "aguardar_ms": 3900000, "motivo": "meio-dia", "horarios": ["12:00", " 19:30 ", "12:00", "24:00", "meio-dia", 7]}]}';
+    expect(parsePlanoDeEsperas(text, doFluxo)).toEqual([
+      { node_id: 'w1', aguardar_ms: 3_900_000, motivo: 'meio-dia', horarios: ['12:00', '19:30'] },
+    ]);
+  });
+
+  it('sem nenhuma hora válida a espera fica só com a duração', () => {
+    const text = '{"esperas": [{"node_id": "w1", "aguardar_ms": 900000, "motivo": "x", "horarios": ["25:00"]}]}';
+    expect(parsePlanoDeEsperas(text, doFluxo)).toEqual([{ node_id: 'w1', aguardar_ms: 900_000, motivo: 'x' }]);
+  });
+
   it('tolera prosa/cerca de código em volta do JSON', () => {
     const text = 'Claro:\n```json\n{"esperas": [{"node_id": "w2", "aguardar_ms": 3600000, "motivo": "ok"}]}\n```';
     expect(parsePlanoDeEsperas(text, doFluxo)).toEqual([{ node_id: 'w2', aguardar_ms: 3_600_000, motivo: 'ok' }]);
