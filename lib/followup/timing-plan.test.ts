@@ -171,6 +171,13 @@ describe("esperaAteOHorario — a hora do dia vira duração quando a espera COM
     expect(esperaAteOHorario(["12:00"], new Date("2026-12-11T22:30:00.000Z"), 6 * H, 30 * H, SP)).toBe(16.5 * H);
   });
 
+  // "horarios" não tem dia: com mínimo curto, a próxima 19:00 é a de HOJE. Por
+  // isso o pedido ao planejador não usa "no dia seguinte às 19h" como exemplo.
+  it("sem mínimo que empurre, a hora é a próxima ocorrência, no mesmo dia", () => {
+    const dezHoras = new Date("2026-12-11T13:00:00.000Z"); // 10:00
+    expect(esperaAteOHorario(["19:00"], dezHoras, 1 * H, 30 * H, SP)).toBe(9 * H);
+  });
+
   // Às 22:00 em São Paulo já é o dia seguinte em UTC: contar o dia pelo UTC
   // pularia as 23:00 de hoje e esperaria até as 23:00 de amanhã.
   it("conta o dia no fuso da organização, não em UTC", () => {
