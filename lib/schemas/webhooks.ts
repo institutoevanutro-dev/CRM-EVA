@@ -150,6 +150,10 @@ export const actionSchema = z.discriminatedUnion("type", [
     }),
   }),
   z.object({ type: z.literal("assign_owner"), config: z.object({ user_id: z.string().uuid() }) }),
+  // "Sempre atendimento humano" no contato (ai_opt_out + force_human): a IA para
+  // de responder a pessoa. Sem configuração: a regra só liga, quem desliga é a
+  // ficha do contato (lib/automation/actions/set-always-human.ts).
+  z.object({ type: z.literal("set_always_human"), config: z.object({}).default({}) }),
   z.object({
     type: z.literal("send_ai_message"),
     config: z.object({
