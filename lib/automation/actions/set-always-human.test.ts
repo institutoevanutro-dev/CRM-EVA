@@ -114,10 +114,14 @@ describe("set_always_human", () => {
     expect(auditado).toHaveLength(0);
   });
 
-  it("já marcado: nada muda e nada é auditado", async () => {
+  it("já marcado: é sucesso (o motor conta pulo como falha), sem gravar auditoria", async () => {
     const { admin } = banco({ data: null, error: null });
     const r = await acao().execute(ctx(admin, { contact: { id: "contato-1" } }), {});
-    expect(r).toMatchObject({ status: "skipped", detail: { reason: "already_set" } });
+    expect(r).toEqual({
+      type: "set_always_human",
+      status: "success",
+      detail: { contact_id: "contato-1", ja_estava: true },
+    });
     expect(auditado).toHaveLength(0);
   });
 

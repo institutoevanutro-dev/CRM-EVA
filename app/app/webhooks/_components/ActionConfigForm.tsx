@@ -567,7 +567,7 @@ function SetAlwaysHumanForm() {
   const t = useT();
   return (
     <p className="text-xs text-muted-foreground">
-      {t("A IA para de responder este contato e não volta sozinha, nem por follow-up. Só a equipe atende. Para devolver à IA, tire a marca de sempre atendimento humano na ficha do contato e clique em Devolver ao automático na conversa.")}
+      {t("A IA para de responder este contato e não volta sozinha. Os follow-ups de texto fixo, modelo e mídia continuam saindo; só os passos escritos pela IA são pulados. Para devolver à IA, tire a marca de sempre atendimento humano na ficha do contato e clique em Devolver ao automático na conversa.")}
     </p>
   );
 }

@@ -5,10 +5,12 @@
  * É o gesto do botão da ficha do contato
  * (`app/api/v1/contacts/[id]/always-human/route.ts`) feito por uma regra: a IA
  * para de responder aquela pessoa por todas as guardas que já leem a trava (o
- * `stopGate` do turno e o `runBeforeSend` releem `force_human` do banco), e os
- * follow-ups param junto (`lib/followup/bloqueios-obrigatorios.ts`). Caso de uso
- * medido: quem escreve sobre um assunto que a equipe atende fora da IA (ex.:
- * "mentoria") sai da IA na própria mensagem, com a etiqueta da mesma regra.
+ * `stopGate` do turno e o `runBeforeSend` releem `force_human` do banco), e o
+ * passo de IA dos follow-ups é pulado. Os passos de texto fixo, modelo e mídia
+ * CONTINUAM saindo: `force_human` cala só a IA, por decisão do dono
+ * (`lib/followup/bloqueios-obrigatorios.ts`). Caso de uso medido: quem escreve
+ * sobre um assunto que a equipe atende fora da IA (ex.: "mentoria") sai da IA
+ * na própria mensagem, com a etiqueta da mesma regra.
  *
  * Chega antes da resposta: no `message.received`, a ingestão drena o pipeline de
  * eventos (este motor incluso) ANTES de pedir o despacho do agente
@@ -32,7 +34,10 @@ async function execute(ctx: ActionCtx): Promise<ActionResultDetail> {
   if (!contatoId) return { type: TIPO, status: "skipped", detail: { reason: "no_contact" } };
 
   // O filtro pelo estado oposto faz o update ser a própria checagem: já marcado
-  // (ou anonimizado, ou de outra organização) não grava nem audita.
+  // não grava nem audita. E é SUCESSO, como o `add_tag` sem etiqueta nova: o
+  // motor conta `skipped` como falha (`engine.ts`), e a regra que roda em toda
+  // mensagem apareceria "Parcial" a partir da segunda. (Anonimizado também cai
+  // aqui: a IA não fala com contato anonimizado, então o efeito pedido vale.)
   const { data, error } = await ctx.admin
     .from("contacts")
     .update({ ai_opt_out: true, force_human: true })
@@ -43,7 +48,7 @@ async function execute(ctx: ActionCtx): Promise<ActionResultDetail> {
     .select("id")
     .maybeSingle();
   if (error) return { type: TIPO, status: "failed", error: error.message };
-  if (!data) return { type: TIPO, status: "skipped", detail: { reason: "already_set", contact_id: contatoId } };
+  if (!data) return { type: TIPO, status: "success", detail: { contact_id: contatoId, ja_estava: true } };
 
   await audit({
     action: "contact.always_human_set",
