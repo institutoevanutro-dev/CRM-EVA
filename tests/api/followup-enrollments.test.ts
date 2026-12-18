@@ -84,7 +84,8 @@ function makeDb(
     }
 
     function execute(): { data: Row[] | null; error: { code?: string; message: string } | null } {
-      const tableRows = tables[table]!;
+      // `crm_leads` só é lido (negócio em etapa de perda): vazio aqui.
+      const tableRows = tables[table] ?? [];
       if (mode === "select") {
         let list = tableRows.filter(matches);
         if (orderCol) {
@@ -135,6 +136,12 @@ function makeDb(
       },
       eq(col: string, val: unknown) {
         filters.push([col, val]);
+        return b;
+      },
+      in() {
+        return b;
+      },
+      neq() {
         return b;
       },
       order(col: string, opts?: { ascending?: boolean }) {
