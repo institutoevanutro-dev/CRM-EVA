@@ -8,6 +8,25 @@ Se você roda o DeskcommCRM numa VPS, **leia a seção da versão para a qual es
 
 ## [Não lançado]
 
+## [6.8.0] — 2026-12-18
+
+### Adicionado
+
+- **A automação pode tirar o contato da IA** Nova ação nas Automações, "Tirar da IA (sempre atendimento humano)": marca o contato como sempre atendimento humano, o mesmo botão da ficha do contato. A IA para de responder aquela pessoa e os passos de follow-up escritos pela IA são pulados; os de texto fixo, modelo e mídia continuam saindo. Com o gatilho "Quando chegar mensagem no WhatsApp" e a condição "Texto da mensagem contém", quem escreve sobre um assunto que a equipe atende sai da IA na própria mensagem. A ação não avisa a pessoa nem a equipe: para responder na hora, ponha na mesma regra uma mensagem fixa. Só liga: para devolver à IA, tire a marca na ficha do contato e clique em Devolver ao automático.
+
+### Corrigido
+
+- **O follow-up com espera adaptativa sai na hora do dia que a orientação pede** Quando a orientação de uma espera adaptativa pedia uma hora do dia ("no dia
+  seguinte, entre 11h e 13h"), o agente calculava a espera a partir do momento em
+  que a pessoa entrava no fluxo, e não de quando a espera de fato começava. Com
+  esperas fixas e envios adiados pela janela de horário no meio, a sequência
+  inteira escorregava: passos planejados para o meio-dia e o fim da tarde saíam às
+  7h, 10h30 e 14h, e uma sequência de três dias virava quatro ou cinco. Agora o
+  agente indica a hora do dia, e o sistema calcula quanto esperar no momento em que
+  a espera começa, no fuso da organização, sempre dentro do mínimo e do máximo da
+  espera. O dossiê do follow-up mostra "até 12:00 ou 19:30" nessas esperas. Vale
+  para os follow-ups que começarem depois da atualização.
+
 ## [6.7.0] — 2026-12-15
 
 ### Adicionado
@@ -11168,7 +11187,8 @@ Primeira versão marcada do DeskcommCRM. O projeto vinha sendo desenvolvido publ
 
 - **Node 22 é obrigatório para desenvolvimento.** A suíte de invariantes instancia o cliente do Supabase, que exige o `WebSocket` global — nativo apenas a partir do Node 22. Isso não afeta quem apenas hospeda: a VPS roda a imagem pronta.
 
-[Não lançado]: https://github.com/melgarafael/DeskcommCRM/compare/v6.7.0...HEAD
+[Não lançado]: https://github.com/melgarafael/DeskcommCRM/compare/v6.8.0...HEAD
+[6.8.0]: https://github.com/melgarafael/DeskcommCRM/compare/v6.7.0...v6.8.0
 [6.7.0]: https://github.com/melgarafael/DeskcommCRM/compare/v6.6.7...v6.7.0
 [6.6.7]: https://github.com/melgarafael/DeskcommCRM/compare/v6.6.6...v6.6.7
 [6.6.6]: https://github.com/melgarafael/DeskcommCRM/compare/v6.6.5...v6.6.6
