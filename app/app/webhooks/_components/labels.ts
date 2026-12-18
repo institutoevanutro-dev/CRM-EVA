@@ -12,6 +12,7 @@ export type ActionType =
   | "send_ai_message"
   | "add_tag"
   | "assign_owner"
+  | "set_always_human"
   | "call_webhook"
   | "start_message_flow";
 
@@ -46,6 +47,7 @@ export const ACTION_LABELS: Record<ActionType, string> = {
   send_ai_message: "Mensagem escrita pela IA",
   add_tag: "Adicionar tag",
   assign_owner: "Atribuir a um atendente",
+  set_always_human: "Tirar da IA (sempre atendimento humano)",
   call_webhook: "Avisar outro sistema (webhook)",
   start_message_flow: "Iniciar fluxo de mensagem",
 };

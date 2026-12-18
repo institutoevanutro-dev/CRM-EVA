@@ -4588,6 +4588,10 @@ export const DICIONARIO: Traducoes = {
   "Enviar mensagem no WhatsApp": { es: "Enviar mensaje por WhatsApp" },
   "Adicionar tag": { es: "Agregar etiqueta" },
   "Atribuir a um atendente": { es: "Asignar a un agente" },
+  "Tirar da IA (sempre atendimento humano)": { es: "Sacar de la IA (siempre atención humana)" },
+  "A IA para de responder este contato e não volta sozinha. Os follow-ups de texto fixo, modelo e mídia continuam saindo; só os passos escritos pela IA são pulados. Para devolver à IA, tire a marca de sempre atendimento humano na ficha do contato e clique em Devolver ao automático na conversa.": {
+    es: "La IA deja de responder a este contacto y no vuelve sola. Los seguimientos de texto fijo, plantilla y medios siguen saliendo; solo se omiten los pasos escritos por la IA. Para devolverlo a la IA, quita la marca de siempre atención humana en la ficha del contacto y haz clic en Devolver al automático en la conversación.",
+  },
   "Avisar outro sistema (webhook)": { es: "Avisar a otro sistema (webhook)" },
   "Esse lead entrou sem contato vinculado, então não havia para quem escrever.": {
     es: "Ese lead entró sin contacto vinculado, así que no había a quién escribirle.",
