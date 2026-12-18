@@ -546,7 +546,11 @@ export async function GET(req: NextRequest, ctx: RouteCtx): Promise<Response> {
         .eq("pipeline_id", pipelineId)
         .neq("status", "archived")
         .or(recorte)
-        .order("position_in_stage")
+        // Mesma data do "há X dias" do card (`dataDoCartao`): mais recente
+        // primeiro, e o teto corta os mais antigos. O quadro reordena com
+        // `ordenaPorDataDoCartao`; `id` segue desempatando a paginação.
+        .order("last_activity_at", { ascending: false, nullsFirst: false })
+        .order("created_at", { ascending: false })
         .order("id")
         .range(inicio, fim);
       return { data: (data ?? []) as Lead[], error, count: count ?? null };
@@ -563,7 +567,7 @@ export async function GET(req: NextRequest, ctx: RouteCtx): Promise<Response> {
   if (stagesErr) return fail("internal_error", stagesErr.message, 500, { requestId });
   if (negocios.erro) return fail("internal_error", negocios.erro, 500, { requestId });
   if (negocios.truncado) {
-    logger.warn("[quadro] funil com mais negócios do que o quadro lê; os de maior posição ficaram de fora", {
+    logger.warn("[quadro] funil com mais negócios do que o quadro lê; os mais antigos ficaram de fora", {
       pipeline_id: pipelineId,
       lidos: negocios.linhas.length,
     });

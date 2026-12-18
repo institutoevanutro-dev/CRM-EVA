@@ -385,17 +385,10 @@ describe("soltar com o filtro ligado não empata a posição com o card escondid
     );
   });
 
-  it("reordenando na mesma etapa até o fim: grava 2500, não a 3000 do card C escondido", async () => {
-    // Visíveis A(1000) e B(2000), escondido C(3000). Arrastar A para baixo do B
-    // dava midpoint(2000, null) = 3000 — a posição do C.
-    const funil = funilInteiro([
-      card(A_VISIVEL, "s-1", 1000, ["quente"]),
-      card(OCULTO_B, "s-1", 2000),
-      card(OCULTO_C, "s-1", 3000),
-    ]);
-    const visiveis = [card(A_VISIVEL, "s-1", 1000, ["quente"]), card(OCULTO_B, "s-1", 2000)];
+  it("soltar na mesma etapa não grava nada: a coluna é ordenada por data, não por posição", async () => {
+    const leads = [card(A_VISIVEL, "s-1", 1000), card(OCULTO_B, "s-1", 2000)];
     post.mockResolvedValue({ data: {} });
-    await montarComFiltro(funil, visiveis);
+    await montarComFiltro(funilInteiro(leads), leads);
 
     await arrastarPara({
       draggableId: A_VISIVEL,
@@ -406,8 +399,7 @@ describe("soltar com o filtro ligado não empata a posição com o card escondid
       mode: "FLUID",
     });
 
-    nenhumEmpateNaEtapa(funil, "s-1", posicaoGravada());
-    expect(posicaoGravada()).toBe(2500);
+    expect(post).not.toHaveBeenCalled();
   });
 
   it("sem nenhum card escondido a posição é a de sempre (o controle que não pode mudar)", async () => {
