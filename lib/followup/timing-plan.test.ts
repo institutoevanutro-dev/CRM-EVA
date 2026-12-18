@@ -3,6 +3,7 @@ import { describe, it, expect } from "vitest";
 import {
   clampEspera,
   coletarEsperasAdaptativas,
+  esperaAteOHorario,
   esperaPlanejadaDe,
   montarTimingPlan,
 } from "./timing-plan";
@@ -145,5 +146,71 @@ describe("esperaPlanejadaDe", () => {
     expect(esperaPlanejadaDe("nem é objeto", "w1")).toBeNull();
     expect(esperaPlanejadaDe({ esperas: { w1: { escolhido_ms: "muito tempo" } } }, "w1")).toBeNull();
     expect(esperaPlanejadaDe(42, "w1")).toBeNull();
+  });
+});
+
+describe("esperaAteOHorario — a hora do dia vira duração quando a espera COMEÇA", () => {
+  const SP = "America/Sao_Paulo";
+  const H = 3_600_000;
+
+  // O caso medido numa clínica (dez/2026): o F2 saiu às 07:00 (adiado pela
+  // janela) e o plano, decidido na véspera, mandava esperar 1h05 contando do
+  // acionamento — o F3 saiu às 08:08. Com a hora do dia, sai ao meio-dia.
+  it("F3 'no mesmo dia, 11h30–12h30 ou 19h–20h' depois de um F2 às 07:00 sai às 12:00", () => {
+    const f2 = new Date("2026-12-11T10:00:00.000Z"); // 07:00 em São Paulo
+    expect(esperaAteOHorario(["12:00", "19:30"], f2, 1 * H, 12 * H, SP)).toBe(5 * H);
+  });
+
+  it("o mínimo do nó empurra para o horário seguinte: F2 às 14:00 → F3 às 19:30", () => {
+    const f2 = new Date("2026-12-11T17:00:00.000Z"); // 14:00
+    expect(esperaAteOHorario(["12:00", "19:30"], f2, 1 * H, 12 * H, SP)).toBe(5.5 * H);
+  });
+
+  it("F4 'no dia seguinte, ~12h' sai às 12:00 do dia seguinte, venha o F3 ao meio-dia ou à noite", () => {
+    expect(esperaAteOHorario(["12:00"], new Date("2026-12-11T15:00:00.000Z"), 6 * H, 30 * H, SP)).toBe(24 * H);
+    expect(esperaAteOHorario(["12:00"], new Date("2026-12-11T22:30:00.000Z"), 6 * H, 30 * H, SP)).toBe(16.5 * H);
+  });
+
+  // "horarios" não tem dia: com mínimo curto, a próxima 19:00 é a de HOJE. Por
+  // isso o pedido ao planejador não usa "no dia seguinte às 19h" como exemplo.
+  it("sem mínimo que empurre, a hora é a próxima ocorrência, no mesmo dia", () => {
+    const dezHoras = new Date("2026-12-11T13:00:00.000Z"); // 10:00
+    expect(esperaAteOHorario(["19:00"], dezHoras, 1 * H, 30 * H, SP)).toBe(9 * H);
+  });
+
+  // Às 22:00 em São Paulo já é o dia seguinte em UTC: contar o dia pelo UTC
+  // pularia as 23:00 de hoje e esperaria até as 23:00 de amanhã.
+  it("conta o dia no fuso da organização, não em UTC", () => {
+    const noite = new Date("2026-12-11T01:00:00.000Z"); // 10/12 22:00 em São Paulo
+    expect(esperaAteOHorario(["23:00"], noite, 0.5 * H, 30 * H, SP)).toBe(1 * H);
+  });
+
+  it("quem decide o intervalo continua sendo o nó: horário além do máximo é grampeado", () => {
+    const f2 = new Date("2026-12-11T23:08:00.000Z"); // 20:08 — o próximo 12:00 está a 15h52
+    expect(esperaAteOHorario(["12:00", "19:30"], f2, 1 * H, 12 * H, SP)).toBe(12 * H);
+  });
+});
+
+describe("montarTimingPlan — horários", () => {
+  it("guarda a hora do dia proposta e o plano continua legível pelo motor", () => {
+    const plano = montarTimingPlan({
+      esperas: coletarEsperasAdaptativas([waitSmart("w4", 3_600_000, 43_200_000)]),
+      propostas: [{ node_id: "w4", aguardar_ms: 3_900_000, motivo: "meio-dia", horarios: ["12:00", "19:30"] }],
+      modelo: "m",
+      agora: AGORA,
+    });
+    expect(plano.esperas.w4?.horarios).toEqual(["12:00", "19:30"]);
+    expect(esperaPlanejadaDe(plano, "w4")?.horarios).toEqual(["12:00", "19:30"]);
+  });
+
+  it("plano gravado com hora malformada é recusado inteiro, como qualquer jsonb torto", () => {
+    const plano = montarTimingPlan({
+      esperas: coletarEsperasAdaptativas([waitSmart("w4", 3_600_000, 43_200_000)]),
+      propostas: [{ node_id: "w4", aguardar_ms: 3_900_000, motivo: "x" }],
+      modelo: "m",
+      agora: AGORA,
+    });
+    const torto = { ...plano, esperas: { w4: { ...plano.esperas.w4, horarios: ["meio-dia"] } } };
+    expect(esperaPlanejadaDe(torto, "w4")).toBeNull();
   });
 });

@@ -63,6 +63,19 @@ describe("leituraDoPlano", () => {
 });
 
 describe("descreveEspera", () => {
+  it("com hora do dia, mostra a hora — a duração só existe quando a espera começa", () => {
+    const d = descreveEspera({
+      escolhido_ms: 3_900_000,
+      min_ms: 3_600_000,
+      max_ms: 43_200_000,
+      proposto_ms: 3_900_000,
+      clampado: false,
+      motivo: "F3 no mesmo dia do F2",
+      horarios: ["12:00", "19:30"],
+    });
+    expect(d.escolhido).toBe("até 12:00 ou 19:30");
+  });
+
   it("diz o escolhido, o limite e o porquê — as três coisas que o operador pergunta", () => {
     const d = descreveEspera({
       escolhido_ms: 14_400_000,

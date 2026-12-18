@@ -30,7 +30,11 @@
  */
 import { z } from "zod";
 
+import { instanteDe, partesNoFuso } from "@/lib/agenda/fuso";
 import type { FlowNode } from "./graph-schema";
+
+/** Hora de parede "HH:MM", 00:00–23:59. */
+export const HORARIO_DO_DIA = /^([01]\d|2[0-3]):[0-5]\d$/;
 
 /** Uma espera adaptativa já decidida: o que a IA pediu, o que o nó permitiu, e por quê. */
 export const esperaPlanejadaSchema = z.object({
@@ -42,6 +46,11 @@ export const esperaPlanejadaSchema = z.object({
   clampado: z.boolean(),
   /** Frase curta em pt-br: é o que a tela mostra ao operador. Sem isto a feature vira caixa-preta. */
   motivo: z.string(),
+  /**
+   * Hora(s) do dia, no fuso da organização, em que o passo seguinte deve sair.
+   * Quando existe, manda sobre `escolhido_ms` — ver `esperaAteOHorario`.
+   */
+  horarios: z.array(z.string().regex(HORARIO_DO_DIA)).min(1).optional(),
 });
 export type EsperaPlanejada = z.infer<typeof esperaPlanejadaSchema>;
 
@@ -66,6 +75,7 @@ export interface PropostaDeEspera {
   node_id: string;
   aguardar_ms: number;
   motivo: string;
+  horarios?: string[];
 }
 
 /**
@@ -128,6 +138,7 @@ export function montarTimingPlan(input: {
       proposto_ms: Number.isFinite(proposta.aguardar_ms) ? Math.trunc(proposta.aguardar_ms) : espera.min_ms,
       clampado,
       motivo: proposta.motivo,
+      ...(proposta.horarios?.length ? { horarios: proposta.horarios } : {}),
     };
   }
 
@@ -162,4 +173,46 @@ export function esperaPlanejadaDe(timingPlan: unknown, nodeId: string): EsperaPl
   const parsed = timingPlanSchema.safeParse(timingPlan);
   if (!parsed.success) return null;
   return parsed.data.esperas[nodeId] ?? null;
+}
+
+const DIA_MS = 86_400_000;
+
+/**
+ * Quanto esperar para o passo sair no próximo `horarios` (hora de parede no
+ * `fuso`) que respeite o mínimo do nó, a contar de `agora` — que é o instante
+ * em que a espera COMEÇA, e não o do plano.
+ *
+ * Por que o plano guarda hora do dia e não só milissegundos: ele é decidido no
+ * acionamento, e o planejador não sabe quando cada espera vai começar (antes
+ * dela há esperas fixas, envios e adiamentos pela janela do número). Medido
+ * numa clínica: o plano dizia "aguardamos até ~19h55" contando do acionamento,
+ * a espera só começou na manhã seguinte, e F3–F9 saíram às 7h, 10h30 e 14h em
+ * vez de 12h, 15h30 e 19h. A conversão de hora em duração só é correta aqui.
+ *
+ * O nó continua decidindo o intervalo: o resultado passa pelo mesmo clamp.
+ */
+export function esperaAteOHorario(
+  horarios: string[],
+  agora: Date,
+  minMs: number,
+  maxMs: number,
+  fuso: string,
+): number {
+  const piso = agora.getTime() + minMs;
+  const hoje = partesNoFuso(agora, fuso);
+  const ultimoDia = Math.ceil(maxMs / DIA_MS) + 1;
+  for (let d = 0; d <= ultimoDia; d++) {
+    const dia = new Date(Date.UTC(hoje.ano, hoje.mes - 1, hoje.dia + d));
+    let melhor: number | null = null;
+    for (const h of horarios) {
+      const [hora, minuto] = h.split(":").map(Number);
+      const t = instanteDe(
+        { ano: dia.getUTCFullYear(), mes: dia.getUTCMonth() + 1, dia: dia.getUTCDate(), hora, minuto },
+        fuso,
+      ).getTime();
+      if (t >= piso && (melhor === null || t < melhor)) melhor = t;
+    }
+    if (melhor !== null) return clampEspera(melhor - agora.getTime(), minMs, maxMs).escolhido_ms;
+  }
+  return maxMs;
 }

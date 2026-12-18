@@ -86,13 +86,23 @@ export async function classifyFollowupReply(
   return cls;
 }
 
-const PLAN_INSTRUCTION =
+/** Exportada só para o teste ler o que o planejador recebe. */
+export const PLAN_INSTRUCTION =
   'Você é um planejador auxiliar de follow-up (NÃO responde ao lead). Abaixo estão as ESPERAS ' +
   'adaptativas de um fluxo de follow-up, na ordem em que vão acontecer. Escolha quanto tempo ' +
   'esperar em CADA uma, pensando na sequência inteira — o ritmo entre as esperas importa tanto ' +
   'quanto cada uma isolada. Respeite o intervalo (mínimo/máximo) de cada espera. ' +
+  'Cada espera começa quando o passo anterior sai, e você NÃO sabe esse instante: antes dela ' +
+  'há esperas fixas e envios que a janela de horário adia. Por isso, quando a orientação pede ' +
+  'hora do dia ("entre 11h e 12h", "às 19h"), NÃO converta em milissegundos a ' +
+  'partir de agora: diga em "horarios" a(s) hora(s) do dia em que o passo deve sair, HH:MM no ' +
+  'fuso do bloco abaixo; o sistema espera até a PRÓXIMA delas que respeite o mínimo, contando ' +
+  'de quando a espera começar, e isso pode ser no mesmo dia: "horarios" não escolhe o dia, quem ' +
+  'empurra para outro dia é o mínimo da espera. Orientação só de duração: omita "horarios". "aguardar_ms" vai ' +
+  'sempre, e só vale quando "horarios" falta. ' +
   'Responda SOMENTE com JSON, sem explicação: ' +
   '{"esperas": [{"node_id": "<id da espera>", "aguardar_ms": <inteiro em milissegundos>, ' +
+  '"horarios": ["HH:MM"], ' +
   '"motivo": "<frase curta em pt-br explicando a escolha para um humano ler>"}]}.';
 
 /** Espera adaptativa como o planejador a enxerga (espelha `EsperaAdaptativa` de
@@ -110,7 +120,12 @@ export interface PropostaDeEsperaBruta {
   node_id: string;
   aguardar_ms: number;
   motivo: string;
+  /** "HH:MM" no fuso da organização; ausente = a espera é só duração. */
+  horarios?: string[];
 }
+
+/** Mesma régua de `HORARIO_DO_DIA` (lib/followup/timing-plan.ts — agent-engine não importa followup/*). */
+const HORARIO = /^([01]\d|2[0-3]):[0-5]\d$/;
 
 function buildPlanMessage(
   context: LeadContext,
@@ -168,12 +183,18 @@ export function parsePlanoDeEsperas(text: string, nodeIdsDoFluxo: string[]): Pro
     const ms = typeof linha.aguardar_ms === 'number' ? linha.aguardar_ms : Number(linha.aguardar_ms);
     if (!Number.isFinite(ms)) continue;
     vistos.add(nodeId);
+    // Hora ilegível é descartada, não corrigida: sem nenhuma válida a espera
+    // fica só com `aguardar_ms`, como antes desta opção existir.
+    const horarios = Array.isArray(linha.horarios)
+      ? [...new Set(linha.horarios.filter((h): h is string => typeof h === 'string' && HORARIO.test(h.trim())).map((h) => h.trim()))]
+      : [];
     propostas.push({
       node_id: nodeId,
       aguardar_ms: ms,
       motivo: typeof linha.motivo === 'string' && linha.motivo.trim() !== ''
         ? linha.motivo.trim()
         : 'o modelo não explicou a escolha',
+      ...(horarios.length > 0 ? { horarios } : {}),
     });
   }
   return propostas;

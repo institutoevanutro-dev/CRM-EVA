@@ -70,7 +70,9 @@ export interface EsperaLegivel {
  */
 export function descreveEspera(espera: EsperaPlanejada): EsperaLegivel {
   return {
-    escolhido: duracaoLegivel(espera.escolhido_ms),
+    // Com hora do dia, a duração só existe quando a espera começa: a tela
+    // mostra o que o motor vai cumprir, não a estimativa de reserva.
+    escolhido: espera.horarios ? `até ${espera.horarios.join(" ou ")}` : duracaoLegivel(espera.escolhido_ms),
     faixa: `seu limite: de ${duracaoLegivel(espera.min_ms)} a ${duracaoLegivel(espera.max_ms)}`,
     motivo: espera.motivo,
     pedido: espera.clampado ? duracaoLegivel(espera.proposto_ms) : null,
