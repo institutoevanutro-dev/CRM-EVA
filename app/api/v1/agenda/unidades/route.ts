@@ -8,8 +8,10 @@ import { requireSupportWrite } from "@/lib/impersonate/support";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 export const dynamic = "force-dynamic";
-const criar = z.object({ name: z.string().trim().min(2).max(80), timezone: z.string().trim().min(1).max(64).default("America/Sao_Paulo") });
-const alterar = criar.partial().extend({ id: z.string().uuid(), active: z.boolean().optional() });
+const fuso = z.string().trim().min(1).max(64);
+const criar = z.object({ name: z.string().trim().min(2).max(80), timezone: fuso.default("America/Sao_Paulo") });
+// `timezone` sem o default: no Zod 4 o `.partial()` o mantém, e desativar ou renomear a unidade voltava o fuso a São Paulo.
+const alterar = criar.partial().extend({ id: z.string().uuid(), timezone: fuso.optional(), active: z.boolean().optional() });
 
 export async function GET(req: NextRequest) {
   const requestId = req.headers.get("x-request-id") ?? undefined;
