@@ -213,7 +213,10 @@ export const createAutomationRuleSchema = z.object({
   conditions: conditionsSchema.default([]),
   actions: z.array(actionSchema).min(1).max(10),
 });
+// `conditions` sem o default do create: no Zod 4 o `.partial()` mantém o default,
+// e um PATCH só com `is_active` apagava as condições da regra.
 export const updateAutomationRuleSchema = createAutomationRuleSchema.partial().extend({
+  conditions: conditionsSchema.optional(),
   is_active: z.boolean().optional(),
 });
 
