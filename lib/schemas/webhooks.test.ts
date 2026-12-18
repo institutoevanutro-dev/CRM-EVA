@@ -200,6 +200,14 @@ describe("updateAutomationRuleSchema", () => {
     const r = updateAutomationRuleSchema.safeParse({ is_active: true });
     expect(r.success).toBe(true);
   });
+
+  // O PATCH espalha o resultado do parse no UPDATE. Com o default de `conditions`
+  // herdado do create, ligar ou pausar a regra pela tela gravava `conditions: []`
+  // e ela passava a disparar para tudo.
+  it("não inventa `conditions` quando o corpo não as traz", () => {
+    const r = updateAutomationRuleSchema.parse({ is_active: true });
+    expect(r).not.toHaveProperty("conditions");
+  });
 });
 describe("#1612: gatilhos de desfecho e o opt-in do responsável", () => {
   it("aceita appointment.completed e appointment.no_show como trigger_event", () => {
