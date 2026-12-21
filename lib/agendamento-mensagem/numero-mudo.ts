@@ -9,6 +9,8 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { canalConfirmaAckPorMensagem } from "@/lib/channels/capabilities";
 import { medirEnvioSemAck, type EnvioNoSinal } from "@/lib/channels/sinal-do-envio-sem-ack";
+import { tagDeIdioma } from "@/lib/i18n/datas";
+import { IDIOMA_PADRAO } from "@/lib/i18n/idiomas";
 
 function preencher(modelo: string, valores: Record<string, string | number>): string {
   return modelo.replace(/\{(\w+)\}/g, (todo, chave: string) => (chave in valores ? String(valores[chave]) : todo));
@@ -161,7 +163,7 @@ export function textoDoNumeroMudo(
 ): { title: string; body: string } {
   const numero = telefone?.trim() ? telefone : "um dos números";
   const formatarHora = (data: Date) =>
-    new Intl.DateTimeFormat("pt-BR", { hour: "2-digit", minute: "2-digit", hour12: false, timeZone: fuso }).format(data);
+    new Intl.DateTimeFormat(tagDeIdioma(IDIOMA_PADRAO), { hour: "2-digit", minute: "2-digit", hour12: false, timeZone: fuso }).format(data);
   const hora = diagnostico.desde ? formatarHora(new Date(diagnostico.desde)) : null;
   const title = preencher(
     "O número {numero} parece conectado, mas as mensagens não estão saindo",
