@@ -184,6 +184,7 @@ import {
   provideCaseUpdate,
   openHumanCaseInputSchema,
   provideCaseUpdateInputSchema,
+  registrarRetornoNaoEnviado,
 } from './human-cases';
 import { buildMcpTurnTools } from '../edge/crm/mcp-tools';
 import { cancelPendingCronsForLead } from '../cron/scheduler';
@@ -2517,6 +2518,23 @@ async function executarTurnoDoAgente(
   // Nunca lança e nunca vem vazio (ver `fuso-da-org.ts`).
   const fusoDaOrg = await fusoDaOrganizacao(pool, tenantId, runLog);
 
+  // A resposta que uma pessoa escreveu na tela do caso (`case_reply_turn`) para nos
+  // portões abaixo com o caso já fechado como respondido: sem este rastro, quem
+  // respondeu acha que o cliente foi avisado (porte do upstream #6435). No-op para
+  // os outros turnos. Nunca lança: uma nota que falhe não pode liberar o envio.
+  const registrarRetornoDoCasoNaoEnviado = async (motivo: string): Promise<void> => {
+    const casoId = (liveJob().payload as Record<string, unknown> | null)?.case_id;
+    if (liveJob().kind !== 'case_reply_turn' || typeof casoId !== 'string') return;
+    try {
+      await registrarRetornoNaoEnviado(pool, tenantId, casoId, motivo);
+    } catch (err) {
+      runLog.warn('retorno do caso não enviado e sem rastro na linha do tempo', {
+        case_id: casoId,
+        error: (err instanceof Error ? err.message : String(err)).slice(0, 160),
+      });
+    }
+  };
+
   // F4-06 (acceptance 2): lead em handoff humano → NO-OP no INÍCIO do turno, antes de
   // qualquer chamada de modelo/CRM. O bot silenciou (bot_silenced_until='infinity', cache
   // do force_human do CRM) e só o humano/CRM libera — o agente nunca reassume (regra dura 2).
@@ -2525,6 +2543,9 @@ async function executarTurnoDoAgente(
     // #5593: a mensagem do cliente fica pendente; a devolução ao automático a
     // responde (lib/escalacao/retomada-ao-devolver.ts). No-op fora do inbound.
     await marcarPendenciaNaPausa(pool, liveJob());
+    await registrarRetornoDoCasoNaoEnviado(
+      'a conversa está com uma pessoa da equipe e a IA não escreve nela. Responda ao cliente pela conversa.',
+    );
     return;
   }
 
@@ -2560,6 +2581,9 @@ async function executarTurnoDoAgente(
             kind: liveJob().kind,
             motivo: elegib.motivo,
           });
+          await registrarRetornoDoCasoNaoEnviado(
+            'a IA não está liberada para atender este contato. Responda ao cliente pela conversa.',
+          );
           return;
         }
       }
