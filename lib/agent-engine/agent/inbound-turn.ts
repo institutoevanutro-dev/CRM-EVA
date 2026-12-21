@@ -269,6 +269,7 @@ import { blocoDoFeriado, ehFeriadoNacionalNoFuso, feriadoNacionalNoTurno } from 
 import { renderAgora } from '@/lib/tempo/agora';
 import { fusoUtilizavel } from '@/lib/tempo/fusos';
 import { decidirElegibilidadeDaConversa } from '@/lib/ai/elegibilidade/consulta-pg';
+import { marcarPendenciaNaPausa } from '@/lib/escalacao/pendencia-na-pausa';
 import { RECHECAGEM_DA_PAUSA_MS } from '@/lib/ai/pausa-geral';
 import {
   anotarUltimaInboundVista,
@@ -2514,6 +2515,9 @@ async function executarTurnoDoAgente(
   // do force_human do CRM) e só o humano/CRM libera — o agente nunca reassume (regra dura 2).
   if (!preview && (await isLeadInHandoff(pool, tenantId, leadId, { conversationId: input.conversationId }))) {
     runLog.info('turno pulado — lead em handoff humano (bot silenciado)', { kind: liveJob().kind });
+    // #5593: a mensagem do cliente fica pendente; a devolução ao automático a
+    // responde (lib/escalacao/retomada-ao-devolver.ts). No-op fora do inbound.
+    await marcarPendenciaNaPausa(pool, liveJob());
     return;
   }
 
@@ -6766,6 +6770,9 @@ export function createInboundTurnHandler(deps: InboundTurnDeps) {
           job_id: job.id,
           conversation_id: payload.conversation_id,
         });
+        // #5593: sem este rastro, a mensagem ficava sem resposta depois de
+        // "Devolver ao automático" — nada lembrava que o turno dela foi pulado.
+        await marcarPendenciaNaPausa(pool, job);
         return;
       }
       try {
