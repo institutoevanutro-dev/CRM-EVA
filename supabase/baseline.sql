@@ -36129,6 +36129,7 @@ returns trigger language plpgsql security definer set search_path = public as $$
 declare
   v_contact uuid;
   v_turno uuid;
+  v_ultima timestamptz;
 begin
   -- Distribuir pelo rodízio não é assumir; o handoff é decisão do próprio turno.
   if new.reason not in ('claim', 'transfer') or new.to_user_id is null then return new; end if;
@@ -36158,6 +36159,42 @@ begin
      and ((j.kind in ('inbound_turn', 'case_reply_turn') and j.status in ('pending', 'running'))
        or (j.kind = 'followup_turn' and j.status = 'running'));
 
+  -- 0469 (porte do upstream #6249): o turno que ainda esperava na fila morre sem
+  -- responder. Deixa na conversa o MESMO marcador do turno pulado pela pausa
+  -- (`marcarPendenciaNaPausa`, lib/escalacao/pendencia-na-pausa.ts), e a
+  -- devolução ao automático o responde. Vem ANTES do update abaixo, que tira os
+  -- turnos de `pending`. `clock_timestamp()`: o marcador só vale se for posterior
+  -- à última mensagem, e a desta transação pode ter entrado depois de ela começar.
+  select max(m.created_at) into v_ultima from public.messages m
+   where m.organization_id = new.organization_id and m.conversation_id = new.conversation_id
+     and m.direction = 'inbound' and m.type <> 'reaction';
+  update public.conversations c
+     set metadata = coalesce(c.metadata, '{}'::jsonb) || jsonb_build_object(
+           'inbound_pendente_na_pausa', jsonb_build_object(
+             'inbound_message_id', p.payload->>'inbound_message_id',
+             'crm_event_id', p.payload->>'crm_event_id',
+             'at', clock_timestamp()))
+    from (select j.payload
+            from public.job_queue j
+            join public.messages m on m.organization_id = j.organization_id
+             and m.conversation_id = new.conversation_id
+             and m.id::text = j.payload->>'inbound_message_id'
+           where j.organization_id = new.organization_id and j.contact_id = v_contact
+             and j.payload->'service_boundary'->>'conversation_id' = new.conversation_id::text
+             and j.payload->'service_boundary'->>'organization_id' = new.organization_id::text
+             and j.id is distinct from v_turno
+             and j.kind = 'inbound_turn' and j.status = 'pending'
+           -- Mais de um na fila: o da mensagem mais nova, que é a que a retomada confere.
+           order by m.created_at desc limit 1) p
+   where c.organization_id = new.organization_id and c.id = new.conversation_id
+     -- A mensagem que CAUSOU a passagem não é pendência: marcada, a IA passaria a
+     -- conversa de novo logo depois da devolução. Na dúvida, nada é marcado:
+     --  · houve passagem depois da última mensagem do cliente (`last_handoff_at`);
+     --  · quem atribui é um turno (`v_turno`).
+     and v_turno is null
+     and v_ultima is not null
+     and (c.last_handoff_at is null or c.last_handoff_at < v_ultima);
+
   update public.job_queue j
      set status = 'failed', locked_by = null, locked_at = null,
          last_error = 'conversation_command_taken'
@@ -36170,7 +36207,6 @@ begin
   return new;
 end;
 $$;
--- Função de gatilho: ninguém a chama por RPC.
 revoke execute on function public.fn_interromper_turnos_ao_assumir() from public, anon, authenticated, service_role;
 
 create or replace trigger trg_interromper_turnos_ao_assumir
@@ -39861,6 +39897,7 @@ returns trigger language plpgsql security definer set search_path = public as $$
 declare
   v_contact uuid;
   v_turno uuid;
+  v_ultima timestamptz;
 begin
   -- Distribuir pelo rodízio não é assumir; o handoff é decisão do próprio turno.
   if new.reason not in ('claim', 'transfer') or new.to_user_id is null then return new; end if;
@@ -39889,6 +39926,42 @@ begin
      and j.id is distinct from v_turno
      and ((j.kind in ('inbound_turn', 'case_reply_turn') and j.status in ('pending', 'running'))
        or (j.kind = 'followup_turn' and j.status = 'running'));
+
+  -- 0469 (porte do upstream #6249): o turno que ainda esperava na fila morre sem
+  -- responder. Deixa na conversa o MESMO marcador do turno pulado pela pausa
+  -- (`marcarPendenciaNaPausa`, lib/escalacao/pendencia-na-pausa.ts), e a
+  -- devolução ao automático o responde. Vem ANTES do update abaixo, que tira os
+  -- turnos de `pending`. `clock_timestamp()`: o marcador só vale se for posterior
+  -- à última mensagem, e a desta transação pode ter entrado depois de ela começar.
+  select max(m.created_at) into v_ultima from public.messages m
+   where m.organization_id = new.organization_id and m.conversation_id = new.conversation_id
+     and m.direction = 'inbound' and m.type <> 'reaction';
+  update public.conversations c
+     set metadata = coalesce(c.metadata, '{}'::jsonb) || jsonb_build_object(
+           'inbound_pendente_na_pausa', jsonb_build_object(
+             'inbound_message_id', p.payload->>'inbound_message_id',
+             'crm_event_id', p.payload->>'crm_event_id',
+             'at', clock_timestamp()))
+    from (select j.payload
+            from public.job_queue j
+            join public.messages m on m.organization_id = j.organization_id
+             and m.conversation_id = new.conversation_id
+             and m.id::text = j.payload->>'inbound_message_id'
+           where j.organization_id = new.organization_id and j.contact_id = v_contact
+             and j.payload->'service_boundary'->>'conversation_id' = new.conversation_id::text
+             and j.payload->'service_boundary'->>'organization_id' = new.organization_id::text
+             and j.id is distinct from v_turno
+             and j.kind = 'inbound_turn' and j.status = 'pending'
+           -- Mais de um na fila: o da mensagem mais nova, que é a que a retomada confere.
+           order by m.created_at desc limit 1) p
+   where c.organization_id = new.organization_id and c.id = new.conversation_id
+     -- A mensagem que CAUSOU a passagem não é pendência: marcada, a IA passaria a
+     -- conversa de novo logo depois da devolução. Na dúvida, nada é marcado:
+     --  · houve passagem depois da última mensagem do cliente (`last_handoff_at`);
+     --  · quem atribui é um turno (`v_turno`).
+     and v_turno is null
+     and v_ultima is not null
+     and (c.last_handoff_at is null or c.last_handoff_at < v_ultima);
 
   update public.job_queue j
      set status = 'failed', locked_by = null, locked_at = null,
