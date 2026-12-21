@@ -345,7 +345,7 @@ describe("avisos ao responsável — motor", () => {
         "Atendimento para você (Clínico)",
         TITULO,
         "Paciente: Vagner",
-        `Abrir: ${URL}/app/ai/cases?caso=${id}`,
+        `Abrir: ${URL}/app/inbox/${cv}`,
       ].join("\n"),
     );
     expect((await avisoDa(id))[0]).toMatchObject({
@@ -572,7 +572,7 @@ describe("avisos ao responsável — motor", () => {
     expect(envios[0]!.texto).toBe(
       [
         'Lembrete (2 de 3): o atendimento "Pedido de receita e exames…" espera sua decisão há 2 dias.',
-        `Abrir: ${URL}/app/ai/cases?caso=${id}`,
+        `Abrir: ${URL}/app/inbox/${cv}`,
       ].join("\n"),
     );
     const tarefas = await tarefasDo("case_id", id);
