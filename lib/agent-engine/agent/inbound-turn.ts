@@ -276,6 +276,7 @@ import {
   type CorteDaAnotacao,
   reanotarSeOCorteMudou,
   respostaFicouObsoletaAposIngestao,
+  respostaFicouObsoleta,
   ultimaInboundJaRespondida,
 } from './turno-ja-respondido';
 import { acionarSupervisao } from '@/lib/supervisao/acionamento';
@@ -577,6 +578,12 @@ export const MAX_VETOS_DE_FALSO_VAZIO = 2;
  * loop de tools (AGENT_MAX_STEPS) — e esse teto conta QUALQUER tool, não só envio.
  * Medido em produção: um lead recebeu 8 mensagens seguidas do mesmo turno.
  */
+/**
+ * O `reason` do `unavailable` que a guarda da 1ª bolha devolve quando o cliente
+ * escreveu de novo durante a cadeia do envio (porte do upstream #6477).
+ */
+export const MOTIVO_RESPOSTA_OBSOLETA_NO_ENVIO = 'resposta_obsoleta';
+
 export const DEFAULT_MAX_SENDS_PER_TURN = 3;
 
 /**
@@ -4611,7 +4618,42 @@ async function executarTurnoDoAgente(
                 // A pausa humana do turno NÃO mora mais aqui: ela subiu para
                 // `esperaForaDoLock` (paga antes de o guardrail tomar o lock do número).
                 // Neste ponto fica só o jitter anti-ban entre bolhas.
-                send: (bubble): Promise<ChannelSendResult> => {
+                send: async (bubble): Promise<ChannelSendResult> => {
+                  // Porte do upstream #6477: a régua de resposta obsoleta acima roda
+                  // ANTES da cadeia; o cliente também pode escrever DURANTE ela
+                  // (guardrails, espera, ritmo). Repetida aqui, imediatamente antes
+                  // da 1ª bolha física: se houver inbound depois do que este turno
+                  // leu, NADA sai e o turno da mensagem nova responde a tudo. Depois
+                  // da 1ª bolha a resposta segue inteira.
+                  if (
+                    !preview &&
+                    seq === 0 &&
+                    (await respostaFicouObsoleta(
+                      pool,
+                      { organizationId: tenantId, conversationId: input.conversationId, jobId: liveJob().id },
+                      deps.knobs.respostaObsoletaTetoMs ?? 0,
+                    ))
+                  ) {
+                    respostaDescartadaNoTurno = true;
+                    runLog.info('resposta descartada — o cliente escreveu de novo antes da 1ª bolha', {
+                      job_id: liveJob().id,
+                      conversation_id: input.conversationId,
+                    });
+                    try {
+                      await pool.query(
+                        `update job_queue
+                            set payload = payload || jsonb_build_object('motivo_do_descarte', $3::text)
+                          where organization_id = $1 and id = $2`,
+                        [tenantId, liveJob().id, MOTIVO_RESPOSTA_OBSOLETA_NO_ENVIO],
+                      );
+                    } catch (err) {
+                      runLog.warn('motivo do descarte não registrado no job (segue)', {
+                        job_id: liveJob().id,
+                        error: (err instanceof Error ? err.message : String(err)).slice(0, 120),
+                      });
+                    }
+                    return { kind: 'unavailable', reason: MOTIVO_RESPOSTA_OBSOLETA_NO_ENVIO };
+                  }
                   seq += 1;
                   return liveChannel().send({
                     tenantId,
@@ -4858,6 +4900,19 @@ async function executarTurnoDoAgente(
                 },
               };
             case 'unavailable':
+              // Porte do upstream #6477: o cliente escreveu de novo antes da 1ª
+              // bolha. O turno já está descartado e NÃO re-tenta.
+              if (outcome.reason === MOTIVO_RESPOSTA_OBSOLETA_NO_ENVIO) {
+                return {
+                  ok: false,
+                  error: {
+                    code: 'resposta_obsoleta',
+                    message:
+                      'O cliente mandou mensagem nova enquanto você escrevia; esta resposta ficou desatualizada e NÃO foi enviada. ' +
+                      'NÃO chame send_message de novo neste turno — encerre agora. O próximo turno lê a conversa inteira e responde a tudo de uma vez.',
+                  },
+                };
+              }
               // transiente (transporte/tool do canal): ensina o modelo a parar; o
               // job re-tenta com a MESMA idempotency_key (ledger ficou 'requested').
               noteRunError(
