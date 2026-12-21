@@ -8,6 +8,12 @@ Se você roda o DeskcommCRM numa VPS, **leia a seção da versão para a qual es
 
 ## [Não lançado]
 
+## [6.10.1] — 2026-12-21
+
+### Alterado
+
+- **Funil mostra o negócio mais recente em cima** Em cada etapa do funil os cartões agora seguem a mesma data do "há X dias" do cartão (a última atividade do negócio, ou a criação quando ainda não houve nenhuma), do mais recente para o mais antigo. Arrastar para outra etapa continua igual; arrastar dentro da mesma etapa não muda mais a ordem, porque a coluna é ordenada por data. Vem na atualização, sem precisar fazer nada.
+
 ## [6.10.0] — 2026-12-21
 
 ### Adicionado
@@ -11207,7 +11213,8 @@ Primeira versão marcada do DeskcommCRM. O projeto vinha sendo desenvolvido publ
 
 - **Node 22 é obrigatório para desenvolvimento.** A suíte de invariantes instancia o cliente do Supabase, que exige o `WebSocket` global — nativo apenas a partir do Node 22. Isso não afeta quem apenas hospeda: a VPS roda a imagem pronta.
 
-[Não lançado]: https://github.com/melgarafael/DeskcommCRM/compare/v6.10.0...HEAD
+[Não lançado]: https://github.com/melgarafael/DeskcommCRM/compare/v6.10.1...HEAD
+[6.10.1]: https://github.com/melgarafael/DeskcommCRM/compare/v6.10.0...v6.10.1
 [6.10.0]: https://github.com/melgarafael/DeskcommCRM/compare/v6.9.0...v6.10.0
 [6.9.0]: https://github.com/melgarafael/DeskcommCRM/compare/v6.8.0...v6.9.0
 [6.8.0]: https://github.com/melgarafael/DeskcommCRM/compare/v6.7.0...v6.8.0
