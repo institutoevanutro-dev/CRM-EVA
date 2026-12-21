@@ -15,8 +15,9 @@
  *    coisa — que é exatamente o defeito que o estado intermediário evita.
  *  · Shift+clique pega a FAIXA VISÍVEL, e não "os ids entre dois uuids".
  *  · A contagem "7/23" bate com quantas caixas estão marcadas de verdade.
- *  · Mover N de uma vez preserva a ORDEM relativa e põe todos no FIM do
- *    destino — e isso é relido depois de `reload()`, porque a promessa do
+ *  · Mover N de uma vez leva todos ao destino e, como a coluna ordena pela data
+ *    do "há X dias" (PR #748), eles sobem para o TOPO dela
+ *    — e isso é relido depois de `reload()`, porque a promessa do
  *    recurso é sobre o que fica no banco, não sobre o que a tela desenhou.
  *
  * A fixture é um funil PRÓPRIO deste spec (duas etapas, nove cards). O banco de
@@ -62,6 +63,9 @@ const QUANTOS = 9;
 const TITULO = (i: number) => `Lote ${SUFIXO} card ${String(i).padStart(2, "0")}`;
 /** O card que já mora no destino — é ele que prova o "entram no FIM". */
 const TITULO_ANCORADO = `Lote ${SUFIXO} ja estava no destino`;
+
+/** Base das datas da fixture: todas no passado, para o lote movido (atividade agora) ser o mais novo. */
+const AGORA_DA_FIXTURE = Date.now();
 
 let pipelineId = "";
 let etapaOrigemId = "";
@@ -197,6 +201,10 @@ test.describe("Quadro do funil — agir em vários cards de uma vez", () => {
       stage_id: etapaOrigemId,
       title: TITULO(i + 1),
       position_in_stage: (i + 1) * 1000,
+      // A coluna ordena pela data do "há X dias" (mais recente em cima, PR
+      // #748), não por `position_in_stage`: card 01 é o mais novo, 09 o mais
+      // velho — a ordem VISUAL é 01..09 e a faixa do shift é lida nela.
+      last_activity_at: new Date(AGORA_DA_FIXTURE - (i + 1) * 3_600_000).toISOString(),
       source: "manual",
     }));
     linhas.push({
@@ -205,6 +213,7 @@ test.describe("Quadro do funil — agir em vários cards de uma vez", () => {
       stage_id: etapaDestinoId,
       title: TITULO_ANCORADO,
       position_in_stage: 5000,
+      last_activity_at: new Date(AGORA_DA_FIXTURE - 10 * 86_400_000).toISOString(),
       source: "manual",
     });
     const { error: erroLeads } = await admin.from("crm_leads").insert(linhas);
@@ -371,7 +380,7 @@ test.describe("Quadro do funil — agir em vários cards de uma vez", () => {
     expect(transbordo, "a página não rola na horizontal com a barra aberta").toBeLessThanOrEqual(0);
   });
 
-  test("mover vários de uma vez: os cards vão para a etapa nova, no fim e na mesma ordem", async ({
+  test("mover vários de uma vez: os cards vão para a etapa nova e sobem para o topo", async ({
     page,
   }) => {
     await login(page, creds.users.manager!.email, creds.password);
@@ -399,21 +408,17 @@ test.describe("Quadro do funil — agir em vários cards de uma vez", () => {
     await page.reload();
     await expect(page.getByText(TITULO(1), { exact: true })).toBeVisible({ timeout: 30_000 });
 
-    const noBanco = await ordemNoBanco(etapaDestinoId);
-    expect(noBanco, "os três entraram no FIM do destino, na ordem em que estavam").toEqual([
-      TITULO_ANCORADO,
-      TITULO(3),
-      TITULO(4),
-      TITULO(5),
-    ]);
+    // A coluna ordena pela data do "há X dias" (PR #748). Mover grava uma
+    // atividade `stage_changed` por card, agora — então os três passam a ser os
+    // mais recentes do destino e ficam ACIMA do que já estava lá. Entre si os
+    // três têm a mesma idade (atividades em paralelo, mesmo instante), por isso
+    // a prova é o conjunto no topo, não uma ordem que o produto não promete.
+    const destino = await ordemNaEtapa(page, etapaDestinoId);
+    expect(destino, "o card que já estava fica embaixo dos recém-movidos").toHaveLength(4);
+    expect(destino[3]).toBe(TITULO_ANCORADO);
+    expect([...destino.slice(0, 3)].sort()).toEqual([TITULO(3), TITULO(4), TITULO(5)]);
 
-    // E o quadro DESENHA a mesma ordem — banco e tela não podem divergir.
-    expect(await ordemNaEtapa(page, etapaDestinoId)).toEqual([
-      TITULO_ANCORADO,
-      TITULO(3),
-      TITULO(4),
-      TITULO(5),
-    ]);
+    // A origem mantém a ordem por data, sem os três que saíram.
     expect(await ordemNaEtapa(page, etapaOrigemId)).toEqual([
       TITULO(1),
       TITULO(2),
