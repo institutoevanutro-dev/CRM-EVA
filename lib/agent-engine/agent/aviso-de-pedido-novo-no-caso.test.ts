@@ -36,18 +36,32 @@ const PEDIDO_NOVO = {
 
 function poolDoEngine(linha: Record<string, unknown>) {
   const consultas: string[] = [];
+  const solturas: unknown[] = [];
+  const query = (sql: string) => {
+    consultas.push(sql);
+    return Promise.resolve({ rows: [linha], rowCount: 1 });
+  };
+  // `openCase` abre a própria transação num cliente do pool, com a trava da
+  // conversa antes do statement (porte do upstream #6247). `consultas` guarda só
+  // o statement do caso; o resto vai em `transacao`.
+  const transacao: string[] = [];
+  const doCliente = (sql: string) => {
+    if (sql === "begin" || sql === "commit" || sql === "rollback" || sql.includes("pg_advisory_xact_lock")) {
+      transacao.push(sql);
+      return Promise.resolve({ rows: [], rowCount: 0 });
+    }
+    return query(sql);
+  };
   const pool = {
-    query: (sql: string) => {
-      consultas.push(sql);
-      return Promise.resolve({ rows: [linha], rowCount: 1 });
-    },
+    query,
+    connect: () => Promise.resolve({ query: doCliente, release: (erro?: unknown) => void solturas.push(erro) }),
   } as never;
-  return { pool, consultas };
+  return { pool, consultas, transacao, solturas };
 }
 
 describe("pedido novo num caso do mesmo assunto já aberto (#3097)", () => {
   it("openCase anota no caso antigo e devolve `merged` (o caminho que não avisa ninguém)", async () => {
-    const { pool, consultas } = poolDoEngine({
+    const { pool, consultas, transacao } = poolDoEngine({
       opened_id: null,
       existing_id: CASO_ANTIGO,
       existing_status: "awaiting_human",
@@ -58,6 +72,9 @@ describe("pedido novo num caso do mesmo assunto já aberto (#3097)", () => {
 
     expect(res).toEqual({ ok: true, caseId: CASO_ANTIGO, merged: true });
     expect(consultas).toHaveLength(1);
+    expect(transacao[0]).toBe("begin");
+    expect(transacao[1]).toContain("pg_advisory_xact_lock");
+    expect(transacao[2]).toBe("commit");
     expect(consultas[0]).toContain("'agent_noted'");
   });
 
