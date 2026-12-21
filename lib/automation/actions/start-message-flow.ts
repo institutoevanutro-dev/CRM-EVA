@@ -77,6 +77,10 @@ export async function executeStartMessageFlow(
     if (result.code === "contact_hidden") {
       return { type: TYPE, status: "skipped", detail: { reason: "contato_oculto" } };
     }
+    // Negócio mais recente em etapa de perda: também pula, não falha.
+    if (result.code === "contact_lead_lost") {
+      return { type: TYPE, status: "skipped", detail: { reason: "negocio_em_etapa_de_perda" } };
+    }
     return { type: TYPE, status: "failed", error: result.message, detail: { code: result.code } };
   }
 

@@ -43,6 +43,8 @@
  *     `ehLembreteDeCompromisso`). Ver `fimDosDiasUteis`;
  *   - negócio em etapa que invalida follow-up (`crm_stages.blocks_followups`,
  *     ex.: comprovante em conferência);
+ *   - negócio MAIS RECENTE do contato numa etapa de perda (`crm_stages.is_lost`
+ *     — perdido/desqualificado). Pela marca da etapa, nunca pelo nome;
  *   - resposta do contato depois do último envio, quando o fluxo cancela na
  *     resposta (`trigger_config.cancel_on_reply`);
  *   - inscrição que já não está viva.
@@ -274,6 +276,12 @@ export interface FatosDoEnvio {
   };
   /** Negócios ABERTOS do contato, com a etapa atual. */
   negocios_abertos: Array<{ stage_id: string; stage_blocks_followups: boolean }>;
+  /**
+   * O negócio mais recente do contato (por criação, fora os arquivados) está
+   * numa etapa `is_lost`. O mais recente, e não "algum": um perdido antigo não
+   * cala o contato que voltou e abriu (ou ganhou) negócio novo.
+   */
+  negocio_mais_recente_em_perda?: boolean;
   /** Última mensagem recebida do contato e último envio desta inscrição. */
   ultima_recebida_em: string | null;
   ultimo_envio_da_inscricao_em: string | null;
@@ -317,6 +325,7 @@ export type MotivoDoBloqueio =
   | 'atendimento_humano'
   | 'conversa_nao_liberada'
   | 'etapa_bloqueia_followup'
+  | 'negocio_em_etapa_de_perda'
   | 'resposta_do_contato'
   | 'fora_da_etapa_do_gatilho'
   | 'consulta_confirmada'
@@ -573,6 +582,9 @@ export function decidirEnvio(
   if (fatos.negocios_abertos.some((n) => n.stage_blocks_followups)) {
     return { envia: false, motivo: 'etapa_bloqueia_followup', invalida: true };
   }
+  if (fatos.negocio_mais_recente_em_perda === true) {
+    return { envia: false, motivo: 'negocio_em_etapa_de_perda', invalida: true };
+  }
   if (cancelaNaResposta(fatos.trigger_config) && fatos.ultima_recebida_em !== null) {
     const referencia = fatos.ultimo_envio_da_inscricao_em ?? fatos.enrollment.started_at;
     if (Date.parse(fatos.ultima_recebida_em) > Date.parse(referencia)) {
@@ -690,6 +702,7 @@ export const TEXTO_DO_BLOQUEIO: Record<MotivoDoBloqueio, string> = {
   conversa_nao_liberada:
     'Sequência encerrada: este número não está liberado para mensagens automáticas a este contato (modo de teste ou sem autorização).',
   etapa_bloqueia_followup: 'Sequência encerrada: o negócio está numa etapa que interrompe follow-ups.',
+  negocio_em_etapa_de_perda: 'Sequência encerrada: o negócio do contato está numa etapa de perda (perdido ou desqualificado).',
   resposta_do_contato: 'Sequência encerrada: o contato respondeu.',
   fora_da_etapa_do_gatilho: 'Sequência encerrada: o negócio saiu da etapa que iniciou o fluxo.',
   consulta_confirmada: 'Sequência encerrada: o contato já tem consulta confirmada.',
@@ -732,13 +745,25 @@ export type LeituraDosBloqueios =
  * Lê TUDO que a decisão precisa, filtrando `organization_id` em cada consulta.
  * Qualquer falha devolve `{ ok: false }` — nunca fatos parciais.
  */
+/**
+ * `true` quando o negócio MAIS RECENTE do contato ($2, org $1) está numa etapa
+ * `is_lost`. Ver `negocio_mais_recente_em_perda`.
+ */
+const SQL_ULTIMO_NEGOCIO_EM_PERDA = `coalesce((
+  select s.is_lost
+    from crm_leads l
+    join crm_stages s on s.id = l.stage_id and s.organization_id = l.organization_id
+   where l.organization_id = $1 and l.contact_id = $2 and l.status <> 'archived'
+   order by l.created_at desc, l.id desc
+   limit 1), false)`;
+
 export async function lerFatosDoEnvio(
   pool: Pick<pg.Pool, 'query'>,
   input: { organizationId: string; contactId: string; conversationId: string; enrollmentId: string },
 ): Promise<LeituraDosBloqueios> {
   const { organizationId: org, contactId, conversationId, enrollmentId } = input;
   try {
-    const [insc, contato, conversa, negocios, recebida, enviada, consultas, outras, organizacao, caso] = await Promise.all([
+    const [insc, contato, conversa, negocios, perda, recebida, enviada, consultas, outras, organizacao, caso] = await Promise.all([
       pool.query<{
         id: string;
         status: string;
@@ -858,6 +883,10 @@ export async function lerFatosDoEnvio(
           where l.organization_id = $1 and l.contact_id = $2 and l.status = 'open'`,
         [org, contactId],
       ),
+      pool.query<{ em_perda: boolean }>(
+        `select ${SQL_ULTIMO_NEGOCIO_EM_PERDA} as em_perda`,
+        [org, contactId],
+      ),
       pool.query<{ em: Date | null }>(
         `select max(created_at) as em from messages
           where organization_id = $1 and contact_id = $2 and direction = 'inbound'`,
@@ -943,6 +972,7 @@ export async function lerFatosDoEnvio(
           ttl_ms: ttlDaAutorizacaoMs(process.env),
         },
         negocios_abertos: negocios.rows,
+        negocio_mais_recente_em_perda: perda.rows[0]?.em_perda === true,
         ultima_recebida_em: iso(recebida.rows[0]?.em),
         ultimo_envio_da_inscricao_em: iso(enviada.rows[0]?.em),
         consultas_confirmadas_futuras: Number(consultas.rows[0]?.n ?? '0'),
