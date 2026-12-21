@@ -47,6 +47,11 @@ export function meetPgSupabase(pool: pg.Pool) {
       this.conditions.push([k, "is", v]);
       return this;
     }
+    not(k: string, op: string, v: unknown) {
+      if (op !== "is" || v !== null) throw Error(`not(${op}) não suportado no harness`);
+      this.conditions.push([k, "is not", null]);
+      return this;
+    }
     in(k: string, v: unknown[]) {
       this.conditions.push([k, "in", v]);
       return this;
@@ -91,6 +96,8 @@ export function meetPgSupabase(pool: pg.Pool) {
               .map(([k, op, v]) =>
                 op === "is"
                   ? `${field(k)} is null`
+                  : op === "is not"
+                    ? `${field(k)} is not null`
                   : op === "in"
                     ? `${field(k)}=any(${param(v)})`
                     : `${field(k)}${op}${param(v)}`,
