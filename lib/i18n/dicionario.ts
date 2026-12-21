@@ -4588,6 +4588,10 @@ export const DICIONARIO: Traducoes = {
   "Enviar mensagem no WhatsApp": { es: "Enviar mensaje por WhatsApp" },
   "Adicionar tag": { es: "Agregar etiqueta" },
   "Atribuir a um atendente": { es: "Asignar a un agente" },
+  "Tirar da IA (sempre atendimento humano)": { es: "Sacar de la IA (siempre atención humana)" },
+  "A IA para de responder este contato e não volta sozinha. Os follow-ups de texto fixo, modelo e mídia continuam saindo; só os passos escritos pela IA são pulados. Para devolver à IA, tire a marca de sempre atendimento humano na ficha do contato e clique em Devolver ao automático na conversa.": {
+    es: "La IA deja de responder a este contacto y no vuelve sola. Los seguimientos de texto fijo, plantilla y medios siguen saliendo; solo se omiten los pasos escritos por la IA. Para devolverlo a la IA, quita la marca de siempre atención humana en la ficha del contacto y haz clic en Devolver al automático en la conversación.",
+  },
   "Avisar outro sistema (webhook)": { es: "Avisar a otro sistema (webhook)" },
   "Esse lead entrou sem contato vinculado, então não havia para quem escrever.": {
     es: "Ese lead entró sin contacto vinculado, así que no había a quién escribirle.",
@@ -4597,6 +4601,9 @@ export const DICIONARIO: Traducoes = {
   },
   "O contato foi ocultado das Conversas pela equipe: automação não escreve para ele.": {
     es: "El contacto fue ocultado de Conversaciones por el equipo: la automatización no le escribe.",
+  },
+  "O negócio mais recente do contato está numa etapa de perda (perdido ou desqualificado): automação não escreve para ele.": {
+    es: "El negocio más reciente del contacto está en una etapa de pérdida (perdido o descalificado): la automatización no le escribe.",
   },
   "O contato não tem telefone cadastrado.": { es: "El contacto no tiene teléfono registrado." },
   "O contato tem horário marcado na agenda; esta automação foi configurada para não enviar quando isso acontece.": {
@@ -8555,6 +8562,7 @@ export const DICIONARIO: Traducoes = {
   "desmarcou uma consulta": { es: "canceló una cita" },
   "enviou um exame ao Prontuário": { es: "envió un examen a la historia clínica" },
   "tentou enviar um exame ao Prontuário, sem sucesso": { es: "intentó enviar un examen a la historia clínica, sin éxito" },
+  "enviou dados do Prontuário para os campos vazios de um contato": { es: "envió datos de la historia clínica para los campos vacíos de un contacto" },
   "o Prontuário": { es: "la historia clínica" },
   "duplicou": { es: "duplicó" },
   "encerrou": { es: "cerró" },

@@ -143,10 +143,6 @@ function semBarraNoFim(urlDoApp: string): string {
   return urlDoApp.replace(/\/+$/, "");
 }
 
-export function linkDoCaso(urlDoApp: string, caseId: string): string {
-  return `${semBarraNoFim(urlDoApp)}${REFERENCIAS_DE_AVISO.agent_case.href(caseId)}`;
-}
-
 export function linkDaConversa(urlDoApp: string, conversationId: string): string {
   return `${semBarraNoFim(urlDoApp)}${REFERENCIAS_DE_AVISO.conversation.href(conversationId)}`;
 }

@@ -9164,6 +9164,20 @@ export type Database = {
           pipeline_id: string
         }[]
       }
+      fn_prontuario_fill_empty_contact: {
+        Args: {
+          p_address: Json
+          p_birth: string
+          p_contact: string
+          p_cpf: string
+          p_email: string
+          p_org: string
+          p_patient: string
+          p_phone: string
+          p_token: string
+        }
+        Returns: Json
+      }
       fn_podar_fila_de_jobs: {
         Args: { p_limite?: number; p_retencao_dias?: number }
         Returns: number

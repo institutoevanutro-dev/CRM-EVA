@@ -35,7 +35,12 @@ import { IDIOMA_PADRAO } from "@/lib/i18n/idiomas";
 import { FUSO_PADRAO } from "@/lib/tempo/fusos";
 
 import { CHANNEL_PROVIDER_WAHA, nomeDoCanal, PROVIDERS_DE_MENSAGEM } from "./capabilities";
-import { startingPresoHa, limitesDoStartingPreso } from "./starting-preso";
+import {
+  INTERVALO_DEPOIS_DE_ESGOTAR_MS,
+  limitesDoStartingPreso,
+  startingPresoHa,
+  type LimitesDoStartingPreso,
+} from "./starting-preso";
 import { ehAvisoDeAtraso } from "./vigia-de-atraso";
 // Ciclo de import inofensivo: os dois lados só usam o que importam dentro de
 // função, nunca no carregamento do módulo.
@@ -112,6 +117,23 @@ export const STATUS_REASON_DESCONECTADO_NO_APP = "coexistencia_desconectada";
  * contas. Sem a marca, o crítico de suspensão sumia da Central em ≤5 minutos.
  */
 export const PREFIXO_EMPURRAO = "PUSH:";
+
+/**
+ * As tentativas rápidas acabaram e o vigia segue religando a cada 30 min.
+ * Serve ao `STARTING` preso e aos estados por onde a sessão passa entre uma
+ * tentativa e outra (`STOPPED` do restart, `FAILED` do boot que o WAHA
+ * abandona): é o MESMO episódio, e o operador precisa ler que ainda se tenta.
+ */
+function avisoDeTentativasEsgotadas(apelido: string, limites: LimitesDoStartingPreso): AvisoDeConexao {
+  const minutos = Math.round(INTERVALO_DEPOIS_DE_ESGOTAR_MS / 60_000);
+  return {
+    kind: "channel_number_alert",
+    severity: "critical",
+    title: `WhatsApp "${apelido}" não voltou depois das tentativas automáticas de religar`,
+    body: `As ${limites.limite} tentativas rápidas de religar não trouxeram a conexão de volta, e nenhuma mensagem entra nem sai por este número. O sistema segue tentando sozinho a cada ${minutos} minutos. Um administrador pode abrir Configurações › Conexões e usar Reconectar para tentar na hora; no modo padrão ele não pede o QR de novo.`,
+    episodio: "STARTING_PRESO_ESGOTADO",
+  };
+}
 
 export interface AvisoDeConexao {
   kind: "qr_rescan" | "channel_number_alert";
@@ -237,15 +259,7 @@ export function avisoDaConexao(
     const msNoStatus = typeof segundos === "number" && Number.isFinite(segundos) ? segundos * 1000 : null;
     if (!startingPresoHa(msNoStatus, limites.prazoMs)) return null;
     const minutos = Math.max(1, Math.round(limites.prazoMs / 60_000));
-    if (saude.restartsEsgotados) {
-      return {
-        kind: "channel_number_alert",
-        severity: "critical",
-        title: `WhatsApp "${apelido}" não voltou depois das tentativas automáticas de religar`,
-        body: `A conexão está presa em "Conectando…" e as ${limites.limite} tentativas de religar não a trouxeram de volta. Nenhuma mensagem entra nem sai por este número. Um administrador pode abrir Configurações › Conexões e usar Reconectar, que no modo padrão não pede o QR de novo.`,
-        episodio: "STARTING_PRESO_ESGOTADO",
-      };
-    }
+    if (saude.restartsEsgotados) return avisoDeTentativasEsgotadas(apelido, limites);
     return {
       kind: "channel_number_alert",
       severity: "warn",
@@ -256,6 +270,13 @@ export function avisoDaConexao(
   }
 
   if (!(STATUS_QUE_AVISAM as readonly string[]).includes(status)) return null;
+
+  // Entre uma tentativa lenta e outra a sessão passa por `STOPPED` e `FAILED`;
+  // sem isto o item virava "fora do ar (FAILED)" e escondia que o sistema segue
+  // tentando.
+  if (saude.restartsEsgotados && (status === "FAILED" || status === "STOPPED")) {
+    return avisoDeTentativasEsgotadas(apelido, limitesDoStartingPreso());
+  }
 
   if (status === "SCAN_QR_CODE") {
     // O Instagram não usa QR (a conexão é OAuth) — se algum dia reportar este

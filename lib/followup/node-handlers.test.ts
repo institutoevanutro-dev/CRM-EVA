@@ -365,7 +365,7 @@ describe("processNode — wait (fixed)", () => {
     // Qua 21/10/2026 15:00 em São Paulo (UTC-3, sem horário de verão).
     const consulta = "2026-10-21T18:00:00.000Z";
     const espera = (dias: number): FlowNode => ({ ...node, config: { mode: "fixed", duration_ms: dias * DIA, anchor: "appointment_day" } });
-    const base = { edges, enrollment: enrollment({ appointment_id: "appt-1" }), lead: lead(), appointmentAnchorAt: consulta, appointmentTimezone: "America/Sao_Paulo" };
+    const base = { edges, enrollment: enrollment({ appointment_id: "appt-1" }), lead: lead(), appointmentAnchorAt: consulta, fuso: "America/Sao_Paulo" };
     const naConsulta = () => new Date(consulta);
 
     it("consulta às 15:00 + 7 dias termina às 00:00 locais do dia 28/10, não às 15:00", () => {
@@ -595,6 +595,16 @@ describe("processNode — wait (smart): o instante vem do plano de tempo do enro
       waitElapsed: false,
     });
     expect(result).toEqual({ kind: "wait", next_eval_at: new Date(NOW.getTime() + 1_800_000) });
+  });
+
+  // NOW = 09:00 em São Paulo. O plano estimou 15min a partir do acionamento,
+  // mas pediu "às 09:20": vale a hora do dia, contada de quando a espera começa.
+  it("plano com hora do dia: a espera termina nesse horário, no fuso da organização", () => {
+    const plano = comPlano(900_000);
+    const esperas = (plano.timing_plan as { esperas: Record<string, object> }).esperas;
+    esperas.w2 = { ...esperas.w2, horarios: ["09:20"] };
+    const result = processNode({ node, edges: [], enrollment: plano, lead: lead(), clock, waitElapsed: false, fuso: "America/Sao_Paulo" });
+    expect(result).toEqual({ kind: "wait", next_eval_at: new Date("2026-07-21T12:20:00.000Z") });
   });
 });
 

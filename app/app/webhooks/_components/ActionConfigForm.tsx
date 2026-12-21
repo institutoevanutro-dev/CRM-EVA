@@ -38,6 +38,7 @@ export type ActionItem =
     }
   | { type: "add_tag"; config: { tags: string[]; destino?: "card" | "contato"; google_ads_fields?: CampoDeEtiquetaGoogleAds[] } }
   | { type: "assign_owner"; config: { user_id: string } }
+  | { type: "set_always_human"; config: Record<string, never> }
   | { type: "call_webhook"; config: { url: string; secret?: string; secret_enc?: string; include_owner?: boolean } }
   | { type: "start_message_flow"; config: { flow_pointer_id: string; bind_appointment?: boolean } };
 
@@ -58,6 +59,8 @@ export function defaultActionConfig(type: ActionItem["type"]): ActionItem {
       return { type, config: { tags: [] } };
     case "assign_owner":
       return { type, config: { user_id: "" } };
+    case "set_always_human":
+      return { type, config: {} };
     case "call_webhook":
       return { type, config: { url: "" } };
     case "start_message_flow":
@@ -560,6 +563,15 @@ function AssignOwnerForm({ config, onChange }: FormProps<{ user_id: string }>) {
   );
 }
 
+function SetAlwaysHumanForm() {
+  const t = useT();
+  return (
+    <p className="text-xs text-muted-foreground">
+      {t("A IA para de responder este contato e não volta sozinha. Os follow-ups de texto fixo, modelo e mídia continuam saindo; só os passos escritos pela IA são pulados. Para devolver à IA, tire a marca de sempre atendimento humano na ficha do contato e clique em Devolver ao automático na conversa.")}
+    </p>
+  );
+}
+
 function CallWebhookForm({
   config,
   onChange,
@@ -724,6 +736,8 @@ export function ActionConfigForm({
           onChange={(config) => onChange({ type: action.type, config })}
         />
       );
+    case "set_always_human":
+      return <SetAlwaysHumanForm />;
     case "call_webhook":
       return (
         <CallWebhookForm

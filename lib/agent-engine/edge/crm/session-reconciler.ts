@@ -11,8 +11,10 @@
  *   2. RETOMA: sessão STOPPED que ainda é nossa (não arquivada) volta a subir.
  *      Restart de container, OOM e sono do Docker deixam a credencial no disco
  *      e a sessão parada — o envio exige WORKING, então inbound e auto-resposta
- *      morrem até alguém clicar Reconectar. FAILED não entra: pode ser banimento,
- *      e religar sozinho piora; SCAN_QR_CODE também não — tem gente no celular.
+ *      morrem até alguém clicar Reconectar. FAILED volta DEVAGAR, uma vez a cada
+ *      30 min (`decidirSessaoFalhou`): pode ser banimento, mas nunca religar
+ *      deixou a clínica dez horas fora em 14/12/2026. SCAN_QR_CODE não entra —
+ *      tem gente no celular.
  *   3. REDRIVE: mensagens `sent_via='ai'` presas em `queued` cuja sessão está
  *      WORKING são reenviadas pelo WAHA (com espaçamento anti-rajada) e marcadas
  *      `sent`. Só linhas ainda `queued` entram, então nada é reenviado duas vezes
@@ -31,6 +33,7 @@ import { canonicalWahaExternalId, parseWahaMessageId, wahaEchoExternalIds } from
 import { lerNumerosDeTeste, numeroPodeTestar, preGoLiveAtivo } from '@/lib/ai/elegibilidade/pre-go-live';
 import {
   CHAVE_DO_VIGIA_DE_STARTING,
+  decidirSessaoFalhou,
   decidirStartingPreso,
   estadoParaMetadata,
   lerEstadoDoVigia,
@@ -60,8 +63,8 @@ interface WahaSession {
 }
 
 /**
- * Só STOPPED: a credencial no disco ainda vale e o start a reaproveita.
- * FAILED pode ser banimento — religar sozinho é o que o vigia de saúde recusa.
+ * Só STOPPED, a cada tick: a credencial no disco ainda vale e o start a
+ * reaproveita. FAILED tem caminho próprio e devagar (`decidirSessaoFalhou`).
  * SCAN_QR_CODE tem alguém no celular; STARTING já está subindo.
  */
 export function deveRetomarSessao(status: string): boolean {
@@ -224,17 +227,19 @@ export async function reconcileSessions(
       status: string;
       last_status_change_at: Date | string | null;
       metadata: unknown;
+      phone_number: string | null;
     }>(
       // `to_jsonb(cs) ->> 'archived_at'` em vez de `cs.archived_at`, como em
       // `agent/followup-turn.ts:254` e pelo mesmo motivo: a coluna nasce na
       // migration 0106 e, num clone que subiu o código sem aplicá-la,
       // referenciá-la direto derruba o tick INTEIRO com 42703 — levando junto o
       // redrive das mensagens em fila, que roda depois desta função.
-      `select cs.id, cs.status, cs.last_status_change_at, cs.metadata from channel_sessions cs
+      `select cs.id, cs.status, cs.last_status_change_at, cs.metadata, cs.phone_number from channel_sessions cs
        where cs.waha_session_name = $1 and to_jsonb(cs) ->> 'archived_at' is null`,
       [s.name],
     );
     if (nossas.length === 0) continue;
+    let nextStatus = wahaStatus;
 
     // ─── SESSÃO PRESA EM `STARTING` (#4870) ────────────────────────────────
     //
@@ -266,10 +271,12 @@ export async function reconcileSessions(
       if (decisao.acao === 'reiniciar') {
         const reiniciou = await restartWahaSession(cfg, s.name);
         if (reiniciou) {
+          // `esgotado` sobrevive à tentativa lenta: o aviso crítico segue aberto
+          // até a conexão voltar, e a próxima é daqui a 30 min, não a 5.
           await gravarEstadoDoVigia(
             pool,
             nossas.map((n) => n.id),
-            { tentativas: decisao.tentativas, ultimoRestartEm: agoraMs, esgotado: false },
+            { tentativas: decisao.tentativas, ultimoRestartEm: agoraMs, esgotado: estado.esgotado },
             log,
           );
           log.warn('watchdog: sessão presa em STARTING foi reiniciada', {
@@ -291,13 +298,43 @@ export async function reconcileSessions(
           tentativas: decisao.tentativas,
         });
       }
-    } else if (temEstadoDoVigia(nossas[0]?.metadata)) {
-      // Saiu de `STARTING` (voltou a `WORKING`, caiu para `STOPPED`, virou
-      // `FAILED`): o episódio acabou, e o próximo começa com o limite inteiro.
+    } else if (wahaStatus === 'FAILED') {
+      // ─── SESSÃO `FAILED` (14/12/2026) ────────────────────────────────────
+      //
+      // É onde o WAHA deixa a sessão quando desiste do boot. O contador NÃO é
+      // limpo aqui: quem veio de um `STARTING` esgotado segue no mesmo ritmo de
+      // 30 min, sem ganhar outra rajada de restarts rápidos.
+      const agoraMs = Date.now();
+      const estado = lerEstadoDoVigia(nossas[0]?.metadata);
+      const decisao = decidirSessaoFalhou({
+        msNoStatus:
+          nossas[0]?.status === 'FAILED'
+            ? idadeNoStatusEmMs(nossas[0]?.last_status_change_at, agoraMs)
+            : null,
+        estado,
+        agoraMs,
+        pareou: nossas.some((n) => Boolean(n.phone_number)),
+      });
+      if (decisao.acao === 'reiniciar' && (await restartWahaSession(cfg, s.name))) {
+        nextStatus = 'STARTING';
+        await gravarEstadoDoVigia(
+          pool,
+          nossas.map((n) => n.id),
+          { tentativas: decisao.tentativas, ultimoRestartEm: agoraMs, esgotado: estado.esgotado },
+          log,
+        );
+        log.warn('watchdog: sessão FAILED foi religada (tentativa a cada 30 min)', {
+          waha_session: s.name,
+          tentativa: decisao.tentativas,
+        });
+      }
+    } else if (wahaStatus !== 'STOPPED' && temEstadoDoVigia(nossas[0]?.metadata)) {
+      // A conexão voltou (`WORKING`) ou pediu gente (`SCAN_QR_CODE`): o episódio
+      // acabou, e o próximo começa com o limite inteiro. `STOPPED` não encerra:
+      // é o meio de um restart, e quem o retoma é a regra logo abaixo.
       await limparEstadoDoVigia(pool, nossas.map((n) => n.id), log);
     }
 
-    let nextStatus = wahaStatus;
     if (deveRetomarSessao(wahaStatus)) {
       const started = await startWahaSession(cfg, s.name);
       if (started) {

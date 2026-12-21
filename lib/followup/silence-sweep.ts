@@ -128,6 +128,7 @@ import {
 import { flowGraphSchema } from "./graph-schema";
 import { triggerConfigSchema } from "./api-schemas";
 import { resolveAgentForAutomaticTrigger, type FollowupGateDb } from "./agent-followup-gate";
+import { contatosComNegocioEmPerda } from "./negocio-em-perda";
 import { contatosQueORetornoSegura, folgaDepoisDoRetorno } from "./retorno-segura-o-fluxo";
 import { contatosQueSoResponderamAAutomacao, type CandidatoDoSilencio } from "./resposta-a-automacao";
 import { contatosQueSoReagiramACasoAberto } from "./reacao-a-caso-aberto";
@@ -226,6 +227,12 @@ export interface SilenceSweepDb {
    * `reacao-a-caso-aberto.ts`). Opcional, pode lançar — como o de cima.
    */
   loadContatosQueSoReagiramACasoAberto?(orgId: string, contatos: ContatoEmSilencio[]): Promise<Set<string>>;
+  /**
+   * Dos contatos que iriam ao insert, os cujo negócio mais recente está numa
+   * etapa de perda (`crm_stages.is_lost`; ver `negocio-em-perda.ts`). Opcional,
+   * pode lançar — falha aberta aqui porque o envio confere de novo e fecha.
+   */
+  loadContatosComNegocioEmPerda?(orgId: string, contatos: ContatoEmSilencio[]): Promise<Set<string>>;
   /**
    * Dos contatos que iriam ao insert, os que ainda esperam a nossa resposta ou
    * ouviram a nossa última mensagem depois de `cutoffIso` (ver
@@ -338,6 +345,8 @@ export interface SilenceSweepSummary {
    * equipe, ou não deu para provar (falha fechada). Não audita sozinho.
    */
   skipped_sem_fala_da_equipe: number;
+  /** Negócio mais recente numa etapa de perda (perdido/desqualificado). */
+  skipped_negocio_em_perda: number;
 }
 
 export interface SilenceSweepDeps {
@@ -379,6 +388,7 @@ export async function runSilenceSweep(deps: SilenceSweepDeps): Promise<SilenceSw
     skipped_reacao_a_caso_aberto: 0,
     skipped_silencio_desde_a_nossa_resposta: 0,
     skipped_sem_fala_da_equipe: 0,
+    skipped_negocio_em_perda: 0,
   };
 
   const pointers = await db.loadActiveSilencePointers();
@@ -519,6 +529,7 @@ export async function runSilenceSweep(deps: SilenceSweepDeps): Promise<SilenceSw
     };
     const soReagiram = await guarda("resposta_a_automacao", db.loadContatosQueSoResponderamAAutomacao?.bind(db));
     const reagiuACaso = await guarda("reacao_a_caso_aberto", db.loadContatosQueSoReagiramACasoAberto?.bind(db));
+    const emPerda = await guarda("negocio_em_perda", db.loadContatosComNegocioEmPerda?.bind(db));
     const lerNossaResposta = db.loadContatosSemSilencioDesdeANossaResposta?.bind(db);
     const semSilencioDesdeANossa = await guarda(
       "silencio_desde_a_nossa_resposta",
@@ -531,7 +542,7 @@ export async function runSilenceSweep(deps: SilenceSweepDeps): Promise<SilenceSw
     let daEquipe: Map<string, string> | null = null;
     const entradaDe = new Map<string, number>();
     if (pointer.so_depois_da_equipe) {
-      const barrados = [soReagiram, reagiuACaso, semSilencioDesdeANossa];
+      const barrados = [soReagiram, reagiuACaso, semSilencioDesdeANossa, emPerda];
       const perguntar = contatos.filter((c) => vaoAoInsert.has(c.contact_id) && !barrados.some((b) => b.has(c.contact_id)));
       for (const c of perguntar) entradaDe.set(c.contact_id, Date.parse(c.ultima_entrada_em));
       daEquipe = new Map();
@@ -558,6 +569,10 @@ export async function runSilenceSweep(deps: SilenceSweepDeps): Promise<SilenceSw
       }
       if (comRetorno.has(contactId)) {
         summary.skipped_pending_return++;
+        continue;
+      }
+      if (emPerda.has(contactId)) {
+        summary.skipped_negocio_em_perda++;
         continue;
       }
       if (soReagiram.has(contactId)) {
@@ -961,6 +976,10 @@ export function createSupabaseSilenceSweepDb(admin: SupabaseClient): SilenceSwee
 
     loadContatosComRetornoVivo(orgId, folgaMs) {
       return contatosQueORetornoSegura(admin, orgId, folgaMs);
+    },
+
+    loadContatosComNegocioEmPerda(orgId, contatos) {
+      return contatosComNegocioEmPerda(admin, orgId, contatos.map((c) => c.contact_id));
     },
 
     loadContatosQueSoResponderamAAutomacao(orgId, contatos) {

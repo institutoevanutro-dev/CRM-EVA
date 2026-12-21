@@ -40,7 +40,8 @@ class FakeQuery implements PromiseLike<QResult> {
   private selectCols = "*";
   private selectAfterMutation = false;
   private mutationData: Record<string, unknown> | null = null;
-  private filters: Array<{ col: string; val: unknown }> = [];
+  private filters: Array<{ col: string; val: unknown; op?: "=" | "<>" | "in" }> = [];
+  private orders: string[] = [];
 
   constructor(private table: string) {}
 
@@ -63,6 +64,21 @@ class FakeQuery implements PromiseLike<QResult> {
 
   eq(col: string, val: unknown): this {
     this.filters.push({ col, val });
+    return this;
+  }
+
+  neq(col: string, val: unknown): this {
+    this.filters.push({ col, val, op: "<>" });
+    return this;
+  }
+
+  in(col: string, vals: unknown[]): this {
+    this.filters.push({ col, val: vals, op: "in" });
+    return this;
+  }
+
+  order(col: string, opts?: { ascending?: boolean }): this {
+    this.orders.push(`${col} ${opts?.ascending === false ? "desc" : "asc"}`);
     return this;
   }
 
@@ -92,13 +108,24 @@ class FakeQuery implements PromiseLike<QResult> {
 
   private where(): string {
     return this.filters.length
-      ? ` where ${this.filters.map((f) => `${f.col} = ${sqlLiteral(f.val)}`).join(" and ")}`
+      ? ` where ${this.filters
+          .map((f) =>
+            f.op === "in"
+              ? `${f.col} in (${(f.val as unknown[]).map(sqlLiteral).join(", ")})`
+              : `${f.col} ${f.op ?? "="} ${sqlLiteral(f.val)}`,
+          )
+          .join(" and ")}`
       : "";
   }
 
   private toSql(): string {
     if (this.mode === "select") {
-      return `select ${this.selectCols} from public.${this.table}${this.where()}`;
+      const orderBy = this.orders.length ? ` order by ${this.orders.join(", ")}` : "";
+      // Embed do PostgREST que `contatosComNegocioEmPerda` usa: crm_leads → etapa.
+      if (this.table === "crm_leads" && this.selectCols.includes("crm_stages")) {
+        return `select contact_id, json_build_object('is_lost', is_lost) as crm_stages from (select l.*, s.is_lost from public.crm_leads l join public.crm_stages s on s.id = l.stage_id) crm_leads${this.where()}${orderBy}`;
+      }
+      return `select ${this.selectCols} from public.${this.table}${this.where()}${orderBy}`;
     }
     if (this.mode === "insert") {
       const entries = Object.entries(this.mutationData!).filter(([, v]) => v !== undefined);

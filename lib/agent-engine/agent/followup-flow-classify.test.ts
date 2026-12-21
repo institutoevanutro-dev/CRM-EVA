@@ -7,7 +7,7 @@ import { describe, it, expect, vi } from 'vitest';
 // funções puras de parse), então o stub nunca é lido de fato.
 vi.mock('@/lib/env', () => ({ env: {} }));
 
-import { parseFollowupClassification, parsePlanoDeEsperas } from './followup-flow-classify';
+import { PLAN_INSTRUCTION, parseFollowupClassification, parsePlanoDeEsperas } from './followup-flow-classify';
 
 describe('parseFollowupClassification', () => {
   it('extracts a class that is literally in the allowed list', () => {
@@ -40,6 +40,27 @@ describe('parsePlanoDeEsperas', () => {
     expect(parsePlanoDeEsperas(text, doFluxo)).toEqual([
       { node_id: 'w1', aguardar_ms: 900_000, motivo: 'lead engajado' },
     ]);
+  });
+
+  it('lê "horarios" HH:MM e descarta o que não é hora do dia', () => {
+    const text =
+      '{"esperas": [{"node_id": "w1", "aguardar_ms": 3900000, "motivo": "meio-dia", "horarios": ["12:00", " 19:30 ", "12:00", "24:00", "meio-dia", 7]}]}';
+    expect(parsePlanoDeEsperas(text, doFluxo)).toEqual([
+      { node_id: 'w1', aguardar_ms: 3_900_000, motivo: 'meio-dia', horarios: ['12:00', '19:30'] },
+    ]);
+  });
+
+  it('o pedido ao planejador não promete dia: "horarios" é a próxima ocorrência da hora', () => {
+    // "no dia seguinte às 19h" virava ["19:00"] e saía no MESMO dia quando a
+    // espera começava antes das 19h (`esperaAteOHorario` não tem dia).
+    expect(PLAN_INSTRUCTION).not.toMatch(/dia seguinte/);
+    expect(PLAN_INSTRUCTION).toMatch(/PRÓXIMA/);
+    expect(PLAN_INSTRUCTION).toMatch(/não escolhe o dia/);
+  });
+
+  it('sem nenhuma hora válida a espera fica só com a duração', () => {
+    const text = '{"esperas": [{"node_id": "w1", "aguardar_ms": 900000, "motivo": "x", "horarios": ["25:00"]}]}';
+    expect(parsePlanoDeEsperas(text, doFluxo)).toEqual([{ node_id: 'w1', aguardar_ms: 900_000, motivo: 'x' }]);
   });
 
   it('tolera prosa/cerca de código em volta do JSON', () => {
