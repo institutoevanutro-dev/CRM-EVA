@@ -8,6 +8,16 @@ Se você roda o DeskcommCRM numa VPS, **leia a seção da versão para a qual es
 
 ## [Não lançado]
 
+## [6.9.0] — 2026-12-21
+
+### Alterado
+
+- **O aviso de atendimento no WhatsApp abre a conversa, com o caso no topo** O link do aviso ao responsável (caso novo e lembrete) abria a tela do caso, longe do que o cliente escreveu. Agora abre a conversa: no topo aparece o resumo do caso e uma caixa para escrever a resposta, que a IA repassa ao cliente antes de encerrar o assunto. Pedir algo ao cliente, passar para atendimento humano e encerrar sem avisar continuam na tela do caso, pelo link "Mais opções". O cartão aparece em qualquer conversa com caso esperando a equipe, mesmo aberta pela lista.
+
+### Corrigido
+
+- **Ligar ou pausar uma regra de automação não apaga mais as condições dela** O botão de ligar e pausar regra em Webhooks › Regras gravava a regra sem condições, e ela passava a disparar para todo evento do gatilho. Agora só muda o que foi enviado. Regra que já perdeu as condições por esse defeito continua sem elas: confira as suas regras ativas e reponha as condições onde faltarem. O mesmo defeito voltava o fuso de uma unidade da agenda para São Paulo quando ela era desativada ou renomeada; também corrigido.
+
 ## [6.8.0] — 2026-12-18
 
 ### Adicionado
@@ -11187,7 +11197,8 @@ Primeira versão marcada do DeskcommCRM. O projeto vinha sendo desenvolvido publ
 
 - **Node 22 é obrigatório para desenvolvimento.** A suíte de invariantes instancia o cliente do Supabase, que exige o `WebSocket` global — nativo apenas a partir do Node 22. Isso não afeta quem apenas hospeda: a VPS roda a imagem pronta.
 
-[Não lançado]: https://github.com/melgarafael/DeskcommCRM/compare/v6.8.0...HEAD
+[Não lançado]: https://github.com/melgarafael/DeskcommCRM/compare/v6.9.0...HEAD
+[6.9.0]: https://github.com/melgarafael/DeskcommCRM/compare/v6.8.0...v6.9.0
 [6.8.0]: https://github.com/melgarafael/DeskcommCRM/compare/v6.7.0...v6.8.0
 [6.7.0]: https://github.com/melgarafael/DeskcommCRM/compare/v6.6.7...v6.7.0
 [6.6.7]: https://github.com/melgarafael/DeskcommCRM/compare/v6.6.6...v6.6.7

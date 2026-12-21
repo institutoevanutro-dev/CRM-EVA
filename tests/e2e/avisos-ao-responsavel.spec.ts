@@ -252,8 +252,19 @@ test("o caso clínico e o pedido de atendente viram tarefa e WhatsApp para quem 
         .toBe(1);
       const linhas = paraOAtendente(receptor)[0]!.split("\n");
       expect(linhas.slice(0, 3)).toEqual(["Atendimento para você (Clínico)", TITULO, "Paciente: Otávio"]);
-      expect(linhas[3]).toMatch(new RegExp(`^Abrir: https?://.+/app/ai/cases\\?caso=${caso}$`));
+      // O link abre a CONVERSA (pedido do dono, 21/12/2026), não a tela do caso.
+      expect(linhas[3]).toMatch(new RegExp(`^Abrir: https?://.+/app/inbox/${f.conversa}$`));
       expect(linhas.join("\n")).not.toContain("não pode sair");
+    });
+
+    await test.step("3b · o link do aviso abre a conversa com o resumo do caso no topo", async () => {
+      await page.goto(`/app/inbox/${f.conversa}`);
+      const cartao = page.getByRole("region", { name: "Aguardando você" });
+      await expect(cartao).toBeVisible();
+      await expect(cartao.getByText("Resumo que não pode sair no WhatsApp")).toBeVisible();
+      await expect(cartao.getByText("Bloqueio que não pode sair no WhatsApp")).toHaveCount(0);
+      await expect(cartao.getByRole("link", { name: "Mais opções" })).toHaveAttribute("href", `/app/ai/cases?caso=${caso}`);
+      await evidencia(page, info, "3b-caso-no-topo-da-conversa");
     });
 
     await test.step("4 · Atendimentos diz quem ficou com o caso e que foi avisado", async () => {

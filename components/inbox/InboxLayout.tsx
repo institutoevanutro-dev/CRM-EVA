@@ -22,6 +22,7 @@ import { BarraDeAcoesEmLote } from "./BarraDeAcoesEmLote";
 import { InboxFilters, type InboxFiltersValue, type InboxTab } from "./InboxFilters";
 import { ChatThread } from "./ChatThread";
 import { Composer, type ComposerHandle, type RascunhoDoCampo } from "./Composer";
+import { CasoNaConversa } from "./CasoNaConversa";
 import { ConversationHeader } from "./ConversationHeader";
 import { BarraDeConversaFechada } from "./BarraDeConversaFechada";
 import { BotaoIniciarConversa } from "./PainelIniciarConversa";
@@ -1088,6 +1089,9 @@ export function InboxLayout({
                 </Button>
               </div>
             )}
+            {/* O caso que espera a equipe, com a conversa logo abaixo: é para cá
+                que o aviso no WhatsApp traz o responsável. */}
+            {podeEncaminhar && !supportReadonly && <CasoNaConversa conversationId={selectedConversation.id} />}
             <div className="min-h-0 flex-1 overflow-hidden">
               <ChatThread
                 conversationId={selectedConversation.id}
