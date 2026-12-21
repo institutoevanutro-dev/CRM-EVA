@@ -4652,6 +4652,11 @@ async function executarTurnoDoAgente(
                   if (
                     !preview &&
                     seq === 0 &&
+                    // A mesma ressalva da régua de cima: só descarta se o turno
+                    // seguinte ainda puder enviar (janela e horário do agente).
+                    (knobsDaJanela === null || janelaDeEnvioAberta(quandoOProximoEnvia, knobsDaJanela, true)) &&
+                    (agentConfig?.janelaDeAtendimento == null ||
+                      msAteAJanelaAbrir(agentConfig.janelaDeAtendimento, quandoOProximoEnvia) === null) &&
                     (await respostaFicouObsoleta(
                       pool,
                       { organizationId: tenantId, conversationId: input.conversationId, jobId: liveJob().id },
