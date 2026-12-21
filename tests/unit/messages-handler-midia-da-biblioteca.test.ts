@@ -95,7 +95,7 @@ function conversationRow(): Row {
 }
 
 function makeSupabase() {
-  const state: { message: Row | null; inserts: Row[]; preview: unknown; updates: Array<{ patch: Row; filtros: Array<[string, unknown]> }> } = { message: null, inserts: [], preview: undefined, updates: [] };
+  const state: { message: Row | null; inserts: Row[]; preview: unknown; updates: Array<{ patch: Row; filtros: Array<[string, unknown]> }>; rpcs: Array<[string, Row]> } = { message: null, inserts: [], preview: undefined, updates: [], rpcs: [] };
   const client = {
     from(table: string) {
       if (table === "channel_sessions") {
@@ -157,7 +157,10 @@ function makeSupabase() {
       }
       throw new Error(`fake_supabase: tabela inesperada '${table}'`);
     },
-    rpc: async () => ({ error: null }),
+    rpc: async (fn: string, args: Row) => {
+      state.rpcs.push([fn, args]);
+      return { error: null };
+    },
   };
   return { supabase: client as unknown as SupabaseClient, state };
 }
@@ -261,6 +264,22 @@ describe("sendMessageHandler — mídia da biblioteca", () => {
     await sendMessageHandler(supabase, ctx, input({ media_variant: "B" }));
     const chamada = vi.mocked(audit).mock.calls.find(([a]) => a.action === "message.sent");
     expect(chamada?.[0].metadata).toMatchObject({ media_library_item_id: ITEM, media_variant: "B" });
+  });
+
+  it("o evento message.sent leva o texto e o contato, como o eco do celular", async () => {
+    // A automação "Quando uma mensagem for enviada" lê `body_preview` e `contact_id`
+    // daqui; sem eles, a regra casa no eco do celular e fica muda no envio pelo CRM.
+    const { supabase, state } = makeSupabase();
+    await sendMessageHandler(supabase, ctx, input({ body: "me manda o comprovante" }));
+    const evento = state.rpcs.find(([fn, a]) => fn === "emit_event" && a.p_event_type === "message.sent");
+    expect(evento?.[1].p_payload).toMatchObject({
+      message_id: "msg-1",
+      conversation_id: CONV,
+      contact_id: CONTACT,
+      direction: "outbound",
+      status: "sent",
+      body_preview: "me manda o comprovante",
+    });
   });
 
   it("vídeo sai como video; sem body, o preview é Vídeo e não há legenda", async () => {

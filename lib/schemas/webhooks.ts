@@ -32,6 +32,11 @@ export const ENTIDADE_ESPERADA_POR_GATILHO = {
   "lead.created": "crm_lead",
   "lead.stage_changed": "crm_lead",
   "message.received": "message",
+  // A mensagem que SAIU, por qualquer porta: o CRM (`sendMessageHandler`) e o
+  // eco do que a equipe mandou pelo celular (`fn_emit_message_event`). As duas
+  // entregam o mesmo payload (`lib/event-log/payload-de-mensagem.ts`). Nasceu
+  // para a equipe que manda a taxa pelo celular sem mover o card (migration 0468).
+  "message.sent": "message",
   "lead.tag_added": "crm_lead",
   // O ganho nasce do trigger `fn_emit_event_on_lead_change`, por QUALQUER porta
   // (botão Ganhar, arrasto no kanban, lote): `fn_log_event` deriva a entidade do

@@ -247,14 +247,24 @@ function tiposConsumidos(): Set<string> {
   return new Set([...doRegistry, ...Object.keys(CONSUMIDORES_FORA_DO_REGISTRY)]);
 }
 
-/** A lista que o banco usa para fechar o registro no nascimento. */
+/** A lista da ÚLTIMA definição da função no arquivo, ou null se ele não a define. */
+function listaDoArquivo(f: string): Set<string> | null {
+  const defs = [...semComentarios(readFileSync(f, "utf8")).matchAll(new RegExp(DEF_REGISTRO.source, "g"))];
+  const m = defs.at(-1);
+  return m ? new Set([...m[1]!.matchAll(/'([a-z0-9_.]+)'/g)].map((x) => x[1]!)) : null;
+}
+
+/**
+ * A lista que o banco usa para fechar o registro no nascimento — a EM VIGOR.
+ *
+ * Era a união da primeira definição de cada arquivo, e isso só valia enquanto
+ * ninguém redefinia a função. A 0468 tirou `message.sent` (a automação passou a
+ * consumi-lo): o baseline tem as duas definições, e a que vale é a do apêndice,
+ * a última. Quem confere que as migrations chegam ao mesmo lugar é o teste
+ * "a última migration que redefine a lista concorda com o baseline".
+ */
 function tiposDeRegistro(): Set<string> {
-  const achados = new Set<string>();
-  for (const f of arquivosSql()) {
-    const m = DEF_REGISTRO.exec(semComentarios(readFileSync(f, "utf8")));
-    if (m) for (const x of m[1]!.matchAll(/'([a-z0-9_.]+)'/g)) achados.add(x[1]!);
-  }
-  return achados;
+  return listaDoArquivo(BASELINE) ?? new Set();
 }
 
 /**
@@ -352,6 +362,18 @@ describe("evento-fato (registro) não fica `pending`", () => {
       "tipo com consumidor na lista de registro: ele nasceria `done` e o handler " +
         "registrado nunca rodaria.",
     ).toEqual([]);
+  });
+
+  it("a última migration que redefine a lista concorda com o baseline", () => {
+    // O baseline é o caminho do self-host; as migrations, o do Supabase CLI. Se
+    // a última redefinição de um divergir do outro, os dois bancos fecham tipos
+    // diferentes no nascimento.
+    const daUltimaMigration = arquivosSql()
+      .slice(1)
+      .map(listaDoArquivo)
+      .filter((l): l is Set<string> => l !== null)
+      .at(-1);
+    expect([...(daUltimaMigration ?? [])].sort()).toEqual([...tiposDeRegistro()].sort());
   });
 
   it("todo tipo do registro é realmente emitido (a lista não envelhece)", () => {
