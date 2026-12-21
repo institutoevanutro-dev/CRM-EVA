@@ -97,6 +97,13 @@ export interface ChannelCapabilities {
    */
   marcaLidasPorMensagem: boolean;
   /**
+   * O canal grava o `ack` de entrega POR MENSAGEM em `messages.ack`? Só o
+   * transporte com aparelho pareado (WAHA, `handleAck`). Lido pelo sinal de
+   * número mudo (`lib/channels/sinal-do-envio-sem-ack.ts`); num canal sem ack
+   * todo envio pareceria sem confirmação.
+   */
+  confirmaAckPorMensagem: boolean;
+  /**
    * O atendente edita e apaga para todos a mensagem que ELE enviou pelo CRM?
    * Só o canal por QR (WAHA) sabe fazer isso hoje. A tela pergunta aqui antes
    * de oferecer o gesto; a rota testa a presença de `editMessage`/`revokeMessage`.

@@ -42,6 +42,7 @@ describe("capabilities do canal intermediado", () => {
       midiaDeEnvio: "completa",
       marcaLidasPorMensagem: false,
       alteraMensagemEnviada: false,
+      confirmaAckPorMensagem: false,
     });
   });
 

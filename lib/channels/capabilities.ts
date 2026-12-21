@@ -38,6 +38,7 @@ export const CHANNEL_CAPABILITIES: Record<ProviderDeMensagem, ChannelCapabilitie
     midiaDeEnvio: "completa",
     // O NOWEB sem store só marca leitura por id (porte de melgarafael/DeskcommCRM#5047).
     marcaLidasPorMensagem: true,
+    confirmaAckPorMensagem: true,
     // Editar e apagar para todos o que o atendente enviou (DeskcommCRM #1626).
     alteraMensagemEnviada: true,
   },
@@ -60,6 +61,7 @@ export const CHANNEL_CAPABILITIES: Record<ProviderDeMensagem, ChannelCapabilitie
     limiteDeTexto: null,
     midiaDeEnvio: "completa",
     marcaLidasPorMensagem: false,
+    confirmaAckPorMensagem: false,
     alteraMensagemEnviada: false,
   },
   // Mesma hetero-restrição do canal oficial, por baixo: é um BSP: a WABA é da
@@ -101,6 +103,7 @@ export const CHANNEL_CAPABILITIES: Record<ProviderDeMensagem, ChannelCapabilitie
     limiteDeTexto: null,
     midiaDeEnvio: "completa",
     marcaLidasPorMensagem: false,
+    confirmaAckPorMensagem: false,
     alteraMensagemEnviada: false,
   },
   // O Direct não tem template aprovado nem janela de 24h formal como o
@@ -134,6 +137,7 @@ export const CHANNEL_CAPABILITIES: Record<ProviderDeMensagem, ChannelCapabilitie
     limiteDeTexto: 1000,
     midiaDeEnvio: "so_foto",
     marcaLidasPorMensagem: false,
+    confirmaAckPorMensagem: false,
     alteraMensagemEnviada: false,
   },
 };
@@ -245,6 +249,15 @@ export function canalConhecidoSemMensagem(provider: string | null | undefined): 
 export function canalRespondePeloCrm(provider: string | null | undefined): boolean {
   const caps = CHANNEL_CAPABILITIES[(provider ?? "") as ProviderDeMensagem];
   return caps ? caps.canSend : true;
+}
+
+/**
+ * O canal grava o `ack` de entrega POR MENSAGEM? Pergunta do sinal de envio sem
+ * ack (`./sinal-do-envio-sem-ack.ts`, porte do upstream #5405). Desconhecido =
+ * `false`: na dúvida, nada de falso alarme.
+ */
+export function canalConfirmaAckPorMensagem(provider: string | null | undefined): boolean {
+  return CHANNEL_CAPABILITIES[(provider ?? "") as ProviderDeMensagem]?.confirmaAckPorMensagem ?? false;
 }
 
 /**
