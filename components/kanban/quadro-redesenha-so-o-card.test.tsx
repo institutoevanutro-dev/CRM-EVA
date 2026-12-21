@@ -67,6 +67,8 @@ const ETAPAS = [
   { id: "s-ganho", pipeline_id: "p-1", name: "Ganho", position: 1, color: null, is_won: true, is_lost: false },
 ] as unknown as Stage[];
 
+// A coluna é ordenada pela data do "há X dias" (`ordenaPorDataDoCartao`): os
+// abertos são mais antigos que os ganhos, então o aberto solto no Ganho cai no fim.
 function negocio(id: string, stageId: string, pos: number): Lead {
   return {
     id,
@@ -78,6 +80,8 @@ function negocio(id: string, stageId: string, pos: number): Lead {
     currency: null,
     tags: [],
     updated_at: "2026-11-16T00:00:00Z",
+    last_activity_at: null,
+    created_at: stageId === "s-ganho" ? "2026-11-15T00:00:00Z" : "2026-11-01T00:00:00Z",
   } as unknown as Lead;
 }
 
