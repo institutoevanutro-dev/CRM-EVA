@@ -17,7 +17,6 @@ import {
   horaCurta,
   linkDaConversa,
   linkDaTarefa,
-  linkDoCaso,
   primeiroNome,
   rotuloDaEntrega,
   statusDaTarefaPeloDesfecho,
@@ -149,7 +148,7 @@ describe("os textos do WhatsApp (spec, ao pé da letra)", () => {
   });
 
   it("os links valem com e sem barra no fim da URL do CRM", () => {
-    expect(linkDoCaso("https://crm.clinica.test/", "c1")).toBe("https://crm.clinica.test/app/ai/cases?caso=c1");
+    expect(linkDaConversa("https://crm.clinica.test/", "v1")).toBe("https://crm.clinica.test/app/inbox/v1");
     expect(linkDaConversa("https://crm.clinica.test", "v1")).toBe("https://crm.clinica.test/app/inbox/v1");
   });
 });

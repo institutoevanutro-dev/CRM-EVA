@@ -47,7 +47,6 @@ import {
   TITULO_DO_PEDIDO_DA_EQUIPE,
   escolherResponsavel,
   linkDaConversa,
-  linkDoCaso,
   primeiroNome,
   recebeAviso,
   statusDaTarefaPeloDesfecho,
@@ -757,10 +756,11 @@ async function textoDoAviso(
       title: string;
       kind: string;
       status: string;
+      conversation_id: string;
       name: string | null;
       display_name: string | null;
     }>(
-      `select c.title, c.kind, c.status, ct.name, ct.display_name
+      `select c.title, c.kind, c.status, c.conversation_id, ct.name, ct.display_name
          from agent_cases c
          join conversations cv on cv.organization_id = c.organization_id and cv.id = c.conversation_id
          left join contacts ct on ct.organization_id = c.organization_id and ct.id = cv.contact_id
@@ -773,7 +773,7 @@ async function textoDoAviso(
       assunto: tipoDeCasoLabel(c.kind),
       titulo: c.title,
       paciente: primeiroNome(nomeDoContato(c)),
-      link: linkDoCaso(deps.urlDoApp, aviso.origem_id),
+      link: linkDaConversa(deps.urlDoApp, c.conversation_id),
     });
   }
 
@@ -781,14 +781,14 @@ async function textoDoAviso(
     // N = lembretes desta espera até este (Decisão do plano 12).
     const { rows } = await deps.db.query<{
       item_status: string;
-      case_id: string;
+      conversation_id: string;
       title: string;
       status: string;
       teto: number;
       n: number;
       horas: number;
     }>(
-      `select i.status as item_status, c.id as case_id, c.title, c.status,
+      `select i.status as item_status, c.conversation_id, c.title, c.status,
               o.lembrete_caso_teto::int as teto,
               (select count(*)::int from agent_inbox_items x
                 where x.organization_id = i.organization_id and x.kind = 'case_stale'
@@ -809,7 +809,7 @@ async function textoDoAviso(
       teto: l.teto,
       titulo: l.title,
       horas: l.horas,
-      link: linkDoCaso(deps.urlDoApp, l.case_id),
+      link: linkDaConversa(deps.urlDoApp, l.conversation_id),
     });
   }
 
