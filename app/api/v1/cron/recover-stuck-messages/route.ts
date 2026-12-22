@@ -133,24 +133,26 @@ export async function recoverStuckMessages(
     // concluiu entre o SELECT e o UPDATE (corrida real — o ack pode chegar a
     // qualquer momento), a linha já não está `sending` e não é tocada. Sem
     // isso, este cron marcaria como falha uma mensagem que o cliente recebeu.
-    const marcar = () =>
-      admin.from("messages").update({
-        status: "failed",
-        error_code: "send_timeout",
-        error_message: `Envio não confirmado em ${STUCK_AFTER_MS / 60000} min — marcada como falha por recover-stuck-messages.`,
-        updated_at: now.toISOString(),
-      });
+    const marcar = (ids: string[]) =>
+      admin
+        .from("messages")
+        .update({
+          status: "failed",
+          error_code: "send_timeout",
+          error_message: `Envio não confirmado em ${STUCK_AFTER_MS / 60000} min — marcada como falha por recover-stuck-messages.`,
+          updated_at: now.toISOString(),
+        })
+        .in("id", ids)
+        .eq("organization_id", orgId);
     const idsDe = (st: "sending" | "queued") => mensagens.filter((m) => m.status === st).map((m) => m.id);
     // O claim da `queued` repete as condições da leitura: se o vigia a travou
     // ou o envio concluiu entre o SELECT e o UPDATE, ela não é tocada.
     const [rSending, rQueued] = await Promise.all([
       idsDe("sending").length
-        ? marcar().in("id", idsDe("sending")).eq("organization_id", orgId).eq("status", "sending").select("id")
+        ? marcar(idsDe("sending")).eq("status", "sending").select("id")
         : Promise.resolve({ data: [], error: null }),
       idsDe("queued").length
-        ? marcar()
-            .in("id", idsDe("queued"))
-            .eq("organization_id", orgId)
+        ? marcar(idsDe("queued"))
             .eq("status", "queued")
             .is("external_id", null)
             .is("metadata->>queued_reason", null)
