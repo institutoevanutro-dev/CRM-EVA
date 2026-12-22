@@ -17,7 +17,7 @@
  *
  *   - marca `failed` toda outbound `sending` mais velha que 5 min (o prazo do
  *     `CLAUDE.md`) — e a `queued` SEM marca de espera parada há 5 min (envio
- *     que morreu antes do provedor; ver a consulta) —, gravando `error_code`/`error_message` para quem investigar;
+ *     que morreu antes do provedor, criada nas últimas 24 h; ver a consulta) —, gravando `error_code`/`error_message` para quem investigar;
  *   - emite `message.failed` por mensagem, como manda a regra W-12. Não dá para
  *     contar com o trigger: `trg_messages_emit_event` é AFTER **INSERT**, então
  *     mudança de status não emite nada — o evento que a regra promete só existe
