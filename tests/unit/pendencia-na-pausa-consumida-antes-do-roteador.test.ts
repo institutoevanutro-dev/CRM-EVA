@@ -46,11 +46,11 @@ function job(origem?: string): JobRow {
 }
 
 async function rodar(j: JobRow) {
-  const query = vi.fn(async () => ({ rows: [], rowCount: 0 }));
+  const query = vi.fn(async (_sql: string, _params?: unknown[]) => ({ rows: [], rowCount: 0 }));
   const log = { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() };
   await createInboundTurnHandler({ log, knobs: {} } as unknown as InboundTurnDeps)(j, { query } as never, { workerId: "w" });
   return query.mock.calls.filter(
-    ([sql, params]) => /metadata - \$3/.test(String(sql)) && ((params as unknown[]) ?? []).includes(CHAVE_PENDENCIA_NA_PAUSA),
+    ([sql, params]) => /metadata - \$3/.test(sql) && (params ?? []).includes(CHAVE_PENDENCIA_NA_PAUSA),
   );
 }
 
