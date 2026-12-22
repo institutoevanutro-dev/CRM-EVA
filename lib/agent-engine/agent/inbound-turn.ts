@@ -4679,19 +4679,9 @@ async function executarTurnoDoAgente(
                       job_id: liveJob().id,
                       conversation_id: input.conversationId,
                     });
-                    try {
-                      await pool.query(
-                        `update job_queue
-                            set payload = payload || jsonb_build_object('motivo_do_descarte', $3::text)
-                          where organization_id = $1 and id = $2`,
-                        [tenantId, liveJob().id, MOTIVO_RESPOSTA_OBSOLETA_NO_ENVIO],
-                      );
-                    } catch (err) {
-                      runLog.warn('motivo do descarte não registrado no job (segue)', {
-                        job_id: liveJob().id,
-                        error: (err instanceof Error ? err.message : String(err)).slice(0, 120),
-                      });
-                    }
+                    // Sem gravar motivo no job: ninguém o lia, e a escrita ia por outra
+                    // conexão com a transação da trava aberta (o padrão que o
+                    // before-send evita). O rastro é o log acima e o desfecho do turno.
                     return { kind: 'unavailable', reason: MOTIVO_RESPOSTA_OBSOLETA_NO_ENVIO };
                   }
                   seq += 1;
