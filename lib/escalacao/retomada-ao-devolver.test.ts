@@ -14,6 +14,7 @@ import { describe, expect, it, vi } from "vitest";
 import { falasDaEquipeNoFim, ultimaFalaEDaEquipe } from "./fala-da-equipe";
 import {
   agendarRetomadaAoDevolver,
+  createSupabaseRetomadaAoDevolverDb,
   decidirRetomadaAoDevolver,
   lerRetomarAoDevolver,
   opcaoDoAgenteDaConversa,
@@ -391,5 +392,38 @@ describe("lerPendenciaNaPausa: jsonb sem forma confiável lê como nenhuma", () 
     ["hora ilegível", { inbound_pendente_na_pausa: { inbound_message_id: MSG_PENDENTE, crm_event_id: EVENTO_DA_MSG, at: "ontem" } }],
   ])("%s", (_nome, metadata) => {
     expect(lerPendenciaNaPausa(metadata)).toBeNull();
+  });
+});
+
+describe("createSupabaseRetomadaAoDevolverDb.ultimaMensagem", () => {
+  function adminFalso(linha: Record<string, unknown>) {
+    const pedido: { colunas?: string; filtros: Array<[string, string, unknown]> } = { filtros: [] };
+    const q: Record<string, unknown> = {
+      select: (c: string) => ((pedido.colunas = c), q),
+      eq: (c: string, v: unknown) => (pedido.filtros.push(["eq", c, v]), q),
+      neq: (c: string, v: unknown) => (pedido.filtros.push(["neq", c, v]), q),
+      order: () => q,
+      limit: () => q,
+      maybeSingle: async () => ({ data: linha, error: null }),
+    };
+    return { admin: { from: () => q } as never, pedido };
+  }
+
+  it("⭐ reação não é a última mensagem (um 👍 não cancela a pendência)", async () => {
+    const { admin, pedido } = adminFalso({ direction: "inbound", sent_via: "crm", created_at: "2026-12-22T10:00:00Z" });
+    await createSupabaseRetomadaAoDevolverDb(admin).ultimaMensagem("org-1", "conv-1");
+    expect(pedido.filtros).toContainEqual(["neq", "type", "reaction"]);
+  });
+
+  it("⭐ lê o metadata: o eco do nosso envio não conta como fala da equipe", async () => {
+    const { admin, pedido } = adminFalso({
+      direction: "outbound",
+      sent_via: "external_device",
+      created_at: "2026-12-22T10:00:00Z",
+      metadata: { eco_de_envio_nosso: true },
+    });
+    const ultima = await createSupabaseRetomadaAoDevolverDb(admin).ultimaMensagem("org-1", "conv-1");
+    expect(pedido.colunas).toContain("metadata");
+    expect(ultimaFalaEDaEquipe(ultima)).toBe(false);
   });
 });

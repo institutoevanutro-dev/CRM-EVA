@@ -322,9 +322,12 @@ export function createSupabaseRetomadaAoDevolverDb(admin: SupabaseClient): Retom
     async ultimaMensagem(orgId, conversationId) {
       const { data, error } = await admin
         .from("messages")
-        .select("direction, sent_via, created_at")
+        // `metadata` carrega a marca do eco do nosso envio (`eFalaDaEquipe`).
+        .select("direction, sent_via, metadata, created_at")
         .eq("organization_id", orgId)
         .eq("conversation_id", conversationId)
+        // Reação não é fala: um 👍 depois da mensagem pendente a esconderia.
+        .neq("type", "reaction")
         .order("sent_at", { ascending: false })
         .order("created_at", { ascending: false })
         .limit(1)
@@ -336,6 +339,7 @@ export function createSupabaseRetomadaAoDevolverDb(admin: SupabaseClient): Retom
       return {
         direction: m.direction,
         sent_via: m.sent_via,
+        metadata: m.metadata,
         // Sem hora legível, nenhuma pendência vale (`situacaoDaPendencia`).
         ...(criadaEm !== null ? { criadaEm: new Date(criadaEm) } : {}),
       };
