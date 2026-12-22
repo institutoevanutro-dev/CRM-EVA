@@ -35,7 +35,8 @@
  *      `cancel_on_reply` no `trigger_config` do pointer → cancela
  *      (`replied`); senão, acorda (marker `inbound_woke` + `next_eval_at=now`).
  *      Inscrições `active` no nó `wait` seguem a mesma política: com
- *      `cancel_on_reply`, cancelam; sem ela, acordam e cortam o timer.
+ *      `cancel_on_reply`, cancelam; com `ignore_reply`, seguem no horário;
+ *      sem nenhuma, acordam e cortam o timer.
  *   2. `ai.handoff_triggered` (handoff aberto) — já emitido em produção por
  *      `lib/ai/handoff/orchestrator.ts` (triggerHandoff, chamado por
  *      workers/ai-response-worker.ts, workers/ai-handoff-from-sentiment.handler.ts,
@@ -152,6 +153,12 @@ function parseCancelOnReply(raw: unknown): boolean {
   // de `cancelaNaResposta` em `bloqueios-obrigatorios.ts`.
   if (parsed.data.kind === "appointment_no_show") return parsed.data.cancel_on_reply ?? true;
   return parsed.data.cancel_on_reply ?? false;
+}
+
+/** `ignore_reply`: a resposta não acorda a espera por tempo (ver api-schemas.ts). */
+function respostaNaoMudaAEspera(raw: unknown): boolean {
+  const parsed = triggerConfigSchema.safeParse(raw);
+  return parsed.success && parsed.data.ignore_reply === true;
 }
 
 function strOrNull(v: unknown): string | null {
@@ -282,6 +289,7 @@ async function reactToInbound(
       continue;
     }
 
+    if (respostaNaoMudaAEspera(e.trigger_config)) continue;
     if (await acordarPorInbound(db, clock, row, e)) reacted++;
   }
   return { matched: true, reacted };
