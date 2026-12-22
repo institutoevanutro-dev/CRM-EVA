@@ -1520,15 +1520,19 @@ export async function sendMessageHandler(
         // SAIU: o erro veio depois do aceite. A linha é `sent`, mesmo sem o id
         // (o ack desta não casa) — nunca `failed`, que mente, nem `queued`,
         // que o cron transforma em aviso de "não chegou".
-        const { data: enviada } = await supabase
-          .from("messages")
-          .update({ status: "sent", ack: 0 })
-          .eq("id", message.id)
-          .eq("organization_id", ctx.organization_id)
-          .eq("status", "queued")
-          .select(MSG_COLS)
-          .maybeSingle();
-        if (enviada) message = enviada as unknown as Message;
+        try {
+          const { data: enviada } = await supabase
+            .from("messages")
+            .update({ status: "sent", ack: 0 })
+            .eq("id", message.id)
+            .eq("organization_id", ctx.organization_id)
+            .eq("status", "queued")
+            .select(MSG_COLS)
+            .maybeSingle();
+          if (enviada) message = enviada as unknown as Message;
+        } catch {
+          // idem: o erro original é o que sobe
+        }
         logger.warn("[messages.send] erro depois do aceite do provedor — linha marcada sent", {
           organization_id: ctx.organization_id,
           message_id: message.id,
@@ -1539,18 +1543,23 @@ export async function sendMessageHandler(
         // NÃO SAIU, de propósito: o atendimento mudou entre o INSERT e o
         // provedor. Fecha com código próprio — não é falha de canal, e
         // `queued` viraria aviso falso na Central.
-        await supabase
-          .from("messages")
-          .update({
-            status: "failed",
-            error_code: "service_boundary_stale",
-            error_message: "Não enviada: o atendimento mudou antes do envio.",
-          })
-          .eq("id", message.id)
-          .eq("organization_id", ctx.organization_id)
-          .eq("status", "queued")
-          .select("id")
-          .maybeSingle();
+        // Melhor esforço: falhar ao marcar não pode trocar o erro que sobe.
+        try {
+          await supabase
+            .from("messages")
+            .update({
+              status: "failed",
+              error_code: "service_boundary_stale",
+              error_message: "Não enviada: o atendimento mudou antes do envio.",
+            })
+            .eq("id", message.id)
+            .eq("organization_id", ctx.organization_id)
+            .eq("status", "queued")
+            .select("id")
+            .maybeSingle();
+        } catch {
+          // a linha fica `queued` e o cron a leva à Central — o pior caso de antes
+        }
         throw err;
       }
       if (err instanceof ApprovedReplyReceiptPersistenceError) throw err;
