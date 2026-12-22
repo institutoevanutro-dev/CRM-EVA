@@ -51,7 +51,9 @@
  *
  * LIGADOS POR ORGANIZAÇÃO (`organizations.settings.followups.bloqueios`),
  * porque dependem do negócio: janela de envio, etapa do gatilho ainda vigente,
- * consulta já confirmada e uma sequência por contato.
+ * consulta já confirmada e uma sequência por contato. A etapa do gatilho também
+ * é ligada pelo próprio fluxo que ignora a resposta (`trigger_config.ignore_reply`):
+ * sem a resposta para encerrá-lo, sair da etapa é o fim dele.
  *
  * ═══ FALHA FECHADA ═══
  *
@@ -506,6 +508,11 @@ function cancelaNaResposta(triggerConfig: unknown): boolean {
   return t.cancel_on_reply === true;
 }
 
+/** O fluxo que ignora a resposta precisa de outro fim: sair da etapa do gatilho. */
+function respostaNaoMudaOFluxo(triggerConfig: unknown): boolean {
+  return (triggerConfig as { ignore_reply?: unknown } | null)?.ignore_reply === true;
+}
+
 function etapaDoGatilho(triggerConfig: unknown): string | null {
   if (typeof triggerConfig !== 'object' || triggerConfig === null) return null;
   const t = triggerConfig as { kind?: unknown; params?: { stage_id?: unknown } };
@@ -611,7 +618,7 @@ export function decidirEnvio(
       return { envia: false, motivo: 'prazo_do_sinal_vencido', invalida: true };
     }
   }
-  if (config.exigir_etapa_do_gatilho) {
+  if (config.exigir_etapa_do_gatilho || respostaNaoMudaOFluxo(fatos.trigger_config)) {
     const etapa = etapaDoGatilho(fatos.trigger_config);
     if (etapa !== null && !fatos.negocios_abertos.some((n) => n.stage_id === etapa)) {
       return { envia: false, motivo: 'fora_da_etapa_do_gatilho', invalida: true };
