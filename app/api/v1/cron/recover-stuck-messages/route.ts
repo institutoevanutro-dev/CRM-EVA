@@ -16,7 +16,8 @@
  * O que ele faz, e o que deliberadamente NÃO faz:
  *
  *   - marca `failed` toda outbound `sending` mais velha que 5 min (o prazo do
- *     `CLAUDE.md`), gravando `error_code`/`error_message` para quem investigar;
+ *     `CLAUDE.md`) — e a `queued` SEM marca de espera parada há 5 min (envio
+ *     que morreu antes do provedor; ver a consulta) —, gravando `error_code`/`error_message` para quem investigar;
  *   - emite `message.failed` por mensagem, como manda a regra W-12. Não dá para
  *     contar com o trigger: `trg_messages_emit_event` é AFTER **INSERT**, então
  *     mudança de status não emite nada — o evento que a regra promete só existe
@@ -95,10 +96,33 @@ export async function recoverStuckMessages(
 
   if (error) throw new Error(`query_failed: ${error.message}`);
 
-  const stuck = (data ?? []) as StuckMessage[];
+  // `queued` SEM marca de espera (`queued_reason`/`adiado_sem_envio`) e sem
+  // `external_id` não tem dono: é o envio que morreu entre o INSERT e o
+  // provedor (worker reiniciou, timeout ambíguo do redrive). O vigia só lê a
+  // linha COM motivo, e o replay do handler só trava a que tem marca — então
+  // ninguém mais a leva. Idade por `updated_at`: a trava do vigia tira o
+  // motivo num UPDATE, e uma linha antiga em pleno redrive tem `updated_at`
+  // fresco — falhá-la no meio do envio acusaria o que pode ter saído.
+  const { data: dataQueued, error: errQueued } = await admin
+    .from("messages")
+    .select("id, organization_id, conversation_id, created_at, sent_via")
+    .eq("direction", "outbound")
+    .eq("status", "queued")
+    .is("external_id", null)
+    .is("metadata->>queued_reason", null)
+    .is("metadata->>adiado_sem_envio", null)
+    .lt("updated_at", cutoff)
+    .limit(SCAN_LIMIT);
+
+  if (errQueued) throw new Error(`query_failed: ${errQueued.message}`);
+
+  const stuck = [
+    ...((data ?? []) as StuckMessage[]).map((m) => ({ ...m, status: "sending" as const })),
+    ...((dataQueued ?? []) as StuckMessage[]).map((m) => ({ ...m, status: "queued" as const })),
+  ];
   if (stuck.length === 0) return { scanned: 0, failed: 0, organizations: 0 };
 
-  const porOrg = new Map<string, StuckMessage[]>();
+  const porOrg = new Map<string, typeof stuck>();
   for (const m of stuck) porOrg.set(m.organization_id, [...(porOrg.get(m.organization_id) ?? []), m]);
 
   let marcadas = 0;
@@ -109,21 +133,34 @@ export async function recoverStuckMessages(
     // concluiu entre o SELECT e o UPDATE (corrida real — o ack pode chegar a
     // qualquer momento), a linha já não está `sending` e não é tocada. Sem
     // isso, este cron marcaria como falha uma mensagem que o cliente recebeu.
-    const { data: updated, error: updErr } = await admin
-      .from("messages")
-      .update({
+    const marcar = () =>
+      admin.from("messages").update({
         status: "failed",
         error_code: "send_timeout",
         error_message: `Envio não confirmado em ${STUCK_AFTER_MS / 60000} min — marcada como falha por recover-stuck-messages.`,
         updated_at: now.toISOString(),
-      })
-      .in(
-        "id",
-        mensagens.map((m) => m.id),
-      )
-      .eq("organization_id", orgId)
-      .eq("status", "sending")
-      .select("id");
+      });
+    const idsDe = (st: "sending" | "queued") => mensagens.filter((m) => m.status === st).map((m) => m.id);
+    // O claim da `queued` repete as condições da leitura: se o vigia a travou
+    // ou o envio concluiu entre o SELECT e o UPDATE, ela não é tocada.
+    const [rSending, rQueued] = await Promise.all([
+      idsDe("sending").length
+        ? marcar().in("id", idsDe("sending")).eq("organization_id", orgId).eq("status", "sending").select("id")
+        : Promise.resolve({ data: [], error: null }),
+      idsDe("queued").length
+        ? marcar()
+            .in("id", idsDe("queued"))
+            .eq("organization_id", orgId)
+            .eq("status", "queued")
+            .is("external_id", null)
+            .is("metadata->>queued_reason", null)
+            .is("metadata->>adiado_sem_envio", null)
+            .lt("updated_at", cutoff)
+            .select("id")
+        : Promise.resolve({ data: [], error: null }),
+    ]);
+    const updErr = rSending.error ?? rQueued.error;
+    const updated = [...(rSending.data ?? []), ...(rQueued.data ?? [])];
 
     if (updErr) {
       logger.error("[recover-stuck-messages] update falhou", {
@@ -131,10 +168,10 @@ export async function recoverStuckMessages(
         organization_id: orgId,
         requestId,
       });
-      continue;
+      // As que o OUTRO update marcou ainda precisam de evento e aviso.
     }
 
-    const marcadasAgora = (updated ?? []) as { id: string }[];
+    const marcadasAgora = updated as { id: string }[];
     const n = marcadasAgora.length;
     if (n === 0) continue; // outra rodada (ou o ack) chegou primeiro
     marcadas += n;

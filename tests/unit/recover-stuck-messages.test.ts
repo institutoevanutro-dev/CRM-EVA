@@ -42,7 +42,11 @@ interface Chamada {
  * e qualquer método não previsto estoura, para o teste não passar por engano
  * sobre um caminho que ele não modela.
  */
-function clientDuble(presas: Record<string, unknown>[], atualizadas?: Record<string, unknown>[]) {
+function clientDuble(
+  presas: Record<string, unknown>[],
+  atualizadas?: Record<string, unknown>[],
+  presasQueued: Record<string, unknown>[] = [],
+) {
   const chamadas: Chamada[] = [];
   const client = {
     rpc(fn: string, args: Record<string, unknown>) {
@@ -78,15 +82,19 @@ function clientDuble(presas: Record<string, unknown>[], atualizadas?: Record<str
           filtros[`lt:${col}`] = val;
           return cadeia;
         },
+        is(col: string, val: unknown) {
+          filtros[`is:${col}`] = val;
+          return cadeia;
+        },
         limit() {
           chamadas.push({ tabela, op, filtros, valores });
-          return Promise.resolve({ data: presas, error: null });
+          return Promise.resolve({ data: filtros["eq:status"] === "queued" ? presasQueued : presas, error: null });
         },
         then(resolve: (r: unknown) => unknown) {
           chamadas.push({ tabela, op, filtros, valores });
-          return Promise.resolve(
-            resolve({ data: atualizadas ?? presas, error: null }),
-          );
+          const ids = (filtros["in:id"] as string[] | undefined) ?? [];
+          const base = atualizadas ?? [...presas, ...presasQueued];
+          return Promise.resolve(resolve({ data: base.filter((m) => ids.includes(m.id as string)), error: null }));
         },
       };
       return cadeia;
@@ -204,5 +212,26 @@ describe("recover-stuck-messages", () => {
     expect(chamadas.filter((c) => c.tabela === "agent_inbox_items")).toEqual([]);
     expect(chamadas.filter((c) => c.tabela === "rpc:emit_event")).toEqual([]);
     expect(r).toEqual({ scanned: 1, failed: 0, organizations: 0 });
+  });
+
+  it("⭐ queued SEM marca de espera parada há 5 min vira failed + aviso (envio que morreu antes do provedor)", async () => {
+    const orfa = presa({ id: "bbbbbbbb-0000-4000-8000-000000000001" });
+    const { client, chamadas } = clientDuble([], undefined, [orfa]);
+    const r = await recoverStuckMessages(client as never, AGORA, "req-7");
+
+    const busca = chamadas.find((c) => c.op === "select" && c.filtros["eq:status"] === "queued");
+    // Só a órfã: com motivo é do vigia, com adiamento é do replay, com
+    // external_id o provedor aceitou.
+    expect(busca?.filtros["is:metadata->>queued_reason"]).toBeNull();
+    expect(busca?.filtros["is:metadata->>adiado_sem_envio"]).toBeNull();
+    expect(busca?.filtros["is:external_id"]).toBeNull();
+    // Idade pela última escrita: a trava do vigia renova `updated_at`.
+    expect(busca?.filtros["lt:updated_at"]).toBe(new Date(AGORA.getTime() - STUCK_AFTER_MS).toISOString());
+
+    const upd = chamadas.find((c) => c.op === "update" && c.filtros["eq:status"] === "queued");
+    expect(upd?.valores?.status).toBe("failed");
+    expect(upd?.filtros["is:metadata->>queued_reason"]).toBeNull();
+    expect(chamadas.filter((c) => c.tabela === "agent_inbox_items")).toHaveLength(1);
+    expect(r).toEqual({ scanned: 1, failed: 1, organizations: 1 });
   });
 });
