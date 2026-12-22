@@ -8,6 +8,12 @@ Se você roda o DeskcommCRM numa VPS, **leia a seção da versão para a qual es
 
 ## [Não lançado]
 
+## [6.12.0] — 2026-12-22
+
+### Adicionado
+
+- **Follow-up que segue no horário mesmo quando o lead responde** O gatilho do follow-up ganhou a opção «Seguir no horário mesmo se o lead responder». Até aqui a resposta do contato ou encerrava o fluxo («Cancelar se o lead responder») ou cortava a espera e mandava o passo seguinte na hora. Nenhuma das duas servia a um lembrete de pagamento: um "ok, vou pagar" matava o lembrete, ou o fazia sair colado na resposta. Com a opção ligada, a resposta não encerra nem adianta as esperas por tempo; no gatilho de etapa do funil, o fluxo para quando o negócio sai da etapa. As duas opções são exclusivas, e a falta confirmada continua cancelando na resposta.
+
 ## [6.11.0] — 2026-12-22
 
 ### Adicionado
@@ -11231,7 +11237,8 @@ Primeira versão marcada do DeskcommCRM. O projeto vinha sendo desenvolvido publ
 
 - **Node 22 é obrigatório para desenvolvimento.** A suíte de invariantes instancia o cliente do Supabase, que exige o `WebSocket` global — nativo apenas a partir do Node 22. Isso não afeta quem apenas hospeda: a VPS roda a imagem pronta.
 
-[Não lançado]: https://github.com/melgarafael/DeskcommCRM/compare/v6.11.0...HEAD
+[Não lançado]: https://github.com/melgarafael/DeskcommCRM/compare/v6.12.0...HEAD
+[6.12.0]: https://github.com/melgarafael/DeskcommCRM/compare/v6.11.0...v6.12.0
 [6.11.0]: https://github.com/melgarafael/DeskcommCRM/compare/v6.10.1...v6.11.0
 [6.10.1]: https://github.com/melgarafael/DeskcommCRM/compare/v6.10.0...v6.10.1
 [6.10.0]: https://github.com/melgarafael/DeskcommCRM/compare/v6.9.0...v6.10.0
