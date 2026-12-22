@@ -230,7 +230,7 @@ type SessaoFalsa = {
 
 type Estado = {
   sessao: SessaoFalsa | null;
-  mensagens: Array<{ status: string; ack: number | null; created_at: string }>;
+  mensagens: Array<{ status: string; ack: number | null; created_at: string; sent_via?: string }>;
   avisoAberto: boolean;
   /** Avisos abertos duplicados (corrida antiga); vence `avisoAberto` quando > 1. */
   avisosAbertos?: number;
@@ -285,6 +285,7 @@ function cliente(e: Estado) {
               const carimbo = valorFiltro as string;
               return operador === "gte" ? m.created_at >= carimbo : m.created_at <= carimbo;
             }
+            if (coluna === "sent_via" && operador === "neq") return (m.sent_via ?? "ai") !== valorFiltro;
             if (coluna === "status") {
               if (operador === "eq") return m.status === valorFiltro;
               if (operador === "in") return (valorFiltro as string[]).includes(m.status);
@@ -325,6 +326,10 @@ function cliente(e: Estado) {
       },
       lte: (c: string, v: unknown) => {
         filtros.push([c, "lte", v]);
+        return q;
+      },
+      neq: (c: string, v: unknown) => {
+        filtros.push([c, "neq", v]);
         return q;
       },
       order: () => q,
@@ -474,6 +479,20 @@ describe("avaliarSaudeDoNumero", () => {
     expect(e.tabelasEscritas).not.toContain("channel_sessions");
     // Só o item da Central é escrito: nenhum restart, nenhum logout, sem timer.
     expect([...new Set(e.tabelasEscritas)]).toEqual(["agent_inbox_items"]);
+  });
+
+  it("⭐ envio feito pelo celular (external_device) não conta como preso", async () => {
+    const e = estado({
+      mensagens: [25, 40, 61, 120, 300].map((m) => ({
+        status: "sent",
+        ack: 0,
+        created_at: minutosAtras(m),
+        sent_via: "external_device",
+      })),
+    });
+    const r = await avaliarSaudeDoNumero(cliente(e) as never, "org-1", "sessao-1", { agora: AGORA });
+    expect(r.diagnostico.mudo).toBe(false);
+    expect(e.inseridos).toHaveLength(0);
   });
 
   it("⭐ avisos duplicados (corrida) não multiplicam: não abre outro e fecha todos ao voltar", async () => {

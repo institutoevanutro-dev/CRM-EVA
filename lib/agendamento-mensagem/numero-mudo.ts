@@ -241,6 +241,9 @@ export async function avaliarSaudeDoNumero(
       .eq("organization_id", organizationId)
       .eq("channel_session_id", channelSessionId)
       .eq("direction", "outbound")
+      // O que saiu pelo celular não passa pelo nosso envio: o ack dele não é
+      // prova de nada sobre o caminho do CRM, e o ack 0 dele não é "mudo".
+      .neq("sent_via", "external_device")
       .in("status", ["sent", "delivered", "read"])
       .gte("created_at", corte)
       .order("created_at", { ascending: false })
