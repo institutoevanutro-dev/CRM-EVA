@@ -94,14 +94,11 @@ type SB = SupabaseClient;
  * 2 mensagens e obtido 1, com a do celular descartada. Seria o defeito do #108
  * de volta — e permanente, porque nada tira uma linha de `queued`.
  *
- * ATUALIZAÇÃO (issue #129): o cron `recover-stuck-messages` passou a existir
- * (`app/api/v1/cron/recover-stuck-messages/route.ts`), mas ele cobre `sending`,
- * não `queued` — e a diferença é deliberada. `queued` é estado de espera com
- * DONO: o agent-engine reagenda o job (`SEND_QUEUED_RETRY_MS`, 5 min por
- * padrão) enquanto a sessão do canal não está WORKING, e o watchdog redirige.
- * Um cron marcando `queued` como falha depois de 5 min brigaria com essa
- * retentativa e perderia mensagem que ia sair. `sending` não tem dono nenhum —
- * é ali que a linha morre em silêncio.
+ * ATUALIZAÇÃO (issue #129, e o #774): o cron `recover-stuck-messages` cobre
+ * `sending` e a `queued` SEM marca de espera (`queued_reason`/`adiado_sem_envio`)
+ * parada há 5 min. A `queued` COM marca tem DONO — o agent-engine reagenda o job
+ * (`SEND_QUEUED_RETRY_MS`) e o watchdog redirige — e o cron não a toca: falhá-la
+ * brigaria com essa retentativa e perderia mensagem que ia sair.
  *
  * Aqui não há ambiguidade: o canal acabou de devolver o id EXATO da mensagem que
  * mandamos. Casa por id, nunca por proximidade.
@@ -1114,8 +1111,9 @@ export async function sendMessageHandler(
     if (updated) message = updated as unknown as Message;
   } else if (!caps.canSend) {
     // Canal que só RECEBE. Sem este ramo a mensagem caía em `!isConfigured()` e
-    // ficava `queued` para sempre: nenhum cron olha `queued`, e o operador via
-    // um relógio numa resposta que nunca ia sair.
+    // ficava `queued` com `queued_reason` para sempre: o cron só leva à Central
+    // a `queued` SEM marca, e o operador via um relógio numa resposta que nunca
+    // ia sair.
     await falharAntesDeEnviar(
       adapter.codes.sendFailed,
       "Este canal ainda não envia pelo CRM. Responda pelo app dele por enquanto.",
@@ -1169,6 +1167,11 @@ export async function sendMessageHandler(
       .maybeSingle();
     if (updated) message = updated as unknown as Message;
   } else {
+    // R2/R3 do #774: o `catch` precisa saber se o provedor JÁ aceitou. Antes, a
+    // falha depois do aceite (recibo, fronteira reconferida) deixava a linha
+    // `queued` sem `external_id`, e o `recover-stuck-messages` avisava que uma
+    // mensagem entregue "não chegou".
+    let aceitaPeloProvedor = false;
     try {
       // O que separa mídia de texto é a presença de `media` no envelope — o
       const checkBoundary = async () => {
@@ -1382,6 +1385,7 @@ export async function sendMessageHandler(
         }));
       }
 
+      aceitaPeloProvedor = true;
       // The provider has accepted the send. Preserve its receipt even if authority
       // changed after the final beforeSend cut; recognition is not another send.
       if (ctx.meetingDelivery) {
@@ -1512,7 +1516,45 @@ export async function sendMessageHandler(
         await reservarAoReplay(supabase, message, ctx.requestId);
         throw err;
       }
-      if (err instanceof StaleServiceBoundaryError || err instanceof ApprovedReplyReceiptPersistenceError) throw err;
+      if (aceitaPeloProvedor) {
+        // SAIU: o erro veio depois do aceite. A linha é `sent`, mesmo sem o id
+        // (o ack desta não casa) — nunca `failed`, que mente, nem `queued`,
+        // que o cron transforma em aviso de "não chegou".
+        const { data: enviada } = await supabase
+          .from("messages")
+          .update({ status: "sent", ack: 0 })
+          .eq("id", message.id)
+          .eq("organization_id", ctx.organization_id)
+          .eq("status", "queued")
+          .select(MSG_COLS)
+          .maybeSingle();
+        if (enviada) message = enviada as unknown as Message;
+        logger.warn("[messages.send] erro depois do aceite do provedor — linha marcada sent", {
+          organization_id: ctx.organization_id,
+          message_id: message.id,
+          error: (err instanceof Error ? err.message : String(err)).slice(0, 160),
+        });
+        if (err instanceof StaleServiceBoundaryError || err instanceof ApprovedReplyReceiptPersistenceError) throw err;
+      } else if (err instanceof StaleServiceBoundaryError) {
+        // NÃO SAIU, de propósito: o atendimento mudou entre o INSERT e o
+        // provedor. Fecha com código próprio — não é falha de canal, e
+        // `queued` viraria aviso falso na Central.
+        await supabase
+          .from("messages")
+          .update({
+            status: "failed",
+            error_code: "service_boundary_stale",
+            error_message: "Não enviada: o atendimento mudou antes do envio.",
+          })
+          .eq("id", message.id)
+          .eq("organization_id", ctx.organization_id)
+          .eq("status", "queued")
+          .select("id")
+          .maybeSingle();
+        throw err;
+      }
+      if (err instanceof ApprovedReplyReceiptPersistenceError) throw err;
+      if (!aceitaPeloProvedor) {
       const msg = err instanceof Error ? err.message : adapter.codes.unknownError;
       // `storage_sign_failed` fica literal: é falha do NOSSO Storage, não do
       // canal — a URL assinada é montada antes de qualquer coisa tocar o adapter.
@@ -1574,6 +1616,7 @@ export async function sendMessageHandler(
           .select(MSG_COLS)
           .maybeSingle();
         if (updated) message = updated as unknown as Message;
+      }
       }
     }
   }
