@@ -47,6 +47,14 @@ vi.mock("@/lib/agendamento-mensagem/envio", () => ({
   encaminharAgendamento: (a: unknown, ag: { id: string }) => encaminhar(a, ag),
 }));
 
+const mudos = new Set<string>();
+vi.mock("@/lib/agendamento-mensagem/numero-mudo", () => ({
+  avaliarSaudeDoNumero: async (_a: unknown, _o: string, sessao: string) => ({
+    diagnostico: { mudo: mudos.has(sessao) },
+    aviso: "nada",
+  }),
+}));
+
 const linha = (id: string, sessao: string, minutosAtras = 1) => ({
   id,
   organization_id: "org-1",
@@ -61,6 +69,7 @@ const linha = (id: string, sessao: string, minutosAtras = 1) => ({
 beforeEach(() => {
   chamadas.length = 0;
   conectados.clear();
+  mudos.clear();
   encaminhar.mockClear();
 });
 
@@ -113,5 +122,25 @@ describe("cron de mensagens agendadas — fila", () => {
       c.ops.some(([op, a]) => op === "update" && (a[0] as Record<string, unknown>).status === "cancelada"),
     );
     expect(desfecho!.ops.find(([op]) => op === "update")![1][0]).toMatchObject({ motivo: "expirada" });
+  });
+
+  it("número mudo RETÉM com adiada_ate (sai do lote), e o de outro número sai", async () => {
+    const retida = linha("retida", "numero-mudo");
+    const livre = linha("livre", "numero-ok");
+    devidas = [retida, livre].map(({ id, organization_id }) => ({ id, organization_id, organizations: { status: "active" } }));
+    linhas = { retida, livre };
+    conectados.add("numero-mudo");
+    conectados.add("numero-ok");
+    mudos.add("numero-mudo");
+
+    await rodar();
+
+    const retencao = chamadas.find(
+      (c) => c.ops.some(([op, a]) => op === "eq" && a[1] === "retida") && c.ops.some(([op]) => op === "update") && !c.ops.some(([op]) => op === "select"),
+    );
+    const valor = retencao!.ops.find(([op]) => op === "update")![1][0] as { adiada_ate?: string };
+    expect(new Date(valor.adiada_ate ?? 0).getTime()).toBeGreaterThan(Date.now());
+    expect(encaminhar).toHaveBeenCalledTimes(1);
+    expect(encaminhar.mock.calls[0]![1]).toMatchObject({ id: "livre" });
   });
 });

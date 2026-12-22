@@ -179,7 +179,7 @@ export function textoDoNumeroMudo(
           "{presos} envios deste número não chegaram ao servidor de mensagens, embora a conexão apareça como ativa.",
           { presos: diagnostico.presos },
         ),
-    "Os agendamentos deste número ficam retidos até ele voltar a entregar — nada foi perdido nem cancelado.",
+    "Os agendamentos deste número ficam retidos até ele voltar a entregar; o que passar de 12 horas do horário marcado é cancelado, como num número desconectado.",
     "Reconecte uma vez em Conexões. Se voltar a ficar mudo depois disso, o aparelho provavelmente foi desvinculado: reconecte pelo QR.",
     preencher("Verificado em {hora}.", { hora: formatarHora(agora) }),
   ].join("\n");

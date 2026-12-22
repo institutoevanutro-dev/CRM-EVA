@@ -25,7 +25,7 @@ import { ehOperante, statusDaOrgEmbutida } from "@/lib/campanhas/organizacao";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { adiarAteAJanelaAbrir } from "@/lib/automation/janela-do-canal";
 import { avaliarSaudeDoNumero } from "@/lib/agendamento-mensagem/numero-mudo";
-import { decidirAgendamento, FOLGA_DO_HORARIO_MS } from "@/lib/agendamento-mensagem/decisao";
+import { decidirAgendamento, ESPERA_DO_NUMERO_FORA_MS, FOLGA_DO_HORARIO_MS } from "@/lib/agendamento-mensagem/decisao";
 import {
   autorAindaTemAcesso,
   encaminharAgendamento,
@@ -123,8 +123,9 @@ async function handle(req: NextRequest): Promise<Response> {
       final = { status: "cancelada", motivo: decisao.motivo };
     } else if (await numeroMudo(ag.organization_id, ag.channel_session_id)) {
       // O agendamento volta para a fila em vez de sair por um número que aceita e
-      // não entrega. Nada é cancelado: quando o número voltar a entregar, segue.
-      await soltar(ag.id);
+      // não entrega. ADIADO (não só solto): senão 50 retidas ocupam o lote e os
+      // outros números nunca saem. O teto de atraso vale como para número fora.
+      await adiar(ag.id, new Date(agora.getTime() + ESPERA_DO_NUMERO_FORA_MS));
       resumo.esperando++;
       continue;
     } else {
