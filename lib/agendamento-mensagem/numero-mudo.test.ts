@@ -232,6 +232,9 @@ type Estado = {
   sessao: SessaoFalsa | null;
   mensagens: Array<{ status: string; ack: number | null; created_at: string }>;
   avisoAberto: boolean;
+  /** Avisos abertos duplicados (corrida antiga); vence `avisoAberto` quando > 1. */
+  avisosAbertos?: number;
+  erroAviso?: boolean;
   inseridos: Array<Record<string, unknown>>;
   tabelasEscritas: string[];
   tabelasLidas: string[];
@@ -293,8 +296,19 @@ function cliente(e: Estado) {
         );
         return { data: linhas, error: null };
       }
-      return { data: e.avisoAberto ? { id: "item-1" } : null, error: null };
+      // Como o PostgREST: `maybeSingle` com 2+ linhas é erro (PGRST116), e a
+      // leitura em lista devolve todas.
+      const n = e.avisosAbertos ?? (e.avisoAberto ? 1 : 0);
+      if (e.erroAviso) return { data: null, error: { message: "falhou" } };
+      const ids = Array.from({ length: n }, (_, i) => ({ id: `item-${i + 1}` }));
+      if (unico) {
+        return n > 1
+          ? { data: null, error: { code: "PGRST116", message: "multiple rows" } }
+          : { data: ids[0] ?? null, error: null };
+      }
+      return { data: ids, error: null };
     };
+    let unico = false;
     const q: Record<string, unknown> = {
       select: () => q,
       eq: (c: string, v: unknown) => {
@@ -315,7 +329,10 @@ function cliente(e: Estado) {
       },
       order: () => q,
       limit: () => q,
-      maybeSingle: async () => resolver(),
+      maybeSingle: async () => {
+        unico = true;
+        return resolver();
+      },
       then: (res: (v: unknown) => unknown) => Promise.resolve(resolver()).then(res),
     };
     return q;
@@ -457,6 +474,33 @@ describe("avaliarSaudeDoNumero", () => {
     expect(e.tabelasEscritas).not.toContain("channel_sessions");
     // Só o item da Central é escrito: nenhum restart, nenhum logout, sem timer.
     expect([...new Set(e.tabelasEscritas)]).toEqual(["agent_inbox_items"]);
+  });
+
+  it("⭐ avisos duplicados (corrida) não multiplicam: não abre outro e fecha todos ao voltar", async () => {
+    const mudo = estado({
+      avisosAbertos: 2,
+      mensagens: [30, 45, 70, 120, 300].map((m) => ({ status: "sent", ack: 0, created_at: minutosAtras(m) })),
+    });
+    const r1 = await avaliarSaudeDoNumero(cliente(mudo) as never, "org-1", "sessao-1", { agora: AGORA });
+    expect(r1.aviso).toBe("manter");
+    expect(mudo.inseridos).toHaveLength(0);
+
+    const voltou = estado({
+      avisosAbertos: 2,
+      mensagens: [30, 45].map((m) => ({ status: "delivered", ack: 2, created_at: minutosAtras(m) })),
+    });
+    const r2 = await avaliarSaudeDoNumero(cliente(voltou) as never, "org-1", "sessao-1", { agora: AGORA });
+    expect(r2.aviso).toBe("fechar");
+  });
+
+  it("⭐ leitura do aviso que falhou não abre outro (na dúvida, não abrir)", async () => {
+    const e = estado({
+      erroAviso: true,
+      mensagens: [30, 45, 70, 120, 300].map((m) => ({ status: "sent", ack: 0, created_at: minutosAtras(m) })),
+    });
+    const r = await avaliarSaudeDoNumero(cliente(e) as never, "org-1", "sessao-1", { agora: AGORA });
+    expect(r.aviso).toBe("nada");
+    expect(e.inseridos).toHaveLength(0);
   });
 
   it("leitura que falhou não vira alarme", async () => {

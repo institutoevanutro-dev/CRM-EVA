@@ -257,15 +257,19 @@ export async function avaliarSaudeDoNumero(
     );
   }
 
-  const { data: aberto } = await admin
+  // Lista, nunca `maybeSingle`: com dois abertos (corrida entre rodadas) o
+  // `maybeSingle` devolve erro e `null`, e a régua abriria mais um por rodada.
+  // Leitura que falhou não decide nada — na dúvida, não abrir.
+  const { data: abertos, error: erroAberto } = await admin
     .from("agent_inbox_items")
     .select("id")
     .eq("organization_id", organizationId)
     .eq("ref_kind", NUMERO_MUDO_REF_KIND)
     .eq("ref_id", channelSessionId)
     .eq("status", "open")
-    .maybeSingle();
-  const acao = decidirAvisoDoNumero({ diagnostico, avisoAberto: Boolean(aberto) });
+    .limit(1);
+  if (erroAberto) return { diagnostico, aviso: "nada" };
+  const acao = decidirAvisoDoNumero({ diagnostico, avisoAberto: (abertos ?? []).length > 0 });
 
   if (acao === "abrir") {
     const texto = textoDoNumeroMudo(
