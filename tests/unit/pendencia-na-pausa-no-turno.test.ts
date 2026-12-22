@@ -14,7 +14,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import { createInboundTurnHandler, type InboundTurnDeps } from "@/lib/agent-engine/agent/inbound-turn";
 import type { JobRow } from "@/lib/agent-engine/queue/queue";
-import { CHAVE_PENDENCIA_NA_PAUSA, marcarPendenciaNaPausa } from "@/lib/escalacao/pendencia-na-pausa";
+import { CHAVE_PENDENCIA_NA_PAUSA, consumirPendenciaNaPausa, marcarPendenciaNaPausa } from "@/lib/escalacao/pendencia-na-pausa";
 
 const ORG = "00000000-0000-4000-8000-000000000001";
 const CONTATO = "00000000-0000-4000-8000-000000000002";
@@ -77,6 +77,39 @@ describe("inbound_turn pulado pela pausa grava a pendência na conversa", () => 
   it("controle: só o inbound_turn deixa pendência (follow-up pulado não é mensagem do cliente)", async () => {
     const pool = poolEmHandoff();
     expect(await marcarPendenciaNaPausa(pool as never, job("followup_turn"))).toBe(false);
+    expect(pool.query).not.toHaveBeenCalled();
+  });
+});
+
+describe("o turno da pendência que roda consome o marcador", () => {
+  function poolLivre() {
+    const query = vi.fn(async (sql: string, _params?: unknown[]) => {
+      if (/as handoff/.test(sql)) return { rows: [{ handoff: false }], rowCount: 1 };
+      return { rows: [], rowCount: 0 };
+    });
+    return { query };
+  }
+  const jobDaPendencia = () => {
+    const j = job("inbound_turn");
+    (j.payload as Record<string, unknown>).origem = "pendencia_na_pausa";
+    return j;
+  };
+
+  it("⭐ fora da pausa, o handler tira o marcador DA MESMA mensagem (senão cada devolução a reenfileira)", async () => {
+    const pool = poolLivre();
+    const log = { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() };
+    const handler = createInboundTurnHandler({ log, knobs: {} } as unknown as InboundTurnDeps);
+    await handler(jobDaPendencia(), pool as never, { workerId: "w" }).catch(() => undefined);
+    const consumo = pool.query.mock.calls.find(
+      ([sql, params]) => /metadata - \$3/.test(sql) && (params ?? []).includes(CHAVE_PENDENCIA_NA_PAUSA),
+    );
+    expect(consumo, "o turno rodou e o marcador ficou").toBeDefined();
+    expect(consumo![1]).toEqual([ORG, CONVERSA, CHAVE_PENDENCIA_NA_PAUSA, MSG]);
+  });
+
+  it("controle: turno comum (sem origem de pendência) não mexe no marcador", async () => {
+    const pool = poolLivre();
+    expect(await consumirPendenciaNaPausa(pool as never, job("inbound_turn"))).toBe(false);
     expect(pool.query).not.toHaveBeenCalled();
   });
 });

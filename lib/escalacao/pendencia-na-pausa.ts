@@ -26,10 +26,12 @@
  * estava na fila, e `fn_interromper_turnos_ao_assumir` (migration 0469, porte do upstream #6249) grava
  * a mensagem dele neste formato. Mudou a chave ou o formato aqui, muda lá.
  *
- * O marcador nunca precisa ser limpo: ele só vale quando é mais novo que a
- * última mensagem do cliente E essa mensagem ainda é a última da conversa.
- * Qualquer fala depois dela (da equipe, da IA, ou um turno que rodou) o
- * invalida sozinha.
+ * O marcador só vale quando é mais novo que a última mensagem do cliente E
+ * essa mensagem ainda é a última da conversa — qualquer fala depois dela o
+ * invalida sozinha. A exceção é o turno da pendência que RODA e não fala (o
+ * agente decidiu não responder): sem fala nova, o marcador seguiria valendo e
+ * cada devolução reenfileiraria a mesma mensagem. Por isso esse turno o
+ * consome (`consumirPendenciaNaPausa`).
  */
 import type pg from "pg";
 
@@ -113,4 +115,25 @@ export function situacaoDaPendencia(
   if (pendencia.em.getTime() < ultimaDoClienteEm.getTime()) return "nenhuma";
   if (agora.getTime() - ultimaDoClienteEm.getTime() > IDADE_MAXIMA_DA_PENDENCIA_MS) return "antiga";
   return "recente";
+}
+
+/**
+ * O turno da pendência passou da pausa e vai rodar: o marcador DELE sai. Só o
+ * da mesma mensagem — um marcador mais novo (outra mensagem pulada) fica.
+ */
+export async function consumirPendenciaNaPausa(
+  db: Pick<pg.Pool, "query">,
+  job: { organization_id: string; kind: string; payload: Record<string, unknown> },
+): Promise<boolean> {
+  if (job.kind !== "inbound_turn" || job.payload.origem !== "pendencia_na_pausa") return false;
+  const { conversation_id: conversa, inbound_message_id: msg } = job.payload;
+  if (typeof conversa !== "string" || typeof msg !== "string") return false;
+  await db.query(
+    `update conversations
+        set metadata = metadata - $3::text
+      where organization_id = $1 and id = $2
+        and metadata->$3::text->>'inbound_message_id' = $4::text`,
+    [job.organization_id, conversa, CHAVE_PENDENCIA_NA_PAUSA, msg],
+  );
+  return true;
 }

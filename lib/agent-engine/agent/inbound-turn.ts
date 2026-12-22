@@ -270,7 +270,7 @@ import { blocoDoFeriado, ehFeriadoNacionalNoFuso, feriadoNacionalNoTurno } from 
 import { renderAgora } from '@/lib/tempo/agora';
 import { fusoUtilizavel } from '@/lib/tempo/fusos';
 import { decidirElegibilidadeDaConversa } from '@/lib/ai/elegibilidade/consulta-pg';
-import { marcarPendenciaNaPausa } from '@/lib/escalacao/pendencia-na-pausa';
+import { consumirPendenciaNaPausa, marcarPendenciaNaPausa } from '@/lib/escalacao/pendencia-na-pausa';
 import { RECHECAGEM_DA_PAUSA_MS } from '@/lib/ai/pausa-geral';
 import {
   anotarUltimaInboundVista,
@@ -2547,6 +2547,17 @@ async function executarTurnoDoAgente(
       'a conversa está com uma pessoa da equipe e a IA não escreve nela. Responda ao cliente pela conversa.',
     );
     return;
+  }
+  // #5593: o turno da pendência passou da pausa — consome o marcador dela. Se
+  // o agente decidir não falar, sem isto a próxima devolução a reenfileiraria.
+  if (!preview) {
+    try {
+      await consumirPendenciaNaPausa(pool, liveJob());
+    } catch (err) {
+      runLog.warn('marcador da pendência não consumido — a próxima devolução pode repetir o turno', {
+        error: (err instanceof Error ? err.message : String(err)).slice(0, 160),
+      });
+    }
   }
 
   // GATE DE ELEGIBILIDADE (opt-in por canal — `metadata.ai_gate = 'allowlist'`).
