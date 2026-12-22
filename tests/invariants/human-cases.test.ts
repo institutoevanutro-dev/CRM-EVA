@@ -92,6 +92,45 @@ async function seedExtraConversation(convId: string, contactId: string, org: str
   );
 }
 
+/**
+ * Quantas aberturas de caso estão paradas no banco DESTE teste: no INSERT (na chave
+ * estrangeira da conversa) ou na trava da conversa (porte do upstream #6247).
+ */
+const ABERTURAS_PRESAS = `select count(*)::int as n from pg_stat_activity
+  where datname = current_database() and wait_event_type = 'Lock'
+    and (query ilike '%insert into agent_cases%'
+      or query = 'select pg_advisory_xact_lock(hashtextextended($1, 0))')`;
+
+/**
+ * Segura a linha da conversa numa transação à parte: quem abre um caso para na
+ * chave estrangeira da conversa com a linha gravada e o commit por fazer. Assim a
+ * sobreposição é certa, sem sorte.
+ */
+async function segurarConversa(conv: string) {
+  const client = new pg.Client({ host: "127.0.0.1", port: Number(process.env.TEST_DB_PORT ?? 54329), user: "postgres", password: "postgres", database: "postgres" });
+  await client.connect();
+  await client.query("begin");
+  await client.query("select 1 from conversations where id = $1 for update", [conv]);
+  let solta = false;
+  return {
+    async esperarPresos(n: number) {
+      for (let i = 0; i < 200; i++) {
+        await client.query("select pg_stat_clear_snapshot()");
+        const { rows } = await client.query<{ n: number }>(ABERTURAS_PRESAS);
+        if ((rows[0]?.n ?? 0) >= n) return;
+        await new Promise((r) => setTimeout(r, 25));
+      }
+      throw new Error(`a corrida não se formou: menos de ${n} sessão(ões) esperando`);
+    },
+    async soltar() {
+      if (solta) return;
+      solta = true;
+      await client.query("rollback");
+      await client.end();
+    },
+  };
+}
+
 beforeAll(async () => {
   await seedTenant(ORG_A, CONTACT_A, SESSION_A, CONV_A);
   await seedTenant(ORG_B, CONTACT_B, SESSION_B, CONV_B);
@@ -404,6 +443,28 @@ describe("wave 2 — human-cases repositório", () => {
       [first.caseId],
     );
     expect(notas.rows).toHaveLength(0);
+  });
+
+  // As ferramentas de um mesmo passo do modelo rodam juntas: dois `open_human_case`,
+  // ou um deles e o fail-safe do envio, chegam aqui ao mesmo tempo (upstream #6247).
+  it("duas aberturas SOBREPOSTAS da mesma pendência abrem um caso só", async () => {
+    const conv = "cccccccc-0000-4000-8000-000000000093";
+    await seedExtraConversation(conv, "cccccccc-0000-4000-8000-000000000193", ORG_A, SESSION_A);
+    const abrir = () => openCase(pool, ids(ORG_A, conv), { title: "A", summary: "Bloqueio.", blocker: "Motivo." });
+    const segura = await segurarConversa(conv);
+    let resultados;
+    try {
+      const pendentes = Promise.all([abrir(), abrir()]);
+      await segura.esperarPresos(2);
+      await segura.soltar();
+      resultados = await pendentes;
+    } finally {
+      await segura.soltar();
+    }
+    expect(resultados.every((r) => r.ok)).toBe(true);
+    expect(resultados.filter((r) => r.ok && r.merged === true)).toHaveLength(1);
+    const { rows } = await pool.query("select status from agent_cases where conversation_id = $1", [conv]);
+    expect(rows).toEqual([{ status: "awaiting_human" }]);
   });
 
   it("whitelist: openHumanCaseInputSchema rejeita campo extra", () => {

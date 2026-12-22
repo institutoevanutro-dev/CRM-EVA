@@ -63,6 +63,13 @@ export interface HandlerCtx {
   approvedReply?: ApprovedReplyContext;
   meetingBooking?: MeetingBookingContext;
   internalMessageId?: string;
+  /**
+   * Quem chama JÁ travou a linha `queued` antes de chamar o handler com o id
+   * dela (o reenvio manual, `messages/[id]/retry`). Sem isto, o replay trava a
+   * linha de novo (`travarLinhaQueEspera`) e, sem motivo para tirar, não manda
+   * (porte do upstream #6722).
+   */
+  linhaJaTravada?: boolean;
   proactiveContext?: ProactiveContext;
   /**
    * Marca explícita de que o envio é de follow-up. Não se deduz do ator: o

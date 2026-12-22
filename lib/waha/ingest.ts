@@ -1457,6 +1457,21 @@ async function handleAck(admin: Admin, session: Session, p: WahaPayload): Promis
     logger.warn("waha.ingest: aviso de entrega não gravado", { detail: error.message });
   }
 
+  // ACK 1 numa linha que já saiu (`status = sent`, `ack = 0`): sem este caminho o
+  // aviso do servidor nunca entrava na linha e o número parecia mudo mesmo tendo
+  // chegado ao WhatsApp (porte do upstream #5405). Grava só o ack.
+  if (status === "sent") {
+    const { error: erroSoAck } = await admin
+      .from("messages")
+      .update({ ack })
+      .eq("organization_id", session.organization_id)
+      .in("external_id", candidates)
+      .eq("status", "sent");
+    if (erroSoAck) {
+      logger.warn("waha.ingest: ack de servidor não gravado", { detail: erroSoAck.message });
+    }
+  }
+
   if (ack >= 2) await carimbarUmaVez(admin, session, candidates, "delivered_at", now);
   if (ack >= 3) await carimbarUmaVez(admin, session, candidates, "read_at", now);
 }

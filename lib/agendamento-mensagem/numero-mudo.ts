@@ -1,0 +1,304 @@
+/**
+ * NÚMERO MUDO — o número que parece conectado e não entrega (porte do upstream
+ * melgarafael/DeskcommCRM #5405 / #5358). Consumidor do sinal compartilhado
+ * `lib/channels/sinal-do-envio-sem-ack.ts`: decide o limiar, abre UM aviso por
+ * episódio na Central e diz ao cron de agendamentos para reter o envio.
+ * O fork é só pt-BR: o texto do aviso não passa por dicionário.
+ */
+import type { SupabaseClient } from "@supabase/supabase-js";
+
+import { canalConfirmaAckPorMensagem } from "@/lib/channels/capabilities";
+import { medirEnvioSemAck, type EnvioNoSinal } from "@/lib/channels/sinal-do-envio-sem-ack";
+import { tagDeIdioma } from "@/lib/i18n/datas";
+import { IDIOMA_PADRAO } from "@/lib/i18n/idiomas";
+
+function preencher(modelo: string, valores: Record<string, string | number>): string {
+  return modelo.replace(/\{(\w+)\}/g, (todo, chave: string) => (chave in valores ? String(valores[chave]) : todo));
+}
+
+/* ────────────────────────────────────────────────────────────────────────────
+ * NÚMERO MUDO (#5358)
+ *
+ * `WORKING` não quer dizer "entregando". No caso real de 27/11 a sessão ficou
+ * em `WORKING` por quase sete horas, 21 follow-ups foram aceitos pelo transporte
+ * e ficaram com `ack 0` — gravados como `sent` e nunca entregues — e nada avisou
+ * ninguém: o health do canal respondia ok e o circuito de saúde mede block rate
+ * e response rate, que não enxergam envio preso.
+ *
+ * ─── A RÉGUA NÃO MORA AQUI ──────────────────────────────────────────────────
+ *
+ * Quem responde "há envio sem confirmação?" é
+ * `lib/channels/sinal-do-envio-sem-ack.ts` — o MESMO sinal que o reinício da
+ * sessão travada usa (#5660). Os dois detectores olham a mesma condição da
+ * #5358, e duas cópias da conta divergiriam na primeira mudança: uma diria
+ * "mudo" e a outra "saudável" sobre a mesma conexão. Aqui fica só a DECISÃO
+ * deste consumidor (o limite de envios presos e reter ou não o agendamento); a
+ * MEDIÇÃO fica lá, pura e sem banco. Lá também mora a capability que decide se
+ * o canal tem o sinal: `ack` só existe onde o transporte confirma entrega por
+ * mensagem (`canalConfirmaAckPorMensagem`), e num canal oficial o `ack` fica
+ * nulo para sempre — perguntar continuaria acusando todo envio.
+ *
+ * ─── O episódio tem fim ─────────────────────────────────────────────────────
+ *
+ * A versão anterior contava TODO envio `sent` com ack 0 mais velho que a janela:
+ * 21 presos de 24 h antes mantinham `{mudo:true, presos:21}` para sempre, mesmo
+ * depois de o número voltar a entregar. A regra agora é a do sinal
+ * compartilhado: o episódio começa na evidência mais recente de que o número
+ * podia estar funcionando — a última CONFIRMAÇÃO (`ack >= 1`), a última MUDANÇA
+ * DE STATUS da conexão (reconexão abre episódio novo) ou o começo da janela — e
+ * só o que veio DEPOIS disso conta. Uma confirmação nova zera os presos
+ * antigos e fecha o aviso; uma reconexão faz o mesmo.
+ *
+ * A janela é o TETO do episódio, e existe por um motivo medido: enquanto o
+ * número está retido não há envio novo para observar, então sem ela o "mudo"
+ * viraria estado permanente por falta de evidência, não por defeito. Seis horas
+ * é o tamanho do caso real (21 envios em ~6 h): uma janela de uma hora não
+ * acumularia os 5 envios que viram aviso num número de fila lenta e o aviso
+ * ficaria fechando e reabrindo a cada rodada.
+ *
+ * NADA aqui reinicia sessão sozinho: reinício é ato explícito na tela de
+ * Conexões (ou do vigia, #5660), e um timer que reinicia sem limite transforma
+ * um número mudo num número em loop de restart.
+ * ──────────────────────────────────────────────────────────────────────────── */
+
+/**
+ * O que ESTE consumidor escolhe, sobre a régua compartilhada:
+ *
+ *  - `prazoDoAckMinutos` — carência por envio: até aqui o ack ainda pode chegar
+ *    atrasado, e um envio recente não é evidência de nada;
+ *  - `janelaMinutos` — teto do episódio (ver o cabeçalho: seis horas é o tamanho
+ *    do caso real);
+ *  - `enviosPresos` — quantos presos viram aviso. Cinco é conservador de
+ *    propósito: um envio isolado sem ack é lentidão, não número mudo.
+ */
+export const NUMERO_MUDO = {
+  janelaMinutos: 360,
+  prazoDoAckMinutos: 20,
+  enviosPresos: 5,
+} as const;
+
+export type AjustesDoNumeroMudo = typeof NUMERO_MUDO;
+
+/** `ref_kind` próprio do aviso — separado de `number_health` de propósito. */
+export const NUMERO_MUDO_REF_KIND = "numero_mudo";
+
+export interface SessaoParaSaude {
+  status: string | null;
+  phone_number?: string | null;
+  /**
+   * `channel_sessions.provider`. Não é usado para decidir "é WhatsApp?": é a
+   * chave da matriz de capabilities, que responde se o canal tem este sinal.
+   */
+  provider?: string | null;
+  /** `channel_sessions.last_status_change_at`: reconexão abre episódio novo. */
+  last_status_change_at?: string | null;
+}
+
+export interface DiagnosticoDoNumero {
+  /** Sessão WORKING com envios presos acima do limite. */
+  mudo: boolean;
+  /** Quantos envios estão sem confirmação DENTRO do episódio atual. */
+  presos: number;
+  /** Criação do envio preso mais antigo — o "desde HH:MM" do aviso. */
+  desde: string | null;
+}
+
+const SEM_DIAGNOSTICO: DiagnosticoDoNumero = { mudo: false, presos: 0, desde: null };
+
+/** Carimbo do banco em epoch ms; carimbo inválido/ausente vira `null` (não abre episódio). */
+function msDoCarimbo(carimbo: string | null | undefined): number | null {
+  if (!carimbo) return null;
+  const ms = Date.parse(carimbo);
+  return Number.isFinite(ms) ? ms : null;
+}
+
+/**
+ * Função pura: o número está mudo? Sessão fora de `WORKING` não é mudo (é queda,
+ * e o watchdog cobre).
+ *
+ * A conta é a do sinal compartilhado; o que é desta casa é só o limiar e a
+ * tradução do resultado para o aviso (`presos`, `desde`).
+ */
+export function diagnosticarNumeroMudo(
+  sessao: SessaoParaSaude,
+  envios: readonly EnvioNoSinal[],
+  agora: Date = new Date(),
+  knobs: AjustesDoNumeroMudo = NUMERO_MUDO,
+): DiagnosticoDoNumero {
+  if (sessao.status !== "WORKING") return SEM_DIAGNOSTICO;
+  const sinal = medirEnvioSemAck(envios, {
+    agoraMs: agora.getTime(),
+    janelaMs: knobs.janelaMinutos * 60_000,
+    prazoMs: knobs.prazoDoAckMinutos * 60_000,
+    mudancaDeStatusEm: msDoCarimbo(sessao.last_status_change_at),
+  });
+  return {
+    mudo: sinal.enviosSemAck >= knobs.enviosPresos,
+    presos: sinal.enviosSemAck,
+    desde: sinal.desdeEm === null ? null : new Date(sinal.desdeEm).toISOString(),
+  };
+}
+
+export type AcaoDoAviso = "abrir" | "manter" | "fechar" | "nada";
+
+/**
+ * Função pura: um aviso por EPISÓDIO. Mudo e sem item aberto = abre; mudo com
+ * item aberto = mantém (o operador já foi avisado, não se repete a cada rodada);
+ * deixou de estar mudo com item aberto = fecha.
+ */
+export function decidirAvisoDoNumero(entrada: {
+  diagnostico: DiagnosticoDoNumero;
+  avisoAberto: boolean;
+}): AcaoDoAviso {
+  if (entrada.diagnostico.mudo) return entrada.avisoAberto ? "manter" : "abrir";
+  return entrada.avisoAberto ? "fechar" : "nada";
+}
+
+/** Texto do aviso: o número, o "desde" e o que fazer. Nunca promete restart automático. */
+export function textoDoNumeroMudo(
+  diagnostico: DiagnosticoDoNumero,
+  telefone: string | null,
+  agora: Date = new Date(),
+  fuso = "America/Sao_Paulo",
+): { title: string; body: string } {
+  const numero = telefone?.trim() ? telefone : "um dos números";
+  const formatarHora = (data: Date) =>
+    new Intl.DateTimeFormat(tagDeIdioma(IDIOMA_PADRAO), { hour: "2-digit", minute: "2-digit", hour12: false, timeZone: fuso }).format(data);
+  const hora = diagnostico.desde ? formatarHora(new Date(diagnostico.desde)) : null;
+  const title = preencher(
+    "O número {numero} parece conectado, mas as mensagens não estão saindo",
+    { numero },
+  );
+  const body = [
+    hora
+      ? preencher(
+          "Desde antes das {hora}, {presos} envios deste número não chegaram ao servidor de mensagens, embora a conexão apareça como ativa.",
+          { hora, presos: diagnostico.presos },
+        )
+      : preencher(
+          "{presos} envios deste número não chegaram ao servidor de mensagens, embora a conexão apareça como ativa.",
+          { presos: diagnostico.presos },
+        ),
+    "Os agendamentos deste número ficam retidos até ele voltar a entregar; o que passar de 12 horas do horário marcado é cancelado, como num número desconectado.",
+    "Reconecte uma vez em Conexões. Se voltar a ficar mudo depois disso, o aparelho provavelmente foi desvinculado: reconecte pelo QR.",
+    preencher("Verificado em {hora}.", { hora: formatarHora(agora) }),
+  ].join("\n");
+  return { title, body };
+}
+
+/**
+ * Lê o sinal, decide e grava: o aviso (um por episódio) e nada além dele.
+ *
+ * Leitura que falhou NÃO vira "mudo" — devolve o diagnóstico vazio e segue. Um
+ * alarme nascido de erro de banco ensinaria o operador a ignorar o alarme.
+ */
+export async function avaliarSaudeDoNumero(
+  admin: SupabaseClient,
+  organizationId: string,
+  channelSessionId: string,
+  deps: { agora?: Date; knobs?: AjustesDoNumeroMudo } = {},
+): Promise<{ diagnostico: DiagnosticoDoNumero; aviso: AcaoDoAviso }> {
+  const agora = deps.agora ?? new Date();
+  const knobs = deps.knobs ?? NUMERO_MUDO;
+  const vazio: DiagnosticoDoNumero = SEM_DIAGNOSTICO;
+
+  const { data: sessao, error: erroSessao } = await admin
+    .from("channel_sessions")
+    .select("status, phone_number, provider, last_status_change_at")
+    .eq("organization_id", organizationId)
+    .eq("id", channelSessionId)
+    .maybeSingle();
+  if (erroSessao || !sessao) return { diagnostico: vazio, aviso: "nada" };
+  const linha = sessao as SessaoParaSaude;
+
+  // Capability (#5358): o `ack` por mensagem só existe onde o transporte
+  // confirma entrega por mensagem. Onde ele não confirma, o `ack` NUNCA é
+  // atualizado — o envio genérico grava `ack: 0`, o canal oficial preenche só o
+  // `delivered_at`, e apenas o ingestor do transporte com aparelho pareado move
+  // o `ack`. Sem esta guarda, uma conexão dessas em uso normal ficaria "muda"
+  // para sempre. Nenhum nome de canal aqui: quem responde é a matriz.
+  //
+  // Sem o sinal, o diagnóstico é vazio — e o item aberto, se houver, é FECHADO
+  // mais abaixo: o aviso deixou de ter evidência que o sustente (a conexão pode
+  // ter sido trocada por uma oficial), e aviso que só some no clique vira lista
+  // que ninguém lê.
+  let diagnostico = vazio;
+  if (canalConfirmaAckPorMensagem(linha.provider)) {
+    // A leitura é limitada ao EPISÓDIO: mais velho que o teto da janela é
+    // arqueologia, e o passado não pode sustentar o aviso (ver o cabeçalho).
+    // O prazo por envio (o ack ainda pode chegar) é aplicado na régua.
+    const corte = new Date(agora.getTime() - knobs.janelaMinutos * 60_000).toISOString();
+    // A leitura precisa trazer as CONFIRMAÇÕES, não só o que continua `sent`.
+    // O ingestor move a linha para `delivered`/`read` (`ackToStatus`), e são
+    // justamente essas linhas as provas de que o número entregou — filtrar só
+    // `sent` escondia a última confirmação e acusava de mudo um número que
+    // entregava normalmente. `sent` continua entrando porque o ack 1 do
+    // servidor é gravado sem mexer no status (ver o tratamento do aviso de
+    // entrega no ingestor).
+    const { data: mensagens, error: erroMensagens } = await admin
+      .from("messages")
+      .select("status, ack, created_at, error_code")
+      .eq("organization_id", organizationId)
+      .eq("channel_session_id", channelSessionId)
+      .eq("direction", "outbound")
+      // O que saiu pelo celular não passa pelo nosso envio: o ack dele não é
+      // prova de nada sobre o caminho do CRM, e o ack 0 dele não é "mudo".
+      .neq("sent_via", "external_device")
+      .in("status", ["sent", "delivered", "read"])
+      .gte("created_at", corte)
+      .order("created_at", { ascending: false })
+      .limit(200);
+    // Leitura que falhou NÃO vira "mudo" nem fecha o item aberto: um alarme
+    // nascido de erro de banco ensinaria o operador a ignorar o alarme.
+    if (erroMensagens) return { diagnostico: vazio, aviso: "nada" };
+
+    diagnostico = diagnosticarNumeroMudo(
+      linha,
+      (mensagens ?? []) as EnvioNoSinal[],
+      agora,
+      knobs,
+    );
+  }
+
+  // Lista, nunca `maybeSingle`: com dois abertos (corrida entre rodadas) o
+  // `maybeSingle` devolve erro e `null`, e a régua abriria mais um por rodada.
+  // Leitura que falhou não decide nada — na dúvida, não abrir.
+  const { data: abertos, error: erroAberto } = await admin
+    .from("agent_inbox_items")
+    .select("id")
+    .eq("organization_id", organizationId)
+    .eq("ref_kind", NUMERO_MUDO_REF_KIND)
+    .eq("ref_id", channelSessionId)
+    .eq("status", "open")
+    .limit(1);
+  if (erroAberto) return { diagnostico, aviso: "nada" };
+  const acao = decidirAvisoDoNumero({ diagnostico, avisoAberto: (abertos ?? []).length > 0 });
+
+  if (acao === "abrir") {
+    const texto = textoDoNumeroMudo(
+      diagnostico,
+      (sessao as SessaoParaSaude).phone_number ?? null,
+      agora,
+    );
+    await admin.from("agent_inbox_items").insert({
+      organization_id: organizationId,
+      kind: "other",
+      severity: "warn",
+      title: texto.title,
+      body: texto.body,
+      ref_kind: NUMERO_MUDO_REF_KIND,
+      ref_id: channelSessionId,
+    });
+  } else if (acao === "fechar") {
+    await admin
+      .from("agent_inbox_items")
+      .update({ status: "resolved" })
+      .eq("organization_id", organizationId)
+      .eq("ref_kind", NUMERO_MUDO_REF_KIND)
+      .eq("ref_id", channelSessionId)
+      .eq("status", "open");
+  }
+
+  return { diagnostico, aviso: acao };
+}
+

@@ -143,6 +143,7 @@ export async function POST(req: NextRequest, ctx: Ctx): Promise<Response> {
       requestId,
       idioma: authz.user.idioma,
       internalMessageId: id,
+      linhaJaTravada: true,
     }, input);
   } catch (err) {
     // Recusa ANTES de tocar na linha (contato bloqueado, citação de fora) ou

@@ -225,10 +225,14 @@ export function instrucaoDePedidoNoCasoAberto(): string {
  * duplicado um caso aberto `outro` com o MESMO título (o retry da mesma pendência).
  *
  * Checagem e escrita são o mesmo statement (CTEs), e jobs do mesmo contato são
- * serializados pelo job_queue (uniq_job_queue_one_running_per_contact). Isso NÃO
- * cobre duas chamadas paralelas de open_human_case no MESMO passo do modelo: as
- * duas leem "nenhum caso" no snapshot delas e podem abrir dois casos iguais.
- * Fechar essa janela pede índice único parcial em agent_cases (migration).
+ * serializados pelo job_queue (uniq_job_queue_one_running_per_contact). Isso não
+ * cobre as ferramentas de um mesmo passo do modelo, que rodam juntas (dois
+ * `open_human_case`, ou um deles e o fail-safe do envio): cada uma leria "nenhum
+ * caso" no seu snapshot. Por isso a trava por conversa (advisory xact lock),
+ * pedida num comando ANTES do statement: a foto do INSERT é tirada com a trava
+ * na mão (porte do upstream #6247). Não é índice único porque duas conversas do
+ * mesmo contato, cada uma com seu caso, viram uma só na correção do nono dígito
+ * (migration 0198, reaplicada pelo update.sh).
  */
 export async function openCase(
   db: pg.Pool,
@@ -249,58 +253,78 @@ export async function openCase(
   // linha nasce classificada como 'outro' em vez de nula.
   const kind = input.kind ?? 'outro';
 
-  const { rows } = await db.query<{
+  type Linha = {
     opened_id: string | null;
     existing_id: string | null;
     existing_status: string | null;
     noted: boolean;
-  }>(
-    `with existente as (
-       select id, status from agent_cases
-        where organization_id = $1 and conversation_id = $2
-          and status = any($9::text[]) and kind = $11
-          -- 'outro' é "não se encaixa": duas pendências 'outro' quase nunca são a
-          -- mesma, então ali só o MESMO título (retry) conta como duplicado.
-          and ($11 <> 'outro' or title = $4)
-        order by opened_at desc
-        limit 1
-     ),
-     new_case as (
-       insert into agent_cases
-         (organization_id, conversation_id, agent_id, title, summary, blocker, context_snapshot, source, kind)
-       select $1, $2, $3, $4, $5, $6, $7::jsonb, $8, $11
-        where not exists (select 1 from existente)
-       returning id
-     ),
-     aberto as (
-       insert into agent_case_events (organization_id, case_id, kind, actor_kind)
-       select $1, id, 'opened', $10 from new_case
-       returning case_id
-     ),
-     nota as (
-       insert into agent_case_events (organization_id, case_id, kind, actor_kind, body)
-       select $1, id, 'agent_noted', $10, $12 from existente where status = 'awaiting_human'
-       returning case_id
-     )
-     select (select case_id from aberto) as opened_id,
-            (select id from existente) as existing_id,
-            (select status from existente) as existing_status,
-            exists (select 1 from nota) as noted`,
-    [
-      ids.tenantId,
-      ids.conversationId,
-      ids.agentId ?? null,
-      input.title,
-      input.summary,
-      input.blocker,
-      JSON.stringify({ ...(input.contextSnapshot ?? {}), ...(currentExecutionBoundary() ? { service_boundary: currentExecutionBoundary() } : {}) }),
-      source,
-      OPEN_STATUSES,
-      actorKind,
-      kind,
-      buildCaseSummary(input),
-    ],
-  );
+  };
+  const client = await db.connect();
+  let erroNaTransacao: Error | undefined;
+  let rows: Linha[];
+  try {
+    await client.query('begin');
+    await client.query('select pg_advisory_xact_lock(hashtextextended($1, 0))', [
+      `agent_case:${ids.tenantId}:${ids.conversationId}`,
+    ]);
+    const res = await client.query<Linha>(
+      `with existente as (
+         select id, status from agent_cases
+          where organization_id = $1 and conversation_id = $2
+            and status = any($9::text[]) and kind = $11
+            -- 'outro' é "não se encaixa": duas pendências 'outro' quase nunca são a
+            -- mesma, então ali só o MESMO título (retry) conta como duplicado.
+            and ($11 <> 'outro' or title = $4)
+          order by opened_at desc
+          limit 1
+       ),
+       new_case as (
+         insert into agent_cases
+           (organization_id, conversation_id, agent_id, title, summary, blocker, context_snapshot, source, kind)
+         select $1, $2, $3, $4, $5, $6, $7::jsonb, $8, $11
+          where not exists (select 1 from existente)
+         returning id
+       ),
+       aberto as (
+         insert into agent_case_events (organization_id, case_id, kind, actor_kind)
+         select $1, id, 'opened', $10 from new_case
+         returning case_id
+       ),
+       nota as (
+         insert into agent_case_events (organization_id, case_id, kind, actor_kind, body)
+         select $1, id, 'agent_noted', $10, $12 from existente where status = 'awaiting_human'
+         returning case_id
+       )
+       select (select case_id from aberto) as opened_id,
+              (select id from existente) as existing_id,
+              (select status from existente) as existing_status,
+              exists (select 1 from nota) as noted`,
+      [
+        ids.tenantId,
+        ids.conversationId,
+        ids.agentId ?? null,
+        input.title,
+        input.summary,
+        input.blocker,
+        JSON.stringify({ ...(input.contextSnapshot ?? {}), ...(currentExecutionBoundary() ? { service_boundary: currentExecutionBoundary() } : {}) }),
+        source,
+        OPEN_STATUSES,
+        actorKind,
+        kind,
+        buildCaseSummary(input),
+      ],
+    );
+
+    await client.query('commit');
+    rows = res.rows;
+  } catch (err) {
+    erroNaTransacao = err instanceof Error ? err : new Error(String(err));
+    await client.query('rollback').catch(() => undefined);
+    throw err;
+  } finally {
+    // Cliente que falhou no meio da transação é destruído, não devolvido ao pool.
+    client.release(erroNaTransacao);
+  }
 
   const row = rows[0];
   if (row?.opened_id) return { ok: true, caseId: row.opened_id };

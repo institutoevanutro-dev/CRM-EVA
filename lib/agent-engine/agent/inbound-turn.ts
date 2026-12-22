@@ -184,6 +184,7 @@ import {
   provideCaseUpdate,
   openHumanCaseInputSchema,
   provideCaseUpdateInputSchema,
+  registrarRetornoNaoEnviado,
 } from './human-cases';
 import { buildMcpTurnTools } from '../edge/crm/mcp-tools';
 import { cancelPendingCronsForLead } from '../cron/scheduler';
@@ -269,12 +270,14 @@ import { blocoDoFeriado, ehFeriadoNacionalNoFuso, feriadoNacionalNoTurno } from 
 import { renderAgora } from '@/lib/tempo/agora';
 import { fusoUtilizavel } from '@/lib/tempo/fusos';
 import { decidirElegibilidadeDaConversa } from '@/lib/ai/elegibilidade/consulta-pg';
+import { consumirPendenciaNaPausa, marcarPendenciaNaPausa } from '@/lib/escalacao/pendencia-na-pausa';
 import { RECHECAGEM_DA_PAUSA_MS } from '@/lib/ai/pausa-geral';
 import {
   anotarUltimaInboundVista,
   type CorteDaAnotacao,
   reanotarSeOCorteMudou,
   respostaFicouObsoletaAposIngestao,
+  respostaFicouObsoleta,
   ultimaInboundJaRespondida,
 } from './turno-ja-respondido';
 import { acionarSupervisao } from '@/lib/supervisao/acionamento';
@@ -576,6 +579,12 @@ export const MAX_VETOS_DE_FALSO_VAZIO = 2;
  * loop de tools (AGENT_MAX_STEPS) — e esse teto conta QUALQUER tool, não só envio.
  * Medido em produção: um lead recebeu 8 mensagens seguidas do mesmo turno.
  */
+/**
+ * O `reason` do `unavailable` que a guarda da 1ª bolha devolve quando o cliente
+ * escreveu de novo durante a cadeia do envio (porte do upstream #6477).
+ */
+export const MOTIVO_RESPOSTA_OBSOLETA_NO_ENVIO = 'resposta_obsoleta';
+
 export const DEFAULT_MAX_SENDS_PER_TURN = 3;
 
 /**
@@ -2509,12 +2518,46 @@ async function executarTurnoDoAgente(
   // Nunca lança e nunca vem vazio (ver `fuso-da-org.ts`).
   const fusoDaOrg = await fusoDaOrganizacao(pool, tenantId, runLog);
 
+  // A resposta que uma pessoa escreveu na tela do caso (`case_reply_turn`) para nos
+  // portões abaixo com o caso já fechado como respondido: sem este rastro, quem
+  // respondeu acha que o cliente foi avisado (porte do upstream #6435). No-op para
+  // os outros turnos. Nunca lança: uma nota que falhe não pode liberar o envio.
+  const registrarRetornoDoCasoNaoEnviado = async (motivo: string): Promise<void> => {
+    const casoId = (liveJob().payload as Record<string, unknown> | null)?.case_id;
+    if (liveJob().kind !== 'case_reply_turn' || typeof casoId !== 'string') return;
+    try {
+      await registrarRetornoNaoEnviado(pool, tenantId, casoId, motivo);
+    } catch (err) {
+      runLog.warn('retorno do caso não enviado e sem rastro na linha do tempo', {
+        case_id: casoId,
+        error: (err instanceof Error ? err.message : String(err)).slice(0, 160),
+      });
+    }
+  };
+
   // F4-06 (acceptance 2): lead em handoff humano → NO-OP no INÍCIO do turno, antes de
   // qualquer chamada de modelo/CRM. O bot silenciou (bot_silenced_until='infinity', cache
   // do force_human do CRM) e só o humano/CRM libera — o agente nunca reassume (regra dura 2).
   if (!preview && (await isLeadInHandoff(pool, tenantId, leadId, { conversationId: input.conversationId }))) {
     runLog.info('turno pulado — lead em handoff humano (bot silenciado)', { kind: liveJob().kind });
+    // #5593: a mensagem do cliente fica pendente; a devolução ao automático a
+    // responde (lib/escalacao/retomada-ao-devolver.ts). No-op fora do inbound.
+    await marcarPendenciaNaPausa(pool, liveJob());
+    await registrarRetornoDoCasoNaoEnviado(
+      'a conversa está com uma pessoa da equipe e a IA não escreve nela. Responda ao cliente pela conversa.',
+    );
     return;
+  }
+  // #5593: o turno da pendência passou da pausa — consome o marcador dela. Se
+  // o agente decidir não falar, sem isto a próxima devolução a reenfileiraria.
+  if (!preview) {
+    try {
+      await consumirPendenciaNaPausa(pool, liveJob());
+    } catch (err) {
+      runLog.warn('marcador da pendência não consumido — a próxima devolução pode repetir o turno', {
+        error: (err instanceof Error ? err.message : String(err)).slice(0, 160),
+      });
+    }
   }
 
   // GATE DE ELEGIBILIDADE (opt-in por canal — `metadata.ai_gate = 'allowlist'`).
@@ -2549,6 +2592,9 @@ async function executarTurnoDoAgente(
             kind: liveJob().kind,
             motivo: elegib.motivo,
           });
+          await registrarRetornoDoCasoNaoEnviado(
+            'a IA não está liberada para atender este contato. Responda ao cliente pela conversa.',
+          );
           return;
         }
       }
@@ -4607,7 +4653,37 @@ async function executarTurnoDoAgente(
                 // A pausa humana do turno NÃO mora mais aqui: ela subiu para
                 // `esperaForaDoLock` (paga antes de o guardrail tomar o lock do número).
                 // Neste ponto fica só o jitter anti-ban entre bolhas.
-                send: (bubble): Promise<ChannelSendResult> => {
+                send: async (bubble): Promise<ChannelSendResult> => {
+                  // Porte do upstream #6477: a régua de resposta obsoleta acima roda
+                  // ANTES da cadeia; o cliente também pode escrever DURANTE ela
+                  // (guardrails, espera, ritmo). Repetida aqui, imediatamente antes
+                  // da 1ª bolha física: se houver inbound depois do que este turno
+                  // leu, NADA sai e o turno da mensagem nova responde a tudo. Depois
+                  // da 1ª bolha a resposta segue inteira.
+                  if (
+                    !preview &&
+                    seq === 0 &&
+                    // A mesma ressalva da régua de cima: só descarta se o turno
+                    // seguinte ainda puder enviar (janela e horário do agente).
+                    (knobsDaJanela === null || janelaDeEnvioAberta(quandoOProximoEnvia, knobsDaJanela, true)) &&
+                    (agentConfig?.janelaDeAtendimento == null ||
+                      msAteAJanelaAbrir(agentConfig.janelaDeAtendimento, quandoOProximoEnvia) === null) &&
+                    (await respostaFicouObsoleta(
+                      pool,
+                      { organizationId: tenantId, conversationId: input.conversationId, jobId: liveJob().id },
+                      deps.knobs.respostaObsoletaTetoMs ?? 0,
+                    ))
+                  ) {
+                    respostaDescartadaNoTurno = true;
+                    runLog.info('resposta descartada — o cliente escreveu de novo antes da 1ª bolha', {
+                      job_id: liveJob().id,
+                      conversation_id: input.conversationId,
+                    });
+                    // Sem gravar motivo no job: ninguém o lia, e a escrita ia por outra
+                    // conexão com a transação da trava aberta (o padrão que o
+                    // before-send evita). O rastro é o log acima e o desfecho do turno.
+                    return { kind: 'unavailable', reason: MOTIVO_RESPOSTA_OBSOLETA_NO_ENVIO };
+                  }
                   seq += 1;
                   return liveChannel().send({
                     tenantId,
@@ -4854,6 +4930,19 @@ async function executarTurnoDoAgente(
                 },
               };
             case 'unavailable':
+              // Porte do upstream #6477: o cliente escreveu de novo antes da 1ª
+              // bolha. O turno já está descartado e NÃO re-tenta.
+              if (outcome.reason === MOTIVO_RESPOSTA_OBSOLETA_NO_ENVIO) {
+                return {
+                  ok: false,
+                  error: {
+                    code: 'resposta_obsoleta',
+                    message:
+                      'O cliente mandou mensagem nova enquanto você escrevia; esta resposta ficou desatualizada e NÃO foi enviada. ' +
+                      'NÃO chame send_message de novo neste turno — encerre agora. O próximo turno lê a conversa inteira e responde a tudo de uma vez.',
+                  },
+                };
+              }
               // transiente (transporte/tool do canal): ensina o modelo a parar; o
               // job re-tenta com a MESMA idempotency_key (ledger ficou 'requested').
               noteRunError(
@@ -6766,6 +6855,9 @@ export function createInboundTurnHandler(deps: InboundTurnDeps) {
           job_id: job.id,
           conversation_id: payload.conversation_id,
         });
+        // #5593: sem este rastro, a mensagem ficava sem resposta depois de
+        // "Devolver ao automático" — nada lembrava que o turno dela foi pulado.
+        await marcarPendenciaNaPausa(pool, job);
         return;
       }
       try {

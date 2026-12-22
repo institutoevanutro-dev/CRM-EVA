@@ -157,3 +157,19 @@ export function rotuloLocal(instante: Date, fuso: string): string {
   const diaDaSemana = DIAS_DA_SEMANA[new Date(Date.UTC(p.ano, p.mes - 1, p.dia)).getUTCDay()] ?? "";
   return `${diaDaSemana} ${doisDigitos(p.dia)}/${doisDigitos(p.mes)} às ${doisDigitos(p.hora)}:${doisDigitos(p.minuto)}`;
 }
+
+/**
+ * O instante que veio do banco, normalizado para ISO 8601 (ou `null` se ilegível).
+ * O driver `pg` entrega `timestamptz` como `Date`; PostgREST e `jsonb` entregam
+ * string. Porte do upstream (#5593).
+ */
+export function instanteDoBanco(valor: unknown): string | null {
+  if (valor instanceof Date) {
+    return Number.isNaN(valor.getTime()) ? null : valor.toISOString();
+  }
+  if (typeof valor === "string" && valor.trim() !== "") {
+    const ms = Date.parse(valor);
+    return Number.isFinite(ms) ? new Date(ms).toISOString() : null;
+  }
+  return null;
+}

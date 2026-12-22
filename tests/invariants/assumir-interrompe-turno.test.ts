@@ -448,3 +448,40 @@ describe("a atribuição pedida pelo próprio turno não revoga esse turno (0425
     }
   });
 });
+
+describe("o turno cancelado na fila ao assumir deixa pendência para a devolução (migration 0469)", () => {
+  const MSG = "03610001-0000-4000-8000-0000000000a1";
+  const EVENTO = "03610001-0000-4000-8000-0000000000a2";
+  function clienteEscreveETurnoNaFila(status = "pending") {
+    sql(`delete from public.messages where organization_id='${ORG}';
+      update public.conversations set metadata = '{}'::jsonb where id='${CONVERSATION}';
+      insert into public.messages (id, organization_id, conversation_id, channel_session_id, contact_id, type, direction, status, body)
+        values ('${MSG}','${ORG}','${CONVERSATION}','${SESSION}','${CONTACT}','text','inbound','delivered','Oi');`);
+    semear("inbound_turn", status);
+    sql(`update public.job_queue set payload = payload || jsonb_build_object('inbound_message_id','${MSG}','crm_event_id','${EVENTO}')
+      where organization_id='${ORG}';`);
+  }
+  const marcador = () =>
+    sql(`select coalesce(metadata->'inbound_pendente_na_pausa'->>'inbound_message_id','-') || '|' ||
+      coalesce(metadata->'inbound_pendente_na_pausa'->>'crm_event_id','-') from public.conversations where id='${CONVERSATION}';`)
+      .trim().split("\n").at(-1);
+
+  it("assumir com o turno na fila grava o marcador no formato de marcarPendenciaNaPausa", () => {
+    clienteEscreveETurnoNaFila();
+    atribuir();
+    expect(marcador()).toBe(`${MSG}|${EVENTO}`);
+  });
+
+  it("turno já rodando não deixa marcador", () => {
+    clienteEscreveETurnoNaFila("running");
+    atribuir();
+    expect(marcador()).toBe("-|-");
+  });
+
+  it("passagem depois da última mensagem do cliente: a mensagem causou a passagem, nada é marcado", () => {
+    clienteEscreveETurnoNaFila();
+    sql(`update public.conversations set last_handoff_at = clock_timestamp() where id='${CONVERSATION}';`);
+    atribuir();
+    expect(marcador()).toBe("-|-");
+  });
+});

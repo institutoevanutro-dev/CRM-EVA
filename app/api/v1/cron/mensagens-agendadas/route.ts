@@ -24,7 +24,8 @@ import { audit } from "@/lib/audit";
 import { ehOperante, statusDaOrgEmbutida } from "@/lib/campanhas/organizacao";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { adiarAteAJanelaAbrir } from "@/lib/automation/janela-do-canal";
-import { decidirAgendamento, FOLGA_DO_HORARIO_MS } from "@/lib/agendamento-mensagem/decisao";
+import { avaliarSaudeDoNumero } from "@/lib/agendamento-mensagem/numero-mudo";
+import { decidirAgendamento, ESPERA_DO_NUMERO_FORA_MS, FOLGA_DO_HORARIO_MS } from "@/lib/agendamento-mensagem/decisao";
 import {
   autorAindaTemAcesso,
   encaminharAgendamento,
@@ -74,6 +75,25 @@ async function handle(req: NextRequest): Promise<Response> {
   const adiar = (id: string, ate: Date) =>
     admin.from("mensagens_agendadas").update({ claimed_until: null, adiada_ate: ate.toISOString() }).eq("id", id);
 
+  // Número mudo (porte do upstream #5405): `WORKING` não garante entrega. O aviso
+  // na Central sai UMA vez por episódio e o envio fica retido em vez de virar mais
+  // um `ack 0` que nunca chega. Uma consulta por sessão na rodada.
+  const saudePorSessao = new Map<string, boolean>();
+  const numeroMudo = async (orgId: string, sessaoId: string): Promise<boolean> => {
+    const chave = `${orgId}|${sessaoId}`;
+    const guardado = saudePorSessao.get(chave);
+    if (guardado !== undefined) return guardado;
+    let mudo = false;
+    try {
+      mudo = (await avaliarSaudeDoNumero(admin, orgId, sessaoId)).diagnostico.mudo;
+    } catch {
+      // Saúde é aviso, não porteiro do envio: leitura que estourou não segura a fila.
+      mudo = false;
+    }
+    saudePorSessao.set(chave, mudo);
+    return mudo;
+  };
+
   for (const candidata of candidatas ?? []) {
     // Org parada (suspensa, redigida, arquivada) não envia: o agendamento espera.
     if (!ehOperante(statusDaOrgEmbutida(candidata.organizations))) continue;
@@ -101,6 +121,13 @@ async function handle(req: NextRequest): Promise<Response> {
       continue;
     } else if (decisao.acao === "cancelar") {
       final = { status: "cancelada", motivo: decisao.motivo };
+    } else if (await numeroMudo(ag.organization_id, ag.channel_session_id)) {
+      // O agendamento volta para a fila em vez de sair por um número que aceita e
+      // não entrega. ADIADO (não só solto): senão 50 retidas ocupam o lote e os
+      // outros números nunca saem. O teto de atraso vale como para número fora.
+      await adiar(ag.id, new Date(agora.getTime() + ESPERA_DO_NUMERO_FORA_MS));
+      resumo.esperando++;
+      continue;
     } else {
       const desfecho = await encaminharAgendamento(admin, ag);
       // Org parada no meio do envio: não grava desfecho. O agendamento fica como

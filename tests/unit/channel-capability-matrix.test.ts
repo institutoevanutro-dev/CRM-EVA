@@ -51,6 +51,7 @@ const CAPABILITIES = [
   "limiteDeTexto",
   "midiaDeEnvio",
   "marcaLidasPorMensagem",
+  "confirmaAckPorMensagem",
   "alteraMensagemEnviada",
 ] as const;
 
