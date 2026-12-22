@@ -8,6 +8,32 @@ Se você roda o DeskcommCRM numa VPS, **leia a seção da versão para a qual es
 
 ## [Não lançado]
 
+## [6.10.1] — 2026-12-21
+
+### Alterado
+
+- **Funil mostra o negócio mais recente em cima** Em cada etapa do funil os cartões agora seguem a mesma data do "há X dias" do cartão (a última atividade do negócio, ou a criação quando ainda não houve nenhuma), do mais recente para o mais antigo. Arrastar para outra etapa continua igual; arrastar dentro da mesma etapa não muda mais a ordem, porque a coluna é ordenada por data. Vem na atualização, sem precisar fazer nada.
+
+## [6.10.0] — 2026-12-21
+
+### Adicionado
+
+- **Automação "Quando uma mensagem for enviada", inclusive pelo celular** As regras de automação ganham o gatilho "Quando uma mensagem for enviada no WhatsApp". Ele vale para o que sai pelo CRM (equipe, IA, follow-up, campanha) e para o que a equipe manda direto pelo celular, e aceita a condição "Texto da mensagem contém". Exemplo: quando alguém da equipe mandar a mensagem com o pedido do comprovante, mover o card para a etapa de aguardar pagamento, e o lembrete daquela etapa começa sozinho. A mensagem que a própria automação envia não dispara o gatilho de novo, e mensagem que falhou não conta como enviada.
+
+### Corrigido
+
+- **Follow-up e antirresfriamento não falam com negócio perdido** Quem tem o negócio mais recente numa etapa de perda do funil (perdido ou desqualificado, pela marca da etapa e não pelo nome) não entra mais em follow-up nem no antirresfriamento. Se já estava numa sequência, ela é encerrada antes do próximo envio, com o motivo escrito no histórico. Um negócio perdido antigo não cala o contato que voltou e abriu um negócio novo. Vem na atualização, sem precisar fazer nada.
+
+## [6.9.0] — 2026-12-21
+
+### Alterado
+
+- **O aviso de atendimento no WhatsApp abre a conversa, com o caso no topo** O link do aviso ao responsável (caso novo e lembrete) abria a tela do caso, longe do que o cliente escreveu. Agora abre a conversa: no topo aparece o resumo do caso e uma caixa para escrever a resposta, que a IA repassa ao cliente antes de encerrar o assunto. Pedir algo ao cliente, passar para atendimento humano e encerrar sem avisar continuam na tela do caso, pelo link "Mais opções". O cartão aparece em qualquer conversa com caso esperando a equipe, mesmo aberta pela lista.
+
+### Corrigido
+
+- **Ligar ou pausar uma regra de automação não apaga mais as condições dela** O botão de ligar e pausar regra em Webhooks › Regras gravava a regra sem condições, e ela passava a disparar para todo evento do gatilho. Agora só muda o que foi enviado. Regra que já perdeu as condições por esse defeito continua sem elas: confira as suas regras ativas e reponha as condições onde faltarem. O mesmo defeito voltava o fuso de uma unidade da agenda para São Paulo quando ela era desativada ou renomeada; também corrigido.
+
 ## [6.8.0] — 2026-12-18
 
 ### Adicionado
@@ -11187,7 +11213,10 @@ Primeira versão marcada do DeskcommCRM. O projeto vinha sendo desenvolvido publ
 
 - **Node 22 é obrigatório para desenvolvimento.** A suíte de invariantes instancia o cliente do Supabase, que exige o `WebSocket` global — nativo apenas a partir do Node 22. Isso não afeta quem apenas hospeda: a VPS roda a imagem pronta.
 
-[Não lançado]: https://github.com/melgarafael/DeskcommCRM/compare/v6.8.0...HEAD
+[Não lançado]: https://github.com/melgarafael/DeskcommCRM/compare/v6.10.1...HEAD
+[6.10.1]: https://github.com/melgarafael/DeskcommCRM/compare/v6.10.0...v6.10.1
+[6.10.0]: https://github.com/melgarafael/DeskcommCRM/compare/v6.9.0...v6.10.0
+[6.9.0]: https://github.com/melgarafael/DeskcommCRM/compare/v6.8.0...v6.9.0
 [6.8.0]: https://github.com/melgarafael/DeskcommCRM/compare/v6.7.0...v6.8.0
 [6.7.0]: https://github.com/melgarafael/DeskcommCRM/compare/v6.6.7...v6.7.0
 [6.6.7]: https://github.com/melgarafael/DeskcommCRM/compare/v6.6.6...v6.6.7

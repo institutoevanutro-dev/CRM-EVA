@@ -20,6 +20,8 @@ export const TRIGGER_LABELS: Record<TriggerEvent, string> = {
   "lead.created": "Quando entrar um contato novo (webhook)",
   "lead.stage_changed": "Quando um lead mudar de etapa",
   "message.received": "Quando chegar mensagem no WhatsApp",
+  // Inclui o que a equipe manda pelo celular, e não só o que sai pelo CRM.
+  "message.sent": "Quando uma mensagem for enviada no WhatsApp (pelo CRM ou pelo celular)",
   "lead.tag_added": "Quando um lead ganhar uma tag",
   // Pensado para o pós-venda: com "Criar/mover lead" apontando para OUTRO funil,
   // nasce um card novo lá e a venda fica ganha onde está

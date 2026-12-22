@@ -180,6 +180,8 @@ async function registrarAdiamento(
   }
 }
 
+const STATUS_DE_QUEM_SAIU = new Set(["sent", "delivered", "read"]);
+
 export async function runAutomationForEvent(
   admin: SupabaseClient,
   row: EventRow,
@@ -195,6 +197,13 @@ export async function runAutomationForEvent(
   // (lib/webhooks/lead-de-teste.ts).
   if (ehRequestDeTeste(requestId)) {
     return { consumer_key: AUTOMATION_CONSUMER_KEY, status: "skipped", detail: "lead_de_teste" };
+  }
+
+  // `sendMessageHandler` emite `message.sent` com o status que a mensagem
+  // ficou: `failed` não saiu, e `queued` sai depois, por um reenvio que emite de
+  // novo já como `sent`. Só a que saiu é "mensagem enviada" — e uma vez só.
+  if (row.event_type === "message.sent" && !STATUS_DE_QUEM_SAIU.has(String(row.payload?.status))) {
+    return { consumer_key: AUTOMATION_CONSUMER_KEY, status: "skipped", detail: "mensagem_nao_saiu" };
   }
 
   const expectedKind = EXPECTED_ENTITY_KIND[row.event_type];

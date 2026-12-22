@@ -68,6 +68,24 @@ export interface CardInput {
  * aqui que se decide o que o card VÊ, e é o único lugar onde a linha do banco
  * encosta no card.
  */
+/**
+ * A data que o "há X dias" do card mede: última atividade, ou a criação quando
+ * ainda não houve nenhuma. É também a ordem da coluna (`ordenaPorDataDoCartao`)
+ * — se as duas divergirem, a tela volta a mostrar "há 21 dias" acima de "há 8".
+ */
+export function dataDoCartao(lead: Pick<Lead, "last_activity_at" | "created_at">): string {
+  return lead.last_activity_at ?? lead.created_at;
+}
+
+/** Mais recente primeiro, pela mesma data do "há X dias". Desempate estável por id. */
+export function ordenaPorDataDoCartao(
+  a: Pick<Lead, "id" | "last_activity_at" | "created_at">,
+  b: Pick<Lead, "id" | "last_activity_at" | "created_at">,
+): number {
+  const d = Date.parse(dataDoCartao(b)) - Date.parse(dataDoCartao(a));
+  return d !== 0 ? d : a.id.localeCompare(b.id);
+}
+
 export function buildCardInput(
   lead: Pick<
     Lead,

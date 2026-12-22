@@ -73,6 +73,7 @@ import { aplicarAssinatura, configAssinatura, linhaDeAssinatura } from "@/lib/me
 import { nomesDosAtendentes } from "@/lib/users/nome-do-atendente";
 import { createAdminClient } from "@/lib/supabase/admin";
 import type { Message } from "@/lib/types/messaging";
+import { payloadDoEventoDeMensagem } from "@/lib/event-log/payload-de-mensagem";
 
 type SB = SupabaseClient;
 
@@ -1702,7 +1703,9 @@ export async function sendMessageHandler(
       p_event_type: "message.sent",
       p_entity_kind: "message",
       p_entity_id: message.id,
-      p_payload: { status: message.status, conversation_id: c.id },
+      // A mesma forma do eco do celular: a automação "Quando uma mensagem for
+      // enviada" lê o texto e o contato daqui, venha a mensagem de onde vier.
+      p_payload: payloadDoEventoDeMensagem({ ...message, conversation_id: c.id, contact_id: c.contact_id }),
       p_metadata: { request_id: ctx.requestId, ...a.metadataActor },
       p_organization_id: c.organization_id,
     })

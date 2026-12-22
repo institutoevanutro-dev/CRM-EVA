@@ -14,6 +14,13 @@
  *
  * Se alguém registrar um consumidor de `message.sent`, o caso 2 reprova e obriga
  * a decidir se o eco do celular deve mesmo acordá-lo.
+ *
+ * Decidido uma vez (21/12/2026, migration 0468): o motor de AUTOMAÇÃO consome
+ * `message.sent`, de propósito — é o gatilho "Quando uma mensagem for enviada",
+ * que existe justamente para ver o que a equipe manda pelo celular. Ele só roda
+ * as regras que alguém montou para esse gatilho; não acorda a IA, não abre
+ * demanda, não arma follow-up por conta própria. Qualquer outro consumidor de
+ * tipo de saída continua reprovando aqui.
  */
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -48,12 +55,11 @@ describe("eco do celular (outbound) não dispara consumidor de entrada", () => {
     for (const t of TIPOS_DE_SAIDA) expect(ramoOutbound).toContain(`'${t}'`);
   });
 
-  it("nenhum handler do dreno consome evento de mensagem de SAÍDA", () => {
+  it("nenhum handler do dreno consome evento de mensagem de SAÍDA, fora a automação", () => {
     ensureHandlersRegistered();
     const consumidores = getRegisteredHandlers()
-      .filter((h) => h.events.some((e) => TIPOS_DE_SAIDA.includes(e)))
-      .map((h) => h.key);
-    expect(consumidores).toEqual([]);
+      .flatMap((h) => h.events.filter((e) => TIPOS_DE_SAIDA.includes(e)).map((e) => `${h.key} ← ${e}`));
+    expect(consumidores).toEqual(["automation-rules ← message.sent"]);
   });
 
   it("os outros triggers de insert em messages só agem em inbound", () => {
