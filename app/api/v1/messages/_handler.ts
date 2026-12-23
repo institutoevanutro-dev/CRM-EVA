@@ -1466,7 +1466,7 @@ export async function sendMessageHandler(
       if (updated) message = updated as unknown as Message;
       }
     } catch (err) {
-      if (err instanceof AgendaPuladoError) {
+      if (!aceitaPeloProvedor && err instanceof AgendaPuladoError) {
         // #3813/#3848 (portado do original) — o pulo por compromisso chega aqui
         // pelo recheck do corte, DEPOIS do INSERT: relançar com a linha em
         // `queued` deixava o redrive do watchdog mandá-la pelo canal, o que o
@@ -1510,7 +1510,7 @@ export async function sendMessageHandler(
           .maybeSingle();
         throw err;
       }
-      if (err instanceof AgendaDeferredError) {
+      if (!aceitaPeloProvedor && err instanceof AgendaDeferredError) {
         // A agenda cortou ANTES do provedor: não saiu. Reservada ao replay deste
         // mesmo envio, e fora do alcance do vigia, que não confere a agenda (#6722).
         await reservarAoReplay(supabase, message, ctx.requestId);
