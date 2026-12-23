@@ -27,7 +27,7 @@
  */
 import { describe, expect, it } from "vitest";
 
-import { STUCK_AFTER_MS, recoverStuckMessages } from "@/app/api/v1/cron/recover-stuck-messages/route";
+import { PISO_DA_QUEUED_MS, STUCK_AFTER_MS, recoverStuckMessages } from "@/app/api/v1/cron/recover-stuck-messages/route";
 
 interface Chamada {
   tabela: string;
@@ -80,6 +80,10 @@ function clientDuble(
         },
         lt(col: string, val: unknown) {
           filtros[`lt:${col}`] = val;
+          return cadeia;
+        },
+        gt(col: string, val: unknown) {
+          filtros[`gt:${col}`] = val;
           return cadeia;
         },
         is(col: string, val: unknown) {
@@ -227,11 +231,32 @@ describe("recover-stuck-messages", () => {
     expect(busca?.filtros["is:external_id"]).toBeNull();
     // Idade pela última escrita: a trava do vigia renova `updated_at`.
     expect(busca?.filtros["lt:updated_at"]).toBe(new Date(AGORA.getTime() - STUCK_AFTER_MS).toISOString());
+    // R4 do #774: piso de 24 h. A órfã parada há dias é histórico — o primeiro
+    // deploy não pode varrer o banco inteiro e abrir aviso de "não chegou" hoje.
+    // O piso é por `updated_at`: a resposta criada na sexta e travada pelo vigia
+    // na segunda foi mexida agora, e precisa do aviso.
+    expect(busca?.filtros["gt:created_at"]).toBeUndefined();
+    expect(busca?.filtros["gt:updated_at"]).toBe(new Date(AGORA.getTime() - PISO_DA_QUEUED_MS).toISOString());
 
     const upd = chamadas.find((c) => c.op === "update" && c.filtros["eq:status"] === "queued");
     expect(upd?.valores?.status).toBe("failed");
     expect(upd?.filtros["is:metadata->>queued_reason"]).toBeNull();
+    expect(upd?.filtros["gt:updated_at"], "o claim precisa repetir o piso da leitura").toBe(
+      new Date(AGORA.getTime() - PISO_DA_QUEUED_MS).toISOString(),
+    );
     expect(chamadas.filter((c) => c.tabela === "agent_inbox_items")).toHaveLength(1);
     expect(r).toEqual({ scanned: 1, failed: 1, organizations: 1 });
+  });
+});
+
+describe("R5 do #774: o vigia usa o índice parcial da queued de saída", () => {
+  it("toda consulta do vigia à queued filtra direction='outbound' (o predicado do índice)", async () => {
+    const { readFileSync } = await import("node:fs");
+    const fonte = readFileSync("lib/agent-engine/edge/crm/session-reconciler.ts", "utf-8");
+    const filtros = fonte.match(/where m\.sent_via = 'ai'[^\n]*m\.status = 'queued'/g) ?? [];
+    expect(filtros.length, "as consultas do vigia mudaram de forma — reveja este teste").toBeGreaterThanOrEqual(2);
+    // Sem `direction`, o planner não deduz o predicado parcial a partir de
+    // `sent_via` e varre `messages` inteira a cada minuto.
+    for (const f of filtros) expect(f).toContain("m.direction = 'outbound'");
   });
 });
