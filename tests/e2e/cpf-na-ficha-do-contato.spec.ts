@@ -91,3 +91,50 @@ test("o CPF guardado cifrado aparece na ficha depois do clique — e não antes"
   // é de administrador de PLATAFORMA, e o usuário deste spec é gerente do
   // tenant — pedir 403 aqui provaria só o 403.
 });
+
+/** CPF válido inédito por execução: o índice único por organização recusaria o repetido. */
+function cpfDeTeste(): string {
+  const base = String(Date.now()).slice(-9).split("").map(Number);
+  const dv = (d: number[]) => {
+    const r = (d.reduce((s, n, i) => s + n * (d.length + 1 - i), 0) * 10) % 11;
+    return r === 10 ? 0 : r;
+  };
+  const d1 = dv(base);
+  return [...base, d1, dv([...base, d1])].join("");
+}
+
+test("o CPF gravado na ficha errada sai pelo botão e pode ir para a ficha certa", async ({ page }) => {
+  await login(page);
+  const cpf = cpfDeTeste();
+
+  const errada = await page.request.post("/api/v1/contacts", {
+    data: { display_name: `Mãe ${sufixo}`, cpf, source: "manual" },
+  });
+  expect(errada.status(), "não deu para criar o contato com CPF").toBe(201);
+  const idErrada = ((await errada.json()) as { data: { contact: { id: string } } }).data.contact.id;
+  const temCpf = async () =>
+    ((await (await page.request.get(`/api/v1/contacts/${idErrada}`)).json()) as { data: { cpf_available: boolean } })
+      .data.cpf_available;
+
+  await page.goto(`/app/contacts/${idErrada}`);
+  await page.getByRole("button", { name: "Mais", exact: true }).click();
+  await page.getByTestId("menu-da-ficha").getByRole("button", { name: "Editar", exact: true }).click();
+  const dialog = page.getByRole("dialog");
+
+  // Apagar só marca: até o Salvar, o CPF segue gravado.
+  await dialog.getByRole("button", { name: "Apagar CPF", exact: true }).click();
+  await expect(dialog.getByText("O CPF será apagado quando você salvar.")).toBeVisible();
+  await expect(dialog.getByLabel("CPF", { exact: true })).toBeDisabled();
+  expect(await temCpf()).toBe(true);
+  await page.screenshot({ path: "evidence/cpf/apagar-cpf-marcado.png", fullPage: true });
+
+  await dialog.getByRole("button", { name: "Salvar", exact: true }).click();
+  await expect(dialog).toBeHidden();
+  await expect.poll(temCpf, { timeout: 20_000 }).toBe(false);
+
+  // O que motivou o botão: o mesmo CPF agora cabe na ficha certa.
+  const certa = await page.request.post("/api/v1/contacts", {
+    data: { display_name: `Filho ${sufixo}`, cpf, source: "manual" },
+  });
+  expect(certa.status(), "o CPF apagado ainda bloqueia a outra ficha").toBe(201);
+});
