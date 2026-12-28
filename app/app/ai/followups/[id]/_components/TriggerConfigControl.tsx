@@ -74,6 +74,8 @@ interface TriggerFormState {
   soDepoisDaEquipe: boolean;
   stageId: string;
   cancelOnReply: boolean;
+  /** `ignore_reply`: a resposta não encerra nem adianta; exclusivo com `cancelOnReply`. */
+  ignoreReply: boolean;
   eventTypeIds: string[];
   /** "" = canal da conversa da consulta (padrão). Migration 0377. */
   channelSessionId: string;
@@ -145,11 +147,16 @@ function parseTriggerConfig(raw: Record<string, unknown>): TriggerFormState {
     soDepoisDaEquipe: kind === "silence" && params.so_depois_da_equipe === true,
     stageId: kind === "stage_change" && typeof params.stage_id === "string" ? params.stage_id : "",
     cancelOnReply: raw.cancel_on_reply === true,
+    ignoreReply: raw.cancel_on_reply !== true && raw.ignore_reply === true,
   };
 }
 
 function toTriggerConfig(form: TriggerFormState): Record<string, unknown> {
-  const cancelOnReply = form.cancelOnReply ? { cancel_on_reply: true } : {};
+  const cancelOnReply = form.cancelOnReply
+    ? { cancel_on_reply: true }
+    : form.ignoreReply
+      ? { ignore_reply: true }
+      : {};
   const canal = form.channelSessionId ? { channel_session_id: form.channelSessionId } : {};
   // Grava o interruptor LIGADO, sempre: a tela o mostra ligado e travado neste
   // gatilho, e o valor visível precisa estar no `trigger_config` (porte do
@@ -264,6 +271,7 @@ export function TriggerConfigControl({ flowId, triggerConfig, handoffPolicy }: P
     ((form.kind === "appointment_no_show" || form.kind === "appointment_attended") &&
       (form.eventTypeIds.join() !== saved.eventTypeIds.join() || form.channelSessionId !== saved.channelSessionId)) ||
     form.cancelOnReply !== saved.cancelOnReply ||
+    form.ignoreReply !== saved.ignoreReply ||
     (form.kind === "silence" && (form.thresholdMinutes !== saved.thresholdMinutes ||
         form.segments !== saved.segments ||
         form.reentradaHoras !== saved.reentradaHoras ||
@@ -537,9 +545,25 @@ export function TriggerConfigControl({ flowId, triggerConfig, handoffPolicy }: P
               id="trigger-cancel-on-reply"
               checked={form.kind === "appointment_no_show" || form.cancelOnReply}
               disabled={form.kind === "appointment_no_show"}
-              onCheckedChange={(checked) => setForm((f) => ({ ...f, cancelOnReply: checked }))}
+              onCheckedChange={(checked) => setForm((f) => ({ ...f, cancelOnReply: checked, ignoreReply: checked ? false : f.ignoreReply }))}
             />
           </div>
+
+          {form.kind !== "appointment_no_show" && (
+            <div className="space-y-1">
+              <div className="flex items-center justify-between gap-2">
+                <Label htmlFor="trigger-ignore-reply">{t("Seguir no horário mesmo se o lead responder")}</Label>
+                <Switch
+                  id="trigger-ignore-reply"
+                  checked={form.ignoreReply}
+                  onCheckedChange={(checked) => setForm((f) => ({ ...f, ignoreReply: checked, cancelOnReply: checked ? false : f.cancelOnReply }))}
+                />
+              </div>
+              <p className="text-xs text-muted-foreground">
+                {t("A resposta não encerra o fluxo nem adianta as esperas. No gatilho de etapa, ele para quando o negócio sai da etapa.")}
+              </p>
+            </div>
+          )}
 
           {/* Altura automática com piso: o rótulo longo quebra em duas linhas
               em vez de vazar do painel de 320 px. */}

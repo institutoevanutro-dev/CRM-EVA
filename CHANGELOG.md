@@ -8,6 +8,30 @@ Se você roda o DeskcommCRM numa VPS, **leia a seção da versão para a qual es
 
 ## [Não lançado]
 
+## [6.12.0] — 2026-12-22
+
+### Adicionado
+
+- **Follow-up que segue no horário mesmo quando o lead responde** O gatilho do follow-up ganhou a opção «Seguir no horário mesmo se o lead responder». Até aqui a resposta do contato ou encerrava o fluxo («Cancelar se o lead responder») ou cortava a espera e mandava o passo seguinte na hora. Nenhuma das duas servia a um lembrete de pagamento: um "ok, vou pagar" matava o lembrete, ou o fazia sair colado na resposta. Com a opção ligada, a resposta não encerra nem adianta as esperas por tempo; no gatilho de etapa do funil, o fluxo para quando o negócio sai da etapa. As duas opções são exclusivas, e a falta confirmada continua cancelando na resposta.
+
+## [6.11.0] — 2026-12-22
+
+### Adicionado
+
+- **Número que parece conectado mas não entrega abre um aviso na Central e segura os agendamentos** Uma conexão do WhatsApp pode aparecer como ativa e mesmo assim deixar de entregar: as mensagens saem do CRM e nunca chegam ao servidor de mensagens. Agora, quando um número junta cinco envios sem nenhuma confirmação depois de 20 minutos, a Central abre um aviso para esse número e as mensagens agendadas dele ficam retidas em vez de virarem mais envios perdidos. Nada é cancelado: quando o número volta a entregar, o aviso fecha e os agendamentos seguem. Porte do DeskcommCRM (#5405).
+
+### Corrigido
+
+- **A IA deixa de abrir dois casos para a mesma conversa** Quando a IA pedia ajuda da equipe duas vezes na mesma resposta, ou pedia ajuda e a proteção do envio também abria um caso, a conversa podia ficar com dois casos para o mesmo pedido. Agora as aberturas de uma mesma conversa esperam uma pela outra: a primeira abre o caso e a segunda entra nele. Casos repetidos que já estejam na fila continuam lá e podem ser encerrados pela tela. Porte do DeskcommCRM (#6247).
+
+- **A IA não repete a resposta quando o cliente escreve com o turno em andamento** Quando o cliente manda uma mensagem nova enquanto a IA ainda prepara a resposta anterior, o turno confere de novo, imediatamente antes da primeira bolha, se chegou mensagem nova. Se chegou, a resposta que ainda não saiu é descartada (sem enviar nem parte dela) e o turno da mensagem nova lê a conversa inteira e responde a tudo. Depois da primeira bolha a resposta segue inteira. Porte do DeskcommCRM (#6477).
+
+- **Assumir e devolver sem escrever não deixa mais a mensagem do cliente sem resposta** Com "Continuar a conversa assim que a equipe devolver ao automático" ligada, o agente agora responde à mensagem que o cliente mandou enquanto a conversa estava com a equipe, ou pouco antes de alguém clicar em "Assumir", quando a conversa é devolvida sem resposta da equipe. Antes, ninguém respondia até o cliente escrever de novo. Vale para mensagens de até 24 horas. Com a opção desligada, que é o padrão, nada muda. Porte do DeskcommCRM (#5593 e #6249).
+
+- **O caso avisa quando a resposta da equipe não chegou ao cliente** Quando a equipe concluía um caso, ou pedia uma informação ao cliente, e a conversa já estava com uma pessoa, a IA não escrevia ao cliente, mas a linha do tempo do caso mostrava só "Concluído". O mesmo acontecia com um contato que a IA não está liberada para atender. Agora a linha do tempo diz que o retorno não foi enviado, por quê, e pede para responder ao cliente pela conversa. Porte do DeskcommCRM (#6435).
+
+- **O vigia do WhatsApp e a nova tentativa do agente não mandam a mesma mensagem duas vezes** O vigia que reenvia, a cada minuto, as mensagens da IA paradas na fila do WhatsApp passa a pegar só a mensagem que de fato esperava o canal voltar, e a reserva antes de enviar. A nova tentativa do próprio agente reserva a mensagem do mesmo jeito, e só quem a reservou envia. Antes, em casos raros, o cliente podia receber a mesma mensagem duas vezes. Se o envio falhar antes de chegar ao WhatsApp, a mensagem volta para a fila; se não houver como saber se ela chegou, ela não é reenviada. O reenvio manual pela tela não muda. Porte do DeskcommCRM (#6722).
+
 ## [6.10.1] — 2026-12-21
 
 ### Alterado
@@ -11213,7 +11237,9 @@ Primeira versão marcada do DeskcommCRM. O projeto vinha sendo desenvolvido publ
 
 - **Node 22 é obrigatório para desenvolvimento.** A suíte de invariantes instancia o cliente do Supabase, que exige o `WebSocket` global — nativo apenas a partir do Node 22. Isso não afeta quem apenas hospeda: a VPS roda a imagem pronta.
 
-[Não lançado]: https://github.com/melgarafael/DeskcommCRM/compare/v6.10.1...HEAD
+[Não lançado]: https://github.com/melgarafael/DeskcommCRM/compare/v6.12.0...HEAD
+[6.12.0]: https://github.com/melgarafael/DeskcommCRM/compare/v6.11.0...v6.12.0
+[6.11.0]: https://github.com/melgarafael/DeskcommCRM/compare/v6.10.1...v6.11.0
 [6.10.1]: https://github.com/melgarafael/DeskcommCRM/compare/v6.10.0...v6.10.1
 [6.10.0]: https://github.com/melgarafael/DeskcommCRM/compare/v6.9.0...v6.10.0
 [6.9.0]: https://github.com/melgarafael/DeskcommCRM/compare/v6.8.0...v6.9.0

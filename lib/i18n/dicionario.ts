@@ -2513,6 +2513,8 @@ export const DICIONARIO: Traducoes = {
   },
   "Número inteiro de horas, de 1 a": { es: "Número entero de horas, de 1 a" },
   "Cancelar se o lead responder": { es: "Cancelar si el lead responde" },
+  "Seguir no horário mesmo se o lead responder": { es: "Seguir en el horario aunque el lead responda" },
+  "A resposta não encerra o fluxo nem adianta as esperas. No gatilho de etapa, ele para quando o negócio sai da etapa.": { es: "La respuesta no cierra el flujo ni adelanta las esperas. En el disparador de etapa, se detiene cuando el negocio sale de la etapa." },
   "Salvar gatilho": { es: "Guardar disparador" },
   "Vale na hora, no fluxo que está no ar.": { es: "Vale al instante, en el flujo activo." },
   "Fila de follow-ups": { es: "Cola de seguimientos" },

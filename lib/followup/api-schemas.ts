@@ -27,7 +27,13 @@ export const createFollowupFlowSchema = z.strictObject({
 // pros kinds igualmente. Default false quando ausente, EXCETO em
 // `appointment_no_show`, em que ausente vale true (ver `parseCancelOnReply` em
 // `lib/followup/reactivity.ts`).
-const CANCEL_ON_REPLY = { cancel_on_reply: z.boolean().optional() };
+//
+// `ignore_reply`: a terceira política. A resposta não cancela nem corta a
+// espera por tempo (o nó `wait` segue no horário); um nó que espera a resposta
+// (`waiting_reply`) continua lendo-a. Quem encerra é o fato do negócio: no
+// gatilho de etapa, sair da etapa (`decidirEnvio`). Com as duas gravadas,
+// cancelar vence; a tela não deixa ligar as duas.
+const CANCEL_ON_REPLY = { cancel_on_reply: z.boolean().optional(), ignore_reply: z.boolean().optional() };
 
 // `channel_session_id` (migration 0377): por qual número o acompanhamento da
 // consulta sai. Ausente = o canal da conversa da consulta. A existência e o
