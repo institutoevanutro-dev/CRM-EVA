@@ -44,9 +44,9 @@ const ctx: HandlerCtx = {
   idioma: "pt-BR",
 };
 
-function banco() {
+function banco(cpfGravado: string | null = null) {
   const escritas: Array<{ op: "insert" | "update"; linha: Record<string, unknown> }> = [];
-  const linhaSalva = { id: CONTATO, organization_id: ORG, source: "manual", cpf_hash: null };
+  const linhaSalva = { id: CONTATO, organization_id: ORG, source: "manual", cpf_hash: null, cpf_encrypted: cpfGravado };
   const from = vi.fn(() => {
     const q: Record<string, unknown> = {};
     const self = () => q;
@@ -146,5 +146,34 @@ describe("editar contato com CPF", () => {
       cpf_hash: expect.stringMatching(/^[0-9a-f]{64}$/),
       cpf_encrypted: "\\xc30d",
     });
+  });
+});
+
+describe("apagar o CPF (null)", () => {
+  it("apaga o PAR, sem chamar a cifra, e a auditoria registra o fato sem o número", async () => {
+    const { audit } = await import("@/lib/audit");
+    const db = banco("\\xc30d");
+
+    await patchContactHandler(db.cliente, ctx, CONTATO, { cpf: null } as never);
+
+    expect(adminRpc).not.toHaveBeenCalled();
+    expect(db.escritas[0]?.linha).toMatchObject({ cpf_hash: null, cpf_encrypted: null });
+    expect(audit).toHaveBeenCalledWith(
+      expect.objectContaining({
+        action: "contact.updated",
+        metadata: expect.objectContaining({ cpf_removed: true }),
+      }),
+    );
+  });
+
+  it("sem CPF gravado não há o que apagar: nada vai ao banco", async () => {
+    const db = banco(null);
+
+    const erro = await patchContactHandler(db.cliente, ctx, CONTATO, { cpf: null } as never).catch(
+      (e: unknown) => e,
+    );
+
+    expect((erro as ApiError).status).toBe(400);
+    expect(db.escritas).toEqual([]);
   });
 });

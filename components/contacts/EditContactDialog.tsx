@@ -98,6 +98,10 @@ export function EditContactDialog({
   // isso, quem digita e salva sem Enter perde o texto em silêncio (defeito
   // medido na tela do PR #2831).
   const [etiquetaPendente, setEtiquetaPendente] = useState<string | null>(null);
+  // "Apagar CPF" só MARCA; o CPF sai no Salvar, junto com o resto. Apagar na hora
+  // reabriria o formulário com os dados do servidor e perderia o que a pessoa já
+  // tinha editado aqui.
+  const [apagarCpf, setApagarCpf] = useState(false);
 
   useEffect(() => {
     if (open) {
@@ -119,7 +123,10 @@ export function EditContactDialog({
   // fechar por qualquer caminho o descarta, senão o texto de uma edição
   // cancelada entra no próximo Salvar, e um chip removido volta sozinho.
   function mudarAbertura(v: boolean) {
-    if (!v) setEtiquetaPendente(null);
+    if (!v) {
+      setEtiquetaPendente(null);
+      setApagarCpf(false);
+    }
     onOpenChange(v);
   }
 
@@ -154,7 +161,8 @@ export function EditContactDialog({
       birthdate: texto(values.birthdate, contact.birthdate),
     };
     for (const [k, v] of Object.entries(campos)) if (v !== undefined) payload[k] = v;
-    if (values.cpf?.trim()) payload.cpf = values.cpf.trim();
+    if (apagarCpf) payload.cpf = null;
+    else if (values.cpf?.trim()) payload.cpf = values.cpf.trim();
     payload.tags = tags;
     const origemGravada = origemInformadaDe(contact.source_metadata);
     const origemEscolhida = values.origem_informada || null;
@@ -231,7 +239,30 @@ export function EditContactDialog({
           </div>
           <div className="space-y-2">
             <Label htmlFor="ec-cpf">CPF</Label>
-            <Input id="ec-cpf" inputMode="numeric" autoComplete="off" placeholder={contact.cpf_available ? t("CPF cadastrado — digite para substituir") : t("Somente números")} {...form.register("cpf")} />
+            <Input id="ec-cpf" inputMode="numeric" autoComplete="off" disabled={apagarCpf} placeholder={contact.cpf_available ? t("CPF cadastrado — digite para substituir") : t("Somente números")} {...form.register("cpf")} />
+            {contact.cpf_available &&
+              (apagarCpf ? (
+                <div className="flex flex-wrap items-center gap-x-2 text-xs text-destructive">
+                  <span>{t("O CPF será apagado quando você salvar.")}</span>
+                  <Button type="button" variant="link" size="sm" className="h-auto p-0 text-xs" onClick={() => setApagarCpf(false)}>
+                    {t("Manter o CPF")}
+                  </Button>
+                </div>
+              ) : (
+                <Button
+                  type="button"
+                  variant="link"
+                  size="sm"
+                  className="h-auto p-0 text-xs"
+                  disabled={update.isPending}
+                  onClick={() => {
+                    form.setValue("cpf", "");
+                    setApagarCpf(true);
+                  }}
+                >
+                  {t("Apagar CPF")}
+                </Button>
+              ))}
           </div>
           <div className="space-y-2">
             <Label htmlFor="ec-endereco">{t("Endereço")}</Label>

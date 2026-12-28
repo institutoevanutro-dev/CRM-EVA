@@ -665,7 +665,7 @@ export async function patchContactHandler(
     // patch dele passou a ser MERGE (ver abaixo), e merge precisa do estado
     // anterior.
     .select(
-      "id, organization_id, is_anonymized, is_blocked, tags, email, phone_number, name, display_name, consent, custom_fields, source_metadata",
+      "id, organization_id, is_anonymized, is_blocked, tags, email, phone_number, name, display_name, consent, custom_fields, source_metadata, cpf_encrypted",
     )
     .eq("organization_id", ctx.organization_id)
     .eq("id", contactId)
@@ -761,7 +761,12 @@ export async function patchContactHandler(
     >;
     patch.consent = { ...anterior, ...input.consent };
   }
-  if (input.cpf !== undefined) Object.assign(patch, await parDoCpfOu503(input.cpf, ctx));
+  // `null` apaga o PAR inteiro (`contacts_cpf_consistency`); sem CPF gravado não
+  // há o que apagar, e o campo fica fora do patch.
+  const tinhaCpf = (existing as { cpf_encrypted?: string | null }).cpf_encrypted != null;
+  if (input.cpf === null) {
+    if (tinhaCpf) Object.assign(patch, { cpf_hash: null, cpf_encrypted: null });
+  } else if (input.cpf !== undefined) Object.assign(patch, await parDoCpfOu503(input.cpf, ctx));
 
   if (Object.keys(patch).length === 0) {
     throw new ApiError(
@@ -838,6 +843,8 @@ export async function patchContactHandler(
   if (input.consent !== undefined) {
     sensiveis.consent_scopes = Object.keys(input.consent);
   }
+  // O número nunca entra na auditoria; o FATO de ter sido apagado, sim.
+  if (input.cpf === null && tinhaCpf) sensiveis.cpf_removed = true;
 
   await supabase
     .rpc("emit_event", {
