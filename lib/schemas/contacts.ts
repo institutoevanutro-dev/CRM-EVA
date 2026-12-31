@@ -142,6 +142,10 @@ export const contactPatchSchema = contactCreateSchema.partial().extend({
   email: contactCreateSchema.shape.email.unwrap().nullable().optional(),
   phone_number: contactCreateSchema.shape.phone_number.unwrap().nullable().optional(),
   birthdate: contactCreateSchema.shape.birthdate.unwrap().nullable().optional(),
+  // `null` apaga o CPF (o par hash + cifra): sem isto, um CPF gravado na ficha
+  // errada só podia ser trocado por outro, e o índice único impedia levá-lo à
+  // ficha certa.
+  cpf: contactCreateSchema.shape.cpf.unwrap().nullable().optional(),
   // "Como chegou" da ficha; `null` apaga. Vai para `source_metadata` por MERGE.
   origem_informada: z.enum(ORIGENS_INFORMADAS).nullable().optional(),
 });
