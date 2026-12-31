@@ -8,6 +8,16 @@ Se você roda o DeskcommCRM numa VPS, **leia a seção da versão para a qual es
 
 ## [Não lançado]
 
+## [6.13.0] — 2026-12-31
+
+### Adicionado
+
+- **Apagar o CPF de uma ficha** A edição do contato ganhou o botão "Apagar CPF", que aparece quando a ficha tem CPF. Ele marca o CPF para sair, e o CPF é apagado ao clicar em Salvar; "Manter o CPF" desfaz a marca. Serve para o CPF gravado na ficha errada, que antes só podia ser trocado por outro e não podia ser levado à ficha certa. A auditoria registra que o CPF foi apagado, sem o número. Pela API, `PATCH /api/v1/contacts/{id}` aceita `"cpf": null`.
+
+### Corrigido
+
+- **Menos avisos falsos de "resposta não chegou" e retomada que não se repete** A Central deixa de avisar que uma resposta "não chegou" quando o WhatsApp já tinha aceitado a mensagem, ou quando o envio foi cancelado de propósito porque o atendimento mudou; a primeira fica como enviada e a segunda como não enviada, sem aviso. Envios parados há mais de 24 horas não entram mais no aviso. Com a retomada ao devolver ligada, a mesma mensagem do cliente não volta mais à fila a cada devolução quando o roteador, o modo assistido ou a pausa do agente passam a conversa à equipe. A fila de envio ganhou um índice para a varredura de minuto em minuto.
+
 ## [6.12.0] — 2026-12-22
 
 ### Adicionado
@@ -11237,7 +11247,8 @@ Primeira versão marcada do DeskcommCRM. O projeto vinha sendo desenvolvido publ
 
 - **Node 22 é obrigatório para desenvolvimento.** A suíte de invariantes instancia o cliente do Supabase, que exige o `WebSocket` global — nativo apenas a partir do Node 22. Isso não afeta quem apenas hospeda: a VPS roda a imagem pronta.
 
-[Não lançado]: https://github.com/melgarafael/DeskcommCRM/compare/v6.12.0...HEAD
+[Não lançado]: https://github.com/melgarafael/DeskcommCRM/compare/v6.13.0...HEAD
+[6.13.0]: https://github.com/melgarafael/DeskcommCRM/compare/v6.12.0...v6.13.0
 [6.12.0]: https://github.com/melgarafael/DeskcommCRM/compare/v6.11.0...v6.12.0
 [6.11.0]: https://github.com/melgarafael/DeskcommCRM/compare/v6.10.1...v6.11.0
 [6.10.1]: https://github.com/melgarafael/DeskcommCRM/compare/v6.10.0...v6.10.1
