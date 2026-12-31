@@ -8,6 +8,12 @@ Se você roda o DeskcommCRM numa VPS, **leia a seção da versão para a qual es
 
 ## [Não lançado]
 
+## [6.13.1] — 2026-12-31
+
+### Corrigido
+
+- **O follow-up da etapa começa também quando a automação move o card por uma mensagem enviada** A regra "Quando uma mensagem for enviada" movia o card, mas o follow-up que começa quando o card entra na etapa não nascia, e nada na tela avisava. Agora ele começa como no card movido à mão, e sai pelo mesmo número que mandou a mensagem. As outras ações de WhatsApp dessa regra (mandar mensagem, iniciar fluxo) também paravam no mesmo ponto e passam a sair. Cards que já mudaram de etapa antes da atualização não são refeitos.
+
 ## [6.13.0] — 2026-12-31
 
 ### Adicionado
@@ -11247,7 +11253,8 @@ Primeira versão marcada do DeskcommCRM. O projeto vinha sendo desenvolvido publ
 
 - **Node 22 é obrigatório para desenvolvimento.** A suíte de invariantes instancia o cliente do Supabase, que exige o `WebSocket` global — nativo apenas a partir do Node 22. Isso não afeta quem apenas hospeda: a VPS roda a imagem pronta.
 
-[Não lançado]: https://github.com/melgarafael/DeskcommCRM/compare/v6.13.0...HEAD
+[Não lançado]: https://github.com/melgarafael/DeskcommCRM/compare/v6.13.1...HEAD
+[6.13.1]: https://github.com/melgarafael/DeskcommCRM/compare/v6.13.0...v6.13.1
 [6.13.0]: https://github.com/melgarafael/DeskcommCRM/compare/v6.12.0...v6.13.0
 [6.12.0]: https://github.com/melgarafael/DeskcommCRM/compare/v6.11.0...v6.12.0
 [6.11.0]: https://github.com/melgarafael/DeskcommCRM/compare/v6.10.1...v6.11.0
