@@ -20154,7 +20154,11 @@ begin
    observed:=origin->'observed';
    if observed->>'organization_id' is distinct from p_org::text or observed->>'contact_id' is distinct from p_contact::text then raise exception 'service_scope_mismatch' using errcode='23503'; end if;
    if jsonb_typeof(observed->'destinations')='array' then
-     sid:=coalesce(p_session,(observed->>'default_session_id')::uuid);
+     -- 0471: a mensagem enviada já escolheu o número; o padrão do retrato é a conversa
+     -- mais recente, e com dois números a continuação sairia pelo outro.
+     sid:=coalesce(p_session,
+       (select m.channel_session_id from public.messages m where e.event_type='message.sent' and m.organization_id=p_org and m.id=e.entity_id),
+       (observed->>'default_session_id')::uuid);
      select item->'observed' into observed from jsonb_array_elements(observed->'destinations') item where item->>'channel_session_id'=sid::text;
    else
      -- Compatibilidade com snapshot anterior: prova somente sua conversa, nunca ausência de outro canal.
@@ -33702,6 +33706,8 @@ comment on column public.meta_templates.saved_values is
 -- de `crm_leads` os emite por `fn_log_event`, que deriva a entidade do prefixo (`lead`), e a
 -- ação de WhatsApp de uma regra "Quando um negócio for ganho" terminava no `PT409` de
 -- `fn_service_event_origin`. Cabeçalho da migration 0437 para o racional inteiro.
+-- A 0471 acrescenta, NO LUGAR, `message.sent`, e `fn_service_event_origin` passa a seguir o
+-- canal da mensagem. Cabeçalho da migration 0471 para o racional inteiro.
 create or replace function public.fn_service_event_contact(p_org uuid,p_event_type text,p_entity_kind text,p_entity_id uuid)
 returns table(contact_id uuid,suportado boolean) language plpgsql stable security definer set search_path=public as $$
 begin
@@ -33717,6 +33723,12 @@ begin
  elsif p_event_type='appointment.attended' and p_entity_kind='appointment' then
    -- 0373: presença confirmada pela equipe (emitida por fn_appointment_change_core).
    return query select (select a.contact_id from public.calendar_appointments a where a.organization_id=p_org and a.id=p_entity_id and a.status='completed'),true;
+ elsif p_event_type='message.sent' and p_entity_kind='message' then
+   -- 0471: mensagem que saiu numa conversa 1:1. Lê a linha, nunca o payload.
+   return query select m.contact_id,true from public.messages m
+     join public.conversations c on c.organization_id=m.organization_id and c.id=m.conversation_id
+    where m.organization_id=p_org and m.id=p_entity_id and m.direction='outbound' and not c.is_group;
+   if not found then return query select null::uuid,false; end if;
  else
    return query select null::uuid,false;
  end if;
@@ -33770,7 +33782,11 @@ begin
    observed:=origin->'observed';
    if observed->>'organization_id' is distinct from p_org::text or observed->>'contact_id' is distinct from p_contact::text then raise exception 'service_scope_mismatch' using errcode='23503'; end if;
    if jsonb_typeof(observed->'destinations')='array' then
-     sid:=coalesce(p_session,(observed->>'default_session_id')::uuid);
+     -- 0471: a mensagem enviada já escolheu o número; o padrão do retrato é a conversa
+     -- mais recente, e com dois números a continuação sairia pelo outro.
+     sid:=coalesce(p_session,
+       (select m.channel_session_id from public.messages m where e.event_type='message.sent' and m.organization_id=p_org and m.id=e.entity_id),
+       (observed->>'default_session_id')::uuid);
      select item->'observed' into observed from jsonb_array_elements(observed->'destinations') item where item->>'channel_session_id'=sid::text;
    else
      -- Compatibilidade com snapshot anterior: prova somente sua conversa, nunca ausência de outro canal.
@@ -43377,6 +43393,20 @@ create index if not exists idx_messages_outbound_queued
   on public.messages (organization_id, updated_at)
   where direction = 'outbound' and status = 'queued';
 -- ---- fim: índice parcial da queued de saída (migration 0470) ----
+
+-- ---- mensagem enviada alcança a origem do atendimento (migration 0471) ----
+-- Derivado de supabase/migrations/20261231120000_0471_mensagem_enviada_alcanca_a_origem.sql
+-- (o porquê inteiro está no cabeçalho de lá). `fn_service_event_contact` passa a
+-- conhecer `message.sent`, e `fn_service_event_origin` segue o canal da mensagem.
+--
+-- NÃO HÁ CORPO DE FUNÇÃO AQUI, de propósito: a troca foi feita no lugar, em
+-- TODAS as definições destas funções acima neste arquivo. Assim a reaplicação
+-- não passa por versão antiga de nenhuma delas
+-- (`tests/invariants/reaplicar-o-baseline-nao-abre-janela.test.ts`), e a última
+-- definição de cada uma é igual à da migration 0471
+-- (`tests/unit/apendice-do-baseline-nao-diverge-da-cadeia.test.ts`).
+-- Quem mede a regra: `tests/invariants/mensagem-enviada-alcanca-a-origem.test.ts`.
+-- ---- fim: mensagem enviada alcança a origem do atendimento (migration 0471) ----
 
 -- ---- VARREDURA anon: função nova nasce exposta em quem ATUALIZA (migration 0116) ----
 --
