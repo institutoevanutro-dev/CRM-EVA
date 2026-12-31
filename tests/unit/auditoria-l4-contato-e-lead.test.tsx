@@ -98,6 +98,38 @@ describe("achado 33 — apagar e-mail/nascimento do contato", () => {
   });
 });
 
+describe("apagar CPF da ficha (CPF gravado na ficha errada)", () => {
+  const COM_CPF = { ...CONTATO, cpf_available: true } satisfies Contact;
+
+  it("Apagar CPF marca, e o Salvar manda cpf null", async () => {
+    envolver(<EditContactDialog contact={COM_CPF} open onOpenChange={vi.fn()} />);
+    fireEvent.click(screen.getByRole("button", { name: "Apagar CPF" }));
+    expect(screen.getByText("O CPF será apagado quando você salvar.")).toBeInTheDocument();
+    expect(buscar).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Salvar" }));
+    await waitFor(() => expect(buscar).toHaveBeenCalled());
+    expect(corpoDoPatch().cpf).toBeNull();
+  });
+
+  it("Manter o CPF desfaz a marca: o CPF não viaja", async () => {
+    envolver(<EditContactDialog contact={COM_CPF} open onOpenChange={vi.fn()} />);
+    fireEvent.click(screen.getByRole("button", { name: "Apagar CPF" }));
+    fireEvent.click(screen.getByRole("button", { name: "Manter o CPF" }));
+    fireEvent.click(screen.getByRole("button", { name: "Salvar" }));
+    await waitFor(() => expect(buscar).toHaveBeenCalled());
+    expect(corpoDoPatch()).not.toHaveProperty("cpf");
+  });
+
+  it("sem CPF gravado o botão não aparece", () => {
+    envolver(<EditContactDialog contact={CONTATO} open onOpenChange={vi.fn()} />);
+    expect(screen.queryByRole("button", { name: "Apagar CPF" })).toBeNull();
+  });
+
+  it("o schema do PATCH aceita cpf null", () => {
+    expect(contactPatchSchema.safeParse({ cpf: null }).success).toBe(true);
+  });
+});
+
 describe("achado 36 — Esc no campo de etiqueta", () => {
   it("com texto digitado, limpa só o texto; o diálogo fica aberto", () => {
     const onOpenChange = vi.fn();

@@ -610,7 +610,7 @@ export async function redriveQueued(
      join channel_sessions s on s.id = m.channel_session_id and s.organization_id = m.organization_id
      join conversations v on v.id = m.conversation_id and v.organization_id = m.organization_id
      join contacts c on c.id = m.contact_id and c.organization_id = m.organization_id
-     where m.sent_via = 'ai' and m.status = 'queued'
+     where m.sent_via = 'ai' and m.direction = 'outbound' and m.status = 'queued'
        and s.status = 'WORKING'
        and c.is_blocked = false
        -- ─── Só as sessões que ESTE resgate consegue alcançar ───────────────
@@ -651,7 +651,7 @@ export async function redriveQueued(
     `select count(*)::text as n
      from messages m
      join channel_sessions s on s.id = m.channel_session_id
-     where m.sent_via = 'ai' and m.status = 'queued'
+     where m.sent_via = 'ai' and m.direction = 'outbound' and m.status = 'queued'
        and s.status = 'WORKING'
        and s.waha_session_name is null
        and m.media_library_item_id is null

@@ -17,7 +17,7 @@
  *
  *   - marca `failed` toda outbound `sending` mais velha que 5 min (o prazo do
  *     `CLAUDE.md`) — e a `queued` SEM marca de espera parada há 5 min (envio
- *     que morreu antes do provedor; ver a consulta) —, gravando `error_code`/`error_message` para quem investigar;
+ *     que morreu antes do provedor, mexida nas últimas 24 h; ver a consulta) —, gravando `error_code`/`error_message` para quem investigar;
  *   - emite `message.failed` por mensagem, como manda a regra W-12. Não dá para
  *     contar com o trigger: `trg_messages_emit_event` é AFTER **INSERT**, então
  *     mudança de status não emite nada — o evento que a regra promete só existe
@@ -55,6 +55,18 @@ export const dynamic = "force-dynamic";
  */
 export const STUCK_AFTER_MS = 5 * 60 * 1000;
 
+/**
+ * Piso de idade da `queued` órfã (R4 do #774): parada há mais que isto é
+ * histórico, não envio de hoje. Sem o piso, o primeiro deploy numa base antiga
+ * falharia de uma vez linhas de meses e abriria aviso de "não chegou" sobre elas.
+ *
+ * O piso é por `updated_at`, não por `created_at`: a resposta que esperou o
+ * canal por um fim de semana inteiro e morreu no redrive de segunda foi MEXIDA
+ * agora (o vigia tirou o motivo ao travá-la), e é exatamente o caso que o aviso
+ * existe para mostrar.
+ */
+export const PISO_DA_QUEUED_MS = 24 * 60 * 60 * 1000;
+
 /** Teto por invocação — a rodada seguinte pega o resto. */
 const SCAN_LIMIT = 500;
 
@@ -82,6 +94,7 @@ export async function recoverStuckMessages(
   requestId: string,
 ): Promise<RecoverResult> {
   const cutoff = new Date(now.getTime() - STUCK_AFTER_MS).toISOString();
+  const piso = new Date(now.getTime() - PISO_DA_QUEUED_MS).toISOString();
 
   // O corte é por `created_at`, como a regra W-12 escreve — e não por `sent_at`,
   // que é o campo que o caminho de envio reescreve. Medir a idade pela coluna
@@ -112,6 +125,7 @@ export async function recoverStuckMessages(
     .is("metadata->>queued_reason", null)
     .is("metadata->>adiado_sem_envio", null)
     .lt("updated_at", cutoff)
+    .gt("updated_at", piso)
     .limit(SCAN_LIMIT);
 
   if (errQueued) throw new Error(`query_failed: ${errQueued.message}`);
@@ -158,6 +172,7 @@ export async function recoverStuckMessages(
             .is("metadata->>queued_reason", null)
             .is("metadata->>adiado_sem_envio", null)
             .lt("updated_at", cutoff)
+            .gt("updated_at", piso)
             .select("id")
         : Promise.resolve({ data: [], error: null }),
     ]);

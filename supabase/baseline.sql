@@ -43386,6 +43386,14 @@ revoke execute on function public.fn_interromper_turnos_ao_assumir() from public
 -- ---- fim: o turno cancelado ao assumir deixa pendência (migration 0469) ----
 
 
+-- ---- índice parcial da queued de saída (migration 0470) ----
+-- O cron `recover-stuck-messages` e o vigia leem a fila `queued` a cada minuto;
+-- sem índice, varrem `messages` inteira. Idempotente; nenhum dado muda.
+create index if not exists idx_messages_outbound_queued
+  on public.messages (organization_id, updated_at)
+  where direction = 'outbound' and status = 'queued';
+-- ---- fim: índice parcial da queued de saída (migration 0470) ----
+
 -- ---- mensagem enviada alcança a origem do atendimento (migration 0471) ----
 -- Derivado de supabase/migrations/20261231120000_0471_mensagem_enviada_alcanca_a_origem.sql
 -- (o porquê inteiro está no cabeçalho de lá). `fn_service_event_contact` passa a

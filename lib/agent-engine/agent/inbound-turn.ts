@@ -2548,17 +2548,6 @@ async function executarTurnoDoAgente(
     );
     return;
   }
-  // #5593: o turno da pendência passou da pausa — consome o marcador dela. Se
-  // o agente decidir não falar, sem isto a próxima devolução a reenfileiraria.
-  if (!preview) {
-    try {
-      await consumirPendenciaNaPausa(pool, liveJob());
-    } catch (err) {
-      runLog.warn('marcador da pendência não consumido — a próxima devolução pode repetir o turno', {
-        error: (err instanceof Error ? err.message : String(err)).slice(0, 160),
-      });
-    }
-  }
 
   // GATE DE ELEGIBILIDADE (opt-in por canal — `metadata.ai_gate = 'allowlist'`).
   // Segunda checagem, defesa em profundidade: o drain já barra antes de
@@ -6761,6 +6750,19 @@ export function createInboundTurnHandler(deps: InboundTurnDeps) {
   return async (job: JobRow, pool: pg.Pool, ctx: { workerId: string }): Promise<void> => {
     const payload = inboundTurnPayloadSchema.parse(job.payload);
     if (!job.contact_id) throw new Error('reply_without_contact');
+    // #5593 / R1 do #774: o turno da pendência consome o marcador LOGO AQUI.
+    // Mais abaixo, roteador, modo assistido e agente pausado devolvem à equipe
+    // antes de `runAgentTurn`; consumido só lá, o marcador ficava e cada
+    // devolução reenfileirava a mesma mensagem. Se a conversa ainda estiver na
+    // pausa, o veto de handoff grava um marcador novo — o estado certo.
+    try {
+      await consumirPendenciaNaPausa(pool, job);
+    } catch (err) {
+      deps.log.warn('marcador da pendência não consumido — a próxima devolução pode repetir o turno', {
+        job_id: job.id,
+        error: (err instanceof Error ? err.message : String(err)).slice(0, 160),
+      });
+    }
     // RETRY DE UM JOB EM QUE A ORIGEM ENVIOU E PASSOU A CONVERSA: o job acaba
     // aqui, sem modelo. A mensagem já tem a resposta da origem, e rodar de novo
     // entregaria o turno ao NOVO dono: outro agente, outro texto, e a segunda

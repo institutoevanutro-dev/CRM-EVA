@@ -253,12 +253,12 @@ owner: Rafael Melgaço
 - **Enforcement**: Cron `sync-sessions` + alerta.
 - **Exceção**: Super-admin com runbook pode forçar `docker volume rm` + reescaneamento.
 
-### W-12 — Cron `recover-stuck-messages` marca `sending` >5min como `failed`
+### W-12 — Cron `recover-stuck-messages` marca `sending` >5min (e `queued` sem dono) como `failed`
 - **Origem**: Sub-PRD 03 §3.10
 - **Tipo**: Hard constraint
-- **Regra**: GIVEN mensagem com `status='sending'`; WHEN `created_at < now() - 5 min`; THEN cron muda pra `status='failed'`, emite event `message.failed` e notifica atendente se modo interativo.
+- **Regra**: GIVEN mensagem outbound com `status='sending'` (idade por `created_at`) ou `status='queued'` sem `external_id` e sem marca de espera (`queued_reason`/`adiado_sem_envio`, idade por `updated_at`, e mexida há menos de 24 h); WHEN mais velha que 5 min; THEN cron muda pra `status='failed'`, emite event `message.failed` e notifica atendente se modo interativo.
 - **Enforcement**: Cron de 1 min — `app/api/v1/cron/recover-stuck-messages/route.ts`, agendado no serviço `scheduler` do `docker-compose.prod.yml`. Implementado em 2026-08-05 (issue #129); antes disso a regra existia só neste catálogo. A notificação é um item `message_send_stuck` na Central de avisos, **um por organização por rodada** (um por mensagem enterraria a Central justo no dia em que ela precisa ser lida). Guardado por `tests/unit/recover-stuck-messages.test.ts`.
-- **Exceção**: `status='queued'` não entra. Esse estado tem dono — o agent-engine reagenda o envio por `SEND_QUEUED_RETRY_MS` enquanto a sessão do canal não está WORKING —, e falhá-lo em 5 min perderia mensagem que ia sair. `sending` é que não tem dono nenhum.
+- **Exceção**: `queued` COM marca de espera não entra. Ela tem dono — o agent-engine reagenda o envio por `SEND_QUEUED_RETRY_MS` e o watchdog a redirige —, e falhá-la em 5 min perderia mensagem que ia sair. A `queued` SEM marca é o envio que morreu entre o INSERT e o provedor (#774): ninguém mais a leva. A `queued` parada há mais de 24 h (por `updated_at`) fica de fora — é histórico, e o aviso de hoje não fala dela. Para conferir na fonte: `grep -n '\.eq("status"' app/api/v1/cron/recover-stuck-messages/route.ts`.
 
 ---
 
