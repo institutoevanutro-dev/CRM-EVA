@@ -43370,6 +43370,14 @@ revoke execute on function public.fn_interromper_turnos_ao_assumir() from public
 -- ---- fim: o turno cancelado ao assumir deixa pendência (migration 0469) ----
 
 
+-- ---- índice parcial da queued de saída (migration 0470) ----
+-- O cron `recover-stuck-messages` e o vigia leem a fila `queued` a cada minuto;
+-- sem índice, varrem `messages` inteira. Idempotente; nenhum dado muda.
+create index if not exists idx_messages_outbound_queued
+  on public.messages (organization_id, updated_at)
+  where direction = 'outbound' and status = 'queued';
+-- ---- fim: índice parcial da queued de saída (migration 0470) ----
+
 -- ---- VARREDURA anon: função nova nasce exposta em quem ATUALIZA (migration 0116) ----
 --
 -- ⚠️ ESTE BLOCO É, DE PROPÓSITO, O ÚLTIMO DO ARQUIVO. Apêndice novo entra ANTES
